@@ -47,6 +47,7 @@ import {
   saveStartupNotebookPreference,
 } from "@/lib/startup-notebook-preference";
 import { cn } from "@/lib/utils";
+import { isDesktopViewport } from "@/lib/workspace-shell";
 import {
   createWorkspaceUrlSyncTracker,
   initialWorkspaceSelection,
@@ -60,7 +61,6 @@ import { useWorkspaceNoteWindows } from "@/hooks/useWorkspaceNoteWindows";
 import { useWorkspacePaneResize } from "@/hooks/useWorkspacePaneResize";
 import { useWorkspacePluginHost } from "@/hooks/useWorkspacePluginHost";
 import { useWorkspacePreferences } from "@/hooks/useWorkspacePreferences";
-import { useWorkbenchPreferences } from "@/lib/workbench/workbench-preferences";
 import { useWorkspacePullToRefresh } from "@/hooks/useWorkspacePullToRefresh";
 import { useWorkspaceQueries } from "@/hooks/useWorkspaceQueries";
 import { useWorkspaceQueuedSync } from "@/hooks/useWorkspaceQueuedSync";
@@ -135,10 +135,8 @@ export const WorkspaceApp = ({
       ? null
       : getStartupNotebookTarget(startupNotebookState.preference, startupNotebookState.recent)
   );
-  const workbench = useWorkbenchPreferences(preferenceScope);
-  const startInWorkbench = !route.isToolRoute && !hasInitialUrlWorkspaceState && !isInitialMobileEditorReturn && workbench.preferences.openOnStartup;
   const [activePane, setActivePane] = useState<Pane>(() => (
-    (route.isToolRoute || startInWorkbench || Boolean(route.memoId)) && !isInitialMobileEditorReturn ? "editor" : "memos"
+    (route.isToolRoute || Boolean(route.memoId)) && !isInitialMobileEditorReturn ? "editor" : "memos"
   ));
   const [memoView, setMemoView] = useState<MemoView>(() => (
     hasInitialUrlWorkspaceState ? route.memoView : desktopWorkspaceRestore?.memoView ?? "notebook"
@@ -180,16 +178,6 @@ export const WorkspaceApp = ({
   const [sharedFileImportsInProgress, setSharedFileImportsInProgress] = useState(0);
   const [demoResetConfirmationOpen, setDemoResetConfirmationOpen] = useState(false);
 
-  const plugin = useWorkspacePluginHost({
-    repository,
-    localDataScope,
-    demoMode,
-    queryClient,
-    setAppNoticeDialog,
-    t,
-  });
-  const prefs = useWorkspacePreferences();
-  const { noteProse, updateNoteProse } = useNoteProse({ demoMode });
   const [rightView, setRightView] = useState<WorkspaceRightView>(() =>
     route.isSettings
       ? "settings"
@@ -205,12 +193,8 @@ export const WorkspaceApp = ({
                 ? "assets"
                 : route.isTags
                   ? "tags"
-                  : route.isWorkbench || startInWorkbench
-                    ? "workbench"
-                    : "editor"
+                  : "editor"
   );
-  const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [mobileNotebookPickerOpen, setMobileNotebookPickerOpen] = useState(false);
   const [mobileBottomNavActive, setMobileBottomNavActive] = useState<MobileBottomNavItem>(() =>
     route.isSettings && !isInitialMobileEditorReturn
       ? "settings"
@@ -218,6 +202,30 @@ export const WorkspaceApp = ({
         ? "templates"
         : "home"
   );
+  const plugin = useWorkspacePluginHost({
+    repository,
+    localDataScope,
+    demoMode,
+    queryClient,
+    setAppNoticeDialog,
+    t,
+    onOpenWorkspacePluginPanel: () => {
+      setRightView("plugin-panel");
+      setMobileBottomNavActive("home");
+      setActivePane("editor");
+    },
+    onWorkspacePluginPanelClosed: () => {
+      setRightView((current) => (current === "plugin-panel" ? "editor" : current));
+      setMobileBottomNavActive("home");
+      if (!isDesktopViewport()) {
+        setActivePane("memos");
+      }
+    },
+  });
+  const prefs = useWorkspacePreferences();
+  const { noteProse, updateNoteProse } = useNoteProse({ demoMode });
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [mobileNotebookPickerOpen, setMobileNotebookPickerOpen] = useState(false);
   const [mobileSearchFocusToken, setMobileSearchFocusToken] = useState(0);
   const [quickSwitcherOpen, setQuickSwitcherOpen] = useState(false);
   const [quickSwitcherQuery, setQuickSwitcherQuery] = useState("");
@@ -828,7 +836,6 @@ export const WorkspaceApp = ({
               noteWindows={noteWindows}
               plugin={plugin}
               shortcuts={shortcuts}
-              workbench={workbench}
               visibleActivePane={visibleActivePane}
               showMobileSettingsNav={showMobileSettingsNav}
               shouldRenderRightPane={shouldRenderRightPane}

@@ -1,10 +1,8 @@
 import type { PluginNoteKind, PluginContentDocument, PluginDiagramGraph, PluginDiagramEditInput, PluginTableDocument, PluginTableEditInput, PluginPosterDocument, PluginPosterEditInput, PluginInfographicDocument, PluginInfographicEditInput } from "./structured-notes";
-import type { PluginWorkbenchWidget } from "./workbench";
 import type { PluginSettingValue } from "./manifest";
 import type { PluginThemeState } from "./theme";
 import type { PluginJsonValue, PluginPanel, PluginPanelActionVariant, PluginPanelOpenOptions } from "./panel-chrome";
 export * from "./structured-notes";
-export * from "./workbench";
 export type { ExtensionPlatform, LocalizedExtensionMetadata, ExtensionLocales, } from "./extension-common";
 export { PLUGIN_API_VERSION, PLUGIN_PERMISSIONS, parseExtensionManifest, type PluginPermission, type PluginManifest, type PluginSettingListItem, type PluginSettingList, type PluginSettingField, type PluginSettingsSchema, type PluginSettingValue, type ExtensionManifest, } from "./manifest";
 export { THEME_API_VERSION, THEME_TOKEN_NAMES, defineTheme, resolveThemeTokens, getThemeContrastWarnings, type ThemeTokenName, type ThemeTokens, type ThemeManifest, type PluginThemeState, type ThemeContrastWarning, type ParseExtensionManifestOptions, } from "./theme";
@@ -266,7 +264,7 @@ export interface PluginEmbedRenderer {
     type: string;
     mount(container: HTMLElement, embed: PluginEmbedInstance): void | (() => void) | Promise<void | (() => void)>;
 }
-export declare const PLUGIN_SIDEBAR_ICONS: readonly ["list-todo", "calendar", "bell", "inbox", "sparkles", "bookmark", "compass", "puzzle", "rss", "network"];
+export declare const PLUGIN_SIDEBAR_ICONS: readonly ["layout-grid", "list-todo", "calendar", "bell", "inbox", "sparkles", "bookmark", "compass", "puzzle", "rss", "network"];
 export type PluginSidebarIcon = (typeof PLUGIN_SIDEBAR_ICONS)[number];
 export type PluginSidebarBadgeTone = "default" | "danger";
 export interface PluginSidebarItemInput {
@@ -275,6 +273,7 @@ export interface PluginSidebarItemInput {
     icon?: PluginSidebarIcon;
     badge?: number | null;
     badgeTone?: PluginSidebarBadgeTone;
+    active?: boolean;
     onClick: () => void | Promise<void>;
 }
 export interface PluginSidebarItemUpdate {
@@ -282,6 +281,7 @@ export interface PluginSidebarItemUpdate {
     icon?: PluginSidebarIcon;
     badge?: number | null;
     badgeTone?: PluginSidebarBadgeTone;
+    active?: boolean;
 }
 export interface PluginSidebarItemHandle {
     update(patch: PluginSidebarItemUpdate): void;
@@ -571,10 +571,6 @@ export interface PluginContext {
         panels: {
             register(panel: PluginPanel): () => void;
             open(panelId: string, options?: PluginPanelOpenOptions): Promise<void>;
-        };
-        workbench: {
-            registerWidget(widget: PluginWorkbenchWidget): () => void;
-            open(): Promise<void>;
         };
     };
 }

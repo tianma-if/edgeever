@@ -39,9 +39,9 @@ import type {
   PluginEmbedRenderer,
   PluginInlineFieldClickInfo,
   PluginPanel,
+  PluginPanelPresentation,
   PluginThemeState,
 } from "@edgeever/plugin-api";
-import type { RegisteredPluginWorkbenchWidget } from "./workbench-widgets";
 
 export const INSTALLED_EXTENSIONS_STORAGE_KEY = "edgeever.extensions.installed.v1";
 export const ACTIVE_THEME_STORAGE_KEY = "edgeever.extensions.active-theme.v1";
@@ -408,7 +408,6 @@ export const createPluginHostSnapshot = (input: {
   sidebarItems: Map<string, RegisteredPluginSidebarItem & { onClick: () => void | Promise<void> }>;
   editorActions: Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>;
   inlineFieldActions: Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>;
-  workbenchWidgets: RegisteredPluginWorkbenchWidget[];
   activeThemeId: string | null;
   themeState: PluginThemeState;
 }): PluginHostSnapshot => ({
@@ -426,16 +425,17 @@ export const createPluginHostSnapshot = (input: {
     id,
     title,
     purpose,
-    presentation: presentation === "fullscreen" ? "fullscreen" : "dialog",
+    presentation: normalizePanelPresentation(presentation),
   })),
   embeds: [...input.embeds.values()].map(({ pluginId, type }) => ({ pluginId, type })),
-  sidebarItems: [...input.sidebarItems.values()].map(({ pluginId, id, label, icon, badge, badgeTone }) => ({
+  sidebarItems: [...input.sidebarItems.values()].map(({ pluginId, id, label, icon, badge, badgeTone, active }) => ({
     pluginId,
     id,
     label,
     icon,
     badge,
     badgeTone,
+    active,
   })),
   editorActions: [...input.editorActions.values()].map(({ pluginId, id, title, icon, scope }) => ({
     pluginId,
@@ -445,10 +445,30 @@ export const createPluginHostSnapshot = (input: {
     scope,
   })),
   inlineFieldActionKeys: [...new Set([...input.inlineFieldActions.values()].flatMap((entry) => [...entry.keys]))],
-  workbenchWidgets: input.workbenchWidgets,
   activeThemeId: input.activeThemeId,
   themeState: input.themeState,
 });
+
+export const normalizePanelPresentation = (value: unknown): PluginPanelPresentation => (
+  value === "fullscreen" || value === "workspace" ? value : "dialog"
+);
+
+export const resolvePluginOpenNotebookId = async (
+  notebookId: unknown,
+  listNotebooks: () => Promise<{ notebooks: ReadonlyArray<{ id: string }> }>,
+): Promise<string> => {
+  const id = typeof notebookId === "string" ? notebookId.trim() : "";
+  if (!id) throw new Error("Notebook id is required.");
+  const { notebooks } = await listNotebooks();
+  if (!notebooks.some((nb) => nb.id === id)) throw new Error("Notebook not found.");
+  return id;
+};
+
+export const normalizePluginOpenTag = (tag: unknown): string => {
+  const normalized = typeof tag === "string" ? tag.trim().replace(/^#+/, "") : "";
+  if (!normalized || normalized.length > 100) throw new Error("Tag name is invalid.");
+  return normalized;
+};
 
 export const trackMountedContribution = (
   mountedMap: Map<string, Set<() => void>>,

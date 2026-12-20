@@ -15,11 +15,10 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
   - [1. 插件清单（`manifest.json`）与入口](#1-插件清单manifestjson与入口)
   - [2. 核心 API 速查（笔记、编辑器、存储、网络、定时任务、AI）](#2-核心-api-速查笔记编辑器存储网络定时任务ai)
   - [3. 宿主托管设置（`settings` Schema）](#3-宿主托管设置settings-schema)
-  - [4. 首页工作台卡片（`ui.workbench`）](#4-首页工作台卡片uiworkbench)
-  - [5. 桌面窗口材质（`ui.window`）](#5-桌面窗口材质uiwindow)
-  - [6. 结构化笔记（图表、多维表格、海报、信息图）](#6-结构化笔记图表多维表格海报信息图)
-  - [7. 事件清单（`PluginEventMap`）](#7-事件清单plugineventmap)
-  - [8. 标准错误码（`PLUGIN_API_ERROR_CODES`）](#8-标准错误码plugin_api_error_codes)
+  - [4. 桌面窗口材质（`ui.window`）](#4-桌面窗口材质uiwindow)
+  - [5. 结构化笔记（图表、多维表格、海报、信息图）](#5-结构化笔记图表多维表格海报信息图)
+  - [6. 事件清单（`PluginEventMap`）](#6-事件清单plugineventmap)
+  - [7. 标准错误码（`PLUGIN_API_ERROR_CODES`）](#7-标准错误码plugin_api_error_codes)
 - [无代码主题扩展（Theme Manifest）](#无代码主题扩展theme-manifest)
 - [打包、分发与本地调试](#打包分发与本地调试)
 
@@ -27,7 +26,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 ## 插件规范与 API 速查
 
-完整 TypeScript 类型以 `@edgeever/plugin-api`（[packages/plugin-api/src/index.ts](../packages/plugin-api/src/index.ts)、[structured-notes.ts](../packages/plugin-api/src/structured-notes.ts)、[workbench.ts](../packages/plugin-api/src/workbench.ts)）为准，以下只列项目特有契约与边界。
+完整 TypeScript 类型以 `@edgeever/plugin-api`（[packages/plugin-api/src/index.ts](../packages/plugin-api/src/index.ts)、[structured-notes.ts](../packages/plugin-api/src/structured-notes.ts)）为准，以下只列项目特有契约与边界。
 
 ### 1. 插件清单（`manifest.json`）与入口
 
@@ -48,7 +47,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 - **必填**：`type: "plugin"`、`id`（反向域名）、`name`、`version`（SemVer）、`apiVersion: "2"`、`settingsUi: "host"`、`entry`（GitHub 分发固定 `./main.js`）。
 - **可选**：`description`、`author`、`locales`（BCP 47 键覆盖 `name`/`description`，≤ 50 项）、`platforms`（`"web" | "desktop" | "android" | "ios"`）、`permissions`、`networkHosts`（纯主机名不含协议/端口/路径，支持 `*.example.com`）、`settings`（宿主表单 Schema，≤ 50 字段）。
-- **可用权限标识（披露用）**：`notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `ui:workbench` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`。
+- **可用权限标识（披露用）**：`notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`。
 - **入口生命周期**：`main.js` 默认导出 `{ activate(context), deactivate?() }`（TS 可用 `definePlugin(...)`）。`activate` 可返回清理函数；所有注册方法均返回 dispose 函数，停用时宿主自动回收。
 
 ### 2. 核心 API 速查（笔记、编辑器、存储、网络、定时任务、AI）
@@ -56,23 +55,23 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 | 命名空间 | 对应权限（披露用） | 核心方法 | 项目特有约束 / 说明 |
 | :--- | :--- | :--- | :--- |
 | **`context.notes`** | `notes:read/write/delete` | `query`, `queryContent`, `get`, `create`, `update`, `editMarkdown`, `delete`, `move`, `pin`, `restore`, `revisions.{list,restore}` | `query` 每页上限 200；`sort` 支持 `updated/created-desc/asc` 与 `title-asc/desc`；`editMarkdown` 用 UTF-16 半开区间 `[from, to)` + `expectedRevision` + `expectedContentHash` |
-| **`context.diagrams`** | `notes:read/write` | `get`, `edit` | 结构化图表编辑（见第 6 节） |
-| **`context.tables`** | `notes:read/write` | `get`, `edit` | 结构化多维表格编辑（见第 6 节） |
-| **`context.posters`** | `notes:read/write` | `capabilities`, `get`, `edit` | 结构化海报编辑（见第 6 节） |
-| **`context.infographics`** | `notes:read/write` | `capabilities`, `get`, `edit` | 结构化信息图编辑（见第 6 节） |
+| **`context.diagrams`** | `notes:read/write` | `get`, `edit` | 结构化图表编辑（见第 5 节） |
+| **`context.tables`** | `notes:read/write` | `get`, `edit` | 结构化多维表格编辑（见第 5 节） |
+| **`context.posters`** | `notes:read/write` | `capabilities`, `get`, `edit` | 结构化海报编辑（见第 5 节） |
+| **`context.infographics`** | `notes:read/write` | `capabilities`, `get`, `edit` | 结构化信息图编辑（见第 5 节） |
 | **`context.notebooks`** | `metadata:read/write` | `list`, `create`, `update`, `delete` | `update` 支持 `name`、`parentId`、`sortOrder` |
 | **`context.tags`** | `metadata:read/write` | `list`, `rename`, `delete` | 全局标签统计、重命名与删除 |
 | **`context.templates`** | `templates:read/write` | `list`, `create`, `update`, `delete`, `use` | `create` 可传正文或 `noteId`；`use(templateId, notebookId)` 创建笔记 |
 | **`context.resources`** | `resources:read/write` | `list`, `read`, `upload`, `update`, `rename`, `delete` | 单文件上限 100 MiB；`update` 需 `expectedContentHash` 乐观锁校验 |
 | **`context.editor`** | `editor:read/write`, `ui:embeds` | `getSelection`, `replaceSelection`, `insertAtCursor`, `getDocument`, `editMarkdown`, `insertEmbed`, `embeds.register` | 实时编辑保留未保存草稿；`insertEmbed` **必填 `resourceId`**，可选 `previewResourceId`，`data` ≤ 64 KiB，序列化为 `edgeever-plugin-embed` 块 |
-| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels`, `ui:workbench` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}`, `workbench.{registerWidget,open}` | `openNote(id, { search? })` 关键词定位，`openNotebook(id)` / `openTag(tag)`（自动剥离 `#`）直达视图；`theme.get()` 只读无需权限；`panels` **必填 `purpose`**（`"workflow" \| "dashboard" \| "preview" \| "onboarding"`，禁止自定义设置页），通过 `mount(el, { shell, requestClose, state })` 的 `shell.set()` 复用宿主 header/toolbar/empty，`beforeClose()` 返回 `boolean` 或确认弹窗对象；`workbench` 见第 4 节；`window` 见第 5 节 |
+| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `sidebar.registerItem`, `notifications`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}` | `openNote(id, { search? })` 关键词定位，`openNotebook(id)` / `openTag(tag)`（自动剥离 `#`）直达视图；`sidebar.registerItem`（支持 `layout-grid` 等图标与 `active` 选中态）按需挂载侧边栏入口；`panels` **必填 `purpose`**（`"workflow" \| "dashboard" \| "preview" \| "onboarding"`，禁止自定义设置页），支持 `presentation: "dialog" \| "fullscreen" \| "workspace"`（`"workspace"` 直接嵌入右侧全宽主区域并保留左侧边栏，不调用 `shell.set()` 时为桌面端无外框画布，适合自定义工作台/仪表盘，且其上仍可打开 `"dialog"` 弹窗）；通过 `mount(el, { shell, requestClose, state })` 的 `shell.set()` 复用宿主 header/toolbar/empty，`beforeClose()` 返回 `boolean` 或确认弹窗对象；`theme.get()` 只读无需权限；`window` 见第 4 节 |
 | **`context.commands`** | `ui:commands` | `register` | `listed?: boolean`（市场卡片）与 `menu?: boolean`（工具栏菜单）均默认 `true` |
 | **`context.settings`** | *(无)* | `get`, `set`, `remove` | 当前插件的宿主托管配置；`get(key)` **不接受泛型**，返回 `Promise<string \| number \| boolean \| null>`；仅存本机不同步 |
 | **`context.storage`** | `storage` | `get<T>`, `set`, `remove` | 按工作区 + 插件 ID 隔离的本机 KV 存储 |
 | **`context.secrets`** | `secrets` | `get`, `set`, `remove` | 按工作区 + 插件 ID 隔离的本机加密凭据存储 |
 | **`context.network`** | `network`, `network:public` | `fetch(url, init)` | `transport: "direct"`（默认，受 CORS 约束）；`transport: "public"` 免凭据跨域只读，仅 443 端口 HTTPS `GET`/`HEAD` |
 | **`context.schedules`** | `schedules` | `upsert`, `list`, `remove` | **仅桌面端**；按 `key` 幂等更新，应用开启期间运行，`missedRunPolicy`: `"run-once" \| "skip"` |
-| **`context.events`** | *(无)* | `on(event, handler)` | 订阅工作区、设置与主题事件（见第 7 节） |
+| **`context.events`** | *(无)* | `on(event, handler)` | 订阅工作区、设置与主题事件（见第 6 节） |
 | **`context.ai`** | `ai:generate` | `status`, `generate`, `transcribeResource`, `transcribeMedia` | 凭据由宿主保管；桌面端启用「本机 Agent (ACP)」时自动路由至所选本机 Agent（串行、单次无状态纯文本，禁用笔记 MCP 与工具权限审批，失败直接报错不回退内置模型）；`transcribeMedia` 接受独立音频/视频 `Blob`/`File` |
 
 ### 3. 宿主托管设置（`settings` Schema）
@@ -81,33 +80,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 - 任意字段支持 `locales`（覆盖文案）与只读 `list: { title?, actionLabel?, items }`（1–100 项，弹窗展示）。
 - 宿主全权控制布局与样式，剥离任意自定义 HTML/CSS 属性。
 
-### 4. 首页工作台卡片（`ui.workbench`）
-
-通过 `context.ui.workbench.registerWidget(widget)` 向 `/workbench` 注册卡片、`context.ui.workbench.open()` 跳转；宿主管理排序、显隐、宽度、错误边界与停用回收。
-
-- **元数据**：`id`（`^[a-zA-Z][a-zA-Z0-9_-]{0,63}$`，插件内唯一）、`title`（≤ 80 字符）、`description`（≤ 200 字符）、`icon`（内置白名单，默认 `"layout-grid"`）、`defaultSize` / `allowedSizes`（`"compact" | "wide" | "full"`，对应 12 列网格的 4 / 8 / 12 列）、`chrome`（`"card"` 默认卡片框；`"frameless"` 无外框直铺画布，宿主操作菜单悬停/聚焦浮现于右上角）、`defaultEnabled`（默认 `true`）。
-- **声明式渲染（推荐，`render`）**：`render({ size, signal })` 返回 `PluginWorkbenchWidgetView`，上限清洗：`summary` ≤ 320 字符、`stats` ≤ 6、`progress` ≤ 4（钳制 `[0, max]`）、`items` ≤ 20（`noteId` 点击直达笔记，或 `actionId` 触发 `onAction(actionId, itemId)`）、`actions` ≤ 4、`empty`。
-- **自定义容器挂载（`mount`）**：`mount(container, { size, signal, setHeaderActions, requestRefresh })` 可返回清理函数；卸载、切宽度、刷新或停用时宿主自动中止 `signal` 并清理。
-- **按需刷新**：配置 `refreshEvents`（如 `["note.created", "note.updated"]`）后，仅在工作台打开且卡片可见时去抖刷新。
-
-```ts
-context.ui.workbench.registerWidget({
-  id: "ops-overview",
-  title: "运维概览",
-  defaultSize: "wide",
-  chrome: "card",
-  refreshEvents: ["note.updated"],
-  async render() {
-    const { notes } = await context.notes.query({ limit: 5, sort: "updated-desc" });
-    return {
-      stats: [{ label: "近期笔记", value: String(notes.length) }],
-      items: notes.map((n) => ({ id: n.id, title: n.title || "无标题", noteId: n.id })),
-    };
-  },
-});
-```
-
-### 5. 桌面窗口材质（`ui.window`）
+### 4. 桌面窗口材质（`ui.window`）
 
 通过 `context.ui.window`（无需额外权限）在桌面端主窗口动态启用原生窗口材质与透明底色：
 
@@ -122,7 +95,7 @@ if ((await context.ui.window.getCapabilities()).supportsMaterial) {
 }
 ```
 
-### 6. 结构化笔记（图表、多维表格、海报、信息图）
+### 5. 结构化笔记（图表、多维表格、海报、信息图）
 
 `notes.query()` / `queryContent()` / `get()` 返回 `kind`（`text`、`mind-map`、`flowchart`、`architecture`、`table`、`poster`、`infographic`、`video`）；完整笔记附带只读 `contentJson`，持久化载荷在 `contentMarkdown`。
 
@@ -133,7 +106,7 @@ if ((await context.ui.window.getCapabilities()).supportsMaterial) {
 - **信息图（`infographics`）**：`set_data` / `remove_data` / `insert_data`（1–100 项/批，路径为字段名与下标数组）及 `set_template` / `set_theme`（可用值见 `infographics.capabilities()`）。普通数据编辑保留模板、主题覆盖、画布和会话历史；经 AntV 解析器校验，不能无损回读的值抛 `INVALID_STRUCTURED_EDIT`。
 - **事务与跨端保护**：写入在本地事务内二次校验快照；未解决同步冲突阻塞写入。桌面端走原生事务保存桥，旧宿主抛 `HOST_UPGRADE_REQUIRED` 不回退。云端历史沿用 5 分钟快照策略。
 
-### 7. 事件清单（`PluginEventMap`）
+### 6. 事件清单（`PluginEventMap`）
 
 | 事件名 | Payload | 说明 |
 | :--- | :--- | :--- |
@@ -146,7 +119,7 @@ if ((await context.ui.window.getCapabilities()).supportsMaterial) {
 | `workspace.sync-queue-changed` / `workspace.synced` | `{}` / `{ bootstrapped, changed }` | 同步队列与同步完成 |
 | `theme.changed` | `{ appearance, activeThemeId, applied, tokens }` | 明暗外观或激活扩展主题变更 |
 
-### 8. 标准错误码（`PLUGIN_API_ERROR_CODES`）
+### 7. 标准错误码（`PLUGIN_API_ERROR_CODES`）
 
 均挂载于 `error.code`：
 

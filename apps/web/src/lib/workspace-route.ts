@@ -5,5 +5,5 @@ export function isWorkspaceNavigation({ request, url, sameOrigin }: {
   sameOrigin: boolean;
 }) {
   return sameOrigin && request.mode === "navigate" &&
-    /^\/(?:notes\/[^/?]+|workbench|settings|plugins(?:\/[^/?]+)?|templates|ai-prompts|execution-center|assets|tags)?$/.test(url.pathname);
+    /^\/(?:notes\/[^/?]+|settings|plugins(?:\/[^/?]+)?|templates|ai-prompts|execution-center|assets|tags)?$/.test(url.pathname);
 }

@@ -37,7 +37,7 @@ export const REPO_DOCS: Record<RepoDocId, RepoDocDefinition> = {
     rawPath: "/docs/plugins.md",
     eyebrow: "开发者文档 · Plugin API v2",
     description:
-      "EdgeEver 客户端插件（@edgeever/plugin-api）与无代码主题扩展开发指南：清单规范、API 命名空间、首页工作台卡片、桌面窗口材质、结构化笔记编辑、事件与错误码速查。",
+      "EdgeEver 客户端插件（@edgeever/plugin-api）与无代码主题扩展开发指南：清单规范、API 命名空间、桌面窗口材质、结构化笔记编辑、事件与错误码速查。",
     relatedDocPath: "/docs/plugin-marketplace-policy/",
     relatedDocLabel: "官方插件市场上架政策",
     showAiPrompt: true,
@@ -51,7 +51,7 @@ export const REPO_DOCS: Record<RepoDocId, RepoDocDefinition> = {
     rawPath: "/en/docs/plugins.md",
     eyebrow: "Developer Docs · Plugin API v2",
     description:
-      "EdgeEver client plugin (@edgeever/plugin-api) and codeless theme guide: manifest contract, API namespaces, workbench widgets, desktop window materials, structured note editing, events, and error codes.",
+      "EdgeEver client plugin (@edgeever/plugin-api) and codeless theme guide: manifest contract, API namespaces, desktop window materials, structured note editing, events, and error codes.",
     relatedDocPath: "/en/docs/plugin-marketplace-policy/",
     relatedDocLabel: "Plugin Marketplace Policy",
     showAiPrompt: true,

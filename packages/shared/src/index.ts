@@ -34,7 +34,6 @@ export * from "./note-prose";
 export * from "./note-prose-css";
 export * from "./notebooks";
 export * from "./startup-notebook";
-export * from "./workbench";
 export * from "./notebook-appearance";
 export * from "./revision-diff";
 export * from "./resource-links";

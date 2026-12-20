@@ -15,11 +15,10 @@ EdgeEver supports **client plugins (JavaScript)** and **code-free themes (declar
   - [1. Plugin Manifest (`manifest.json`) & Entry](#1-plugin-manifest-manifestjson--entry)
   - [2. Core API Reference (Notes, Editor, Storage, Network, Schedules, AI)](#2-core-api-reference-notes-editor-storage-network-schedules-ai)
   - [3. Host-Rendered Settings (`settings` Schema)](#3-host-rendered-settings-settings-schema)
-  - [4. Home Workbench Widgets (`ui.workbench`)](#4-home-workbench-widgets-uiworkbench)
-  - [5. Desktop Window Materials (`ui.window`)](#5-desktop-window-materials-uiwindow)
-  - [6. Structured Notes (Diagrams, Tables, Posters, Infographics)](#6-structured-notes-diagrams-tables-posters-infographics)
-  - [7. Events (`PluginEventMap`)](#7-events-plugineventmap)
-  - [8. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)](#8-standard-error-codes-plugin_api_error_codes)
+  - [4. Desktop Window Materials (`ui.window`)](#4-desktop-window-materials-uiwindow)
+  - [5. Structured Notes (Diagrams, Tables, Posters, Infographics)](#5-structured-notes-diagrams-tables-posters-infographics)
+  - [6. Events (`PluginEventMap`)](#6-events-plugineventmap)
+  - [7. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)](#7-standard-error-codes-plugin_api_error_codes)
 - [Code-Free Themes (Theme Manifest)](#code-free-themes-theme-manifest)
 - [Packaging, Distribution & Local Testing](#packaging-distribution--local-testing)
 
@@ -27,7 +26,7 @@ EdgeEver supports **client plugins (JavaScript)** and **code-free themes (declar
 
 ## Plugin Contract & API Reference
 
-Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-api/src/index.ts](../packages/plugin-api/src/index.ts), [structured-notes.ts](../packages/plugin-api/src/structured-notes.ts), [workbench.ts](../packages/plugin-api/src/workbench.ts)). Only project-specific contracts and boundaries are listed below.
+Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-api/src/index.ts](../packages/plugin-api/src/index.ts), [structured-notes.ts](../packages/plugin-api/src/structured-notes.ts)). Only project-specific contracts and boundaries are listed below.
 
 ### 1. Plugin Manifest (`manifest.json`) & Entry
 
@@ -48,7 +47,7 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 
 - **Required**: `type: "plugin"`, `id` (reverse-DNS), `name`, `version` (SemVer), `apiVersion: "2"`, `settingsUi: "host"`, `entry` (must be `./main.js` for GitHub distribution).
 - **Optional**: `description`, `author`, `locales` (BCP 47 overrides for `name`/`description`, max 50), `platforms` (`"web" | "desktop" | "android" | "ios"`), `permissions`, `networkHosts` (bare hostnames, no scheme/port/path; `*.example.com` supported), `settings` (host-rendered form Schema, max 50 fields).
-- **Permissions (disclosure only)**: `notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `ui:workbench` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`.
+- **Permissions (disclosure only)**: `notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`.
 - **Entry Lifecycle**: `main.js` default-exports `{ activate(context), deactivate?() }` (or `definePlugin(...)` in TS). `activate` may return a cleanup function; all registrations return disposers and are reclaimed automatically on deactivation.
 
 ### 2. Core API Reference (Notes, Editor, Storage, Network, Schedules, AI)
@@ -56,23 +55,23 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 | Namespace | Permissions (disclosure) | Core Methods | Project-Specific Constraints / Notes |
 | :--- | :--- | :--- | :--- |
 | **`context.notes`** | `notes:read/write/delete` | `query`, `queryContent`, `get`, `create`, `update`, `editMarkdown`, `delete`, `move`, `pin`, `restore`, `revisions.{list,restore}` | `query` max 200/page; `sort` supports `updated/created-desc/asc` & `title-asc/desc`; `editMarkdown` uses UTF-16 half-open `[from, to)` + `expectedRevision` + `expectedContentHash` |
-| **`context.diagrams`** | `notes:read/write` | `get`, `edit` | Structured diagram editing (see Section 6) |
-| **`context.tables`** | `notes:read/write` | `get`, `edit` | Structured table editing (see Section 6) |
-| **`context.posters`** | `notes:read/write` | `capabilities`, `get`, `edit` | Structured poster editing (see Section 6) |
-| **`context.infographics`** | `notes:read/write` | `capabilities`, `get`, `edit` | Structured infographic editing (see Section 6) |
+| **`context.diagrams`** | `notes:read/write` | `get`, `edit` | Structured diagram editing (see Section 5) |
+| **`context.tables`** | `notes:read/write` | `get`, `edit` | Structured table editing (see Section 5) |
+| **`context.posters`** | `notes:read/write` | `capabilities`, `get`, `edit` | Structured poster editing (see Section 5) |
+| **`context.infographics`** | `notes:read/write` | `capabilities`, `get`, `edit` | Structured infographic editing (see Section 5) |
 | **`context.notebooks`** | `metadata:read/write` | `list`, `create`, `update`, `delete` | `update` accepts `name`, `parentId`, `sortOrder` |
 | **`context.tags`** | `metadata:read/write` | `list`, `rename`, `delete` | Global tag listing, rename, and deletion |
 | **`context.templates`** | `templates:read/write` | `list`, `create`, `update`, `delete`, `use` | `create` takes content or `noteId`; `use(templateId, notebookId)` creates a note |
 | **`context.resources`** | `resources:read/write` | `list`, `read`, `upload`, `update`, `rename`, `delete` | 100 MiB file limit; `update` requires `expectedContentHash` |
 | **`context.editor`** | `editor:read/write`, `ui:embeds` | `getSelection`, `replaceSelection`, `insertAtCursor`, `getDocument`, `editMarkdown`, `insertEmbed`, `embeds.register` | Live edits preserve unsaved drafts; `insertEmbed` **requires `resourceId`**, optional `previewResourceId`, `data` ≤ 64 KiB, serialized as `edgeever-plugin-embed` |
-| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels`, `ui:workbench` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}`, `workbench.{registerWidget,open}` | `openNote(id, { search? })` reveals matches; `openNotebook(id)` / `openTag(tag)` (strips `#`) jump to views; `theme.get()` is read-only (no permission); `panels` **require `purpose`** (`"workflow" \| "dashboard" \| "preview" \| "onboarding"`, custom settings pages forbidden), use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec; `workbench` see Section 4; `window` see Section 5 |
+| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `sidebar.registerItem`, `notifications`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}` | `openNote(id, { search? })` reveals matches; `openNotebook(id)` / `openTag(tag)` (strips `#`) jump to views; `sidebar.registerItem` (supports `layout-grid` and other icons plus `active` highlight state) mounts opt-in sidebar entries; `panels` **require `purpose`** (`"workflow" \| "dashboard" \| "preview" \| "onboarding"`, custom settings pages forbidden) and support `presentation: "dialog" \| "fullscreen" \| "workspace"` (`"workspace"` embeds full-width in the right pane alongside the left sidebar, renders frameless on desktop when `shell.set()` is omitted, ideal for custom dashboards/workbenches, and allows `"dialog"` panels on top); use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec; `theme.get()` is read-only (no permission); `window` see Section 4 |
 | **`context.commands`** | `ui:commands` | `register` | `listed?: boolean` (marketplace card) and `menu?: boolean` (toolbar menu) default to `true` |
 | **`context.settings`** | *(None)* | `get`, `set`, `remove` | Current plugin's host-rendered settings; `get(key)` takes **no type parameter** and returns `Promise<string \| number \| boolean \| null>`; device-local (not synced) |
 | **`context.storage`** | `storage` | `get<T>`, `set`, `remove` | Device-local KV store isolated per workspace + plugin ID |
 | **`context.secrets`** | `secrets` | `get`, `set`, `remove` | Device-local encrypted secret store isolated per workspace + plugin ID |
 | **`context.network`** | `network`, `network:public` | `fetch(url, init)` | `transport: "direct"` (default, CORS applies); `transport: "public"` is credential-free HTTPS port-443 `GET`/`HEAD` only |
 | **`context.schedules`** | `schedules` | `upsert`, `list`, `remove` | **Desktop only**; idempotent per `key`, runs while app is open, `missedRunPolicy`: `"run-once" \| "skip"` |
-| **`context.events`** | *(None)* | `on(event, handler)` | Subscribe to workspace, settings, and theme events (see Section 7) |
+| **`context.events`** | *(None)* | `on(event, handler)` | Subscribe to workspace, settings, and theme events (see Section 6) |
 | **`context.ai`** | `ai:generate` | `status`, `generate`, `transcribeResource`, `transcribeMedia` | Host owns credentials; on Desktop in Local Agent (ACP) mode, routes to the selected local ACP agent (serialized, one-shot, text-only, no note MCP or tool permissions, no silent fallback to built-in models); `transcribeMedia` accepts standalone audio/video `Blob`/`File` |
 
 ### 3. Host-Rendered Settings (`settings` Schema)
@@ -81,33 +80,7 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 - Any field supports `locales` (localized copy) and read-only `list: { title?, actionLabel?, items }` (1–100 items shown in a host popover).
 - Host owns layout and styling; custom HTML/CSS properties are stripped.
 
-### 4. Home Workbench Widgets (`ui.workbench`)
-
-Register cards on `/workbench` with `context.ui.workbench.registerWidget(widget)` and navigate with `context.ui.workbench.open()`. EdgeEver owns grid ordering, visibility toggles, widths, error boundaries, and cleanup on deactivation.
-
-- **Metadata**: `id` (`^[a-zA-Z][a-zA-Z0-9_-]{0,63}$`, unique per plugin), `title` (≤ 80 chars), `description` (≤ 200 chars), `icon` (host allowlist, defaults to `"layout-grid"`), `defaultSize` / `allowedSizes` (`"compact" | "wide" | "full"`, mapping to 4 / 8 / 12 columns), `chrome` (`"card"` default card frame; `"frameless"` direct canvas with host menu revealed top-right on hover/focus), `defaultEnabled` (default `true`).
-- **Declarative rendering (preferred, `render`)**: `render({ size, signal })` returns `PluginWorkbenchWidgetView` with host clamping: `summary` ≤ 320 chars, `stats` ≤ 6, `progress` ≤ 4 (`[0, max]`), `items` ≤ 20 (`noteId` opens note, or `actionId` invokes `onAction(actionId, itemId)`), `actions` ≤ 4, `empty`.
-- **Custom DOM mount (`mount`)**: `mount(container, { size, signal, setHeaderActions, requestRefresh })` may return a disposer; host aborts `signal` and cleans up on unmount, resize, refresh, or deactivation.
-- **Visibility-scoped refresh**: `refreshEvents` (e.g. `["note.created", "note.updated"]`) triggers debounced refreshes only while the workbench is open and the widget is visible.
-
-```ts
-context.ui.workbench.registerWidget({
-  id: "ops-overview",
-  title: "Ops Overview",
-  defaultSize: "wide",
-  chrome: "card",
-  refreshEvents: ["note.updated"],
-  async render() {
-    const { notes } = await context.notes.query({ limit: 5, sort: "updated-desc" });
-    return {
-      stats: [{ label: "Recent", value: String(notes.length) }],
-      items: notes.map((n) => ({ id: n.id, title: n.title || "Untitled", noteId: n.id })),
-    };
-  },
-});
-```
-
-### 5. Desktop Window Materials (`ui.window`)
+### 4. Desktop Window Materials (`ui.window`)
 
 Use `context.ui.window` (no extra permission required) to enable native OS backdrop materials and an optional transparent background on the desktop main window:
 
@@ -122,7 +95,7 @@ if ((await context.ui.window.getCapabilities()).supportsMaterial) {
 }
 ```
 
-### 6. Structured Notes (Diagrams, Tables, Posters, Infographics)
+### 5. Structured Notes (Diagrams, Tables, Posters, Infographics)
 
 `notes.query()` / `queryContent()` / `get()` expose `kind` (`text`, `mind-map`, `flowchart`, `architecture`, `table`, `poster`, `infographic`, `video`). Full notes include a detached `contentJson` copy while retaining the persisted payload in `contentMarkdown`.
 
@@ -133,7 +106,7 @@ if ((await context.ui.window.getCapabilities()).supportsMaterial) {
 - **Infographics (`infographics`)**: `set_data`, `remove_data`, `insert_data` (1–100 ops/batch, nested key/index paths) plus `set_template` / `set_theme` (see `infographics.capabilities()`). Ordinary data edits preserve templates, theme overrides, canvas config, and chat history; validated by the AntV parser, and non-round-trippable values throw `INVALID_STRUCTURED_EDIT`.
 - **Transactional & sync safety**: Writes recheck snapshots inside the local repository transaction; unresolved sync conflicts block further writes. Desktop hosts require the guarded native save bridge or throw `HOST_UPGRADE_REQUIRED` (no unguarded fallback). Cloud history retains the 5-minute snapshot policy.
 
-### 7. Events (`PluginEventMap`)
+### 6. Events (`PluginEventMap`)
 
 | Event | Payload | Description |
 | :--- | :--- | :--- |
@@ -146,7 +119,7 @@ if ((await context.ui.window.getCapabilities()).supportsMaterial) {
 | `workspace.sync-queue-changed` / `workspace.synced` | `{}` / `{ bootstrapped, changed }` | Sync queue change / sync completed |
 | `theme.changed` | `{ appearance, activeThemeId, applied, tokens }` | Appearance or active theme changed |
 
-### 8. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)
+### 7. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)
 
 Attached to `error.code`:
 

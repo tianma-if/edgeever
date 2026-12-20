@@ -200,8 +200,7 @@ export const WorkspaceSidebarAndList = ({
               onMoveNotebook={mutations.handleMoveNotebook}
               onMoveMemos={selectionActions.handleMoveDraggedMemos}
               onBackToList={nav.handleSelectAllMemos}
-              isWorkbenchActive={rightView === "workbench"}
-              onOpenWorkbench={nav.handleOpenWorkbench}
+              isPluginPanelActive={rightView === "plugin-panel"}
               showSharedWithMe={queries.showSharedWithMeEntry}
               onOpenSharedWithMe={nav.handleOpenSharedWithMe}
               onLogout={onLogout}

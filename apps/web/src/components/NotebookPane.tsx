@@ -85,8 +85,7 @@ export const NotebookPane = ({
   onMoveNotebook,
   onMoveMemos,
   onBackToList,
-  isWorkbenchActive = false,
-  onOpenWorkbench,
+  isPluginPanelActive = false,
   onOpenSharedWithMe,
   showSharedWithMe = false,
   onOpenTags,
@@ -128,8 +127,7 @@ export const NotebookPane = ({
   onMoveNotebook: (notebookId: string, targetNotebookId: string, position: NotebookDropPosition) => void;
   onMoveMemos: (memoIds: string[], targetNotebookId: string) => void;
   onBackToList: () => void;
-  isWorkbenchActive?: boolean;
-  onOpenWorkbench?: () => void;
+  isPluginPanelActive?: boolean;
   onOpenSharedWithMe?: () => void;
   showSharedWithMe?: boolean;
   onOpenTags: () => void;
@@ -406,16 +404,8 @@ export const NotebookPane = ({
         onDrop={stopNotebookDragAutoScroll}
       >
         <nav className="mb-1 space-y-1" aria-label={t("notebookPane.entries")}>
-          {onOpenWorkbench ? (
-            <SidebarNavButton
-              active={isWorkbenchActive}
-              icon={<LayoutGrid className="h-4 w-4" />}
-              label={t("workbench.navTitle")}
-              onClick={onOpenWorkbench}
-            />
-          ) : null}
           <SidebarNavButton
-            active={!isWorkbenchActive && view === "notebook" && selectedNotebookId === null}
+            active={!isPluginPanelActive && view === "notebook" && selectedNotebookId === null}
             icon={<LayoutList className="h-4 w-4" />}
             label={t("notebookPane.allMemos")}
             onClick={onBackToList}
@@ -423,6 +413,7 @@ export const NotebookPane = ({
           {pluginSnapshot.sidebarItems.map((item) => (
             <SidebarNavButton
               key={`${item.pluginId}:${item.id}`}
+              active={item.active}
               icon={renderPluginSidebarIcon(item.icon)}
               label={item.label}
               badge={item.badge ?? undefined}
@@ -436,7 +427,7 @@ export const NotebookPane = ({
           ))}
           {showSharedWithMe && onOpenSharedWithMe ? (
             <SidebarNavButton
-              active={view === "shared"}
+              active={!isPluginPanelActive && view === "shared"}
               icon={<Users className="h-4 w-4" />}
               label={t("notebookPane.sharedWithMe")}
               onClick={onOpenSharedWithMe}
@@ -514,7 +505,7 @@ export const NotebookPane = ({
                 key={node.id}
                 node={node}
                 depth={0}
-                selectedNotebookId={selectedNotebookId}
+                selectedNotebookId={isPluginPanelActive ? null : selectedNotebookId}
                 onSelect={onSelect}
                 onCreateNotebook={onCreateNotebook}
                 onCopyNotebookId={handleCopyNotebookId}
@@ -585,16 +576,8 @@ export const NotebookPane = ({
             </div>
 
             <nav className="mt-3 flex min-h-0 flex-1 flex-col items-center gap-1" aria-label={t("notebookPane.entries")}>
-              {onOpenWorkbench ? (
-                <SidebarRailButton
-                  active={isWorkbenchActive}
-                  icon={<LayoutGrid className="h-4 w-4" />}
-                  label={t("workbench.navTitle")}
-                  onClick={onOpenWorkbench}
-                />
-              ) : null}
               <SidebarRailButton
-                active={!isWorkbenchActive && view === "notebook" && selectedNotebookId === null}
+                active={!isPluginPanelActive && view === "notebook" && selectedNotebookId === null}
                 icon={<LayoutList className="h-4 w-4" />}
                 label={t("notebookPane.allMemos")}
                 onClick={onBackToList}
@@ -602,6 +585,7 @@ export const NotebookPane = ({
               {pluginSnapshot.sidebarItems.map((item) => (
                 <SidebarRailButton
                   key={`${item.pluginId}:${item.id}`}
+                  active={item.active}
                   icon={renderPluginSidebarIcon(item.icon)}
                   label={item.label}
                   notice={item.badgeTone === "danger" && (item.badge ?? 0) > 0}
@@ -614,14 +598,14 @@ export const NotebookPane = ({
               ))}
               {showSharedWithMe && onOpenSharedWithMe ? (
                 <SidebarRailButton
-                  active={view === "shared"}
+                  active={!isPluginPanelActive && view === "shared"}
                   icon={<Users className="h-4 w-4" />}
                   label={t("notebookPane.sharedWithMe")}
                   onClick={onOpenSharedWithMe}
                 />
               ) : null}
               <SidebarRailButton
-                active={view === "notebook" && selectedNotebookId !== null}
+                active={!isPluginPanelActive && view === "notebook" && selectedNotebookId !== null}
                 icon={<NotebookIcon className="h-4 w-4" />}
                 label={t("notebookPane.notebooks")}
                 onClick={onToggleCollapsed}
