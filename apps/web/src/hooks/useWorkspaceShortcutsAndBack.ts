@@ -517,7 +517,8 @@ export function useWorkspaceShortcutsAndBack({
         return;
       }
 
-      if ((action === "focusSearch" || action === "focusReplace") && isTextEntryTarget(event.target) && !isEditorTextTarget) {
+      if ((action === "focusSearch" || action === "focusReplace") && isTextEntryTarget(event.target) && !isEditorTextTarget
+        && !(action === "focusSearch" && targetElement?.closest("[data-table-workspace]"))) {
         return;
       }
 

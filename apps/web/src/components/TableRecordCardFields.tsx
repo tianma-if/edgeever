@@ -1,3 +1,4 @@
+import { TableMatch } from "./TableMatch";
 import {
   CalendarClock,
   CalendarDays,
@@ -133,7 +134,7 @@ export function TableRecordCardFields({
                 className="inline-flex max-w-44 items-center gap-1 text-xs tabular-nums text-muted-foreground"
               >
                 <DateIcon aria-hidden="true" className="size-3 shrink-0" />
-                <span className="truncate">{formatted}</span>
+                <span className="truncate"><TableMatch text={formatted} /></span>
               </span>
             );
           }
@@ -145,7 +146,7 @@ export function TableRecordCardFields({
                 className="inline-flex max-w-36 items-center gap-1 text-xs tabular-nums text-muted-foreground"
               >
                 <span className="truncate text-[11px] text-muted-foreground/80">{field.name}</span>
-                <span className="truncate font-medium text-foreground/90">{formatted}</span>
+                <span className="truncate font-medium text-foreground/90"><TableMatch text={formatted} /></span>
               </span>
             );
           }
@@ -172,7 +173,7 @@ export function TableRecordCardFields({
                     aria-label={openLabel}
                     className="inline-flex max-w-44 items-center gap-1 rounded-sm text-xs text-foreground underline decoration-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="truncate">{formatted}</span>
+                    <span className="truncate"><TableMatch text={formatted} /></span>
                     <ExternalLink aria-hidden="true" className="size-3 shrink-0 opacity-70" />
                   </a>
                 </TooltipTrigger>
@@ -188,7 +189,7 @@ export function TableRecordCardFields({
                 className="inline-flex max-w-36 items-center gap-1 rounded-md bg-muted/70 px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground"
               >
                 <Paperclip aria-hidden="true" className="size-3 shrink-0" />
-                <span className="truncate">{formatted}</span>
+                <span className="truncate"><TableMatch text={formatted} /></span>
               </span>
             );
           }
@@ -257,7 +258,7 @@ export function TableRecordCardFields({
                 <DateIcon aria-hidden="true" className="size-3 shrink-0" />
                 <span className="truncate">{field.name}</span>
               </span>
-              <span className="min-w-0 truncate tabular-nums text-foreground/90">{formatted}</span>
+              <span className="min-w-0 truncate tabular-nums text-foreground/90"><TableMatch text={formatted} /></span>
             </div>
           );
         }
@@ -266,7 +267,7 @@ export function TableRecordCardFields({
           return (
             <div key={field.id} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs">
               <span className="max-w-full truncate text-[11px] text-muted-foreground">{field.name}</span>
-              <span className="min-w-0 truncate font-medium tabular-nums text-foreground/90">{formatted}</span>
+              <span className="min-w-0 truncate font-medium tabular-nums text-foreground/90"><TableMatch text={formatted} /></span>
             </div>
           );
         }
@@ -289,14 +290,14 @@ export function TableRecordCardFields({
                       aria-label={openLabel}
                       className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-sm text-xs text-foreground underline decoration-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span className="truncate">{formatted}</span>
+                      <span className="truncate"><TableMatch text={formatted} /></span>
                       <ExternalLink aria-hidden="true" className="size-3 shrink-0 opacity-70" />
                     </a>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-xs break-all">{openLabel}</TooltipContent>
                 </Tooltip>
               ) : (
-                <span className="min-w-0 truncate text-foreground/90">{formatted}</span>
+                <span className="min-w-0 truncate text-foreground/90"><TableMatch text={formatted} /></span>
               )}
             </div>
           );
@@ -308,7 +309,7 @@ export function TableRecordCardFields({
               <span className="max-w-full truncate text-[11px] text-muted-foreground">{field.name}</span>
               <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted/70 px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
                 <Paperclip aria-hidden="true" className="size-3 shrink-0" />
-                <span className="truncate">{formatted}</span>
+                <span className="truncate"><TableMatch text={formatted} /></span>
               </span>
             </div>
           );
@@ -317,7 +318,7 @@ export function TableRecordCardFields({
         return (
           <div key={field.id} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs">
             <span className="max-w-full truncate text-[11px] text-muted-foreground">{field.name}</span>
-            <span className="min-w-0 truncate text-foreground/90">{formatted}</span>
+            <span className="min-w-0 truncate text-foreground/90"><TableMatch text={formatted} /></span>
           </div>
         );
       })}

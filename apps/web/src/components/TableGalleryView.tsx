@@ -1,3 +1,4 @@
+import { TableMatch } from "./TableMatch";
 import { useRef } from "react";
 import { FileText, ImageIcon, ImagePlus, Loader2, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -295,10 +296,10 @@ export function TableGalleryView({
                         ) : (
                           <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                         )}
-                        <span className="min-w-0 break-words">{name}</span>
+                        <span className="min-w-0 break-words"><TableMatch text={name} /></span>
                       </button>
                     ) : (
-                      <h3 className="min-w-0 flex-1 break-words text-sm font-medium leading-snug">{name}</h3>
+                      <h3 className="min-w-0 flex-1 break-words text-sm font-medium leading-snug"><TableMatch text={name} /></h3>
                     )}
                     <button
                       type="button"
