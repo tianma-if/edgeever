@@ -1,40 +1,45 @@
-import type { TableCellValue, TableField, TableRecord } from "./table";
+import type { TableField, TableRecord } from "./table";
 
-const cellSearchText = (field: TableField, value: TableCellValue | undefined): string => {
-  if (value === null || value === undefined || value === "") return "";
-  if (field.type === "checkbox") return value === true ? "true" : "false";
-  if (field.type === "attachment" && Array.isArray(value)) {
-    return value.map((item) => (typeof item === "string" ? item : item.filename)).join(" ");
+export function tableSearchValues(fields: readonly TableField[], record: TableRecord): string[] {
+  const values: string[] = [];
+  for (const field of fields) {
+    const value = record.cells[field.id];
+    if (value == null || value === "") continue;
+    if (Array.isArray(value)) {
+      for (const item of value) values.push(typeof item === "string" ? item : item.filename);
+    } else {
+      values.push(String(field.type === "checkbox" ? value === true : value));
+    }
   }
-  if (Array.isArray(value)) {
-    return value.map((item) => (typeof item === "string" ? item : item.filename)).join(" ");
-  }
-  return String(value);
-};
+  return values;
+}
+
+export const tableSearchTerms = (query: string) => query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+
+type ExtraMatches = ReadonlyMap<string, ReadonlyMap<string, unknown>>;
+
+function matchesTerms(fields: readonly TableField[], record: TableRecord, terms: string[], matches?: ExtraMatches) {
+  const values = tableSearchValues(fields, record);
+  const haystack = values.join(" ").toLocaleLowerCase();
+  return terms.every(term => haystack.includes(term) || matches && values.some(value => matches.get(value)?.has(term)));
+}
 
 export function matchesTableQuickSearch(
   fields: readonly TableField[],
   record: TableRecord,
   query: string,
+  matches?: ExtraMatches,
 ): boolean {
-  const needle = query.trim().toLocaleLowerCase();
-  if (!needle) return true;
-  const terms = needle.split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return true;
-  const haystack = fields
-    .map((field) => cellSearchText(field, record.cells[field.id]))
-    .filter(Boolean)
-    .join(" ")
-    .toLocaleLowerCase();
-  return terms.every((term) => haystack.includes(term));
+  return matchesTerms(fields, record, tableSearchTerms(query), matches);
 }
 
 export function filterTableRecordsBySearch(
   fields: readonly TableField[],
   records: readonly TableRecord[],
   query: string,
+  matches?: ExtraMatches,
 ): TableRecord[] {
-  const needle = query.trim();
-  if (!needle) return [...records];
-  return records.filter((record) => matchesTableQuickSearch(fields, record, needle));
+  const terms = tableSearchTerms(query);
+  if (!terms.length) return [...records];
+  return records.filter(record => matchesTerms(fields, record, terms, matches));
 }

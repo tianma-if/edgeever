@@ -335,7 +335,7 @@ describe("table view UI contracts", () => {
     const source = readFileSync(new URL("../components/TableLayout.tsx", import.meta.url), "utf8");
     const picker = readFileSync(new URL("../components/TableOptionPicker.tsx", import.meta.url), "utf8");
     expect(source).toContain("draggable={!readOnly}");
-    expect(source).toContain('<span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>');
+    expect(source).toContain('<span className="min-w-0 flex-1 break-words text-sm font-medium"><TableMatch text={name} /></span>');
     expect(source).toContain('ariaLabel={`${name} · ${field.name}`}');
     expect(picker).toContain("aria-label={ariaLabel ?? field.name}");
     expect(source).toContain('aria-label={t("structuredTable.views.calendar")}');

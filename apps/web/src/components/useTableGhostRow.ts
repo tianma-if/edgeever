@@ -270,7 +270,7 @@ export function useTableGhostRow({
     showGhostRow,
     generation,
     uploadStates,
-    hiddenCreatedRecordId,
+    hiddenCreatedRecordId: hiddenCreatedRecordId && visibleRecords.some(row => row.id === hiddenCreatedRecordId) ? null : hiddenCreatedRecordId,
     dismissHiddenNotice: () => setHiddenCreatedRecordId(null),
     pendingFocusCell,
     clearPendingFocus,

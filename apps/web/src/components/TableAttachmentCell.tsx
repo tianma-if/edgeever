@@ -1,3 +1,4 @@
+import { TableMatch } from "./TableMatch";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, Paperclip, Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -228,7 +229,7 @@ export const AttachmentCell = ({
             ) : (
               <>
                 <Paperclip className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                <a href={href} className="min-w-0 flex-1 truncate text-[13px] text-slate-800 underline-offset-2 hover:underline" target="_blank" rel="noreferrer">{item.filename}</a>
+                <a href={href} className="min-w-0 flex-1 truncate text-[13px] text-slate-800 underline-offset-2 hover:underline" target="_blank" rel="noreferrer"><TableMatch text={item.filename} /></a>
               </>
             )}
             <div className="hidden items-center gap-1 group-hover/attachment:flex group-focus-within/attachment:flex">

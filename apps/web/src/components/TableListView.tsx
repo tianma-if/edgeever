@@ -1,3 +1,4 @@
+import { TableMatch } from "./TableMatch";
 import { FileText, Loader2, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TableField, TableRecord, TableViewColumn } from "@edgeever/shared";
@@ -88,12 +89,12 @@ export function TableListView({
                       ) : (
                         <FileText aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />
                       )}
-                      <span className="truncate">{name}</span>
+                      <span className="truncate"><TableMatch text={name} /></span>
                     </button>
                   ) : (
                     <div className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-slate-800">
                       <FileText aria-hidden="true" className="size-3.5 shrink-0 text-slate-300 dark:text-slate-400/50" />
-                      <span className="truncate">{name}</span>
+                      <span className="truncate"><TableMatch text={name} /></span>
                     </div>
                   )}
                 </div>

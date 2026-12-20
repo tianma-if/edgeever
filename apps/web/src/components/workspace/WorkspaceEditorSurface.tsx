@@ -296,6 +296,7 @@ export const WorkspaceEditorSurface = ({
         />
       ) : selectedMemo && selectedTableNote ? (
         <TableEditorPane
+          searchFocusToken={noteSearchFocusToken}
           key={selectedMemo.id}
           memo={selectedMemo}
           notebooks={notebooks}

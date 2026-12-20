@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CalendarDays, Clock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 const pad = (n: number) => String(n).padStart(2, "0");
 const dayKey = (day: Date) => `${String(day.getFullYear()).padStart(4, "0")}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 
-export function DatePicker({ value, onChange, label, withTime, disabled, className, required, quietEmpty = false }: {
+export function DatePicker({ value, onChange, label, withTime, disabled, className, required, quietEmpty = false, renderValue }: {
+  renderValue?: (value: string) => ReactNode;
   value: string; onChange: (value: string) => void; label: string; withTime?: boolean;
   disabled?: boolean; className?: string; required?: boolean; quietEmpty?: boolean;
 }) {
@@ -68,7 +69,7 @@ export function DatePicker({ value, onChange, label, withTime, disabled, classNa
         ) : (
           <>
             <CalendarDays className="size-3.5 shrink-0 text-slate-400/80" aria-hidden="true" />
-            <span className="truncate">{display || t("datePicker.choose")}</span>
+            <span className="truncate">{display ? renderValue ? renderValue(display) : display : t("datePicker.choose")}</span>
           </>
         )}
       </Button>
