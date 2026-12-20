@@ -390,7 +390,7 @@ export function buildAiPluginPrompt(locale: RepoDocLocale, siteOrigin = SITE_ORI
     return `请先阅读 EdgeEver 插件开发与 API 文档：${origin}/docs/plugins.md
 然后基于 @edgeever/plugin-api（apiVersion: "2"）帮我设计并实现一个 EdgeEver 客户端插件：
 1. 生成合规的 manifest.json（声明最小必需 permissions、networkHosts 和 settings Schema）与单文件打包入口 main.js（可附带 styles.css）。
-2. 所有笔记、结构化笔记、工作台卡片、编辑器或设置交互严格遵守文档中的并发校验、生命周期回收和平台能力边界。
+2. 所有笔记、结构化笔记、工作区面板、编辑器或设置交互严格遵守文档中的并发校验、生命周期回收和平台能力边界。
 3. 告诉我本地构建命令以及如何通过 GitHub Release 或本地 Manifest 地址加载调试。
 
 我要实现的插件功能是：[在这里描述你的插件需求]`;
