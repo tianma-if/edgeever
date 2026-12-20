@@ -2,6 +2,17 @@ import { zhCN as shared } from "@edgeever/shared/i18n/zh-CN";
 
 export const zhCN = {
   ...shared,
+  sidebarSettings: {
+    label: "侧边栏",
+    customize: "自定义",
+    title: "自定义侧边栏",
+    hint: "拖动调整组内顺序，或选中拖动手柄后按 ↑ ↓ 移动。更改立即生效。",
+    navigation: "导航入口",
+    shortcuts: "快捷工具栏",
+    move: "移动{{name}}",
+    reset: "恢复默认设置",
+    done: "完成",
+  },
   spreadsheetImport: {
     "size": "{{rows}} 条记录 · {{columns}} 个字段",
     "header": "表头行（0 表示无表头）",
