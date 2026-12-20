@@ -1,3 +1,9 @@
+import { getMemoDisplayTitle } from "@edgeever/shared";
+import { getNotebookPath, type WebNoteViews } from "@/hooks/useWebWorkspaceLayout";
+import { memoToSummary } from "@/lib/workspace-memo-cache";
+import { NotebookTreeMemos } from "../NotebookTreeMemos";
+import { WebWorkspaceToolbar } from "../WebWorkspaceToolbar";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import {
   Suspense,
   type Dispatch,
@@ -22,7 +28,7 @@ import type { useWorkspaceRuntimeEffects } from "@/hooks/useWorkspaceRuntimeEffe
 import type { useWorkspaceSelection } from "@/hooks/useWorkspaceSelection";
 import type { useWorkspaceSelectionActions } from "@/hooks/useWorkspaceSelectionActions";
 import {
-  formatShortcutBinding,
+  formatShortcutBinding, readMemoSortPreference,
   getEditorPaneWidths,
   MAX_NOTEBOOK_SIDEBAR_WIDTH_PX,
   MIN_NOTEBOOK_SIDEBAR_WIDTH_PX,
@@ -39,6 +45,9 @@ import { NotebookPane } from "@/lib/workspace-panes";
 import { PaneLoadingFallback } from "./WorkspaceRightPane";
 
 type WorkspaceSidebarAndListProps = {
+  tree: WebNoteViews;
+  scope: string;
+  sessionSorts: Map<string | null, MemoSortMode>;
   runtime: ReturnType<typeof useWorkspaceRuntimeEffects>;
   prefs: ReturnType<typeof useWorkspacePreferences>;
   paneResize: ReturnType<typeof useWorkspacePaneResize>;
@@ -102,6 +111,7 @@ type WorkspaceSidebarAndListProps = {
 };
 
 export const WorkspaceSidebarAndList = ({
+  tree, scope, sessionSorts,
   runtime,
   prefs,
   paneResize,
@@ -165,8 +175,131 @@ export const WorkspaceSidebarAndList = ({
 }: WorkspaceSidebarAndListProps) => {
   const { t } = useTranslation();
 
+  const { treeLayout, treeListVisible, webNotes, home, category, categories, selectCategory,
+    setDrawerOpen, drawerOpen, expandedNotebookIds, setNotebookOpen } = tree;
+  const { selectedMemo, notebooks, selectedNotebook, defaultMemoNotebookId } = queries;
+  const { selectedMemoId, selectedNotebookId, clearMemoSelection } = selection;
+  const { moveMemosMutation, deleteMemoMutation, pinMemosMutation, handleCreateMemo } = mutations;
+  const { isDesktop } = runtime;
+  const { handleOpenQuickSwitcherMemo, handleGlobalSearch } = nav;
+  const { setNotebookSidebarCollapsed, notebookSidebarCollapsed, shortcutSettings } = prefs;
+  const treeMemo = treeLayout && selectedMemo && memoView === "notebook" ? memoToSummary(selectedMemo) : null;
+  const renderTreeMemos = (notebookId: string, depth: number | "menu") => (
+    <NotebookTreeMemos key={notebookId} notebookId={notebookId} depth={depth}
+      repository={repository} notebooks={notebooks} scope={scope}
+      sort={sessionSorts.get(notebookId) ?? readMemoSortPreference(notebookId, sessionSorts.get(null))}
+      selectedMemo={treeMemo}
+      selectedMemoId={!treeListVisible && memoView === "notebook" ? selectedMemoId : null}
+      onOpenMemo={handleOpenQuickSwitcherMemo}
+      onMoveMemo={(memoId, targetNotebookId) => moveMemosMutation.mutate({ memoIds: [memoId], notebookId: targetNotebookId })}
+      onDeleteMemo={memoId => deleteMemoMutation.mutate({ memoId, permanent: false })}
+      onTogglePin={memo => pinMemosMutation.mutate({ memoIds: [memo.id], isPinned: !memo.isPinned })} />
+  );
+
+  const layoutToolbar = treeLayout && <WebWorkspaceToolbar
+    showNavigation={!isDesktop || desktopNotebookSidebarCollapsed || desktopFocusModeActive}
+    onToggleNavigation={() => {
+      if (isDesktop) {
+        if (desktopFocusModeActive) prefs.setDesktopFocusMode(false);
+        else setNotebookSidebarCollapsed(!notebookSidebarCollapsed);
+      } else setDrawerOpen(true);
+    }}
+    path={rightView === "editor" && memoView === "notebook" ? getNotebookPath(notebooks,
+      treeListVisible && webNotes ? selectedNotebook?.parentId ?? null : selectedMemo?.notebookId ?? selectedNotebookId) : []}
+    memo={treeListVisible ? null : treeMemo}
+    categoryNav={treeListVisible && home ? { category, categories, selectCategory: item => {
+      clearMemoSelection();
+      selectCategory(item);
+    } } : undefined}
+    title={treeListVisible && home ? t("webTree.allNotes")
+      : rightView === "editor" && !treeListVisible && selectedMemo ? getMemoDisplayTitle(selectedMemo.title, t("common.untitledMemo")) : ""}
+    notebooks={notebooks}
+    renderMemos={memoView === "notebook" ? renderTreeMemos : undefined}
+    rootLabel={rightView !== "editor" || webNotes ? "" : memoView === "trash" ? t("notebookPane.trash") : memoView === "shared" ? t("notebookPane.sharedWithMe") : selectedTag ? `#${selectedTag}` : t("webTree.allNotes")}
+  />;
+
+  const notebookPane = (
+    <Suspense fallback={<PaneLoadingFallback label={t("workspace.loading.notebooks")} />}>
+      <NotebookPane
+        notebooks={queries.notebooks}
+        isLoading={queries.notebooksQuery.isLoading}
+        authRequired={authRequired}
+        user={user}
+        selectedNotebookId={selection.selectedNotebookId}
+        view={memoView}
+        canCreateMemo={queries.canCreateMemo}
+        isCreatingMemo={mutations.createMemoMutation.isPending}
+        treeNavigation={treeLayout ? {
+          inboxId: defaultMemoNotebookId,
+          onCollapse: () => isDesktop ? setNotebookSidebarCollapsed(true) : setDrawerOpen(false),
+          searchShortcut: formatShortcutBinding(shortcutSettings.openQuickSwitcher),
+          onSearch: () => {
+            setDrawerOpen(false);
+            handleGlobalSearch();
+          },
+          expandedNotebookIds,
+          onOpenChange: setNotebookOpen,
+          onCreateMemo: notebookId => handleCreateMemo(undefined, notebookId),
+          renderMemos: renderTreeMemos,
+        } : undefined}
+        onSelect={nav.handleSelectNotebook}
+        onCreateMemo={mutations.handleCreateMemo}
+        onCreateNotebook={mutations.handleCreateNotebook}
+        onRenameNotebook={mutations.handleRenameNotebook}
+        onImportMarkdown={(notebookId) => runtime.noteImport.open("markdown", notebookId)}
+        onEditNotebookAppearance={setAppearanceNotebook}
+        onToggleAllNotes={mutations.handleToggleAllNotes}
+        onDeleteNotebook={mutations.handleDeleteNotebook}
+        onMoveNotebook={mutations.handleMoveNotebook}
+        onMoveMemos={selectionActions.handleMoveDraggedMemos}
+        onBackToList={nav.handleSelectAllMemos}
+        isPluginPanelActive={rightView === "plugin-panel"}
+        showSharedWithMe={queries.showSharedWithMeEntry}
+        onOpenSharedWithMe={nav.handleOpenSharedWithMe}
+        onLogout={onLogout}
+        isLoggingOut={isLoggingOut}
+        imageCompressionEnabled={prefs.imageCompressionEnabled}
+        onImageCompressionChange={prefs.setImageCompressionEnabled}
+        syncSummary={queuedSync.syncSummary}
+        isOnline={isOnline}
+        isSyncingQueuedChanges={queuedSync.isSyncingQueuedChanges}
+        onSyncQueuedChanges={() => void queuedSync.runQueuedSync()}
+        onDiscardConflicts={() => {
+          // Only a discard that ran changes what note windows show.
+          if (!isOnline) return;
+          void queuedSync.discardConflictsNow().then(
+            () => noteWindows.forwardSyncToNoteWindows(null),
+            (error) => console.error("Failed to discard sync conflicts", error),
+          );
+        }}
+        onOpenAssets={nav.handleOpenAssets}
+        onOpenTags={nav.handleOpenTags}
+        onOpenTemplates={nav.handleOpenTemplates}
+        onOpenImport={() => runtime.noteImport.open(undefined, queries.createMemoNotebookId ?? queries.defaultMemoNotebookId ?? "")}
+        pluginHost={plugin.pluginHost}
+        onOpenPluginManager={nav.handleOpenPluginManager}
+        onOpenSettings={nav.handleOpenSettings}
+        onOpenTrash={nav.handleOpenTrash}
+        onEmptyTrash={mutations.handleEmptyTrash}
+        demoMode={demoMode}
+        onResetDemo={onOpenResetDemo}
+        isResettingDemo={runtime.resetDemoMutation.isPending}
+        collapsed={desktopNotebookSidebarCollapsed}
+        onToggleCollapsed={() => prefs.setNotebookSidebarCollapsed(!prefs.notebookSidebarCollapsed)}
+        collapseShortcutLabel={formatShortcutBinding(prefs.shortcutSettings.toggleSidebar)}
+      />
+    </Suspense>
+  );
   return (
     <>
+        {treeLayout && !isDesktop && <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
+          <DialogContent className="top-0 left-0 flex h-[100dvh] w-[min(85vw,22rem)] max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0" showCloseButton={false}>
+            <DialogTitle className="sr-only">{t("notebookPane.notebooks")}</DialogTitle>
+            <DialogDescription className="sr-only">{t("webTree.twoColumns")}</DialogDescription>
+            {notebookPane}
+          </DialogContent>
+        </Dialog>}
+
       <aside
         id="edgeever-notebook-sidebar"
         className={cn(
@@ -178,64 +311,8 @@ export const WorkspaceSidebarAndList = ({
               : "hidden lg:block",
         )}
       >
-        {(runtime.isDesktop || visibleActivePane === "notebooks") && (
-          <Suspense fallback={<PaneLoadingFallback label={t("workspace.loading.notebooks")} />}>
-            <NotebookPane
-              notebooks={queries.notebooks}
-              isLoading={queries.notebooksQuery.isLoading}
-              authRequired={authRequired}
-              user={user}
-              selectedNotebookId={selection.selectedNotebookId}
-              view={memoView}
-              canCreateMemo={queries.canCreateMemo}
-              isCreatingMemo={mutations.createMemoMutation.isPending}
-              onSelect={nav.handleSelectNotebook}
-              onCreateMemo={mutations.handleCreateMemo}
-              onCreateNotebook={mutations.handleCreateNotebook}
-              onRenameNotebook={mutations.handleRenameNotebook}
-              onImportMarkdown={(notebookId) => runtime.noteImport.open("markdown", notebookId)}
-              onEditNotebookAppearance={setAppearanceNotebook}
-              onToggleAllNotes={mutations.handleToggleAllNotes}
-              onDeleteNotebook={mutations.handleDeleteNotebook}
-              onMoveNotebook={mutations.handleMoveNotebook}
-              onMoveMemos={selectionActions.handleMoveDraggedMemos}
-              onBackToList={nav.handleSelectAllMemos}
-              isPluginPanelActive={rightView === "plugin-panel"}
-              showSharedWithMe={queries.showSharedWithMeEntry}
-              onOpenSharedWithMe={nav.handleOpenSharedWithMe}
-              onLogout={onLogout}
-              isLoggingOut={isLoggingOut}
-              imageCompressionEnabled={prefs.imageCompressionEnabled}
-              onImageCompressionChange={prefs.setImageCompressionEnabled}
-              syncSummary={queuedSync.syncSummary}
-              isOnline={isOnline}
-              isSyncingQueuedChanges={queuedSync.isSyncingQueuedChanges}
-              onSyncQueuedChanges={() => void queuedSync.runQueuedSync()}
-              onDiscardConflicts={() => {
-                // Only a discard that ran changes what note windows show.
-                if (!isOnline) return;
-                void queuedSync.discardConflictsNow().then(
-                  () => noteWindows.forwardSyncToNoteWindows(null),
-                  (error) => console.error("Failed to discard sync conflicts", error),
-                );
-              }}
-              onOpenAssets={nav.handleOpenAssets}
-              onOpenTags={nav.handleOpenTags}
-              onOpenTemplates={nav.handleOpenTemplates}
-              onOpenImport={() => runtime.noteImport.open(undefined, queries.createMemoNotebookId ?? queries.defaultMemoNotebookId ?? "")}
-              pluginHost={plugin.pluginHost}
-              onOpenPluginManager={nav.handleOpenPluginManager}
-              onOpenSettings={nav.handleOpenSettings}
-              onOpenTrash={nav.handleOpenTrash}
-              onEmptyTrash={mutations.handleEmptyTrash}
-              demoMode={demoMode}
-              onResetDemo={onOpenResetDemo}
-              isResettingDemo={runtime.resetDemoMutation.isPending}
-              collapsed={desktopNotebookSidebarCollapsed}
-              onToggleCollapsed={() => prefs.setNotebookSidebarCollapsed(!prefs.notebookSidebarCollapsed)}
-              collapseShortcutLabel={formatShortcutBinding(prefs.shortcutSettings.toggleSidebar)}
-            />
-          </Suspense>
+        {(runtime.isDesktop || (!treeLayout && visibleActivePane === "notebooks")) && (
+          notebookPane
         )}
         {!desktopNotebookSidebarCollapsed && (
           <div
@@ -243,8 +320,8 @@ export const WorkspaceSidebarAndList = ({
             role="separator"
             aria-orientation="vertical"
             aria-valuemin={MIN_NOTEBOOK_SIDEBAR_WIDTH_PX}
-            aria-valuemax={rightView === "editor" ? getEditorPaneWidths(runtime.viewportWidth, MAX_NOTEBOOK_SIDEBAR_WIDTH_PX, prefs.memoListWidth).sidebar : MAX_NOTEBOOK_SIDEBAR_WIDTH_PX}
-            aria-valuenow={rightView === "editor" ? paneResize.editorPaneWidths.sidebar : prefs.notebookSidebarWidth}
+            aria-valuemax={rightView === "editor" && !treeLayout ? getEditorPaneWidths(runtime.viewportWidth, MAX_NOTEBOOK_SIDEBAR_WIDTH_PX, prefs.memoListWidth).sidebar : MAX_NOTEBOOK_SIDEBAR_WIDTH_PX}
+            aria-valuenow={rightView === "editor" && !treeLayout ? paneResize.editorPaneWidths.sidebar : prefs.notebookSidebarWidth}
             aria-label={t("workspaceDialogs.resizeNotebookSidebar")}
             tabIndex={0}
             onDoubleClick={prefs.resetNotebookSidebarWidth}
@@ -254,6 +331,7 @@ export const WorkspaceSidebarAndList = ({
         )}
       </aside>
 
+      {layoutToolbar}
       <section
         className={cn(
           "edgeever-workspace-memo-list relative min-w-0 overflow-hidden border-r",
@@ -265,6 +343,12 @@ export const WorkspaceSidebarAndList = ({
         )}
       >
         <MemoListPane
+          webNotes={webNotes ? {
+            visible: treeListVisible, scope, visits: tree.visits, sorts: queries.sorts,
+            setSorts: sorts => tree.setCategories(categories.map(item => item === category ? { ...item, sorts } : item)),
+            category, categories, setCategories: tree.updateCategories, selectCategory,
+            visited: queries.categoryQuery?.visited, removeVisits: tree.removeVisits, clearVisits: () => tree.setVisits([]),
+          } : undefined}
           notebook={selectedTag ? null : queries.selectedNotebook}
           selectedTag={selectedTag}
           notebooks={queries.notebooks}
@@ -315,7 +399,7 @@ export const WorkspaceSidebarAndList = ({
           isDeleting={mutations.deleteMemosMutation.isPending || mutations.deleteMemoMutation.isPending}
           multiSelectKeyDown={multiSelectKeyDown}
           onRetry={() => void queries.memosQuery.refetch()}
-          onOpenNotebookPicker={() => setMobileNotebookPickerOpen(true)}
+          onOpenNotebookPicker={() => treeLayout ? setDrawerOpen(true) : setMobileNotebookPickerOpen(true)}
           onSearch={nav.handleSearchChange}
           onCancelMobileSearch={nav.handleCancelMobileSearch}
           onCreateMemo={mutations.handleCreateMemo}
@@ -332,6 +416,7 @@ export const WorkspaceSidebarAndList = ({
           onBackFromTrash={() => nav.handleSelectAllMemos(false)}
           onClearTag={() => nav.handleSelectAllMemos(false)}
           onOpenMemo={(memoId) => {
+            if (webNotes) clearMemoSelection();
             noteWindows.focusDetachedMemo(memoId);
             queries.clearPendingMemoSelection();
             markUserUrlNavigation();

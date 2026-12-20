@@ -455,3 +455,64 @@ html[data-edgeever-extension-theme] body {
     font: inherit;
   }
 }
+/* The breadcrumb and content share the right column. The sidebar spans both rows. */
+.edgeever-workspace-grid--tree {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.edgeever-workspace-grid--tree > .edgeever-workspace-sidebar,
+.edgeever-workspace-grid--tree > .edgeever-workspace-memo-list,
+.edgeever-workspace-grid--tree > .edgeever-workspace-editor {
+  display: none;
+}
+
+.edgeever-workspace-grid--tree[data-tree-content="list"] > .edgeever-workspace-memo-list,
+.edgeever-workspace-grid--tree[data-tree-content="editor"] > .edgeever-workspace-editor {
+  display: block;
+  border-right: 0;
+}
+
+.edgeever-workspace-grid--tree > .edgeever-workspace-memo-list > [role="separator"] {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .edgeever-workspace-grid--tree {
+    grid-template-columns: var(--notebook-sidebar-width) minmax(0, 1fr);
+  }
+
+  .edgeever-workspace-grid--tree > .edgeever-workspace-sidebar {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    display: block;
+  }
+
+  .edgeever-workspace-grid--tree[data-tree-sidebar-hidden="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .edgeever-workspace-grid--tree[data-tree-sidebar-hidden="true"] > .edgeever-workspace-sidebar {
+    display: none;
+  }
+}
+
+.web-notes-columns {
+  display: grid;
+  min-width: 0;
+  min-height: 2.75rem;
+  grid-template-columns: minmax(0, 1fr) 6rem;
+  align-items: center;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .web-notes-columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 6rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .web-notes-columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 6rem;
+  }
+}

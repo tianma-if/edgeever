@@ -1,3 +1,4 @@
+import type { WebNoteViews } from "./useWebWorkspaceLayout";
 import { useCallback, useEffect, useMemo, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
@@ -42,6 +43,7 @@ type UseWorkspaceNavigationParams = {
   preferenceScope: string;
   routePathname: string;
   routeSearch: string;
+  tree: WebNoteViews;
   memoView: MemoView;
   selectedNotebookId: string | null;
   selectedMemoId: string | null;
@@ -96,7 +98,7 @@ export function useWorkspaceNavigation({
   preferenceScope,
   routePathname,
   routeSearch,
-  memoView,
+  tree, memoView,
   selectedNotebookId,
   selectedMemoId,
   selectedTag,
@@ -143,6 +145,7 @@ export function useWorkspaceNavigation({
   t,
 }: UseWorkspaceNavigationParams) {
   const handleSelectNotebook = (notebookId: string) => {
+    tree.openList(notebookId);
     clearPendingMemoSelection();
     markUserUrlNavigation();
     setMemoView("notebook");
@@ -159,6 +162,7 @@ export function useWorkspaceNavigation({
   };
 
   const handleSelectAllMemos = (remember = true) => {
+    tree.openList(null);
     setStartupNotebookTarget(null);
     if (remember) rememberWorkspaceNotebook(preferenceScope, null);
     // An explicit All notes selection takes precedence over the startup default.
@@ -179,6 +183,7 @@ export function useWorkspaceNavigation({
   };
 
   const handleOpenSharedWithMe = () => {
+    tree.setDrawerOpen(false);
     clearPendingMemoSelection();
     markUserUrlNavigation();
     setMemoView("shared");
@@ -195,6 +200,7 @@ export function useWorkspaceNavigation({
   };
 
   const handleOpenTrash = () => {
+    tree.setDrawerOpen(false);
     clearPendingMemoSelection();
     markUserUrlNavigation();
     setRightView("editor");
@@ -250,6 +256,11 @@ export function useWorkspaceNavigation({
   }, [setActivePane, setMobileBottomNavActive, setMobileSearchFocusToken]);
 
   const handleGlobalSearch = useCallback(() => {
+    if (tree.treeLayout) {
+      setQuickSwitcherQuery("");
+      setQuickSwitcherOpen(true);
+      return;
+    }
     clearPendingMemoSelection();
     markUserUrlNavigation();
     setMemoView("notebook");
@@ -260,6 +271,7 @@ export function useWorkspaceNavigation({
     clearMemoSelection();
     handleMobileSearch();
   }, [
+    tree.treeLayout, setQuickSwitcherOpen, setQuickSwitcherQuery,
     clearMemoSelection,
     clearPendingMemoSelection,
     handleMobileSearch,
@@ -272,6 +284,7 @@ export function useWorkspaceNavigation({
   ]);
 
   const handleOpenQuickSwitcherMemo = useCallback((memo: MemoSummary) => {
+    tree.setDrawerOpen(false);
     focusDetachedMemo(memo.id);
     pendingQuickSwitcherMemoIdRef.current = memo.id;
     setQuickSwitcherOpen(false);
@@ -292,6 +305,7 @@ export function useWorkspaceNavigation({
     clearMemoSelection,
     clearPendingCreatedMemo,
     focusDetachedMemo,
+    tree.setDrawerOpen,
     markUserUrlNavigation,
     pendingQuickSwitcherMemoIdRef,
     setActivePane,

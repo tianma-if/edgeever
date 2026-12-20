@@ -34,7 +34,7 @@ import { AuthorXSettingsLink } from "./settings/AuthorXSettingsLink";
 import { FeedbackLink } from "./settings/FeedbackLink";
 import { GitHubStarSettingsLink } from "./settings/GitHubStarSettingsLink";
 import type { StartupNotebookSettingsProps } from "./settings/StartupNotebookSettingsItem";
-import { PreferenceCard } from "./settings/PreferenceCard";
+import { PreferenceCard, type WorkspaceLayoutSetting } from "./settings/PreferenceCard";
 import { SponsorSettingsLink } from "./settings/SponsorSettingsLink";
 import { ThemeToggle } from "./ThemeToggle";
 import type { AuthUser } from "@edgeever/shared";
@@ -70,6 +70,7 @@ const subscribeViewport = (callback: () => void) => {
 };
 
 interface SettingsPaneProps {
+  workspaceLayout?: WorkspaceLayoutSetting;
   startupNotebook: StartupNotebookSettingsProps;
   onClose: () => void;
   onOpenTemplates: () => void;
@@ -116,6 +117,7 @@ interface TabItem {
 }
 
 export const SettingsPane = ({
+  workspaceLayout,
   startupNotebook,
   onClose,
   onOpenTemplates,
@@ -271,6 +273,7 @@ export const SettingsPane = ({
           <div className="grid gap-6">
             <PreferenceCard
               section={key}
+              workspaceLayout={workspaceLayout}
               startupNotebook={startupNotebook}
               demoMode={demoMode}
               imageCompressionEnabled={imageCompressionEnabled}

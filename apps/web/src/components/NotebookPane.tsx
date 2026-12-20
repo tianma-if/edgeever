@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
-  ChevronLeft,
+  Search, Inbox, SquarePen, ChevronLeft,
   ChevronDown,
   Plus,
   LayoutGrid,
@@ -111,7 +111,18 @@ export const NotebookPane = ({
   collapsed = false,
   onToggleCollapsed,
   collapseShortcutLabel,
+  treeNavigation,
 }: {
+  treeNavigation?: {
+    inboxId: string | null;
+    onSearch: () => void;
+    searchShortcut: string;
+    onCollapse: () => void;
+    expandedNotebookIds: ReadonlySet<string>;
+    onOpenChange: (notebookId: string, open: boolean) => void;
+    renderMemos: (notebookId: string, depth: number) => ReactNode;
+    onCreateMemo: (notebookId: string) => void;
+  };
   notebooks: Notebook[];
   isLoading: boolean;
   user: AuthUser | null;
@@ -255,6 +266,9 @@ export const NotebookPane = ({
   });
   const sharedNotebookIds = useMemo(() => new Set(notebookSharesQuery.data?.shares.map(share => share.notebookId) ?? []), [notebookSharesQuery.data]);
   const tree = useMemo(() => buildNotebookTree(notebooks, getNotebookSortComparator(notebookSortMode)), [notebooks, notebookSortMode]);
+  const visibleCollapsedIds = treeNavigation
+    ? new Set(notebooks.filter(notebook => !treeNavigation.expandedNotebookIds.has(notebook.id)).map(notebook => notebook.id))
+    : collapsedNotebookIds;
   const activeNotebookSortLabel = notebookSortOptions.find((option) => option.value === notebookSortMode)?.label ?? t("options.notebookSort.nameAsc");
 
   useEffect(() => {
@@ -308,9 +322,64 @@ export const NotebookPane = ({
     }, 0);
   }, [selectedNotebookId, tree]);
 
+  const inbox = treeNavigation && notebooks.find(notebook => notebook.id === treeNavigation.inboxId);
+  const secondaryEntries = (
+    <TooltipProvider delayDuration={0} skipDelayDuration={0}>
+      <nav className={cn("grid shrink-0 gap-0.5 px-2 py-1", treeNavigation ? "grid-cols-5 border-t border-[var(--workspace-divider)]" : "grid-cols-2 border-b border-slate-100 sm:grid-cols-3 lg:grid-cols-5")} aria-label={t("notebookPane.secondaryEntries")}>
+        <SidebarShortcutButton icon={<Tag className="h-4 w-4" />} label={t("mobileSheets.tags")} onClick={onOpenTags} />
+        <SidebarShortcutButton icon={<Paperclip className="h-4 w-4" />} label={t("mobileSheets.assets")} onClick={onOpenAssets} />
+        {showTemplateEntry && <SidebarShortcutButton icon={<LayoutTemplate className="h-4 w-4" />} label={t("nav.templates")} onClick={onOpenTemplates} />}
+        <PluginToolbarMenu
+          host={pluginHost}
+          onManage={onOpenPluginManager}
+          align="start"
+          className="h-8 w-full rounded-md px-0 text-slate-600 hover:bg-slate-50 hover:text-slate-950"
+        />
+        <SidebarTrashShortcut active={view === "trash"} onOpenTrash={onOpenTrash} onEmptyTrash={onEmptyTrash} />
+      </nav>
+    </TooltipProvider>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden" data-notebook-sidebar-collapsed={collapsed ? "true" : "false"}>
       <div className={cn("flex min-h-0 flex-1 flex-col", collapsed && "hidden")}>
+      {treeNavigation ? (
+        <header className="shrink-0 px-2 pb-2 pt-[env(safe-area-inset-top)]">
+          <div className="flex h-10 items-center text-slate-600">
+            <SidebarCollapseButton collapsed={false} onToggle={treeNavigation.onCollapse} shortcutLabel={collapseShortcutLabel} />
+            <span className="min-w-0 flex-1 truncate px-1 text-xs font-semibold text-slate-900">EdgeEver</span>
+            {inbox && (
+              <Tooltip><TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={inbox.name} onClick={() => onSelect(inbox.id)}>
+                  <Inbox className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger><TooltipContent>{inbox.name}</TooltipContent></Tooltip>
+            )}
+            <Tooltip><TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t("notebookPane.newMemo")}
+                disabled={!canCreateMemo || isCreatingMemo} onClick={() => onCreateMemo()}>
+                <SquarePen className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger><TooltipContent>{t("notebookPane.newMemo")}</TooltipContent></Tooltip>
+            <DropdownMenu>
+              <Tooltip><TooltipTrigger asChild><DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-7 w-5" aria-label={t("diagram.createType")} disabled={!canCreateMemo || isCreatingMemo}>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </Button>
+              </DropdownMenuTrigger></TooltipTrigger><TooltipContent>{t("diagram.createType")}</TooltipContent></Tooltip>
+              <DropdownMenuContent align="end" className="w-60">
+                <CreateMemoTypeItems onCreateMemo={onCreateMemo} onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined} onOpenImport={onOpenImport} />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <button type="button" aria-label={t("webTree.search")} onClick={treeNavigation.onSearch}
+            className="flex h-8 w-full items-center gap-2 rounded-lg border border-[var(--workspace-divider)] px-2 text-xs text-slate-500 hover:bg-workspace-hover">
+            <Search className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 flex-1 truncate text-left">{t("webTree.search")}</span>
+            <kbd className="shrink-0 text-[10px]">{treeNavigation.searchShortcut}</kbd>
+          </button>
+        </header>
+      ) : (
       <header className="flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-end justify-between border-b border-slate-200 px-4 pb-3 pt-[env(safe-area-inset-top)] lg:hidden">
         <div>
           <div className="text-base font-semibold tracking-normal">{t("notebookPane.notebooks")}</div>
@@ -325,21 +394,9 @@ export const NotebookPane = ({
           </Button>
         </div>
       </header>
+      )}
 
-      <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-        <nav className="grid shrink-0 grid-cols-2 gap-0.5 border-b border-slate-100 px-2 py-1 sm:grid-cols-3 lg:grid-cols-5" aria-label={t("notebookPane.secondaryEntries")}>
-          <SidebarShortcutButton icon={<Tag className="h-4 w-4" />} label={t("mobileSheets.tags")} onClick={onOpenTags} />
-          <SidebarShortcutButton icon={<Paperclip className="h-4 w-4" />} label={t("mobileSheets.assets")} onClick={onOpenAssets} />
-          {showTemplateEntry && <SidebarShortcutButton icon={<LayoutTemplate className="h-4 w-4" />} label={t("nav.templates")} onClick={onOpenTemplates} />}
-          <PluginToolbarMenu
-            host={pluginHost}
-            onManage={onOpenPluginManager}
-            align="start"
-            className="h-8 w-full rounded-md px-0 text-slate-600 hover:bg-slate-50 hover:text-slate-950"
-          />
-          <SidebarTrashShortcut active={view === "trash"} onOpenTrash={onOpenTrash} onEmptyTrash={onEmptyTrash} />
-        </nav>
-      </TooltipProvider>
+      {!treeNavigation && secondaryEntries}
 
       {window.edgeeverDesktop?.isAvailable && (
         <div className="px-3 pt-1">
@@ -354,7 +411,7 @@ export const NotebookPane = ({
         </div>
       )}
 
-      <div className="hidden shrink-0 px-3 pb-1.5 pt-1 lg:block">
+      {!treeNavigation && <div className="hidden shrink-0 px-3 pb-1.5 pt-1 lg:block">
         <div className="edgeever-create-memo-split flex overflow-hidden rounded-xl border border-slate-200/90 bg-card shadow-[0_4px_12px_rgba(15,23,42,0.05)] transition-shadow duration-200 hover:shadow-[0_6px_16px_rgba(15,23,42,0.08)]">
           <button
             className="group flex h-10 max-w-[calc(100%-2.25rem)] shrink-0 items-center gap-2 px-2 text-left transition-colors duration-150 hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
@@ -389,7 +446,7 @@ export const NotebookPane = ({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
+      </div>}
 
       <div
         ref={notebookScrollRef}
@@ -517,18 +574,21 @@ export const NotebookPane = ({
                 onMoveNotebook={handleMoveNotebook}
                 onMoveMemos={onMoveMemos}
                 onDragScroll={handleNotebookScrollDragOver}
-                collapsedNotebookIds={collapsedNotebookIds}
-                onOpenChange={handleNotebookOpenChange}
+                collapsedNotebookIds={visibleCollapsedIds}
+                onOpenChange={treeNavigation?.onOpenChange ?? handleNotebookOpenChange}
                 expandSiblingsRequest={expandSiblingsRequest}
                 onExpandSiblings={handleExpandNotebookSiblings}
                 sharedNotebookIds={sharedNotebookIds}
-                showDescendantNotes={showDescendantNotes}
+                showDescendantNotes={treeNavigation ? false : showDescendantNotes}
+                renderMemos={treeNavigation?.renderMemos}
+                onCreateMemo={treeNavigation?.onCreateMemo}
               />
             ))}
           </div>
         )}
 
       </div>
+      {treeNavigation && secondaryEntries}
       </div>
 
       {collapsed && onToggleCollapsed ? (
@@ -689,7 +749,7 @@ export const NotebookPane = ({
               <span className="min-w-0 flex-1 truncate">{t("notebookPane.profile")}</span>
             </button>
             <DesktopUpdateNotice />
-            {onToggleCollapsed ? (
+            {!treeNavigation && onToggleCollapsed ? (
               <SidebarCollapseButton collapsed={collapsed} onToggle={onToggleCollapsed} className="hidden lg:inline-flex" shortcutLabel={collapseShortcutLabel} />
             ) : null}
           </div>

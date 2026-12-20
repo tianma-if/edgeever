@@ -1,3 +1,4 @@
+import { useWebWorkspaceLayout, useWebNoteViews, useWebNoteHistory } from "@/hooks/useWebWorkspaceLayout";
 import {
   Suspense,
   useCallback,
@@ -110,6 +111,7 @@ export const WorkspaceApp = ({
     getConfiguredDesktopApiBaseUrl() || window.location.origin,
     user?.id
   );
+  const workspace = useWebWorkspaceLayout(preferenceScope);
   const [startupNotebookState] = useState(() => readStartupNotebookState(preferenceScope));
   const [startupNotebookPreference, setStartupNotebookPreference] = useState(startupNotebookState.preference);
   const [startupNotebookSaveFailed, setStartupNotebookSaveFailed] = useState(false);
@@ -130,18 +132,20 @@ export const WorkspaceApp = ({
       ? readDesktopWorkspaceRestoreState(undefined, preferenceScope)
       : null
   ));
+  const restoreTreeMemo = workspace.treeLayout && !hasInitialUrlWorkspaceState && !route.isTrash && startupNotebookState.preference.mode !== "specific"
+    ? workspace.initial.selectedMemoId : null;
   const [startupNotebookTarget, setStartupNotebookTarget] = useState(() =>
-    hasInitialUrlWorkspaceState || desktopWorkspaceRestore || route.isTrash || isInitialMobileEditorReturn || rendererRecoveryMode
+    hasInitialUrlWorkspaceState || restoreTreeMemo || desktopWorkspaceRestore || route.isTrash || isInitialMobileEditorReturn || rendererRecoveryMode
       ? null
       : getStartupNotebookTarget(startupNotebookState.preference, startupNotebookState.recent)
   );
   const [activePane, setActivePane] = useState<Pane>(() => (
-    (route.isToolRoute || Boolean(route.memoId)) && !isInitialMobileEditorReturn ? "editor" : "memos"
+    (route.isToolRoute || Boolean(route.memoId || restoreTreeMemo)) && !isInitialMobileEditorReturn ? "editor" : "memos"
   ));
   const [memoView, setMemoView] = useState<MemoView>(() => (
     hasInitialUrlWorkspaceState ? route.memoView : desktopWorkspaceRestore?.memoView ?? "notebook"
   ));
-  const initialSelection = initialWorkspaceSelection(route, isInitialMobileEditorReturn, desktopWorkspaceRestore);
+  const initialSelection = restoreTreeMemo ? workspace.initial : initialWorkspaceSelection(route, isInitialMobileEditorReturn, desktopWorkspaceRestore);
   const selection = useWorkspaceSelection(initialSelection);
   const [selectedTag, setSelectedTag] = useState<string | null>(() => (hasInitialUrlWorkspaceState ? route.tag : null));
   const [selectedTableView, setSelectedTableView] = useState<{ memoId: string; viewId: string } | null>(() => (
@@ -150,12 +154,12 @@ export const WorkspaceApp = ({
       : null
   ));
   const demoNotebookAutoSelectionHandledRef = useRef(
-    hasInitialUrlWorkspaceState || startupNotebookState.preference.mode !== "all"
+    workspace.treeLayout || hasInitialUrlWorkspaceState || startupNotebookState.preference.mode !== "all"
   );
   const [createdMemoEditId, setCreatedMemoEditId] = useState<string | null>(null);
   const pendingCreatedMemoIdRef = useRef<string | null>(null);
   const pendingQuickSwitcherMemoIdRef = useRef<string | null>(
-    hasInitialUrlWorkspaceState ? route.memoId : desktopWorkspaceRestore?.selectedMemoId ?? null
+    hasInitialUrlWorkspaceState ? route.memoId : desktopWorkspaceRestore?.selectedMemoId ?? restoreTreeMemo
   );
   const creatingMemoSelectionRef = useRef(false);
   const createMemoInFlightRef = useRef(false);
@@ -245,10 +249,13 @@ export const WorkspaceApp = ({
   const [memoFilterMode, setMemoFilterMode] = useState<MemoFilterMode>("all");
   const sortNotebookId = memoView === "notebook" && !selectedTag ? selection.selectedNotebookId : null;
   const [sessionSorts, setSessionSorts] = useState(new Map<string | null, MemoSortMode>());
-  const memoSortMode = useMemo(
+  const tree = useWebNoteViews(workspace, selection, activePane, rightView === "editor", memoView, selectedTag, search, setSearch, memoFilterMode, setMemoFilterMode);
+  const { treeLayout, treeListVisible } = tree;
+  const notebookSort = useMemo(
     () => sessionSorts.get(sortNotebookId) ?? readMemoSortPreference(sortNotebookId, sessionSorts.get(null)),
     [sessionSorts, sortNotebookId]
   );
+  const memoSortMode = tree.home ? tree.category.sort ?? "updated-desc" : notebookSort;
   const [isOnline, setIsOnline] = useState(isBrowserOnline);
   const urlNavigationModeRef = useRef<"push" | "replace">("replace");
   const urlSyncTrackerRef = useRef(createWorkspaceUrlSyncTracker(route.rawUrl));
@@ -283,6 +290,7 @@ export const WorkspaceApp = ({
   }, []);
 
   const queuedSync = useWorkspaceQueuedSync({
+    treeLayout,
     isOnline,
     localDataScope,
     pendingCreatedMemoIdRef,
@@ -408,6 +416,7 @@ export const WorkspaceApp = ({
   });
 
   const queries = useWorkspaceQueries({
+    tree,
     authRequired,
     user,
     isLoggingOut,
@@ -450,6 +459,7 @@ export const WorkspaceApp = ({
   });
 
   const mutations = useWorkspaceMutations({
+    tree,
     repository,
     queryClient,
     localDataScope,
@@ -508,9 +518,10 @@ export const WorkspaceApp = ({
     t,
   });
 
+  const workspaceLayout = useWebNoteHistory(tree, selection, queries, activePane, rightView, memoView, prefs);
   const desktopNotebookSidebarCollapsed = Boolean(runtime.isDesktop && prefs.notebookSidebarCollapsed);
   const desktopFocusModeActive = Boolean(
-    runtime.isDesktop && prefs.desktopFocusMode && rightView === "editor" && queries.selectedMemo && !memoSelectionModeActive
+    runtime.isDesktop && !treeListVisible && prefs.desktopFocusMode && rightView === "editor" && queries.selectedMemo && !memoSelectionModeActive
   );
   const selectionMoveNotebookOptions = useMemo(() => getNotebookMoveOptions(queries.notebooks), [queries.notebooks]);
   const selectedMemosInCurrentList = useMemo(
@@ -530,7 +541,7 @@ export const WorkspaceApp = ({
   }, [queries.selectedNotebook?.id, selection, selectionMoveNotebookOptions]);
 
   const selectionActions = useWorkspaceSelectionActions({
-    memos: queries.memos,
+    treeLayout, memos: queries.memos,
     notebooks: queries.notebooks,
     memoView,
     selectedNotebookId: selection.selectedNotebookId,
@@ -550,6 +561,7 @@ export const WorkspaceApp = ({
   });
 
   const nav = useWorkspaceNavigation({
+    tree,
     repository,
     queryClient,
     pluginHost: plugin.pluginHost,
@@ -612,7 +624,7 @@ export const WorkspaceApp = ({
     shortcutSettings: prefs.shortcutSettings,
     visibleActivePane,
     rightView,
-    memoView,
+    treeListVisible, memoView,
     selectedMemoId: selection.selectedMemoId,
     previousMemoId: queries.previousMemoId,
     nextMemoId: queries.nextMemoId,
@@ -711,7 +723,7 @@ export const WorkspaceApp = ({
 
   const paneResize = useWorkspacePaneResize({
     viewportWidth: runtime.viewportWidth,
-    rightView,
+    threeColumns: rightView === "editor" && !treeLayout,
     desktopNotebookSidebarCollapsed,
     notebookSidebarWidth: prefs.notebookSidebarWidth,
     memoListWidth: prefs.memoListWidth,
@@ -747,6 +759,8 @@ export const WorkspaceApp = ({
             </Suspense>
           )}
           <main
+          data-tree-content={treeLayout ? (treeListVisible ? "list" : "editor") : undefined}
+          data-tree-sidebar-hidden={treeLayout && (desktopNotebookSidebarCollapsed || desktopFocusModeActive) ? "true" : undefined}
             className={cn(
               "edgeever-workspace-grid grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)]",
               desktopFocusModeActive
@@ -754,14 +768,16 @@ export const WorkspaceApp = ({
                 : rightView === "editor"
                   ? "edgeever-workspace-grid--editor"
                   : "edgeever-workspace-grid--single-right",
-              !desktopFocusModeActive && desktopNotebookSidebarCollapsed && "edgeever-workspace-grid--sidebar-collapsed"
+              !desktopFocusModeActive && desktopNotebookSidebarCollapsed && "edgeever-workspace-grid--sidebar-collapsed",
+              treeLayout && "edgeever-workspace-grid--tree"
             )}
             style={{
               "--memo-list-width": `${paneResize.editorPaneWidths.list}px`,
-              "--notebook-sidebar-expanded-width": `${runtime.isDesktop && rightView === "editor" ? paneResize.editorPaneWidths.sidebar : prefs.notebookSidebarWidth}px`,
+              "--notebook-sidebar-expanded-width": `${runtime.isDesktop && rightView === "editor" && !treeLayout ? paneResize.editorPaneWidths.sidebar : prefs.notebookSidebarWidth}px`,
             } as CSSProperties}
           >
             <WorkspaceSidebarAndList
+              tree={tree} sessionSorts={sessionSorts} scope={preferenceScope}
               runtime={runtime}
               prefs={prefs}
               paneResize={paneResize}
@@ -825,6 +841,8 @@ export const WorkspaceApp = ({
             />
 
             <WorkspaceRightPane
+              treeSelection={treeLayout && !tree.webNotes && runtime.isDesktop && memoSelectionModeActive}
+              workspaceLayout={workspaceLayout}
               runtime={runtime}
               prefs={prefs}
               queries={queries}
@@ -946,7 +964,7 @@ export const WorkspaceApp = ({
           requestedPluginPanel={plugin.requestedPluginPanel}
           onClosePluginPanel={() => plugin.setRequestedPluginPanel(null)}
         />
-        {(visibleActivePane !== "editor" || showMobileSettingsNav) && !memoSelectionModeActive && (
+        {!treeLayout && (visibleActivePane !== "editor" || showMobileSettingsNav) && !memoSelectionModeActive && (
           <MobileBottomNav
             activeItem={mobileBottomNavActive}
             canCreateMemo={queries.canCreateMemo && memoView === "notebook"}

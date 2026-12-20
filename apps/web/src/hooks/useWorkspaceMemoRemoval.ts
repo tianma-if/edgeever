@@ -27,6 +27,7 @@ type EmptyTrashOptimisticContext = TrashClearCacheSnapshot & {
 };
 
 type UseWorkspaceMemoRemovalOptions = {
+  onRemoved?: (ids: string[]) => void;
   activePane: Pane;
   clearMemoSelection: () => void;
   memos: MemoSummary[];
@@ -41,6 +42,7 @@ type UseWorkspaceMemoRemovalOptions = {
 };
 
 export const useWorkspaceMemoRemoval = ({
+  onRemoved,
   activePane,
   clearMemoSelection,
   memos,
@@ -86,6 +88,7 @@ export const useWorkspaceMemoRemoval = ({
       const deletedMemoIds = new Set(variables?.memoIds ?? []);
 
       if (!_error) {
+        onRemoved?.(variables.memoIds);
         for (const memoId of deletedMemoIds) {
           queryClient.removeQueries({ queryKey: ["memo", memoId] });
         }
@@ -132,6 +135,7 @@ export const useWorkspaceMemoRemoval = ({
       const refetchType = _error ? "active" : "inactive";
 
       if (!_error) {
+        onRemoved?.([variables.memoId]);
         queryClient.removeQueries({ queryKey: ["memo", variables?.memoId] });
       }
       void Promise.all([

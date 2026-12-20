@@ -37,6 +37,19 @@ afterEach(async () => {
 });
 
 describe("web repository offline boundaries", () => {
+  test("recent visits include later remote pages before the local mirror is ready", async () => {
+    const original = api.listMemos;
+    api.listMemos = async ({ cursor }) => cursor === "next"
+      ? { memos: [{ id: "new" }], nextCursor: null }
+      : { memos: [{ id: "old" }, { id: "other" }], nextCursor: "next" };
+    try {
+      const result = await createWebRepository("remote-visits").listMemos({
+        category: { rules: [], visited: { old: 1, new: 2 } },
+      });
+      expect(result).toEqual({ memos: [{ id: "new" }, { id: "old" }], totalCount: 2, nextCursor: null });
+    } finally { api.listMemos = original; }
+  });
+
   test("keeps remote continuation tokens opaque when skipping later-page counts", async () => {
     const scope = "https://demo.edgeever.org|user-1";
     const original = api.listMemos;

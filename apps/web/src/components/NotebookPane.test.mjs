@@ -158,7 +158,9 @@ describe("NotebookPane tree expansion persistence", () => {
 
     expect(source).toContain("readNotebookTreeCollapsedIdsPreference");
     expect(source).toContain("writeNotebookTreeCollapsedIdsPreference(collapsedNotebookIds)");
-    expect(source).toContain("collapsedNotebookIds={collapsedNotebookIds}");
+    expect(source).toContain("collapsedNotebookIds={visibleCollapsedIds}");
+    expect(source).toContain("!treeNavigation.expandedNotebookIds.has(notebook.id)");
+    expect(source).toContain(": collapsedNotebookIds;");
     expect(treeItemSource).toContain("const open = !collapsedNotebookIds.has(node.id)");
     expect(treeItemSource).not.toContain("const [open, setOpen] = useState(true)");
     expect(treeItemSource).not.toContain("if (hasSelectedDescendant) {");

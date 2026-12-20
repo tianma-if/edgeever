@@ -42,6 +42,7 @@ import { IconTooltip } from "../editor/EditorPaneChrome";
 import { MemoNotebookSites } from "../MemoNotebookSites";
 
 export type MemoListContextMenuProps = {
+  onRemoveRecent?: (id: string) => void;
   memoContextMenu: MemoContextMenuState | null;
   view: string;
   isPinning: boolean;
@@ -61,7 +62,7 @@ export type MemoListContextMenuProps = {
 };
 
 export function MemoListContextMenu({
-  memoContextMenu,
+  onRemoveRecent, memoContextMenu,
   view,
   isPinning,
   canCreateMemo,
@@ -126,6 +127,10 @@ export function MemoListContextMenu({
           className="max-h-[min(calc(100dvh-1.5rem),var(--radix-dropdown-menu-content-available-height))] w-56 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border border-slate-200 bg-card py-1 shadow-md duration-0 data-[state=closed]:animate-none data-[state=open]:animate-none"
           data-memo-actions-menu
         >
+          {onRemoveRecent && <DropdownMenuItem onSelect={() => {
+            onRemoveRecent(memoContextMenu.memo.id);
+            onClose();
+          }}>{t("webTree.removeRecent")}</DropdownMenuItem>}
           <DropdownMenuItem
             className="flex h-9 w-full cursor-pointer items-center gap-2 px-3 text-left text-xs text-slate-700 outline-none hover:bg-slate-50"
             onClick={() => {

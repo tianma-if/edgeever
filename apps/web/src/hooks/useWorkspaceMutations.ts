@@ -1,3 +1,4 @@
+import type { WebNoteViews } from "./useWebWorkspaceLayout";
 import { type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { useMutation, type QueryClient } from "@tanstack/react-query";
 import type { i18n as I18nInstance, TFunction } from "i18next";
@@ -48,7 +49,7 @@ import { updateMemoSummaryInLists } from "@/lib/memo-list-cache";
 import { openStandaloneMobileEditor, requiresRemoteMemoForStandaloneMobileEditor } from "@/lib/mobile-editor";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { notifyRepositoryMutation } from "@/lib/repository-events";
-import { cacheMemoDetail, memoToSummary } from "@/lib/workspace-memo-cache";
+import { cacheMemoDetail, memoToSummary, memoDetailQueryKey } from "@/lib/workspace-memo-cache";
 import { isDesktopViewport } from "@/lib/workspace-shell";
 import { useNotebookSelectionReconciliation } from "./useNotebookSelectionReconciliation";
 import { useWorkspaceMemoRemoval } from "./useWorkspaceMemoRemoval";
@@ -66,6 +67,7 @@ type UseWorkspaceMutationsParams = {
   selectedMemoId: string | null;
   selectedNotebookId: string | null;
   createMemoNotebookId: string | null;
+  tree: WebNoteViews;
   memoView: MemoView;
   activePane: Pane;
   listScope: string | undefined;
@@ -112,7 +114,7 @@ export function useWorkspaceMutations({
   selectedMemoId,
   selectedNotebookId,
   createMemoNotebookId,
-  memoView,
+  tree, memoView,
   activePane,
   listScope,
   notebookNameDialog,
@@ -263,7 +265,7 @@ export function useWorkspaceMutations({
     setSelectedMemoId(memo.id);
     setActivePane("editor");
 
-    if (!isDesktopViewport() && !isStructuredNote) {
+    if (!tree.treeLayout && !isDesktopViewport() && !isStructuredNote) {
       openStandaloneMobileEditor(memo.id);
     }
   };
@@ -347,7 +349,7 @@ export function useWorkspaceMutations({
       setCreatedMemoEditId(data.memo.id);
       setSelectedMemoId(data.memo.id);
       setActivePane("editor");
-      if (!isDesktopViewport()) openStandaloneMobileEditor(data.memo.id);
+      if (!tree.treeLayout && !isDesktopViewport()) openStandaloneMobileEditor(data.memo.id);
     },
   });
 
@@ -420,11 +422,17 @@ export function useWorkspaceMutations({
 
   const moveMemosMutation = useMutation({
     mutationFn: repository.moveMemos,
-    onSuccess: async () => {
+    onSuccess: async (_, { memoIds, notebookId }) => {
+      if (tree.treeLayout && !tree.treeListVisible && selectedMemoId && memoIds.includes(selectedMemoId)) {
+        setSelectedNotebookId(notebookId);
+        queryClient.setQueryData<{ memo: MemoDetail }>(memoDetailQueryKey(selectedMemoId, "notebook"), current =>
+          current && { memo: { ...current.memo, notebookId } }
+        );
+      }
       clearMemoSelection();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["memos"] }),
-        queryClient.invalidateQueries({ queryKey: ["memo"] }),
+        queryClient.invalidateQueries({ queryKey: ["memo"], refetchType: tree.treeLayout ? "none" : "active" }),
         queryClient.invalidateQueries({ queryKey: ["notebooks"] }),
       ]);
     },
@@ -459,13 +467,14 @@ export function useWorkspaceMutations({
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["memos"] }),
-        queryClient.invalidateQueries({ queryKey: ["memo"] }),
+        queryClient.invalidateQueries({ queryKey: ["memo"], refetchType: tree.treeLayout ? "none" : "active" }),
         queryClient.invalidateQueries({ queryKey: ["notebooks"] }),
       ]);
     },
   });
 
   const { deleteMemosMutation, deleteMemoMutation, emptyTrashMutation } = useWorkspaceMemoRemoval({
+    onRemoved: tree.treeLayout ? tree.removeVisits : undefined,
     activePane,
     clearMemoSelection,
     memos,
@@ -560,10 +569,10 @@ export function useWorkspaceMutations({
     setNotebookDeleteConfirmation(notebook);
   };
 
-  const handleCreateMemo = (kind?: NoteCreateKind) => {
-    const targetNotebookId = createMemoNotebookId;
+  const handleCreateMemo = (kind?: NoteCreateKind, notebookId?: string) => {
+    const targetNotebookId = notebookId ?? createMemoNotebookId;
 
-    if (!targetNotebookId || memoView === "trash") {
+    if (!targetNotebookId || (!notebookId && memoView === "trash")) {
       return;
     }
 

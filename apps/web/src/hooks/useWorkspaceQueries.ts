@@ -1,3 +1,5 @@
+import { categorySorts } from "@/lib/web-categories";
+import { getNotebookPath, type WebNoteViews } from "./useWebWorkspaceLayout";
 import {
   useCallback,
   useEffect,
@@ -71,6 +73,7 @@ type UseWorkspaceQueriesParams = {
   localDataScope: string;
   preferenceScope: string;
   rightView: WorkspaceRightView;
+  tree: WebNoteViews;
   memoView: MemoView;
   selectedNotebookId: string | null;
   selectedSharedNotebookId: string | null;
@@ -113,7 +116,7 @@ export function useWorkspaceQueries({
   localDataScope,
   preferenceScope,
   rightView,
-  memoView,
+  tree, memoView,
   selectedNotebookId,
   selectedSharedNotebookId,
   selectedMemoId,
@@ -271,6 +274,21 @@ export function useWorkspaceQueries({
     });
   }, [hiddenNotebookKey, notebooksQuery.isSuccess, queryClient]);
 
+  const { home, category, visits, treeLayout, treeListVisible } = tree;
+  const categoryId = category.id;
+  const sorts = categorySorts(category);
+  const visitTimes = home && (categoryId === "recent" || sorts.some(rule => rule.fieldId === "visited"))
+    ? Object.fromEntries(visits.map(({ id, at }) => [id, at])) : undefined;
+  const categoryQuery = home && (categoryId !== "all" || sorts.length) ? {
+    sorts,
+    paths: sorts.some(rule => rule.fieldId === "notebook") ? Object.fromEntries(notebooks.map(book =>
+      [book.id, getNotebookPath(notebooks, book.id).map(item => item.name).join(" / ")])) : undefined,
+    visitTimes: categoryId === "recent" ? undefined : visitTimes,
+    rules: category.rules,
+    any: category.any,
+    inboxId: defaultMemoNotebookId,
+    visited: categoryId === "recent" ? visitTimes : undefined,
+  } : undefined;
   const memosQuery = useInfiniteQuery({
     // Repository reads can resolve from IndexedDB without a network request;
     // shared-with-me stays strictly online and never touches the local sync mirror.
@@ -287,8 +305,9 @@ export function useWorkspaceQueries({
       listScope,
       listScope ? hiddenNotebookIds : undefined,
       hideRowPages,
+      ...(categoryQuery ? ["category", categoryQuery, localDataScope] : []),
     ],
-    enabled: !startupNotebookTarget && (memoView !== "shared" || (sharedWithMeAvailable && isOnline)),
+    enabled: (!treeLayout || treeListVisible) && !startupNotebookTarget && (memoView !== "shared" || (sharedWithMeAvailable && isOnline)),
     queryFn: async ({ pageParam }) => {
       if (memoView === "shared") {
         const result = await api.listSharedWithMeMemos({
@@ -303,6 +322,7 @@ export function useWorkspaceQueries({
         };
       }
       return repository.listMemos({
+        category: categoryQuery,
         scope: listScope,
         hideRowPages,
         includeTotal: !pageParam,
@@ -363,9 +383,10 @@ export function useWorkspaceQueries({
   const previousMemoId = selectedMemoIndex > 0 ? memos[selectedMemoIndex - 1]?.id : null;
   const nextMemoId =
     selectedMemoIndex >= 0 && selectedMemoIndex < memos.length - 1 ? memos[selectedMemoIndex + 1]?.id : null;
-  const detailMemoId = rendererRecoveryMode ? null : selectedMemoId ?? memos[0]?.id ?? null;
+  const detailMemoId = treeListVisible || rendererRecoveryMode ? null : selectedMemoId ?? memos[0]?.id ?? null;
 
   const clearPendingMemoSelection = useMemoSelectionReconciliation({
+    treeLayout,
     memos,
     selectedMemoId,
     setSelectedMemoId,
@@ -564,6 +585,7 @@ export function useWorkspaceQueries({
   const selectedInfographicNote = Boolean(parseInfographicDocument(selectedMemo?.contentMarkdown));
 
   return {
+    categoryQuery, sorts,
     notebooksQueryOptions,
     notebooksQuery,
     savedTemplates,

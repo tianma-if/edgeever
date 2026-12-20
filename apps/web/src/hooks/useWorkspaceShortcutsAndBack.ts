@@ -26,6 +26,7 @@ type UseWorkspaceShortcutsAndBackParams = {
   shortcutSettings: ShortcutSettings;
   visibleActivePane: Pane;
   rightView: WorkspaceRightView;
+  treeListVisible: boolean;
   memoView: MemoView;
   selectedMemoId: string | null;
   previousMemoId: string | null;
@@ -99,7 +100,7 @@ export function useWorkspaceShortcutsAndBack({
   shortcutSettings,
   visibleActivePane,
   rightView,
-  memoView,
+  treeListVisible, memoView,
   selectedMemoId,
   previousMemoId,
   nextMemoId,
@@ -540,7 +541,7 @@ export function useWorkspaceShortcutsAndBack({
 
       if (action === "focusSearch") {
         event.preventDefault();
-        if (getSearchShortcutScope(selectedMemoId) === "memo-list") {
+        if (treeListVisible || getSearchShortcutScope(selectedMemoId) === "memo-list") {
           clearMemoSelection();
           handleMobileSearch();
           return;
@@ -621,7 +622,7 @@ export function useWorkspaceShortcutsAndBack({
     nextMemoId,
     previousMemoId,
     quickSwitcherOpen,
-    selectedMemoId,
+    treeListVisible, selectedMemoId,
     setCreatedMemoEditId,
     setNoteAiAssistantOpenToken,
     setNoteBodyFocusToken,

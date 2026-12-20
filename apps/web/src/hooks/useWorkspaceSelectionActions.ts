@@ -13,6 +13,7 @@ import { MarkdownExportMemoryLimitError } from "@/lib/markdown-export-error";
 type UseWorkspaceSelectionActionsOptions = {
   memos: MemoSummary[];
   notebooks: Notebook[];
+  treeLayout: boolean;
   memoView: MemoView;
   selectedNotebookId: string | null;
   selectedMemoIds: Set<string>;
@@ -53,7 +54,7 @@ type UseWorkspaceSelectionActionsOptions = {
 export const useWorkspaceSelectionActions = ({
   memos,
   notebooks,
-  memoView,
+  treeLayout, memoView,
   selectedNotebookId,
   selectedMemoIds,
   selectedMemosInCurrentList,
@@ -92,7 +93,7 @@ export const useWorkspaceSelectionActions = ({
   };
 
   const handleMoveDraggedMemos = (memoIds: string[], targetNotebookId: string) => {
-    if (memoView === "trash" || moveMemosMutation.isPending) {
+    if ((!treeLayout && memoView === "trash") || moveMemosMutation.isPending) {
       return;
     }
 

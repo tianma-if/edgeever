@@ -1,3 +1,4 @@
+import type { WebWorkspaceLayout } from "@/hooks/useWebWorkspaceLayout";
 import { AlignLeft, AlignVerticalSpaceAround, AppWindow, BookOpenText, ChartNoAxesCombined, ChevronsDownUp, Code2, Heading, Highlighter, Image, Languages, ListOrdered, ListTree, MousePointerClick, MoveHorizontal, Palette, Pilcrow, Quote, Rows3, Sparkles, SpellCheck, SunMoon, Type } from "lucide-react";
 import { lazy, Suspense, useState, useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -116,7 +117,13 @@ const NOTE_PROSE_LINE_HEIGHT_OPTIONS = [
 
 export type PreferenceSectionKey = "general" | "reading" | "editing";
 
+export type WorkspaceLayoutSetting = {
+  value: WebWorkspaceLayout;
+  onChange: (layout: WebWorkspaceLayout) => void;
+};
+
 interface PreferenceCardProps {
+  workspaceLayout?: WorkspaceLayoutSetting;
   section: PreferenceSectionKey;
   startupNotebook: StartupNotebookSettingsProps;
   demoMode?: boolean;
@@ -128,6 +135,7 @@ interface PreferenceCardProps {
 
 export const PreferenceCard = ({
   section,
+  workspaceLayout,
   startupNotebook,
   demoMode = false,
   imageCompressionEnabled,
@@ -247,6 +255,25 @@ export const PreferenceCard = ({
           <LoginItemSettingsItem />
           <MenuBarSettingsItem />
           <StartupNotebookSettingsItem {...startupNotebook} />
+          {workspaceLayout && (
+            <div className="flex min-h-16 flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <ListTree className="h-4 w-4 shrink-0 text-slate-500" />
+                <div className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("webTree.layout")}</div>
+              </div>
+              <div className="w-full shrink-0 sm:w-80">
+                <Select value={workspaceLayout.value} onValueChange={value => workspaceLayout.onChange(value as WebWorkspaceLayout)}>
+                  <SelectTrigger aria-label={t("webTree.layout")} className="h-9 bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="columns">{t("webTree.threeColumns")}</SelectItem>
+                    <SelectItem value="tree">{t("webTree.twoColumns")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
           <div className="flex min-h-16 flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="flex min-w-0 items-center gap-3">
               <Languages className="h-4 w-4 shrink-0 text-slate-500" />

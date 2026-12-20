@@ -65,6 +65,8 @@ export const PaneLoadingFallback = ({ label = "Loading" }: { label?: string }) =
 );
 
 type WorkspaceRightPaneProps = {
+  workspaceLayout?: import("../settings/PreferenceCard").WorkspaceLayoutSetting;
+  treeSelection: boolean;
   runtime: ReturnType<typeof useWorkspaceRuntimeEffects>;
   prefs: ReturnType<typeof useWorkspacePreferences>;
   queries: ReturnType<typeof useWorkspaceQueries>;
@@ -130,6 +132,7 @@ type WorkspaceRightPaneProps = {
 };
 
 export const WorkspaceRightPane = ({
+  workspaceLayout, treeSelection,
   runtime,
   prefs,
   queries,
@@ -276,6 +279,8 @@ export const WorkspaceRightPane = ({
           ? t("workspace.loading.migration")
           : t("workspace.loading.editor");
 
+  if (treeSelection) return <div className="absolute right-0 top-10 z-40 max-h-[calc(100dvh-2.5rem)] overflow-auto">{memoSelectionActionBar}</div>;
+
   return (
     <section
       className={cn(
@@ -289,6 +294,7 @@ export const WorkspaceRightPane = ({
           <m.div key={rightView} className="h-full min-h-0 min-w-0" {...paneEnterMotion}>
             {rightView === "settings" ? (
               <SettingsPane
+                workspaceLayout={workspaceLayout}
                 onOpenExecutionCenter={nav.handleOpenExecutionCenter}
                 onClose={nav.handleCloseSettings}
                 onOpenTemplates={nav.handleOpenTemplates}

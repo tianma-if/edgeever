@@ -11,6 +11,7 @@ import { remapMemoReadingStyle } from "@/lib/memo-reading-style";
 import { preserveRemappedMemoDetailQueries, resolveSyncedMemoId } from "@/lib/workspace-refresh";
 
 type UseWorkspaceQueuedSyncOptions = {
+  treeLayout: boolean;
   isOnline: boolean;
   localDataScope: string;
   pendingCreatedMemoIdRef: MutableRefObject<string | null>;
@@ -23,6 +24,7 @@ type UseWorkspaceQueuedSyncOptions = {
 };
 
 export const useWorkspaceQueuedSync = ({
+  treeLayout,
   isOnline,
   localDataScope,
   pendingCreatedMemoIdRef,
@@ -169,6 +171,15 @@ export const useWorkspaceQueuedSync = ({
           ]);
         },
         onActionSynced: async (result, item) => {
+          if (treeLayout && (item.kind === "memo.moveBatch" || item.kind === "memo.pinBatch")) {
+            // An earlier edit acknowledgement can carry the old folder or pin until this action commits.
+            const { memoIds } = item.payload as { memoIds: string[] };
+            const selected = selectedMemoIdRef.current;
+            if (selected && memoIds.includes(selected)) {
+              await queryClient.invalidateQueries({ queryKey: ["memo", selected, "notebook"] });
+            }
+            return;
+          }
           if (item.kind === "notebook.trash") {
             trashedNotebook = true;
             return;
@@ -219,7 +230,7 @@ export const useWorkspaceQueuedSync = ({
     } finally {
       setIsSyncingQueuedChanges(false);
     }
-  }, [applyMemoIdMappings, invalidateSyncQueries, localDataScope, queryClient, setOnline]);
+  }, [applyMemoIdMappings, invalidateSyncQueries, localDataScope, queryClient, selectedMemoIdRef, setOnline, treeLayout]);
 
   const discardConflictsNow = useCallback(async () => {
     if (!isOnline) return;

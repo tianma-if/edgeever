@@ -1,3 +1,4 @@
+import { matchesCategory, sortCategory } from "./web-categories";
 import type { NotebookUpdateInput } from "@edgeever/shared";
 import { assertLocalMemoSnapshot } from "./local-memo-guard";
 import { localizeDefaultMemoTemplate } from "@edgeever/shared/memo-template-seeds";
@@ -565,7 +566,7 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
       return listLocalMemos(scope, params, allNotesOrder);
     }
 
-    const remote = await api.listMemos({
+    const fetchPage = (cursor: string | null) => api.listMemos({
       scope: params.scope,
       hideRowPages: params.hideRowPages,
       notebookId: params.notebookId,
@@ -577,10 +578,22 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
       trash: params.trash,
       filter: params.filter,
       sort: params.sort,
-      cursor: params.cursor ?? (params.offset ? String(params.offset) : null),
+      cursor,
       limit: params.limit,
     });
-    return remote;
+    const category = params.category;
+    if (!category) return fetchPage(params.cursor ?? (params.offset ? String(params.offset) : null));
+
+    // Before mirror bootstrap the API only supports basic filters. Follow every
+    // cursor so counts and visit order cover the complete result.
+    let page = await fetchPage(null);
+    const memos = page.memos.filter(memo => matchesCategory(memo, category));
+    while (page.nextCursor) {
+      page = await fetchPage(page.nextCursor);
+      memos.push(...page.memos.filter(memo => matchesCategory(memo, category)));
+    }
+    sortCategory(memos, category);
+    return { memos, totalCount: memos.length, nextCursor: null };
   },
 
   async getMemo(memoId, includeDeleted = false) {

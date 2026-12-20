@@ -26,6 +26,7 @@ export type UseMemoListEffectsOptions = {
   setIsDesktopList: (isDesktop: boolean) => void;
   showCompactDescription: boolean;
   hasMoreMemos: boolean;
+  webVisible?: boolean;
   isLoadingMoreMemos: boolean;
   onLoadMoreMemos: () => void;
   selectionMode: boolean;
@@ -77,7 +78,7 @@ export function useMemoListEffects({
   setIsDesktopList,
   showCompactDescription,
   hasMoreMemos,
-  isLoadingMoreMemos,
+  webVisible, isLoadingMoreMemos,
   onLoadMoreMemos,
   selectionMode,
   selectedMemoId,
@@ -154,7 +155,7 @@ export function useMemoListEffects({
   }, [isDesktopList, listDensity, showCompactDescription, memoListVirtualizer]);
 
   useEffect(() => {
-    if (!hasMoreMemos || isLoadingMoreMemos) return;
+    if (webVisible === false || !hasMoreMemos || isLoadingMoreMemos) return;
     const scrollContainer = listScrollRef.current;
     if (!scrollContainer) return;
     const handleScroll = () => {
@@ -167,18 +168,19 @@ export function useMemoListEffects({
     handleScroll();
     scrollContainer.addEventListener("scroll", handleScroll, { passive: true });
     return () => scrollContainer.removeEventListener("scroll", handleScroll);
-  }, [hasMoreMemos, isLoadingMoreMemos, listScrollRef, onLoadMoreMemos]);
+  }, [webVisible, hasMoreMemos, isLoadingMoreMemos, listScrollRef, onLoadMoreMemos]);
 
   useEffect(() => {
     const scrollContainer = listScrollRef.current;
     if (!scrollContainer) return;
+    if (webVisible !== undefined) return;
     skipSelectedMemoAutoScrollRef.current = true;
     scrollContainer.scrollTo({ top: 0, behavior: "auto" });
     const resetSkipTimer = window.setTimeout(() => {
       skipSelectedMemoAutoScrollRef.current = false;
     }, 0);
     return () => window.clearTimeout(resetSkipTimer);
-  }, [filterMode, hideRowPages, listScrollRef, notebookId, search, sortMode, view]);
+  }, [webVisible, filterMode, hideRowPages, listScrollRef, notebookId, search, sortMode, view]);
 
   useEffect(() => {
     if (!selectionMode || selectedMemoIds.size === 0) return;
@@ -195,19 +197,19 @@ export function useMemoListEffects({
   }, [onClearSelection, onReplaceSelection, selectedMemoIds, selectionMode, visibleMemoIds]);
 
   useEffect(() => {
-    if (!selectedMemoId || selectedIndex < 0 || !isDesktopViewport()) return;
+    if (webVisible !== undefined || !selectedMemoId || selectedIndex < 0 || !isDesktopViewport()) return;
     if (skipSelectedMemoAutoScrollRef.current) {
       skipSelectedMemoAutoScrollRef.current = false;
       return;
     }
     if (!listScrollRef.current) return;
     memoListVirtualizer.scrollToIndex(selectedIndex, { align: "auto" });
-  }, [listScrollRef, memoListVirtualizer, selectedMemoId, selectedIndex]);
+  }, [webVisible, listScrollRef, memoListVirtualizer, selectedMemoId, selectedIndex]);
 
   useEffect(() => {
     const wasSelectionMode = previousSelectionModeRef.current;
     previousSelectionModeRef.current = selectionMode;
-    if (!wasSelectionMode || selectionMode || !isDesktopViewport()) return;
+    if (webVisible !== undefined || !wasSelectionMode || selectionMode || !isDesktopViewport()) return;
 
     const activeElement = document.activeElement;
     const listRoot = listRootRef.current;
@@ -301,9 +303,9 @@ export function useMemoListEffects({
   };
 
   const handleListKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!isDesktopViewport()) return;
+    if (!isDesktopViewport() && !(webVisible && event.key === "Escape")) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
-    if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+    if (target?.closest("input, textarea, select, [contenteditable='true']") && !(webVisible && target.matches("input[type=checkbox]"))) return;
 
     if (event.key === "Escape" && selectionMode) {
       event.preventDefault();

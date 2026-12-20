@@ -5,6 +5,7 @@ export const useMemoSelectionReconciliation = ({
   selectedMemoId,
   setSelectedMemoId,
   rendererRecoveryMode,
+  treeLayout,
   creatingMemoSelectionRef,
   pendingCreatedMemoIdRef,
   pendingOpenedMemoIdRef,
@@ -14,6 +15,7 @@ export const useMemoSelectionReconciliation = ({
   selectedMemoId: string | null;
   setSelectedMemoId: (id: string | null) => void;
   rendererRecoveryMode: boolean;
+  treeLayout?: boolean;
   creatingMemoSelectionRef: RefObject<boolean>;
   pendingCreatedMemoIdRef: RefObject<string | null>;
   pendingOpenedMemoIdRef: RefObject<string | null>;
@@ -30,7 +32,8 @@ export const useMemoSelectionReconciliation = ({
 
   useEffect(() => {
     const selectedMemoInList = selectedMemoId ? memos.some((memo) => memo.id === selectedMemoId) : false;
-    if (rendererRecoveryMode) return;
+    // Tree navigation opens notes independently of the paginated collection.
+    if (rendererRecoveryMode || treeLayout) return;
     if (creatingMemoSelectionRef.current || pendingCreatedMemoIdRef.current) return;
 
     if (pendingOpenedMemoIdRef.current) {
@@ -47,7 +50,7 @@ export const useMemoSelectionReconciliation = ({
       return;
     }
     if (!selectedMemoId || !selectedMemoInList) setSelectedMemoId(memos[0].id);
-  }, [createdMemoEditId, creatingMemoSelectionRef, memos, pendingCreatedMemoIdRef, pendingOpenedMemoIdRef, rendererRecoveryMode, selectedMemoId, setSelectedMemoId]);
+  }, [createdMemoEditId, creatingMemoSelectionRef, memos, pendingCreatedMemoIdRef, pendingOpenedMemoIdRef, rendererRecoveryMode, treeLayout, selectedMemoId, setSelectedMemoId]);
 
   return clearPendingMemoSelection;
 };

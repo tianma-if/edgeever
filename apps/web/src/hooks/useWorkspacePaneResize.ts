@@ -15,7 +15,7 @@ import { isDesktopViewport } from "@/lib/workspace-shell";
 
 type UseWorkspacePaneResizeOptions = {
   viewportWidth: number;
-  rightView: string;
+  threeColumns: boolean;
   desktopNotebookSidebarCollapsed: boolean;
   notebookSidebarWidth: number;
   memoListWidth: number;
@@ -26,7 +26,7 @@ type UseWorkspacePaneResizeOptions = {
 
 export const useWorkspacePaneResize = ({
   viewportWidth,
-  rightView,
+  threeColumns,
   desktopNotebookSidebarCollapsed,
   notebookSidebarWidth,
   memoListWidth,
@@ -83,7 +83,7 @@ export const useWorkspacePaneResize = ({
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
     const startX = event.clientX;
-    const startWidth = rightView === "editor" ? editorPaneWidths.sidebar : notebookSidebarWidth;
+    const startWidth = threeColumns ? editorPaneWidths.sidebar : notebookSidebarWidth;
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
       setNotebookSidebarWidth(startWidth + moveEvent.clientX - startX);
@@ -110,7 +110,7 @@ export const useWorkspacePaneResize = ({
     }
 
     const step = event.shiftKey ? 48 : 16;
-    const displayedWidth = rightView === "editor" ? editorPaneWidths.sidebar : notebookSidebarWidth;
+    const displayedWidth = threeColumns ? editorPaneWidths.sidebar : notebookSidebarWidth;
     let nextWidth: number | null = null;
 
     if (event.key === "ArrowLeft") {
