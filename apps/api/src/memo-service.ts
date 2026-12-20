@@ -7,7 +7,7 @@ import { createMemoRecord } from "./memo-write-service";
 import { notebookExists } from "./notebook-service";
 import { dropSavedIndexesForMemos } from "./shared-table-index";
 import type { DatabaseAdapter } from "./storage-contract";
-import { assertNotebookAccess, type NotebookAccess } from "./token-notebook-access";
+import { assertNotebookAccess, memoNotebookAccessSql, notebookAccessBinds, type NotebookAccess } from "./token-notebook-access";
 
 export {
   getCurrentWorkspaceIdentity,
