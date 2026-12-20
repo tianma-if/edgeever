@@ -220,6 +220,8 @@ describe("extension manifests", () => {
       "color.text": "#cccccc",
       "color.accent": "#22c55e",
       "color.accentForeground": "#ffffff",
+      "color.createMemoButton": "#fef08a",
+      "color.createMemoButtonForeground": "#ffffff",
       "color.codeBlockBackground": "#1e293b",
       "color.codeBlockText": "#f8fafc",
     });
@@ -227,6 +229,7 @@ describe("extension manifests", () => {
       "text-on-background",
       "text-on-surface",
       "accentForeground-on-accent",
+      "createMemoButtonForeground-on-createMemoButton",
     ]);
   });
 

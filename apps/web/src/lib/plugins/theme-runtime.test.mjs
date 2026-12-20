@@ -147,4 +147,69 @@ describe("extension theme runtime", () => {
     expect(parsed.modes).toEqual(["light", "dark"]);
     expect(parsed.common?.["editor.contentWidth"]).toBe("840px");
   });
+
+  test("maps color.createMemoButton and color.createMemoButtonForeground and falls back to color.accent", () => {
+    const { root, styles } = createFakeRoot(false);
+    const accentFallbackTheme = parseExtensionManifest({
+      type: "theme",
+      id: "org.edgeever.accent-only",
+      name: "Accent Only",
+      version: "1.0.0",
+      themeApiVersion: "1",
+      modes: ["light"],
+      light: {
+        "color.accent": "#2563eb",
+        "color.accentForeground": "#f8fafc",
+      },
+    }, { strictThemeTokens: true });
+
+    applyExtensionThemeToRoot(root, accentFallbackTheme);
+    expect(styles.get("--edgeever-theme-create-memo-button-start")).toBe("#2563eb");
+    expect(styles.get("--edgeever-theme-create-memo-button-end")).toBeDefined();
+    expect(styles.get("--edgeever-theme-create-memo-button-rgb")).toBe("37 99 235");
+    expect(styles.get("--edgeever-theme-create-memo-button-foreground")).toBe("#f8fafc");
+
+    const dedicatedTheme = parseExtensionManifest({
+      type: "theme",
+      id: "org.edgeever.custom-button",
+      name: "Custom Button",
+      version: "1.0.0",
+      themeApiVersion: "1",
+      modes: ["light"],
+      light: {
+        "color.accent": "#2563eb",
+        "color.accentForeground": "#111827",
+        "color.createMemoButton": "#f59e0b",
+        "color.createMemoButtonForeground": "#18181b",
+      },
+    }, { strictThemeTokens: true });
+
+    applyExtensionThemeToRoot(root, dedicatedTheme);
+    expect(styles.get("--edgeever-theme-create-memo-button")).toBe("#f59e0b");
+    expect(styles.get("--edgeever-theme-create-memo-button-start")).toBe("#f59e0b");
+    expect(styles.get("--edgeever-theme-create-memo-button-end")).toBeDefined();
+    expect(styles.get("--edgeever-theme-create-memo-button-rgb")).toBe("245 158 11");
+    expect(styles.get("--edgeever-theme-create-memo-button-foreground")).toBe("#18181b");
+
+    const buttonWithoutCustomFg = parseExtensionManifest({
+      type: "theme",
+      id: "org.edgeever.custom-button-default-fg",
+      name: "Custom Button Default FG",
+      version: "1.0.0",
+      themeApiVersion: "1",
+      modes: ["light"],
+      light: {
+        "color.accent": "#fde047",
+        "color.accentForeground": "#111827",
+        "color.createMemoButton": "#16a06e",
+      },
+    }, { strictThemeTokens: true });
+
+    applyExtensionThemeToRoot(root, buttonWithoutCustomFg);
+    expect(styles.get("--edgeever-theme-create-memo-button-start")).toBe("#16a06e");
+    expect(styles.get("--edgeever-theme-create-memo-button-foreground")).toBeUndefined();
+
+    clearExtensionThemeFromRoot(root);
+    expect(styles.size).toBe(0);
+  });
 });
