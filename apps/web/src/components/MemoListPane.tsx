@@ -654,7 +654,7 @@ export const MemoListPane = (props: {
     <div
       ref={listRootRef}
       data-web-notes={webNotes ? notebook?.id ?? "all" : undefined}
-      className={cn("relative flex h-full min-h-0 flex-col outline-none", homeGrid ? "bg-card" : webNotes && "bg-[var(--workspace-editor)] px-4 sm:px-[5%]")}
+      className={cn("relative flex h-full min-h-0 flex-col outline-none", homeGrid ? "bg-card px-4 sm:px-[5.35%] sm:pt-3" : webNotes && "bg-[var(--workspace-editor)] px-4 sm:px-[5%]")}
       tabIndex={0}
       onKeyDown={handleListKeyDown}
       onDragEnter={handleFileDragEnter}

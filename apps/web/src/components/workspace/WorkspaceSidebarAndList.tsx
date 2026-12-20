@@ -207,12 +207,8 @@ export const WorkspaceSidebarAndList = ({
     path={rightView === "editor" && memoView === "notebook" ? getNotebookPath(notebooks,
       treeListVisible && webNotes ? selectedNotebook?.parentId ?? null : selectedMemo?.notebookId ?? selectedNotebookId) : []}
     memo={rightView === "editor" && !treeListVisible ? treeMemo : null}
-    categoryNav={treeListVisible && home ? { category, categories, selectCategory: item => {
-      clearMemoSelection();
-      selectCategory(item);
-    } } : undefined}
+    allNotes={treeListVisible && home}
     title={rightView === "plugin-panel" ? plugin.activeWorkspacePluginPanel?.panel.title ?? t("plugins.panel")
-      : treeListVisible && home ? t("webTree.allNotes")
       : rightView === "editor" && !treeListVisible && selectedMemo ? getMemoDisplayTitle(selectedMemo.title, t("common.untitledMemo")) : ""}
     notebooks={notebooks}
     renderMemos={rightView === "plugin-panel" || memoView === "notebook" ? renderTreeMemos : undefined}

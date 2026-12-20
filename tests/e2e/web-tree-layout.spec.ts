@@ -180,13 +180,11 @@ test("All notes restores visits, filters, scrolling and a compact notebook list"
   const opened = page.locator('[data-tree-memo-id="memo_demo_overview"] [aria-current="page"]');
   await expect(opened).toBeVisible();
   await all.click();
-  await page.locator("[data-web-workspace-toolbar]").getByRole("button", { name: "全部笔记" }).click();
-  await expect(page.getByRole("menuitem", { name: "工作项目", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-web-workspace-toolbar]")).toHaveCount(0);
   const recent = home.getByRole("button", { name: "最近访问", exact: true });
   const row = home.locator('[data-memo-id="memo_demo_overview"]');
   await expect(recent).toBeVisible();
-  await expect(home.getByRole("heading", { name: "全部笔记" })).toHaveCount(0);
+  await expect(home.getByRole("heading", { name: "全部笔记" })).toBeVisible();
   await expect(home.locator("header").getByRole("button", { name: /^(筛选|排序)$/ })).toHaveCount(0);
   await expect(home.getByText(/^\d+ 篇笔记$/)).toBeVisible();
   await expect(home.getByRole("button", { name: /新建笔记|选择笔记类型/ })).toHaveCount(0);
@@ -202,10 +200,8 @@ test("All notes restores visits, filters, scrolling and a compact notebook list"
   await expect(search).toHaveValue("EdgeEver");
   await expect(home.getByRole("button", { name: "已置顶", exact: true })).toHaveAttribute("aria-pressed", "true");
   await search.clear();
-  const toolbar = page.locator("[data-web-workspace-toolbar]");
-  await toolbar.getByRole("button", { name: "已置顶" }).click();
-  await page.getByRole("menuitem", { name: "未分类", exact: true }).click();
-  await expect(toolbar.getByRole("button", { name: "未分类" })).toBeVisible();
+  await home.getByRole("button", { name: "未分类", exact: true }).click();
+  await expect(home.getByRole("button", { name: "未分类", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(home.locator("[data-memo-id]").first()).toContainText("等待分类");
   await home.getByRole("button", { name: /^全部/ }).click();
   await expect(home.locator('[data-memo-id="memo_demo_overview"]')).toBeVisible();
@@ -230,7 +226,9 @@ test("All notes restores visits, filters, scrolling and a compact notebook list"
   await home.getByRole("button", { name: "全部", exact: true }).click();
   const { x, width } = (await home.boundingBox())!;
   const bounds = (await scroll.boundingBox())!;
-  expect(bounds).toMatchObject({ x, width });
+  expect(bounds.x).toBeGreaterThan(x);
+  expect(bounds.x - x).toBeCloseTo(x + width - bounds.x - bounds.width, 0);
+  expect((await home.getByRole("heading").boundingBox())!.x).toBeCloseTo(bounds.x, 0);
   const top = bounds.y;
   await row.hover();
   await row.getByRole("checkbox").click();
@@ -277,7 +275,7 @@ test("smart categories persist, match titles and leave notes intact when removed
   await form.getByLabel("筛选字段").selectOption("title");
   await form.getByLabel("条件值").fill("EdgeEver");
   await form.getByRole("button", { name: "创建", exact: true }).click();
-  await expect(page.locator("[data-web-workspace-toolbar]")).toContainText("产品");
+  await expect(page.locator("[data-web-workspace-toolbar]")).toHaveCount(0);
   await expect(tab("产品")).toHaveAttribute("aria-pressed", "true");
   await expect(home.locator('[data-memo-id="memo_demo_overview"]')).toBeVisible();
   await page.reload();

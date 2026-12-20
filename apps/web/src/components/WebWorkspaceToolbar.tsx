@@ -4,10 +4,9 @@ import { useTranslation } from "react-i18next";
 import type { MemoSummary, Notebook } from "@edgeever/shared";
 import { buildNotebookTree, getNotebookSortComparator, readNotebookSortPreference, type NotebookNode } from "@/lib/app-helpers";
 import { cn } from "@/lib/utils";
-import { categoryLabel, type WebNotesOptions } from "./WebCategories";
 import { TreeMemoIcon } from "./NotebookTreeMemos";
 import { Button } from "./ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 type RenderMemos = (notebookId: string, depth: "menu") => ReactNode;
@@ -53,8 +52,8 @@ const BreadcrumbMenu = ({ notebooks, path, index, renderMemos }: {
   return <BreadcrumbLevel nodes={nodes} path={path} parent={path[index - 1]} renderMemos={renderMemos} />;
 };
 
-export const WebWorkspaceToolbar = ({ onToggleNavigation, showNavigation, notebooks, path, title, memo, renderMemos, rootLabel, categoryNav }: {
-  categoryNav?: Pick<WebNotesOptions, "category" | "categories" | "selectCategory">;
+export const WebWorkspaceToolbar = ({ onToggleNavigation, showNavigation, notebooks, path, title, memo, renderMemos, rootLabel, allNotes }: {
+  allNotes: boolean;
   onToggleNavigation: () => void;
   showNavigation: boolean;
   notebooks: Notebook[];
@@ -65,13 +64,18 @@ export const WebWorkspaceToolbar = ({ onToggleNavigation, showNavigation, notebo
   rootLabel: string;
 }) => {
   const { t } = useTranslation();
+  const navigation = showNavigation && (
+    <Tooltip><TooltipTrigger asChild>
+      <Button size="icon" variant="ghost" aria-label={t("webTree.navigation")} onClick={onToggleNavigation}><PanelLeft className="h-4 w-4" /></Button>
+    </TooltipTrigger><TooltipContent>{t("webTree.navigation")}</TooltipContent></Tooltip>
+  );
+  if (allNotes) return <div className="flex h-10 items-center bg-card px-3">{navigation}</div>;
+
   const segments = path.map(notebook => notebook.name);
   if (title) segments.push(title);
   return (
     <header data-web-workspace-toolbar className="flex h-10 min-w-0 items-center gap-1 bg-[var(--workspace-editor)] px-3">
-      {showNavigation && <Tooltip><TooltipTrigger asChild>
-        <Button size="icon" variant="ghost" aria-label={t("webTree.navigation")} onClick={onToggleNavigation}><PanelLeft className="h-4 w-4" /></Button>
-      </TooltipTrigger><TooltipContent>{t("webTree.navigation")}</TooltipContent></Tooltip>}
+      {navigation}
       <nav aria-label={t("webTree.navigation")} className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-xs text-slate-500">
         {!segments.length && <span>{rootLabel}</span>}
         {segments.map((label, index) => (
@@ -92,24 +96,6 @@ export const WebWorkspaceToolbar = ({ onToggleNavigation, showNavigation, notebo
             ) : <span className="truncate">{label}</span>}
           </span>
         ))}
-        {categoryNav && categoryNav.category.id !== "all" && <>
-          <span aria-hidden="true">/</span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" className="min-w-0 truncate rounded-md px-1.5 py-1 text-slate-800 hover:bg-workspace-hover data-[state=open]:bg-workspace-selection">
-                {categoryLabel(categoryNav.category, t)}
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className={menuClass}>
-              {categoryNav.categories.filter(item => !item.hidden).map(item => (
-                <DropdownMenuItem key={item.id} onSelect={() => categoryNav.selectCategory(item)}
-                  className={cn(item.id === categoryNav.category.id && "edgeever-workspace-selection")}>
-                  {categoryLabel(item, t)}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </>}
       </nav>
     </header>
   );

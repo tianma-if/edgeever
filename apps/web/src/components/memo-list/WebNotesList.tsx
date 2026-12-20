@@ -73,6 +73,7 @@ export function WebNotesHeader({ list, homeFields, moveNotebookOptions, selectio
   const homeGrid = !notebook;
   return (
     <header className="min-h-0 overflow-y-auto text-slate-600">
+      {homeGrid && <h1 className="mb-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{t("webTree.allNotes")}</h1>}
       {notebook && (
         <div className="mb-5 flex items-center gap-3 pt-2">
           <h1 className="flex min-w-0 flex-1 items-center gap-3 text-2xl font-semibold tracking-tight text-slate-950">
@@ -98,7 +99,7 @@ export function WebNotesHeader({ list, homeFields, moveNotebookOptions, selectio
         </div>
       )}
       {selectionMode ? (
-        <div data-memo-selection-action-bar="inline" className={cn("flex h-20 flex-wrap items-center gap-1 border-b border-[var(--workspace-divider)] text-xs sm:h-10", homeGrid && "px-3")}>
+        <div data-memo-selection-action-bar="inline" className="flex h-20 flex-wrap items-center gap-1 border-b border-[var(--workspace-divider)] text-xs sm:h-10">
           <span className="w-full font-medium sm:mr-2 sm:w-auto">{selectionCountLabel}</span>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -125,7 +126,7 @@ export function WebNotesHeader({ list, homeFields, moveNotebookOptions, selectio
           <IconTooltip label={t("memoList.clearSelection")}><Button size="icon" variant="ghost" className="ml-auto" aria-label={t("memoList.clearSelection")} onClick={onClearSelection}><X className="h-4 w-4" /></Button></IconTooltip>
         </div>
       ) : (
-      <div className={cn("flex h-20 flex-col justify-between gap-x-3 border-b border-border text-xs sm:h-10 sm:flex-row sm:items-center", homeGrid && "bg-card px-3")}>
+      <div className={cn("flex h-20 flex-col justify-between gap-x-3 border-b border-border text-xs sm:h-10 sm:flex-row sm:items-center", homeGrid && "bg-card")}>
         <div className={cn("flex min-w-0 items-center gap-2", homeGrid && "flex-1")}>
           {notebook ? (["all", "pinned"] as const).map(tab => (
             <button key={tab} type="button" aria-pressed={filterMode === tab} className={cn("h-10 shrink-0 border-b-2", filterMode === tab ? "border-slate-900 font-medium text-slate-950" : "border-transparent")}
