@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-const assetsPaneSource = readFileSync(new URL("./AssetsPane.tsx", import.meta.url), "utf8");
+const assetsPaneSource = [
+  readFileSync(new URL("./AssetsPane.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./AssetsPaneParts.tsx", import.meta.url), "utf8"),
+].join("\n");
 
 describe("attachment search result interactions", () => {
   test("previews a file hit directly instead of jumping to its folder first", () => {

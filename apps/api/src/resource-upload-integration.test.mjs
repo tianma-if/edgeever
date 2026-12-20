@@ -97,7 +97,7 @@ describe("resource upload integration", () => {
     ], "small.png", { type: "image/png" });
     const images = await Promise.all([0, 1].map(() => client.uploadMemoResource(memo.memo.id, smallImage)));
     expect(uploadPaths).toEqual(Array(2).fill(`/api/v1/memos/${memo.memo.id}/resources`));
-    expect(images.map(({ resource }) => resource.filename).sort()).toEqual(["small (2).png", "small.png"]);
+    expect(images.map(({ resource }) => resource.filename).sort()).toEqual(["small.png", "small.png"]);
     for (const { resource } of images) {
       expect(resource).toMatchObject({ kind: "image", mimeType: "image/png", byteSize: smallImage.size });
       const imageRow = database.query("SELECT object_key FROM resources WHERE id = ?").get(resource.id);
@@ -108,7 +108,7 @@ describe("resource upload integration", () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><rect width="100" height="60" fill="#07130b"/></svg>';
     // Include file pickers that provide no type or a generic binary type.
     const svgTypes = ["image/svg+xml", "", "application/octet-stream"];
-    const svgFilenames = ["diagram.SVG", "diagram (2).SVG", "diagram (3).SVG"];
+    const svgFilenames = ["diagram.SVG", "diagram.SVG", "diagram.SVG"];
     for (const [index, type] of svgTypes.entries()) {
       const { resource } = await client.uploadMemoResource(memo.memo.id, new File([svg], "diagram.SVG", { type }));
       expect(resource).toMatchObject({ kind: "image", mimeType: "image/svg+xml", filename: svgFilenames[index] });
@@ -128,7 +128,7 @@ describe("resource upload integration", () => {
     const multipartSvg = await requestJson(environment, `/api/v1/resource-uploads/${svgUpload.upload.id}/complete`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
     });
-    expect(multipartSvg.resource).toMatchObject({ kind: "image", mimeType: "image/svg+xml", filename: "diagram (4).svg" });
+    expect(multipartSvg.resource).toMatchObject({ kind: "image", mimeType: "image/svg+xml", filename: "diagram.svg" });
     const svgRow = database.query("SELECT object_key FROM resources WHERE id = ?").get(multipartSvg.resource.id);
     expect(await readFile(join(resourcesDirectory, svgRow.object_key), "utf8")).toBe(svg);
 

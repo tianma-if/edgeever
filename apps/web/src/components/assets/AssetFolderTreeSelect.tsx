@@ -1,7 +1,7 @@
 import { Folder, FolderOpen } from "lucide-react";
 import { useMemo } from "react";
 import type { ResourceFolderTreeItem } from "@edgeever/shared";
-import { DARK_BRAND_SURFACE_CLASS_NAME } from "@/components/ui/button";
+import { DARK_ACTION_SURFACE_CLASS_NAME } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export type AssetFolderTreeRow = {
@@ -67,9 +67,9 @@ export const AssetFolderTreeSelect = ({
             className={cn(
               "flex h-9 w-full items-center gap-2 rounded-md pr-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400",
               selected
-                ? "bg-slate-900 font-medium text-white"
+                ? "bg-primary font-medium text-primary-foreground"
                 : "text-slate-700 hover:bg-slate-100",
-              selected && DARK_BRAND_SURFACE_CLASS_NAME,
+              selected && DARK_ACTION_SURFACE_CLASS_NAME,
               disabled && "cursor-not-allowed opacity-40",
             )}
             style={{ paddingLeft: `${8 + depth * 18}px` }}

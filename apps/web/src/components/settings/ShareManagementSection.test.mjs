@@ -6,7 +6,10 @@ import {
   shareTransferErrorMessage,
 } from "./share-management-utils";
 
-const sectionSource = readFileSync(new URL("./ShareManagementSection.tsx", import.meta.url), "utf8");
+const sectionSource = [
+  readFileSync(new URL("./ShareManagementSection.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./ShareManagementRecordParts.tsx", import.meta.url), "utf8"),
+].join("\n");
 const cardSource = readFileSync(new URL("./ShareManagementCard.tsx", import.meta.url), "utf8");
 const settingsPaneSource = readFileSync(new URL("../SettingsPane.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const assetsPaneSource = readFileSync(new URL("../AssetsPane.tsx", import.meta.url), "utf8");
@@ -197,14 +200,14 @@ describe("share management pagination and view reporting", () => {
     expect(shareManagementCss).toContain(".esm-share-block.is-incoming .esm-bulk-actions .esm-button { width: 44px; gap: 0; padding: 0; }");
     expect(shareManagementCss).toContain(".esm-share-block.is-incoming .esm-bulk-actions .esm-button > .esm-icon:not(.esm-spin) { display: none; }");
     expect(shareManagementCss).toContain(".esm-share-block.is-incoming .esm-bulk-actions .esm-button.is-busy .esm-bulk-action-label { display: none; }");
-    expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button.primary { border-color: var(--border-strong); background: hsl(var(--card)); color: rgb(var(--brand-green-700-rgb)); }");
+    expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button.primary { border-color: var(--border-strong); background: hsl(var(--card)); color: rgb(var(--slate-900-rgb)); }");
     expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button:disabled { border-color: hsl(var(--border)); background: hsl(var(--card)); color: rgb(var(--slate-400-rgb)); }");
     expect(shareManagementCss).toContain(".esm-share-block.is-selecting .esm-block-tools { gap: 0; padding: 4px;");
     expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button, .esm-share-block.is-selecting .esm-selection-toggle { position: relative; height: 44px; border: 0; border-radius: 0; background: hsl(var(--card));");
     expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button:first-child { border-radius: 8px 0 0 8px; }");
     expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button + .esm-button::before, .esm-share-block.is-selecting .esm-selection-toggle::before { position: absolute; top: 8px; bottom: 8px; left: 0; width: 1px; background: hsl(var(--border) / .7);");
     expect(shareManagementCss).toContain(".esm-share-block.is-selecting .esm-selection-toggle { border-radius: 0 8px 8px 0; }");
-    expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button.primary { border: 0; background: hsl(var(--card)); color: rgb(var(--brand-green-700-rgb)); }");
+    expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button.primary { border: 0; background: hsl(var(--card)); color: rgb(var(--slate-900-rgb)); }");
     expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button.danger { border: 0; background: hsl(var(--card)); color: rgb(var(--rose-700-rgb)); }");
     expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button:disabled { border: 0; background: hsl(var(--card)); color: rgb(var(--slate-300-rgb)); }");
     expect(shareManagementCss).not.toContain(".esm-bulk-actions .esm-button.primary + .esm-button");

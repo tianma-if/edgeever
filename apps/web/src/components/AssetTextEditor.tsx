@@ -427,7 +427,7 @@ export const AssetTextEditor = ({
               {saveError ? (
                 <span className="basis-full text-rose-600" role="status" aria-live="polite">{saveError}</span>
               ) : saved ? (
-                <span className="inline-flex items-center gap-1 text-emerald-700" role="status" aria-live="polite">
+                <span className="inline-flex items-center gap-1 text-slate-600" role="status" aria-live="polite">
                   <span aria-hidden="true">·</span>
                   <Check className="h-3 w-3" />
                   {t("assets.editor.saved")}

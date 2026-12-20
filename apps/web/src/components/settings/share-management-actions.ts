@@ -1,7 +1,6 @@
 import { BlobReader, BlobWriter, ZipWriter } from "@zip.js/zip.js";
 import type {
   ResourceFolder,
-  ResourceListItem,
   ShareManagementAssetSelection,
   ShareManagementRecord,
 } from "@edgeever/shared";

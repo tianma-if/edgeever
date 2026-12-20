@@ -101,7 +101,6 @@ export type EditorPaneHeaderProps = {
   isDesktopColumn: boolean;
   editorColumnMatchesArticle: boolean;
   editorScrollbarGutter: number;
-  editorColumnWidth: number;
   titleStatusClearancePx: number;
   setHeaderTitleSlot: (node: HTMLDivElement | null) => void;
   setHeaderStatusCluster: (node: HTMLDivElement | null) => void;
@@ -243,7 +242,6 @@ export const EditorPaneHeader = ({
   isDesktopColumn,
   editorColumnMatchesArticle,
   editorScrollbarGutter,
-  editorColumnWidth,
   titleStatusClearancePx,
   setHeaderTitleSlot,
   setHeaderStatusCluster,

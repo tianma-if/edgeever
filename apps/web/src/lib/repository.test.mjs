@@ -438,7 +438,7 @@ describe("web repository offline boundaries", () => {
       const repository = createWebRepository(scope);
       expect(await repository.listTags()).toEqual({ tags: [] });
       expect(await repository.listTemplates()).toEqual({ templates: [] });
-      expect(await repository.listResources()).toEqual({ resources: [], summary: { totalCount: 0, totalBytes: 0, imageCount: 0, attachmentCount: 0 } });
+      expect(await repository.listResources()).toEqual({ resources: [], summary: { totalCount: 0, totalBytes: 0, imageCount: 0, attachmentCount: 0 }, nextCursor: null });
       expect((await repository.listNotebooks()).notebooks).toEqual([]);
     } finally {
       api.listTags = original.listTags;

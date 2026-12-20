@@ -246,18 +246,16 @@ test("desktop saves preserve filenames and bounded object keys across renames, r
       const wrap = statement => ({
         bind: (...values) => wrap(statement.bind(...values)),
         all: (...args) => statement.all(...args),
-        first: (...args) => {
-          if (failConfirmation && sql.includes("FROM resources")) { failConfirmation = false; throw new Error("Confirmation read unavailable"); }
-          return statement.first(...args);
-        },
-        run: async (...args) => {
-          const result = await statement.run(...args);
+        first: async (...args) => {
+          const result = await statement.first(...args);
           if (loseCommitResponse && sql.startsWith("UPDATE resources") && sql.includes("SET object_key")) {
             loseCommitResponse = false; failConfirmation = true;
             throw new Error("Committed pointer response lost");
           }
+          if (failConfirmation && sql.includes("FROM resources")) { failConfirmation = false; throw new Error("Confirmation read unavailable"); }
           return result;
         },
+        run: (...args) => statement.run(...args),
       });
       return wrap(prepare(sql));
     };

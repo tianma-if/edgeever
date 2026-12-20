@@ -27,6 +27,7 @@ import {
 import { softDeleteMemoStatements } from "./memo-trash-statements";
 import { notebookExists, workspaceInboxId } from "./notebook-service";
 import { buildMemoResourceReferenceStatements } from "./resource-reference-service";
+import { prepareMemoResourcePromotion } from "./resource-service";
 import { dropSavedIndexesForMemos } from "./shared-table-index";
 import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
 import { hydrateSharedMemoRows } from "./table-memo-storage";
@@ -70,6 +71,7 @@ export const deleteMemosRecord = async (
 
   if (permanent) {
     statements.push(
+      ...await prepareMemoResourcePromotion(db, workspaceId, placeholders, uniqueMemoIds, now),
       ...await dropSavedIndexesForMemos(db, `m.workspace_id = ? AND m.is_deleted = 1 AND m.id IN (${placeholders})`, [workspaceId, ...uniqueMemoIds]),
       db.prepare(`DELETE FROM memo_revisions WHERE memo_id IN (${placeholders})`).bind(...uniqueMemoIds),
       db.prepare(`DELETE FROM memo_contents WHERE memo_id IN (${placeholders})`).bind(...uniqueMemoIds),
@@ -226,7 +228,16 @@ export const emptyTrashMemosRecord = async (
     return 0;
   }
 
+  const now = isoNow();
+  const promotionStatements = await prepareMemoResourcePromotion(
+    db,
+    workspaceId,
+    "SELECT id FROM memos WHERE workspace_id = ? AND is_deleted = 1",
+    [workspaceId],
+    now,
+  );
   await db.batch([
+    ...promotionStatements,
     ...await dropSavedIndexesForMemos(db, `m.workspace_id = ? AND m.is_deleted = 1`, [workspaceId]),
     db.prepare(`UPDATE resources SET original_memo_id = NULL WHERE original_memo_id IN (SELECT id FROM memos WHERE workspace_id = ? AND is_deleted = 1)`).bind(workspaceId),
     db.prepare(`DELETE FROM memo_revisions WHERE memo_id IN (SELECT id FROM memos WHERE workspace_id = ? AND is_deleted = 1)`).bind(workspaceId),

@@ -37,7 +37,12 @@ import {
   type ResourceAccess,
 } from "./token-resource-access";
 import type { ByteRangeResult } from "./byte-range";
-import type { BlobObjectAdapter, BlobStoreAdapter, DatabaseAdapter } from "./storage-contract";
+import type {
+  BlobObjectAdapter,
+  BlobStoreAdapter,
+  DatabaseAdapter,
+  PreparedStatementAdapter,
+} from "./storage-contract";
 import { synchronizeRenamedResourceLabels } from "./resource-reference-service";
 
 export const MAX_IMAGE_UPLOAD_BYTES = 100 * 1024 * 1024;
@@ -506,13 +511,60 @@ export const listUsedAssetNameKeys = async (
     ).bind(workspaceId, folderId).all<{ name_key: string }>(),
     database.prepare(
       `SELECT name_key FROM resources
-       WHERE workspace_id = ? AND folder_id = ? AND is_deleted = 0`,
+       WHERE workspace_id = ? AND folder_id = ? AND is_deleted = 0 AND memo_id IS NULL`,
     ).bind(workspaceId, folderId).all<{ name_key: string }>(),
   ]);
   return new Set([
     ...folders.results.map((row) => row.name_key),
     ...resources.results.map((row) => row.name_key),
   ]);
+};
+
+export const prepareMemoResourcePromotion = async (
+  database: DatabaseAdapter,
+  workspaceId: string,
+  memoIdsSql: string,
+  memoIdsBindings: string[],
+  now: string,
+): Promise<PreparedStatementAdapter[]> => {
+  const rows = await database.prepare(
+    `SELECT id, folder_id, memo_id, filename, mime_type
+     FROM resources
+     WHERE workspace_id = ? AND is_deleted = 0 AND memo_id IN (${memoIdsSql})
+     ORDER BY folder_id ASC, created_at ASC, id ASC`,
+  ).bind(workspaceId, ...memoIdsBindings).all<{
+    id: string;
+    folder_id: string;
+    memo_id: string;
+    filename: string | null;
+    mime_type: string | null;
+  }>();
+  const usedNamesByFolder = new Map<string, Set<string>>();
+  const statements: PreparedStatementAdapter[] = [];
+  for (const row of rows.results) {
+    let usedNames = usedNamesByFolder.get(row.folder_id);
+    if (!usedNames) {
+      usedNames = await listUsedAssetNameKeys(database, workspaceId, row.folder_id);
+      usedNamesByFolder.set(row.folder_id, usedNames);
+    }
+    const filename = nextAvailableAssetName(normalizeFilename(row.filename ?? "") || row.id, usedNames);
+    usedNames.add(resourceNameKey(filename));
+    statements.push(database.prepare(
+      `UPDATE resources
+       SET memo_id = NULL, filename = ?, name_key = ?, asset_category = ?,
+           revision = revision + 1, updated_at = ?
+       WHERE id = ? AND workspace_id = ? AND memo_id = ? AND is_deleted = 0`,
+    ).bind(
+      filename,
+      resourceNameKey(filename),
+      classifyAssetCategory(row.mime_type, filename),
+      now,
+      row.id,
+      workspaceId,
+      row.memo_id,
+    ));
+  }
+  return statements;
 };
 
 const storeResource = async (
@@ -530,6 +582,7 @@ const storeResource = async (
   const resourceId = requestedResourceId ?? createId("res");
   const now = isoNow();
   const workspaceId = input.workspaceId ?? getWorkspaceId(context);
+  const memoId = input.memoId ?? null;
   const requestedFolderId = input.folderId?.trim()
     || await getWorkspaceRootFolderId(context.env.storage.db, workspaceId);
   const folder = await context.env.storage.db.prepare(
@@ -540,7 +593,12 @@ const storeResource = async (
   if (!folder) throw new AppError("resource_folder_not_found", "Attachment folder not found.", 404);
   const auth = context.get("auth");
   assertResourceFolderAccess(
-    await resolveResourceAccess(context.env.storage.db, workspaceId, auth.resourceAccess, auth.resourceAccessLevel),
+    await resolveResourceAccess(
+      context.env.storage.db,
+      workspaceId,
+      auth?.kind === "agent" ? auth.resourceAccess : null,
+      auth?.resourceAccessLevel,
+    ),
     "write",
     folder.id,
     "store a resource",
@@ -550,7 +608,7 @@ const storeResource = async (
   const identity = {
     workspaceId,
     folderId: folder.id,
-    memoId: input.memoId ?? null,
+    memoId,
     kind: input.kind,
     mimeType: input.mimeType,
     byteSize: input.bytes.byteLength,
@@ -572,15 +630,18 @@ const storeResource = async (
     }
     throw new AppError("resource_id_conflict", "This resource id is already used by a different upload.", 409);
   }
-  let usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folder.id);
-  let filename = nextAvailableAssetName(requestedName, usedNames);
+  let filename = requestedName;
+  if (memoId === null) {
+    const usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folder.id);
+    filename = nextAvailableAssetName(requestedName, usedNames);
+  }
   const objectVersion = requestedResourceId ? `-${checksum}` : "";
-  const objectKey = input.memoId
-    ? `workspaces/${workspaceId}/memos/${input.memoId}/${resourceId}${objectVersion}${input.objectKeyExtension ?? ""}`
+  const objectKey = memoId
+    ? `workspaces/${workspaceId}/memos/${memoId}/${resourceId}${objectVersion}${input.objectKeyExtension ?? ""}`
     : `workspaces/${workspaceId}/library/${folder.id}/${resourceId}${objectVersion}${input.objectKeyExtension ?? ""}`;
   const destination = await resolveObjectStorage(context.env);
   const customMetadata: Record<string, string> = { resourceId, filename };
-  if (input.memoId) customMetadata.memoId = input.memoId;
+  if (memoId) customMetadata.memoId = memoId;
 
   await destination.store.put(objectKey, input.bytes, {
     httpMetadata: {
@@ -608,7 +669,7 @@ const storeResource = async (
           resourceId,
           workspaceId,
           folder.id,
-          input.memoId ?? null,
+          memoId,
           destination.bucketName,
           objectKey,
           destination.configId,
@@ -633,7 +694,7 @@ const storeResource = async (
           "resource",
           resourceId,
           {
-            memoId: input.memoId ?? null,
+            memoId,
             folderId: folder.id,
             mimeType: input.mimeType,
             byteSize: input.bytes.byteLength,
@@ -641,11 +702,11 @@ const storeResource = async (
           },
         ),
       ];
-      if (input.memoId) {
+      if (memoId !== null) {
         statements.splice(1, 0, context.env.storage.db.prepare(
           `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
            VALUES (?, ?, ?)`,
-        ).bind(input.memoId, resourceId, now));
+        ).bind(memoId, resourceId, now));
       }
       await context.env.storage.db.batch(statements);
       break;
@@ -671,14 +732,14 @@ const storeResource = async (
         await deleteResourceObjectIfUnreferenced(context.env.storage.db, destination.store, objectKey);
         throw new AppError("resource_id_conflict", "This resource id is already used by a different upload.", 409);
       }
-      if (!isAssetNameConflictError(error) || attempt >= 4) {
+      if (memoId !== null || !isAssetNameConflictError(error) || attempt >= 4) {
         await deleteResourceObjectIfUnreferenced(context.env.storage.db, destination.store, objectKey);
-        if (isAssetNameConflictError(error)) {
+        if (memoId === null && isAssetNameConflictError(error)) {
           throw new AppError("asset_name_conflict", "A file or folder with this name already exists here.", 409);
         }
         throw error;
       }
-      usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folder.id);
+      const usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folder.id);
       filename = nextAvailableAssetName(requestedName, usedNames);
     }
   }

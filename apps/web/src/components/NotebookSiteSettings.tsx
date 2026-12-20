@@ -112,7 +112,7 @@ export const NotebookSiteSettings = ({
             aria-pressed={directorySelected}
             className={`group flex min-h-[58px] w-full cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 ${
               directorySelected
-                ? "border-[var(--brand-green-border)] bg-[var(--brand-green-soft)]"
+                ? "border-slate-400 bg-slate-100"
                 : "border-slate-200 bg-card hover:border-slate-300 hover:bg-slate-50"
             }`}
             onClick={() => { if (settings.homeMemoId) edit({ homeMemoId: null }); }}
@@ -120,7 +120,7 @@ export const NotebookSiteSettings = ({
             <span
               className={`flex size-8 shrink-0 items-center justify-center rounded-md border transition-colors ${
                 directorySelected
-                  ? "border-[var(--brand-green-border)] bg-card text-[var(--brand-green-text)]"
+                  ? "border-slate-400 bg-card text-slate-900"
                   : "border-slate-200 bg-slate-50 text-slate-500 group-hover:text-slate-700"
               }`}
             >
@@ -134,7 +134,7 @@ export const NotebookSiteSettings = ({
               aria-hidden="true"
               className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
                 directorySelected
-                  ? "border-[var(--brand-green-text)] bg-card text-[var(--brand-green-text)]"
+                  ? "border-slate-900 bg-card text-slate-900"
                   : "border-slate-300 bg-card"
               }`}
             >
@@ -146,7 +146,7 @@ export const NotebookSiteSettings = ({
             aria-pressed={homepageNoteSelected}
             className={`group flex min-h-[58px] w-full cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 ${
               homepageNoteSelected
-                ? "border-[var(--brand-green-border)] bg-[var(--brand-green-soft)]"
+                ? "border-slate-400 bg-slate-100"
                 : "border-slate-200 bg-card hover:border-slate-300 hover:bg-slate-50"
             }`}
             onClick={() => setChoosingHome(true)}
@@ -154,7 +154,7 @@ export const NotebookSiteSettings = ({
             <span
               className={`flex size-8 shrink-0 items-center justify-center rounded-md border transition-colors ${
                 homepageNoteSelected
-                  ? "border-[var(--brand-green-border)] bg-card text-[var(--brand-green-text)]"
+                  ? "border-slate-400 bg-card text-slate-900"
                   : "border-slate-200 bg-slate-50 text-slate-500 group-hover:text-slate-700"
               }`}
             >
@@ -172,7 +172,7 @@ export const NotebookSiteSettings = ({
               aria-hidden="true"
               className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
                 homepageNoteSelected
-                  ? "border-[var(--brand-green-text)] bg-card text-[var(--brand-green-text)]"
+                  ? "border-slate-900 bg-card text-slate-900"
                   : "border-slate-300 bg-card"
               }`}
             >
@@ -329,7 +329,7 @@ export const NotebookSiteSettings = ({
         ) : null}
         <button
           type="button"
-          className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-slate-200 bg-transparent text-[13px] text-slate-600 transition-colors hover:border-[var(--brand-green-border)] hover:bg-[var(--brand-green-soft)] hover:text-[var(--brand-green-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+          className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-slate-200 bg-transparent text-[13px] text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
           onClick={() => edit({ headerLinks: [...settings.headerLinks, { label: "", url: "" }] })}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -341,7 +341,7 @@ export const NotebookSiteSettings = ({
         <span className="min-w-0 flex-1 text-xs leading-5 text-slate-500">{label("saveHint")}</span>
         <Button
           type="submit"
-          variant="brand"
+          variant="solid"
           className="h-9 px-3.5 text-xs"
           disabled={save.isPending || slugInvalid}
         >
@@ -349,7 +349,7 @@ export const NotebookSiteSettings = ({
           {label("save")}
         </Button>
       </div>
-      {save.isSuccess ? <p role="status" className="text-xs leading-5 text-[var(--brand-green-text)]">{label("saved")}</p> : null}
+      {save.isSuccess ? <p role="status" className="text-xs leading-5 text-slate-600">{label("saved")}</p> : null}
       {save.isError ? <p role="alert" className="text-xs leading-5 text-rose-600">{save.error.message}</p> : null}
     </form>
   );

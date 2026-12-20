@@ -675,7 +675,7 @@ describe("desktop repository resources", () => {
   test("returns the empty cache offline and fills it from the server online", async () => {
     await withSidecar({ "resource.list": () => ({ resources: [], summary: emptySummary }) }, async ({ stubApi }) => {
       stubApi({ listResources: async () => { throw new Error("must not call the server"); } });
-      expect(await createDesktopRepository().listResources()).toEqual({ resources: [], summary: emptySummary });
+      expect(await createDesktopRepository().listResources()).toEqual({ resources: [], summary: emptySummary, nextCursor: null });
     }, { online: false });
 
     const cached = [];

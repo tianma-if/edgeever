@@ -389,7 +389,7 @@ export const AssetShareDialog = ({
                   >
                     {item.folderId ? <Folder className="h-3.5 w-3.5 shrink-0 text-amber-600" /> : <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" />}
                     <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                    {preparedShareKeys.has(key) ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> : null}
+                    {preparedShareKeys.has(key) ? <Check className="h-3.5 w-3.5 shrink-0 text-slate-600" /> : null}
                   </button>
                 );
               })}
@@ -430,7 +430,7 @@ export const AssetShareDialog = ({
                       ? "bg-rose-50 text-rose-700"
                       : share.passwordProtected
                         ? "bg-slate-100 text-slate-600"
-                        : "bg-[var(--brand-green-soft)] text-[var(--brand-green-text)]",
+                        : "bg-slate-100 text-slate-700",
                   )}
                 >
                   {share.expired

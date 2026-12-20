@@ -54,6 +54,10 @@ class SqliteD1Database {
   }
 }
 
+const linkMemoResource = (sqlite, memoId, resourceId) => sqlite.query(
+  "INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at) VALUES (?, ?, '2026-01-01T00:00:00.000Z')",
+).run(memoId, resourceId);
+
 const createFixture = (scopes = ["read:memos", "write:memos"]) => {
   const sqlite = new Database(":memory:");
   for (const migration of globSync("migrations/*.sql").sort()) {
@@ -63,6 +67,12 @@ const createFixture = (scopes = ["read:memos", "write:memos"]) => {
     .run("ws_mcp", "MCP workspace");
   sqlite.query("INSERT INTO workspaces (id, name, is_personal) VALUES (?, ?, 1)")
     .run("ws_other", "Other workspace");
+  sqlite.query(
+    "INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key) VALUES (?, ?, NULL, '附件', '附件')",
+  ).run("rf_root_ws_mcp", "ws_mcp");
+  sqlite.query(
+    "INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key) VALUES (?, ?, NULL, '附件', '附件')",
+  ).run("rf_root_ws_other", "ws_other");
 
   const auth = {
     kind: "agent",
@@ -342,7 +352,8 @@ describe("MCP template and AI instruction management", () => {
     const complete = body => app.request(`/api/v1/poster-render/${claim.id}/complete`, {method:"POST", headers:{"content-type":"application/json"},body:JSON.stringify(body)},context.env);
     const source = (await callMcpTool(context, auth, "get_poster", {memoId:created.memo.id})).poster;
     expect((await complete({claimToken:"wrong", document:source})).status).toBe(404);
-    sqlite.query("INSERT INTO resources(id,memo_id,object_key,kind,mime_type,byte_size) VALUES ('preview', ?, 'preview', 'image', 'image/png', 3)").run(created.memo.id);
+    sqlite.query("INSERT INTO resources(id,workspace_id,folder_id,memo_id,object_key,kind,asset_category,mime_type,filename,name_key,byte_size) VALUES ('preview','ws_mcp','rf_root_ws_mcp',?, 'preview', 'image', 'image', 'image/png', 'preview.png', 'preview.png', 3)").run(created.memo.id);
+    linkMemoResource(sqlite, created.memo.id, "preview");
     const document = {...source,previewResourceId:"preview"};
     expect((await complete({claimToken:claim.claim_token,document:{...document,background:"#ff0000"}})).status).toBe(400);
     const response = await complete({claimToken:claim.claim_token, document});
@@ -370,7 +381,8 @@ describe("MCP template and AI instruction management", () => {
     expect([first,second].filter(Boolean)).toHaveLength(1);
     const claim = first ?? second;
     const source = (await callMcpTool(context,auth,"get_poster",{memoId:created.memo.id})).poster;
-    sqlite.query("INSERT INTO resources(id,memo_id,object_key,kind,mime_type,byte_size) VALUES ('preview', ?, 'preview', 'image', 'image/png', 3)").run(created.memo.id);
+    sqlite.query("INSERT INTO resources(id,workspace_id,folder_id,memo_id,object_key,kind,asset_category,mime_type,filename,name_key,byte_size) VALUES ('preview','ws_mcp','rf_root_ws_mcp',?, 'preview', 'image', 'image', 'image/png', 'preview.png', 'preview.png', 3)").run(created.memo.id);
+    linkMemoResource(sqlite, created.memo.id, "preview");
     const db = context.env.storage.db, originalBatch = db.batch.bind(db);
     let injected = false;
     db.batch = async statements => {
@@ -398,7 +410,9 @@ describe("MCP template and AI instruction management", () => {
     const created = await callMcpTool(context, auth, "create_poster_memo", { notebookId: "nb_p", title: "Poster", heading: "Title" });
     const other = await callMcpTool(context, auth, "create_poster_memo", { notebookId: "nb_p", title: "Other", heading: "Other" });
     for (const [id, memoId, kind] of [["owned", created.memo.id, "image"], ["foreign", other.memo.id, "image"], ["attachment", created.memo.id, "attachment"]]) {
-      sqlite.query("INSERT INTO resources(id,memo_id,object_key,kind,mime_type,byte_size) VALUES (?, ?, ?, ?, 'image/png', 1)").run(id, memoId, id, kind);
+      sqlite.query("INSERT INTO resources(id,workspace_id,folder_id,memo_id,object_key,kind,asset_category,mime_type,filename,name_key,byte_size) VALUES (?, 'ws_mcp', 'rf_root_ws_mcp', ?, ?, ?, ?, 'image/png', ?, ?, 1)")
+        .run(id, memoId, id, kind, kind === "image" ? "image" : "other", `${id}.bin`, `${id}.bin`);
+      linkMemoResource(sqlite, memoId, id);
     }
     const operation = resourceId => ({ op: "add", element: { id: "image", name: "Image", type: "image", resourceId, x: 0, y: 0, width: 200, height: 100 } });
     const input = { memoId: created.memo.id, expectedRevision: created.memo.revision, operations: [operation("owned")] };
@@ -418,7 +432,8 @@ describe("MCP template and AI instruction management", () => {
     sqlite.query("INSERT INTO notebooks(id, workspace_id, name) VALUES ('nb_p', 'ws_mcp', 'Posters')").run();
     const poster = { ...createPosterDocument("Original"), previewResourceId: "preview" };
     const created = await callMcpTool(context, auth, "create_memo", { notebookId: "nb_p", title: "Poster", contentMarkdown: serializePosterDocument(poster) });
-    sqlite.query("INSERT INTO resources(id,memo_id,object_key,kind,mime_type,byte_size) VALUES ('preview', ?, 'preview', 'image', 'image/png', 3)").run(created.memo.id);
+    sqlite.query("INSERT INTO resources(id,workspace_id,folder_id,memo_id,object_key,kind,asset_category,mime_type,filename,name_key,byte_size) VALUES ('preview','ws_mcp','rf_root_ws_mcp',?, 'preview', 'image', 'image', 'image/png', 'preview.png', 'preview.png', 3)").run(created.memo.id);
+    linkMemoResource(sqlite, created.memo.id, "preview");
     let reads = 0;
     context.env.storage.resources.get = async () => { reads++; return { size: 3, body: new Blob([new Uint8Array([1, 2, 3])]).stream(), writeHttpMetadata() {} }; };
     const fullAuth = { ...auth, scopes: [...auth.scopes, "read:resources"] };
@@ -844,10 +859,12 @@ describe("MCP template and AI instruction management", () => {
     const other = await callMcpTool(context, auth, "create_memo", {
       notebookId: "nb_tables", contentMarkdown: "Other note",
     });
-    sqlite.query("INSERT INTO resources (id, memo_id, object_key, kind, filename, mime_type, byte_size) VALUES (?, ?, ?, 'attachment', ?, ?, ?)")
-      .run("res_owned", table.memo.id, "mcp-owned", "notes.pdf", "application/pdf", 123);
-    sqlite.query("INSERT INTO resources (id, memo_id, object_key, kind, filename, mime_type, byte_size) VALUES (?, ?, ?, 'attachment', ?, ?, ?)")
-      .run("res_other", other.memo.id, "mcp-other", "secret.pdf", "application/pdf", 456);
+    sqlite.query("INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, filename, name_key, mime_type, byte_size) VALUES (?, 'ws_mcp', 'rf_root_ws_mcp', ?, ?, 'attachment', 'document', ?, ?, ?, ?)")
+      .run("res_owned", table.memo.id, "mcp-owned", "notes.pdf", "notes.pdf", "application/pdf", 123);
+    linkMemoResource(sqlite, table.memo.id, "res_owned");
+    sqlite.query("INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, filename, name_key, mime_type, byte_size) VALUES (?, 'ws_mcp', 'rf_root_ws_mcp', ?, ?, 'attachment', 'document', ?, ?, ?, ?)")
+      .run("res_other", other.memo.id, "mcp-other", "secret.pdf", "secret.pdf", "application/pdf", 456);
+    linkMemoResource(sqlite, other.memo.id, "res_other");
     await expect(callMcpTool(context, auth, "add_table_record", {
       memoId: table.memo.id, expectedRevision: table.memo.revision,
       cells: { fld_files: ["res_other"] },
@@ -1033,8 +1050,9 @@ describe("MCP template and AI instruction management", () => {
       fields: [{ name: "预算", type: "text" }, { name: "文件", type: "attachment" }],
     });
     const [budget, file] = created.fields;
-    sqlite.query("INSERT INTO resources (id, memo_id, object_key, kind, filename, mime_type, byte_size) VALUES (?, ?, ?, 'attachment', ?, ?, ?)")
-      .run("res_contract", created.memo.id, "contract-file", "contract.pdf", "application/pdf", 100);
+    sqlite.query("INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, filename, name_key, mime_type, byte_size) VALUES (?, 'ws_mcp', 'rf_root_ws_mcp', ?, ?, 'attachment', 'document', ?, ?, ?, ?)")
+      .run("res_contract", created.memo.id, "contract-file", "contract.pdf", "contract.pdf", "application/pdf", 100);
+    linkMemoResource(sqlite, created.memo.id, "res_contract");
     const added = await callMcpTool(context, auth, "add_table_record", {
       memoId: created.memo.id, expectedRevision: created.revision,
       cells: { [budget.id]: "1200", [file.id]: ["res_contract"] },

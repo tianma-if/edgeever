@@ -352,7 +352,7 @@ export const ShareManagementFolderSelectionDialog = ({
   };
 
   const clearDescendantOverrides = (next: Map<string, SelectionState>, id: string) => {
-    for (const candidate of [...next.keys()]) {
+    for (const candidate of next.keys()) {
       let parentId = nodes.get(candidate)?.parentId ?? null;
       while (parentId) {
         if (parentId === id) {

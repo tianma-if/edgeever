@@ -111,7 +111,7 @@ export const ShareExpiryControls = ({
               ? "bg-rose-50 text-rose-700"
               : customOpen
                 ? "bg-slate-100 text-slate-600"
-                : "bg-[var(--brand-green-soft)] text-[var(--brand-green-text)]",
+                : "bg-slate-100 text-slate-700",
           )}
           data-expiry-status
         >

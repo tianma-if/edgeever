@@ -1,9 +1,11 @@
 import {
+  classifyAssetCategory,
   createExcerpt,
   docToText,
   markdownToDoc,
   normalizeTags,
   parseTableDocument,
+  resourceNameKey,
 } from "@edgeever/shared";
 import { compactSharedMemo, readActiveTableStorage } from "./table-memo-storage";
 import { SharedTableStore } from "./shared-table-store";
@@ -29,6 +31,7 @@ import { hashPassword } from "./auth-crypto";
 import { audit } from "./audit";
 import { isoNow } from "./entity-utils";
 import { acquireMaintenanceLease } from "./maintenance-lease";
+import { getWorkspaceRootFolderId } from "./resource-service";
 import { upsertMemoSearchDocumentStatement } from "./memo-search-index";
 import { deleteStoredObjects } from "./object-storage";
 import { DEFAULT_WORKSPACE_ID } from "./workspace-provisioning";
@@ -101,6 +104,7 @@ export const ensureDemoSeed = async (
   const tableStore = new SharedTableStore(db);
   const statements: PreparedStatementAdapter[] = [];
   const bucketName = env.EDGE_EVER_R2_BUCKET_NAME?.trim() || DEFAULT_R2_BUCKET_NAME;
+  const rootFolderId = await getWorkspaceRootFolderId(db, DEFAULT_WORKSPACE_ID);
   const overwriteExisting = options.overwriteExisting === true;
   const existingNotebookIds = overwriteExisting
     ? new Set<string>()
@@ -383,17 +387,22 @@ export const ensureDemoSeed = async (
       db
         .prepare(
           `INSERT INTO resources (
-            id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-            byte_size, sha256, width, height, metadata_json, is_deleted, created_at, updated_at, deleted_at
-          ) VALUES (?, ?, ?, ?, 'builtin', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)
+            id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+            kind, asset_category, mime_type, filename, name_key, byte_size, sha256, width,
+            height, metadata_json, is_deleted, created_at, updated_at, deleted_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'builtin', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)
           ON CONFLICT(id) DO UPDATE SET
+            workspace_id = excluded.workspace_id,
+            folder_id = excluded.folder_id,
             memo_id = excluded.memo_id,
             bucket_name = excluded.bucket_name,
             object_key = excluded.object_key,
             storage_config_id = excluded.storage_config_id,
             kind = excluded.kind,
+            asset_category = excluded.asset_category,
             mime_type = excluded.mime_type,
             filename = excluded.filename,
+            name_key = excluded.name_key,
             byte_size = excluded.byte_size,
             sha256 = excluded.sha256,
             width = excluded.width,
@@ -405,12 +414,16 @@ export const ensureDemoSeed = async (
         )
         .bind(
           resource.id,
+          DEFAULT_WORKSPACE_ID,
+          rootFolderId,
           resource.memoId,
           bucketName,
           objectKey,
           isImageSeed ? "image" : "attachment",
+          classifyAssetCategory(resource.mimeType, resource.filename),
           resource.mimeType,
           resource.filename,
+          resourceNameKey(resource.filename),
           bytes.byteLength,
           await sha256Bytes(bytes),
           isImageSeed ? resource.width : null,

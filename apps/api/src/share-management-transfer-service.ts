@@ -12,7 +12,6 @@ import { createId, isoNow } from "./entity-utils";
 import {
   duplicateMemoRecord,
   MAX_DUPLICATE_RESOURCE_BYTES,
-  MAX_DUPLICATE_RESOURCE_COUNT,
 } from "./memo-duplicate-service";
 import {
   createAttachmentResource,

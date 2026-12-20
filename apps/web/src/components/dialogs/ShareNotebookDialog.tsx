@@ -231,7 +231,7 @@ export const ShareNotebookDialog = ({
                     ? "bg-rose-50 text-rose-700"
                     : share.passwordProtected
                       ? "bg-slate-100 text-slate-600"
-                      : "bg-[var(--brand-green-soft)] text-[var(--brand-green-text)]",
+                      : "bg-slate-100 text-slate-700",
                 )}
               >
                 {statusLabel}

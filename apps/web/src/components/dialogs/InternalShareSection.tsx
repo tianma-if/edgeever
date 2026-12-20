@@ -371,7 +371,7 @@ export const InternalShareTargetsPanel = ({
                   </div>
 
                   {editing ? (
-                    <div className="mx-3.5 mb-3.5 space-y-3 rounded-lg border border-[var(--brand-green-border)] bg-[var(--brand-green-soft)] p-3.5">
+                    <div className="mx-3.5 mb-3.5 space-y-3 rounded-lg border border-slate-300 bg-slate-50 p-3.5">
                       <div className="space-y-1">
                         <h4 className="text-[13px] font-semibold text-slate-800">
                           {t("sharing.internalEditTitle", { name: user.displayName || user.username })}
@@ -404,7 +404,7 @@ export const InternalShareTargetsPanel = ({
                         <Button
                           type="button"
                           size="sm"
-                          variant="brand"
+                          variant="solid"
                           disabled={busy}
                           onClick={() => grantMutation.mutate({
                             mode: "update",
@@ -541,7 +541,7 @@ export const InternalShareTargetsPanel = ({
       ) : null}
 
       {lastFeedback ? (
-        <p className="px-0.5 text-xs leading-5 text-[var(--brand-green-text)]" role="status">
+        <p className="px-0.5 text-xs leading-5 text-slate-700" role="status">
           {t(lastFeedback.key, lastFeedback.params)}
         </p>
       ) : null}

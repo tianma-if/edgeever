@@ -74,7 +74,7 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
                 <div className="min-w-0 flex-1">
                   <button
                     type="button"
-                    className="flex max-w-full items-center gap-2 text-left text-xs font-medium text-slate-900 hover:text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    className="flex max-w-full items-center gap-2 text-left text-xs font-medium text-slate-900 hover:text-slate-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                     onClick={() => setManaged(target)}
                   >
                     {share.targetType === "folder"

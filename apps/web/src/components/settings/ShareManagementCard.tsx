@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { ChevronDown, FileText, Link2, NotebookText, Paperclip, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Link2, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
@@ -56,19 +56,7 @@ const createEmptyFiltersByDirection = (): Record<Direction, ShareManagementFilte
   incoming: createEmptyFilters(),
 });
 
-const SECTION_KEYS = {
-  note: "notes",
-  notebook: "notebooks",
-  asset: "assets",
-} as const;
-
 const CANCEL_SHARE_BATCH_SIZE = 100;
-
-const KindHeadingIcon = ({ kind }: { kind: ShareManagementKind }) => {
-  if (kind === "note") return <FileText className="h-4 w-4" />;
-  if (kind === "notebook") return <NotebookText className="h-4 w-4" />;
-  return <Paperclip className="h-4 w-4" />;
-};
 
 export const ShareManagementCard = ({
   userId,
@@ -659,7 +647,7 @@ export const ShareManagementCard = ({
       {toast ? (
         <div className={cn(
           "fixed bottom-5 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-2 rounded-md border px-3.5 py-2 text-xs shadow-lg",
-          toast.tone === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-700",
+          toast.tone === "success" ? "border-slate-200 bg-slate-50 text-slate-800" : "border-rose-200 bg-rose-50 text-rose-700",
         )} role={toast.tone === "error" ? "alert" : "status"}>
           {toast.tone === "success" ? <Link2 className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
           {toast.message}

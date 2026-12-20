@@ -11,7 +11,9 @@ import { createLocalDevelopmentSession } from "../scripts/local-dev-auth.mjs";
 
 const repairPath = "migrations/0071_fix_welcome_memo_markdown.sql";
 const repair = readFileSync(repairPath, "utf8");
-const migrations = globSync("migrations/*.sql").sort();
+const migrations = globSync("migrations/*.sql")
+  .map((path) => path.replaceAll("\\", "/"))
+  .sort();
 const databases: Database[] = [];
 const directories: string[] = [];
 afterEach(() => {
@@ -101,6 +103,7 @@ describe("welcome Markdown repair", () => {
   test.each([false, true])("localizes at first sign-in with repair applied: %s", async (applyRepair) => {
     const sqlite = legacy();
     if (applyRepair) sqlite.exec(repair);
+    for (const path of migrations.filter((path) => path > repairPath)) sqlite.exec(readFileSync(path, "utf8"));
     sqlite.exec("INSERT INTO users (id, username, password_hash, display_name) VALUES ('owner', 'owner', 'unused', 'Owner')");
     const db = createSelfHostedStorageAdapter(sqlite, "/tmp/edgeever-welcome-unused").db;
     await ensureUserWorkspace(db, "owner", "owner", "en-US");

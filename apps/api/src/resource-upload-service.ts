@@ -2,7 +2,6 @@ import {
   resolveResourceUploadMimeType,
   classifyAssetCategory,
   JsonBackupResourceMetadataSchema,
-  normalizeAssetName,
   nextAvailableAssetName,
   resourceNameKey,
   validateAssetName,
@@ -228,10 +227,10 @@ export const initiateResourceUpload = async (
   },
 ) => {
   await cleanupExpiredResourceUploads(context);
-  const hasFilename = input.filename.trim().length > 0;
-  const filenameError = hasFilename ? validateAssetName(input.filename) : null;
+  const normalizedFilename = normalizeFilename(input.filename);
+  const filenameError = normalizedFilename ? validateAssetName(normalizedFilename) : null;
   if (filenameError) throw new AppError("invalid_asset_name", filenameError, 400);
-  input = { ...input, filename: hasFilename ? normalizeAssetName(input.filename) : "" };
+  input = { ...input, filename: normalizedFilename };
   input = { ...input, mimeType: resolveResourceUploadMimeType(input.filename, input.mimeType) };
   const kind: "image" | "attachment" = SUPPORTED_IMAGE_MIME_TYPES.has(input.mimeType)
     ? "image"
@@ -559,9 +558,12 @@ const completeRestoredResourceUpload = async (
     name_key: string;
   }>();
   const now = isoNow();
-  const usedNames = await listUsedAssetNameKeys(context.env.storage.db, upload.workspace_id, upload.folder_id);
-  if (previous) usedNames.delete(previous.name_key);
-  const filename = nextAvailableAssetName(upload.filename, usedNames);
+  let filename = upload.filename;
+  if (metadata.memoId === null) {
+    const usedNames = await listUsedAssetNameKeys(context.env.storage.db, upload.workspace_id, upload.folder_id);
+    if (previous) usedNames.delete(previous.name_key);
+    filename = nextAvailableAssetName(upload.filename, usedNames);
+  }
   const assetCategory = metadata.assetCategory ?? classifyAssetCategory(metadata.mimeType ?? upload.mime_type, filename);
   const memoIds = [...new Set([...(metadata.memoIds ?? []), ...(metadata.memoId ? [metadata.memoId] : [])])];
   if (memoIds.length) {
@@ -725,8 +727,11 @@ export const completeResourceUpload = async (
   }
 
   const now = isoNow();
-  const usedNames = await listUsedAssetNameKeys(context.env.storage.db, upload.workspace_id, upload.folder_id);
-  let filename = nextAvailableAssetName(upload.filename, usedNames);
+  let filename = upload.filename;
+  if (upload.memo_id === null) {
+    const usedNames = await listUsedAssetNameKeys(context.env.storage.db, upload.workspace_id, upload.folder_id);
+    filename = nextAvailableAssetName(upload.filename, usedNames);
+  }
   for (let attempt = 0; ; attempt += 1) {
     const assetCategory = classifyAssetCategory(upload.mime_type, filename);
     const metadata = upload.kind === "image"
@@ -805,9 +810,9 @@ export const completeResourceUpload = async (
         await discardCompletedResourceUpload(context, upload);
         return completed;
       }
-      if (!isAssetNameConflictError(error) || attempt >= 4) {
+      if (upload.memo_id !== null || !isAssetNameConflictError(error) || attempt >= 4) {
         await deleteResourceObjectIfUnreferenced(context.env.storage.db, destination.store, upload.object_key);
-        if (isAssetNameConflictError(error)) {
+        if (upload.memo_id === null && isAssetNameConflictError(error)) {
           throw new AppError("asset_name_conflict", "A file or folder with this name already exists here.", 409);
         }
         throw error;

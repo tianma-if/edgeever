@@ -108,8 +108,8 @@ describe("duplicate a note", () => {
     const copiedResources = resourceRows(sqlite, copy.id);
     expect(copiedResources).toHaveLength(2);
     const [copiedImage, copiedAttachment] = byKind(copiedResources);
-    expect(copiedImage).toMatchObject({ kind: "image", filename: "map (2).png", mime_type: "image/png", sha256: image.sha256 });
-    expect(copiedAttachment).toMatchObject({ kind: "attachment", filename: "tickets (2).pdf", mime_type: "application/pdf" });
+    expect(copiedImage).toMatchObject({ kind: "image", filename: "map.png", mime_type: "image/png", sha256: image.sha256 });
+    expect(copiedAttachment).toMatchObject({ kind: "attachment", filename: "tickets.pdf", mime_type: "application/pdf" });
     expect(copiedImage.id).not.toBe(image.id);
     expect(copiedAttachment.id).not.toBe(attachment.id);
     expect(copiedImage.object_key).toBe(`workspaces/${WORKSPACE_ID}/memos/${copy.id}/${copiedImage.id}.png`);
@@ -303,9 +303,9 @@ describe("duplicate a note", () => {
     const copy = await duplicateMemoRecord(fixture.context, memo.id, {}, actor, "admin");
 
     const copied = fixture.sqlite.query("SELECT filename, metadata_json FROM resources WHERE memo_id = ? ORDER BY filename").all(copy.id);
-    expect(copied.map((row) => row.filename)).toEqual(["map (2).png", "tickets (2).pdf"]);
+    expect(copied.map((row) => row.filename)).toEqual(["map.png", "tickets.pdf"]);
     expect(copied.map((row) => row.filename)).not.toContain(pending.filename);
-    expect(JSON.parse(copied.find((row) => row.filename === "tickets (2).pdf").metadata_json)).toEqual({ originalFilename: "tickets.pdf" });
+    expect(JSON.parse(copied.find((row) => row.filename === "tickets.pdf").metadata_json)).toEqual({ originalFilename: "tickets.pdf" });
   });
 
   test("rewrites whole resource ids only", async () => {
@@ -329,8 +329,8 @@ describe("duplicate a note", () => {
 
     const byFilename = Object.fromEntries(fixture.sqlite.query("SELECT id, filename FROM resources WHERE memo_id = ?").all(copy.id)
       .map((row) => [row.filename, row.id]));
-    expect(copy.contentMarkdown).toBe(`[a](/api/v1/resources/${byFilename["a (2).txt"]}/blob) [b](/api/v1/resources/${byFilename["b (2).txt"]}/blob) mentions res_legacy01abc`);
-    expect(JSON.stringify(copy.contentJson)).toContain(byFilename["b (2).txt"]);
+    expect(copy.contentMarkdown).toBe(`[a](/api/v1/resources/${byFilename["a.txt"]}/blob) [b](/api/v1/resources/${byFilename["b.txt"]}/blob) mentions res_legacy01abc`);
+    expect(JSON.stringify(copy.contentJson)).toContain(byFilename["b.txt"]);
   });
 
   test("reports a cleanup failure and still returns the original error", async () => {

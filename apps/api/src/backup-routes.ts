@@ -762,9 +762,12 @@ export const registerBackupRoutes = (
     validateRestoredResourceMimeType(metadata.kind, mimeType, file.size);
 
     const requestedFilename = normalizeFilename(metadata.filename || file.name) || `${metadata.kind}-${metadata.id}`;
-    const usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folderId);
-    if (previous) usedNames.delete(previous.name_key);
-    const filename = nextAvailableAssetName(requestedFilename, usedNames);
+    let filename = requestedFilename;
+    if (metadata.memoId === null) {
+      const usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folderId);
+      if (previous) usedNames.delete(previous.name_key);
+      filename = nextAvailableAssetName(requestedFilename, usedNames);
+    }
     const assetCategory = metadata.assetCategory ?? classifyAssetCategory(mimeType, filename);
     const objectKey = `workspaces/${workspaceId}/restores/${metadata.memoId ?? "library"}/${metadata.id}/${Date.now()}-${filename}`;
     const bytes = new Uint8Array(await file.arrayBuffer());

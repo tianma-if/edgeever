@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
 import { registerCompanionRoutes } from "./companion-routes.ts";
 import { beginCompanionTurn, checkpointCompanionTurn, clearCompanionHistory, saveCompanionMemory } from "./companion-service.ts";
-import { createPosterDocument, serializePosterDocument, parsePosterDocument, createDefaultTableDocument, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeTableDocument } from "@edgeever/shared";
+import { classifyAssetCategory, createPosterDocument, resourceNameKey, serializePosterDocument, parsePosterDocument, createDefaultTableDocument, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeTableDocument } from "@edgeever/shared";
 import { createMemoRecord, getMemoDetail, normalizeSearchTimeBound, updateMemoRecord } from "./memo-service.ts";
 import { companionWorkspaceCursor, proposeCompanionToolAction } from "./companion-tool-actions.ts";
 import { getCompanionAction, applyCompanionAction, dismissCompanionAction } from "./companion-actions.ts";
@@ -27,6 +27,9 @@ async function setup() {
   const sqlite = new Database(":memory:"); databases.push(sqlite);
   for (const file of globSync("migrations/*.sql").sort()) sqlite.exec(readFileSync(file, "utf8"));
   sqlite.query("INSERT INTO workspaces(id, name) VALUES (?, 'Test')").run(scope.workspaceId);
+  sqlite.query(
+    "INSERT OR IGNORE INTO resource_folders (id, workspace_id, parent_id, name, name_key) VALUES (?, ?, NULL, 'Attachments', 'attachments')",
+  ).run(`rf_root_${scope.workspaceId}`, scope.workspaceId);
   for (const id of ["ideas", "target"]) sqlite.query("INSERT INTO notebooks(id, workspace_id, name) VALUES (?, ?, ?)").run(id, scope.workspaceId, id);
   const storage = createSelfHostedStorageAdapter(sqlite, "/tmp/edgeever-companion-tool-test-unused");
   const db = storage.db;
@@ -775,9 +778,9 @@ describe("shared companion MCP adapter", () => {
       const objectKey = `workspaces/${scope.workspaceId}/memos/${memoId}/${id}`;
       await storage.resources.put(objectKey, bytes, { httpMetadata: { contentType: mimeType } });
       f.sqlite.query(
-        `INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size, sha256, created_at, updated_at)
-         VALUES (?, ?, 'local', ?, 'builtin', ?, ?, ?, ?, 'hash', ?, ?)`,
-      ).run(id, memoId, objectKey, kind, mimeType, filename, bytes.byteLength, now, now);
+        `INSERT INTO resources (id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size, sha256, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'local', ?, 'builtin', ?, ?, ?, ?, ?, ?, 'hash', ?, ?)`,
+      ).run(id, scope.workspaceId, `rf_root_${scope.workspaceId}`, memoId, objectKey, kind, classifyAssetCategory(mimeType, filename), mimeType, filename, resourceNameKey(filename), bytes.byteLength, now, now);
     };
 
     await addResource("res_img", "image", "image/png", "screenshot.png", largeImageBytes);

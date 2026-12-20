@@ -188,7 +188,7 @@ export const SharePasswordControls = ({
             <p
               className={cn(
                 "min-w-0 flex-1 text-xs leading-5",
-                hint.tone === "danger" ? "text-rose-600" : hint.tone === "ok" ? "text-[var(--brand-green-text)]" : "text-slate-500",
+                hint.tone === "danger" ? "text-rose-600" : hint.tone === "ok" ? "text-slate-700" : "text-slate-500",
               )}
               role={hint.tone === "danger" ? "alert" : saved ? "status" : undefined}
             >

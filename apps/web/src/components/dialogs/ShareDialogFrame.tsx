@@ -32,7 +32,7 @@ const ShareManagementLink = ({
   onOpenChange: (open: boolean) => void;
 }) => {
   const { t } = useTranslation();
-  const className = "inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs text-slate-600 transition-colors hover:border-[var(--brand-green-border)] hover:bg-[var(--brand-green-soft)] hover:text-[var(--brand-green-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20";
+  const className = "inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20";
   const content = (
     <>
       <List className="h-3.5 w-3.5" aria-hidden="true" />
@@ -271,9 +271,9 @@ export const ShareDialogCurrentLink = ({
       </div>
       <div
         className={cn(
-          "flex min-h-11 items-center gap-2 rounded-md border px-2.5 transition-[border-color,box-shadow,background-color] focus-within:border-[var(--brand-green-border)] focus-within:ring-[3px] focus-within:ring-[var(--brand-green-soft)]",
+          "flex min-h-11 items-center gap-2 rounded-md border px-2.5 transition-[border-color,box-shadow,background-color] focus-within:border-slate-400 focus-within:ring-[3px] focus-within:ring-slate-400/20",
           emphasis === "primary"
-            ? "border-slate-200 bg-card hover:border-[var(--brand-green-border)]"
+            ? "border-slate-200 bg-card hover:border-slate-400"
             : "border-slate-200/80 bg-card hover:border-slate-300",
         )}
       >
@@ -291,7 +291,7 @@ export const ShareDialogCurrentLink = ({
           {url}
         </span>
         {copyState === "copied" ? (
-          <span className="hidden shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--brand-green-text)] sm:inline-flex" aria-live="polite">
+          <span className="hidden shrink-0 items-center gap-1 text-[11px] font-medium text-slate-700 sm:inline-flex" aria-live="polite">
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
             {copiedLabel}
           </span>
@@ -313,7 +313,7 @@ export const ShareDialogCurrentLink = ({
                 onClick={onCopy}
               >
                 {copyState === "copied"
-                  ? <Check className="h-4 w-4 text-[var(--brand-green-text)]" />
+                  ? <Check className="h-4 w-4 text-slate-700" />
                   : <Copy className="h-4 w-4" />}
               </Button>
             </TooltipTrigger>

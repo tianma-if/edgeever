@@ -1,7 +1,5 @@
 import {
   classifyAssetCategory,
-  nextAvailableAssetName,
-  normalizeAssetName,
   resolveResourceUploadMimeType,
   resourceNameKey,
   validateAssetName,
@@ -20,7 +18,6 @@ import {
   inferImageExtension,
   normalizeFilename,
   getWorkspaceRootFolderId,
-  listUsedAssetNameKeys,
   prepareImageForStorage,
   validateAttachmentUpload,
   validateImageUpload,
@@ -164,10 +161,9 @@ export const createPendingResourceUpload = async (
     );
   }
 
-  const rawFilename = input.filename;
-  const filenameError = rawFilename == null ? null : validateAssetName(rawFilename);
+  const requestedFilename = normalizeFilename(input.filename ?? "");
+  const filenameError = requestedFilename ? validateAssetName(requestedFilename) : null;
   if (filenameError) throw new AppError("invalid_asset_name", filenameError, 400);
-  const requestedFilename = rawFilename == null ? "" : normalizeAssetName(rawFilename);
   const mimeType = resolveResourceUploadMimeType(requestedFilename, input.mimeType);
   if (input.kind === "image") validateImageUpload(mimeType, input.byteSize);
   else validateAttachmentUpload(input.byteSize);
@@ -626,17 +622,10 @@ export const preparePendingResourceBinding = async (
     }
   }
 
-  const usedNamesByFolder = new Map<string, Set<string>>();
   const prepared = new Map<string, { filename: string; folderId: string; assetCategory: ReturnType<typeof classifyAssetCategory> }>();
   for (const id of resourceIds) {
     const row = byId.get(id)!;
-    let usedNames = usedNamesByFolder.get(row.folder_id);
-    if (!usedNames) {
-      usedNames = await listUsedAssetNameKeys(db, auth.workspaceId, row.folder_id);
-      usedNamesByFolder.set(row.folder_id, usedNames);
-    }
-    const filename = nextAvailableAssetName(row.filename, usedNames);
-    usedNames.add(resourceNameKey(filename));
+    const filename = row.filename;
     prepared.set(id, {
       filename,
       folderId: row.folder_id,

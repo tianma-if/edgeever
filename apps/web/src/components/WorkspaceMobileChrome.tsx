@@ -3,19 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
   ChevronRight,
-  Component,
-  FileText,
-  GitFork,
   Globe,
   Home,
   MoreHorizontal,
-  PenTool,
-  PieChart,
   Plus,
   Search,
-  Table2,
   UserRound,
-  Workflow,
   X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";

@@ -65,6 +65,8 @@ const installation = () => {
   const sqlite = new Database(":memory:");
   for (const file of globSync("migrations/*.sql").sort()) sqlite.exec(readFileSync(file, "utf8"));
   sqlite.query("INSERT INTO workspaces (id, name, is_personal) VALUES (?, 'Other', 1)").run(OTHER_WORKSPACE_ID);
+  sqlite.query("INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key) VALUES (?, ?, NULL, '附件', '附件')")
+    .run(`rf_root_${OTHER_WORKSPACE_ID}`, OTHER_WORKSPACE_ID);
   sqlite.query("INSERT INTO notebooks (id, workspace_id, name, slug) VALUES ('nb_other', ?, 'Other', 'other')").run(OTHER_WORKSPACE_ID);
   const resourcesDirectory = mkdtempSync(join(tmpdir(), "edgeever-table-form-"));
   cleanups.push(() => {

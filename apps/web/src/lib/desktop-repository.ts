@@ -153,16 +153,18 @@ const listStagedResources = async (): Promise<ResourceListItem[]> => {
   return staged.map((item) => createStagedResourceListItem(item, now));
 };
 
-const mergeStagedResources = async <T extends { resources: ResourceListItem[]; summary: ResourceStorageSummary }>(
+const mergeStagedResources = async <T extends { resources: ResourceListItem[]; summary: ResourceStorageSummary; nextCursor?: string | null }>(
   result: T,
   preloadedStaged?: ResourceListItem[],
-): Promise<T> => {
+): Promise<T & { nextCursor: string | null }> => {
   const staged = preloadedStaged ?? await listStagedResources();
-  if (staged.length === 0) return result;
+  const nextCursor = result.nextCursor ?? null;
+  if (staged.length === 0) return { ...result, nextCursor };
   return {
     ...result,
     resources: [...staged, ...result.resources],
     summary: combineResourceSummaries(result.summary, summarizeResources(staged)),
+    nextCursor,
   };
 };
 

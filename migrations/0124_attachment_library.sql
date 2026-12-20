@@ -30,43 +30,9 @@ CREATE UNIQUE INDEX idx_resource_folders_active_name
 CREATE INDEX idx_resource_folders_parent
   ON resource_folders(workspace_id, parent_id, deleted_at, name_key);
 
-CREATE TRIGGER trg_resource_folders_parent_guard_insert
-BEFORE INSERT ON resource_folders
-WHEN NEW.parent_id IS NOT NULL AND NOT EXISTS (
-  SELECT 1 FROM resource_folders parent
-  WHERE parent.id = NEW.parent_id
-    AND parent.workspace_id = NEW.workspace_id
-    AND parent.deleted_at IS NULL
-)
-BEGIN
-  SELECT RAISE(ABORT, 'resource folder parent must be active and in the same workspace');
-END;
+CREATE TRIGGER trg_resource_folders_parent_guard_insert BEFORE INSERT ON resource_folders WHEN NEW.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM resource_folders parent WHERE parent.id = NEW.parent_id AND parent.workspace_id = NEW.workspace_id AND parent.deleted_at IS NULL) BEGIN SELECT RAISE(ABORT, 'resource folder parent must be active and in the same workspace'); END;
 
-CREATE TRIGGER trg_resource_folders_parent_guard_update
-BEFORE UPDATE OF parent_id, workspace_id ON resource_folders
-WHEN NEW.parent_id IS NOT NULL AND (
-  NEW.parent_id = NEW.id
-  OR NOT EXISTS (
-    SELECT 1 FROM resource_folders parent
-    WHERE parent.id = NEW.parent_id
-      AND parent.workspace_id = NEW.workspace_id
-      AND parent.deleted_at IS NULL
-  )
-  OR EXISTS (
-    WITH RECURSIVE descendants(id) AS (
-      SELECT id FROM resource_folders WHERE parent_id = NEW.id AND deleted_at IS NULL
-      UNION
-      SELECT child.id
-      FROM resource_folders child
-      INNER JOIN descendants parent ON child.parent_id = parent.id
-      WHERE child.deleted_at IS NULL
-    )
-    SELECT 1 FROM descendants WHERE id = NEW.parent_id
-  )
-)
-BEGIN
-  SELECT RAISE(ABORT, 'resource folder cannot move into itself or a descendant');
-END;
+CREATE TRIGGER trg_resource_folders_parent_guard_update BEFORE UPDATE OF parent_id, workspace_id ON resource_folders WHEN NEW.parent_id IS NOT NULL AND (NEW.parent_id = NEW.id OR NOT EXISTS (SELECT 1 FROM resource_folders parent WHERE parent.id = NEW.parent_id AND parent.workspace_id = NEW.workspace_id AND parent.deleted_at IS NULL) OR EXISTS (WITH RECURSIVE descendants(id) AS (SELECT id FROM resource_folders WHERE parent_id = NEW.id AND deleted_at IS NULL UNION SELECT child.id FROM resource_folders child INNER JOIN descendants parent ON child.parent_id = parent.id WHERE child.deleted_at IS NULL) SELECT 1 FROM descendants WHERE id = NEW.parent_id)) BEGIN SELECT RAISE(ABORT, 'resource folder cannot move into itself or a descendant'); END;
 
 INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
 SELECT 'rf_root_' || id, id, NULL, '附件', '附件'
@@ -124,25 +90,13 @@ CREATE TABLE resources_next (
   UNIQUE (bucket_name, object_key)
 );
 
-WITH ranked AS (
+WITH migrated AS (
   SELECT
     r.*,
     m.workspace_id AS resource_workspace_id,
-    COALESCE(NULLIF(trim(r.filename), ''), r.id) AS base_name,
-    ROW_NUMBER() OVER (
-      PARTITION BY m.workspace_id, lower(trim(COALESCE(NULLIF(r.filename, ''), r.id)))
-      ORDER BY r.created_at ASC, r.id ASC
-    ) AS duplicate_index
+    COALESCE(NULLIF(trim(r.filename), ''), r.id) AS base_name
   FROM resources r
   INNER JOIN memos m ON m.id = r.memo_id
-), named AS (
-  SELECT
-    ranked.*,
-    CASE
-      WHEN duplicate_index = 1 THEN base_name
-      ELSE base_name || ' [' || id || ']'
-    END AS migrated_name
-  FROM ranked
 )
 INSERT INTO resources_next (
   id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name, object_key,
@@ -248,8 +202,8 @@ SELECT
     ELSE 'other'
   END,
   mime_type,
-  migrated_name,
-  lower(trim(migrated_name)),
+  base_name,
+  lower(trim(base_name)),
   byte_size,
   sha256,
   width,
@@ -260,7 +214,7 @@ SELECT
   created_at,
   updated_at,
   deleted_at
-FROM named;
+FROM migrated;
 DROP TABLE resources;
 ALTER TABLE resources_next RENAME TO resources;
 CREATE UNIQUE INDEX idx_resources_public_code
@@ -269,7 +223,7 @@ CREATE UNIQUE INDEX idx_resources_public_code
 
 CREATE UNIQUE INDEX idx_resources_active_name
   ON resources(workspace_id, folder_id, name_key)
-  WHERE is_deleted = 0;
+  WHERE is_deleted = 0 AND memo_id IS NULL;
 
 CREATE INDEX idx_resources_workspace_folder
   ON resources(workspace_id, folder_id, is_deleted, created_at DESC, id);
@@ -509,49 +463,10 @@ CREATE INDEX idx_pending_resources_folder
 -- Files and folders share one namespace. The partial indexes above enforce
 -- uniqueness within each table; these guards cover the cross-table case that
 -- a read-before-write check alone cannot serialize.
-CREATE TRIGGER trg_resource_folders_name_namespace_insert
-BEFORE INSERT ON resource_folders
-WHEN NEW.deleted_at IS NULL AND EXISTS (
-  SELECT 1 FROM resources r
-  WHERE r.workspace_id = NEW.workspace_id AND r.folder_id = NEW.parent_id
-    AND r.name_key = NEW.name_key AND r.is_deleted = 0
-)
-BEGIN
-  SELECT RAISE(ABORT, 'asset_name_conflict');
-END;
-
-CREATE TRIGGER trg_resource_folders_name_namespace_update
-BEFORE UPDATE OF workspace_id, parent_id, name_key, deleted_at ON resource_folders
-WHEN NEW.deleted_at IS NULL AND EXISTS (
-  SELECT 1 FROM resources r
-  WHERE r.workspace_id = NEW.workspace_id AND r.folder_id = NEW.parent_id
-    AND r.name_key = NEW.name_key AND r.is_deleted = 0
-)
-BEGIN
-  SELECT RAISE(ABORT, 'asset_name_conflict');
-END;
-
-CREATE TRIGGER trg_resources_name_namespace_insert
-BEFORE INSERT ON resources
-WHEN NEW.is_deleted = 0 AND EXISTS (
-  SELECT 1 FROM resource_folders f
-  WHERE f.workspace_id = NEW.workspace_id AND f.parent_id = NEW.folder_id
-    AND f.name_key = NEW.name_key AND f.deleted_at IS NULL
-)
-BEGIN
-  SELECT RAISE(ABORT, 'asset_name_conflict');
-END;
-
-CREATE TRIGGER trg_resources_name_namespace_update
-BEFORE UPDATE OF workspace_id, folder_id, name_key, is_deleted ON resources
-WHEN NEW.is_deleted = 0 AND EXISTS (
-  SELECT 1 FROM resource_folders f
-  WHERE f.workspace_id = NEW.workspace_id AND f.parent_id = NEW.folder_id
-    AND f.name_key = NEW.name_key AND f.deleted_at IS NULL
-)
-BEGIN
-  SELECT RAISE(ABORT, 'asset_name_conflict');
-END;
+CREATE TRIGGER trg_resource_folders_name_namespace_insert BEFORE INSERT ON resource_folders WHEN NEW.deleted_at IS NULL AND EXISTS (SELECT 1 FROM resources r WHERE r.workspace_id = NEW.workspace_id AND r.folder_id = NEW.parent_id AND r.name_key = NEW.name_key AND r.is_deleted = 0 AND r.memo_id IS NULL) BEGIN SELECT RAISE(ABORT, 'asset_name_conflict'); END;
+CREATE TRIGGER trg_resource_folders_name_namespace_update BEFORE UPDATE OF workspace_id, parent_id, name_key, deleted_at ON resource_folders WHEN NEW.deleted_at IS NULL AND EXISTS (SELECT 1 FROM resources r WHERE r.workspace_id = NEW.workspace_id AND r.folder_id = NEW.parent_id AND r.name_key = NEW.name_key AND r.is_deleted = 0 AND r.memo_id IS NULL) BEGIN SELECT RAISE(ABORT, 'asset_name_conflict'); END;
+CREATE TRIGGER trg_resources_name_namespace_insert BEFORE INSERT ON resources WHEN NEW.is_deleted = 0 AND NEW.memo_id IS NULL AND EXISTS (SELECT 1 FROM resource_folders f WHERE f.workspace_id = NEW.workspace_id AND f.parent_id = NEW.folder_id AND f.name_key = NEW.name_key AND f.deleted_at IS NULL) BEGIN SELECT RAISE(ABORT, 'asset_name_conflict'); END;
+CREATE TRIGGER trg_resources_name_namespace_update BEFORE UPDATE OF workspace_id, folder_id, memo_id, name_key, is_deleted ON resources WHEN NEW.is_deleted = 0 AND NEW.memo_id IS NULL AND EXISTS (SELECT 1 FROM resource_folders f WHERE f.workspace_id = NEW.workspace_id AND f.parent_id = NEW.folder_id AND f.name_key = NEW.name_key AND f.deleted_at IS NULL) BEGIN SELECT RAISE(ABORT, 'asset_name_conflict'); END;
 
 CREATE TRIGGER trg_backup_resources_insert AFTER INSERT ON resources BEGIN UPDATE workspaces SET backup_revision = backup_revision + 1 WHERE id = NEW.workspace_id; END;
 CREATE TRIGGER trg_backup_resources_update AFTER UPDATE ON resources BEGIN UPDATE workspaces SET backup_revision = backup_revision + 1 WHERE id IN (OLD.workspace_id, NEW.workspace_id); END;

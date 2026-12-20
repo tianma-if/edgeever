@@ -101,7 +101,7 @@ export type EdgeEverRepository = {
   readResource(resourceId: string): Promise<Blob>;
   getResource(resourceId: string): Promise<{ resource: Resource }>;
   updateResource(resourceId: string, file: File, expectedContentHash: string): Promise<{ resource: Resource }>;
-  listResources(): Promise<{ resources: ResourceListItem[]; summary: ResourceStorageSummary }>;
+  listResources(): Promise<{ resources: ResourceListItem[]; summary: ResourceStorageSummary; nextCursor: string | null }>;
   listResourceFolderTree(): Promise<{ folders: ResourceFolderTreeItem[] }>;
   getResourceFolderBreadcrumb(folderId: string): Promise<{ breadcrumb: ResourceFolderBreadcrumbItem[] }>;
   listResourceFolderItems(folderId: string, options?: {

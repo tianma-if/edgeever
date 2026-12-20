@@ -156,17 +156,21 @@ const errorText = (result) => result.content?.map((item) => item.text).join("\n"
 const fileExists = (path) => stat(path).then(() => true, () => false);
 
 describe("pending resource uploads", () => {
-  test("rejects path separators and control characters in uploaded names", async () => {
+  test("normalizes path separators and strips control characters from uploaded names", async () => {
     const { callTool } = await createInstance();
-    for (const filename of ["folder/file.png", "folder\\file.png", "file\u0000.png"]) {
+    for (const [filename, expected] of [
+      ["folder/file.png", "folder-file.png"],
+      ["folder\\file.png", "folder-file.png"],
+      ["file\u0000.png", "file.png"],
+    ]) {
       const result = await callTool("create_resource_upload_url", {
         kind: "attachment",
         mimeType: "text/plain",
         byteSize: PNG.byteLength,
         filename,
       });
-      expect(result.isError).toBe(true);
-      expect(errorText(result)).toContain("Name cannot contain");
+      expect(result.isError).toBe(false);
+      expect(result.structuredContent.filename).toBe(expected);
     }
   });
 

@@ -14,7 +14,6 @@ import {
   type ResourceFolder,
   type ResourceFolderBreadcrumbItem,
   type ResourceFolderItemsResponse,
-  type ResourceFolderTreeItem,
   type ResourceLibraryResponse,
 } from "@edgeever/shared";
 import { auditStatement } from "./audit";
@@ -45,128 +44,23 @@ import {
 import type { DatabaseAdapter } from "./storage-contract";
 import { deleteStoredObjects, resolveObjectStorage } from "./object-storage";
 import { synchronizeRenamedResourceLabels } from "./resource-reference-service";
+import {
+  folderColumns,
+  getResourceFolderBreadcrumb,
+  getResourceFolderBreadcrumbs,
+  getResourceFolderRow,
+  mapResourceFolder,
+  requireFolder,
+  type ResourceFolderRow,
+} from "./asset-library-folder-tree";
 
-type ResourceFolderRow = {
-  id: string;
-  workspace_id: string;
-  parent_id: string | null;
-  name: string;
-  name_key: string;
-  revision: number;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
-};
-export const mapResourceFolder = (
-  row: Pick<ResourceFolderRow, "id" | "workspace_id" | "parent_id" | "name" | "revision" | "created_at" | "updated_at">,
-): ResourceFolder => ({
-  id: row.id,
-  workspaceId: row.workspace_id,
-  parentId: row.parent_id,
-  name: row.name,
-  revision: row.revision,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-});
-
-const folderColumns = `id, workspace_id, parent_id, name, name_key, revision, created_at, updated_at, deleted_at`;
-
-export const getResourceFolderRow = (
-  database: DatabaseAdapter,
-  workspaceId: string,
-  folderId: string,
-  includeDeleted = false,
-) => database.prepare(
-  `SELECT ${folderColumns} FROM resource_folders
-   WHERE id = ? AND workspace_id = ?${includeDeleted ? "" : " AND deleted_at IS NULL"}`,
-).bind(folderId, workspaceId).first<ResourceFolderRow>();
-
-const requireFolder = async (
-  database: DatabaseAdapter,
-  workspaceId: string,
-  folderId: string,
-) => {
-  const folder = await getResourceFolderRow(database, workspaceId, folderId);
-  if (!folder) throw new AppError("resource_folder_not_found", "Attachment folder not found.", 404);
-  return folder;
-};
-
-export const getResourceFolderBreadcrumb = async (
-  database: DatabaseAdapter,
-  workspaceId: string,
-  folderId: string,
-): Promise<ResourceFolderBreadcrumbItem[]> => {
-  const rows = await database.prepare(
-    `WITH RECURSIVE path(id, parent_id, name, depth) AS (
-       SELECT id, parent_id, name, 0 FROM resource_folders
-       WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL
-       UNION ALL
-       SELECT parent.id, parent.parent_id, parent.name, path.depth + 1
-       FROM resource_folders parent
-       INNER JOIN path ON path.parent_id = parent.id
-       WHERE parent.workspace_id = ? AND parent.deleted_at IS NULL
-     )
-     SELECT id, name FROM path ORDER BY depth DESC`,
-  ).bind(folderId, workspaceId, workspaceId).all<ResourceFolderBreadcrumbItem>();
-  return rows.results;
-};
-
-export const getResourceFolderBreadcrumbs = async (
-  database: DatabaseAdapter,
-  folderIds: string[],
-): Promise<Map<string, ResourceFolderBreadcrumbItem[]>> => {
-  const uniqueIds = [...new Set(folderIds.filter(Boolean))];
-  const result = new Map<string, ResourceFolderBreadcrumbItem[]>();
-  for (const id of uniqueIds) result.set(id, []);
-  if (uniqueIds.length === 0) return result;
-
-  const placeholders = uniqueIds.map(() => "?").join(", ");
-  const rows = await database.prepare(
-    `WITH RECURSIVE path(target_id, workspace_id, id, parent_id, name, depth) AS (
-       SELECT id, workspace_id, id, parent_id, name, 0 FROM resource_folders
-       WHERE id IN (${placeholders}) AND deleted_at IS NULL
-       UNION ALL
-       SELECT path.target_id, parent.workspace_id, parent.id, parent.parent_id, parent.name, path.depth + 1
-       FROM resource_folders parent
-       INNER JOIN path ON path.parent_id = parent.id AND parent.workspace_id = path.workspace_id
-       WHERE parent.deleted_at IS NULL
-     )
-     SELECT target_id, id, name FROM path ORDER BY target_id ASC, depth DESC`,
-  ).bind(...uniqueIds).all<ResourceFolderBreadcrumbItem & { target_id: string }>();
-  for (const row of rows.results) {
-    result.get(row.target_id)?.push({ id: row.id, name: row.name });
-  }
-  return result;
-};
-
-export const listResourceFolderTree = async (
-  database: DatabaseAdapter,
-  workspaceId: string,
-  access: ResourceAccess,
-): Promise<ResourceFolderTreeItem[]> => {
-  const rows = await database.prepare(
-    `SELECT ${folderColumns} FROM resource_folders
-     WHERE workspace_id = ? AND deleted_at IS NULL
-     ORDER BY name_key ASC, id ASC`,
-  ).bind(workspaceId).all<ResourceFolderRow>();
-  const visible = rows.results.filter((row) => (
-    !access.restricted || access.browseFolderIds.includes(row.id)
-  ));
-  const byParent = new Map<string | null, ResourceFolderTreeItem[]>();
-  const byId = new Map<string, ResourceFolderTreeItem>();
-  for (const row of visible) {
-    const item = { ...mapResourceFolder(row), children: [] };
-    byId.set(row.id, item);
-    const siblings = byParent.get(row.parent_id) ?? [];
-    siblings.push(item);
-    byParent.set(row.parent_id, siblings);
-  }
-  for (const item of visible) {
-    const mapped = byId.get(item.id)!;
-    mapped.children = byParent.get(item.id) ?? [];
-  }
-  return byParent.get(null) ?? [];
-};
+export {
+  getResourceFolderBreadcrumb,
+  getResourceFolderBreadcrumbs,
+  getResourceFolderRow,
+  listResourceFolderTree,
+  mapResourceFolder,
+} from "./asset-library-folder-tree";
 
 type ResourceListFilters = {
   folderId?: string | null;
@@ -530,7 +424,7 @@ const assertNameAvailable = async (
     ).bind(workspaceId, parentId, key, except?.folderId ?? null, except?.folderId ?? null).first<{ id: string }>(),
     database.prepare(
       `SELECT id FROM resources
-       WHERE workspace_id = ? AND folder_id = ? AND name_key = ? AND is_deleted = 0
+       WHERE workspace_id = ? AND folder_id = ? AND name_key = ? AND is_deleted = 0 AND memo_id IS NULL
          AND (? IS NULL OR id <> ?) LIMIT 1`,
     ).bind(workspaceId, parentId, key, except?.resourceId ?? null, except?.resourceId ?? null).first<{ id: string }>(),
   ]);
@@ -865,7 +759,8 @@ export const renameResource = async (
   const nameError = validateAssetName(requestedName);
   if (nameError) throw new AppError("invalid_asset_name", nameError, 400);
   const filename = normalizeAssetName(requestedName);
-  if (!await assertNameAvailable(database, workspaceId, resource.folder_id, filename, { resourceId })) {
+  if (resource.memo_id === null
+    && !await assertNameAvailable(database, workspaceId, resource.folder_id, filename, { resourceId })) {
     throw await nameConflictError(
       database,
       workspaceId,
@@ -875,14 +770,17 @@ export const renameResource = async (
     );
   }
   const now = isoNow();
-  await mutateAssetName(database, workspaceId, resource.folder_id, filename, () => database.batch([
+  const rename = () => database.batch([
     database.prepare(
       `UPDATE resources SET filename = ?, name_key = ?, asset_category = ?, revision = revision + 1, updated_at = ?
        WHERE id = ? AND workspace_id = ? AND is_deleted = 0`,
     ).bind(filename, resourceNameKey(filename), classifyAssetCategory(resource.mime_type, filename), now, resourceId, workspaceId),
     auditStatement(database, getAuditActor(context).actorType, getAuditActor(context).actorId,
       "resource.rename", "resource", resourceId, { previousFilename: resource.filename, filename }),
-  ]), resource.filename);
+  ]);
+  await (resource.memo_id === null
+    ? mutateAssetName(database, workspaceId, resource.folder_id, filename, rename, resource.filename)
+    : rename());
   await synchronizeRenamedResourceLabels(database, resourceId, filename);
   const updated = await getResourceRow(database, workspaceId, resourceId);
   if (!updated) throw new AppError("not_found", "Resource not found", 404);
@@ -961,6 +859,13 @@ export const moveAssetEntries = async (
     if (!resource) throw new AppError("not_found", `Resource ${resourceId} not found`, 404);
     assertResourceFolderAccess(access, "write", resource.folder_id, "move this resource");
     if (resource.folder_id === target.id) continue;
+    if (resource.memo_id !== null) {
+      statements.push(database.prepare(
+        `UPDATE resources SET folder_id = ?, revision = revision + 1, updated_at = ?
+         WHERE id = ? AND workspace_id = ? AND is_deleted = 0`,
+      ).bind(target.id, now, resourceId, workspaceId));
+      continue;
+    }
     const name = nextAvailableAssetName(resource.filename || resourceId, usedNames);
     usedNames.add(resourceNameKey(name));
     statements.push(database.prepare(

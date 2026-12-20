@@ -248,9 +248,14 @@ describe("database write optimizations", () => {
       byteSize: 12,
     }]);
     sqlite.query(
-      `INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size)
-       VALUES ('res_table_file', ?, 'workspaces/test/brief.pdf', 'attachment', 'application/pdf', 'brief.pdf', 12)`,
-    ).run(memo.id);
+      `INSERT INTO resources (
+         id, workspace_id, folder_id, memo_id, object_key, kind, asset_category,
+         mime_type, filename, name_key, byte_size
+       ) VALUES (
+         'res_table_file', ?, 'rf_root_' || ?, ?, 'workspaces/test/brief.pdf',
+         'attachment', 'document', 'application/pdf', 'brief.pdf', 'brief.pdf', 12
+       )`,
+    ).run(memo.workspace_id, memo.workspace_id, memo.id);
     const actor = { actorType: "user", actorId: "user_owner" };
     const saved = await updateMemoRecord(
       database,

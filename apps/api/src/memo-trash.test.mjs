@@ -48,6 +48,8 @@ const installation = () => {
   sqlite.exec("PRAGMA foreign_keys = ON");
   sqlite.exec(`
     INSERT INTO workspaces (id, name, is_personal) VALUES ('${OTHER_WORKSPACE_ID}', 'Other', 1);
+    INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+      VALUES ('rf_root_${OTHER_WORKSPACE_ID}', '${OTHER_WORKSPACE_ID}', NULL, '附件', '附件');
     INSERT INTO notebooks (id, workspace_id, parent_id, name, slug, sort_order)
       VALUES ('nb_trips', '${WORKSPACE_ID}', NULL, 'Trips', 'trips', 7),
              ('nb_other', '${OTHER_WORKSPACE_ID}', NULL, 'Theirs', 'inbox', 0);
@@ -97,7 +99,9 @@ const installation = () => {
   });
   const storedFiles = () => readdirSync(resourcesDirectory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath ?? entry.path, entry.name).slice(resourcesDirectory.length + 1))
+    .map((entry) => join(entry.parentPath ?? entry.path, entry.name)
+      .slice(resourcesDirectory.length + 1)
+      .replaceAll("\\", "/"))
     .sort();
   const readObject = async (objectKey) => {
     const object = await storage.resources.get(objectKey);
@@ -267,7 +271,7 @@ describe("moving notes to trash", () => {
       memo_search_documents: 0, memo_shares: 0,
     });
     expect(target.sqlite.query("SELECT DISTINCT is_deleted FROM resources WHERE memo_id = ?").all(note.memo.id))
-      .toEqual([{ is_deleted: 1 }]);
+      .toEqual([{ is_deleted: 0 }]);
     expect(target.storedFiles()).toEqual(filesBefore);
     expect(await target.readObject(note.objectKeys[1])).toEqual(Buffer.from("Trip plan file"));
 
@@ -417,7 +421,7 @@ describe("restoring notes from trash", () => {
 });
 
 describe("permanently deleting notes", () => {
-  test("removes a trashed note's rows and stored files and leaves other notes alone", async () => {
+  test("promotes a trashed note's files into the attachment library and leaves other notes alone", async () => {
     const target = installation();
     const doomed = await createNote(target, { title: "Doomed" });
     const survivor = await createNote(target, { title: "Survivor" });
@@ -432,9 +436,15 @@ describe("permanently deleting notes", () => {
       memos: 0, memo_contents: 0, memo_revisions: 0, resources: 0, memo_tags: 0,
       memo_search_documents: 0, memo_shares: 0,
     });
-    expect(target.storedFiles()).toEqual([...survivor.objectKeys].sort());
-    expect(await target.readObject(doomed.objectKeys[1])).toBeNull();
+    expect(target.storedFiles()).toEqual([...doomed.objectKeys, ...survivor.objectKeys].sort());
+    expect(await target.readObject(doomed.objectKeys[1])).toEqual(Buffer.from("Doomed file"));
     expect(await target.readObject(survivor.objectKeys[1])).toEqual(Buffer.from("Survivor file"));
+    expect(target.sqlite.query("SELECT memo_id, filename, folder_id FROM resources WHERE id = ?")
+      .get(doomed.attachment.id)).toEqual({
+      memo_id: null,
+      filename: "Doomed.txt",
+      folder_id: `rf_root_${WORKSPACE_ID}`,
+    });
     expect(memoRowCounts(target.sqlite, survivor.memo.id)).toEqual({
       memos: 1, memo_contents: 1, memo_revisions: 1, resources: 2, memo_tags: 1,
       memo_search_documents: 1, memo_shares: 1,
@@ -512,7 +522,7 @@ describe("batch deletion", () => {
     expect(target.sqlite.query("SELECT COUNT(*) AS count FROM audit_events").get().count).toBe(auditBefore);
   });
 
-  test("permanently deletes several trashed notes with their files", async () => {
+  test("permanently deletes several trashed notes and promotes their files with unique names", async () => {
     const target = installation();
     const first = await createNote(target, { title: "First" });
     const second = await createNote(target, { title: "Second" });
@@ -524,10 +534,16 @@ describe("batch deletion", () => {
     });
 
     expect(response).toEqual({ status: 200, body: { ok: true, deleted: 2 } });
-    expect(target.storedFiles()).toEqual([...survivor.objectKeys].sort());
+    expect(target.storedFiles()).toEqual([...first.objectKeys, ...second.objectKeys, ...survivor.objectKeys].sort());
     for (const memoId of [first.memo.id, second.memo.id]) {
       expect(Object.values(memoRowCounts(target.sqlite, memoId)).every((count) => count === 0)).toBe(true);
     }
+    expect(target.sqlite.query(
+      "SELECT filename, memo_id FROM resources WHERE id IN (?, ?) ORDER BY filename",
+    ).all(first.image.id, second.image.id)).toEqual([
+      { filename: "map (2).png", memo_id: null },
+      { filename: "map.png", memo_id: null },
+    ]);
     expect(auditEvents(target.sqlite, "memo.delete_permanent")).toHaveLength(2);
   });
 
@@ -541,7 +557,7 @@ describe("batch deletion", () => {
 });
 
 describe("emptying trash", () => {
-  test("permanently deletes only the caller's trashed notes and their files", async () => {
+  test("permanently deletes only the caller's trashed notes and promotes their files", async () => {
     const target = installation();
     const first = await createNote(target, { title: "First" });
     const second = await createNote(target, { title: "Second" });
@@ -557,9 +573,20 @@ describe("emptying trash", () => {
     for (const memoId of [first.memo.id, second.memo.id]) {
       expect(Object.values(memoRowCounts(target.sqlite, memoId)).every((count) => count === 0)).toBe(true);
     }
-    expect(target.storedFiles()).toEqual([...active.objectKeys, ...theirs.objectKeys].sort());
+    expect(target.storedFiles()).toEqual([
+      ...first.objectKeys,
+      ...second.objectKeys,
+      ...active.objectKeys,
+      ...theirs.objectKeys,
+    ].sort());
     expect(memoState(target.sqlite, active.memo.id).is_deleted).toBe(0);
     expect(memoRowCounts(target.sqlite, active.memo.id).resources).toBe(2);
+    expect(target.sqlite.query(
+      "SELECT filename, memo_id FROM resources WHERE id IN (?, ?) ORDER BY filename",
+    ).all(first.image.id, second.image.id)).toEqual([
+      { filename: "map (2).png", memo_id: null },
+      { filename: "map.png", memo_id: null },
+    ]);
     expect(target.sqlite.query("SELECT original_memo_id FROM resources WHERE id = ?").get(active.attachment.id))
       .toEqual({ original_memo_id: null });
     expect(memoState(target.sqlite, theirs.memo.id).is_deleted).toBe(1);

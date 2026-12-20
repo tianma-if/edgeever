@@ -315,9 +315,6 @@
     --brand-green-soft: #f0f8f4;
     --brand-green-border: #b8dfd0;
     --brand-green-text: #11694a;
-    --brand-button: #12845b;
-    --brand-button-hover: #11694a;
-    --brand-button-fg: #ffffff;
     --brand-green-rgb: 22 160 110;
     --brand-green-hover-rgb: 18 132 91;
     --brand-green-50-rgb: 240 248 244;
@@ -498,8 +495,8 @@
   --switch-thumb: #f0f0f0;
   --switch-track-on: #525252;
   --switch-thumb-on: #f0f0f0;
-  --checkbox-on: #e8e8e8;
-  --checkbox-mark: #121315;
+  --checkbox-on: #525252;
+  --checkbox-mark: #f0f0f0;
   --slate-50-rgb: 17 17 17;
   --slate-100-rgb: 25 25 25;
   --slate-200-rgb: 43 43 43;
@@ -536,9 +533,6 @@
   --brand-green-soft: #122a24;
   --brand-green-border: #286451;
   --brand-green-text: #68d6b0;
-  --brand-button: #24b986;
-  --brand-button-hover: #3ecf9b;
-  --brand-button-fg: #071a14;
   --brand-green-rgb: 22 160 110;
   --brand-green-hover-rgb: 36 185 134;
   --brand-green-50-rgb: 18 42 36;
@@ -554,9 +548,9 @@
   --brand-green-950-rgb: 232 249 241;
 
   --border-strong: #45474a;
-  --action-primary-bg: var(--brand-button);
-  --action-primary-bg-hover: var(--brand-button-hover);
-  --action-primary-fg: var(--brand-button-fg);
+  --action-primary-bg: #525252;
+  --action-primary-bg-hover: #666666;
+  --action-primary-fg: #f0f0f0;
   --blue-50-rgb: 16 33 63;
   --blue-100-rgb: 23 49 94;
   --blue-300-rgb: 47 95 179;

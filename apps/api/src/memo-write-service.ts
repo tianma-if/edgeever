@@ -11,6 +11,7 @@ import {
   isMemoEditBindingValid,
   isSuspiciousMemoOverwrite,
   listEmbeddedCanvasResourceIds,
+  listTableAttachmentResourceIds,
   listWhiteboardResourceIds,
   markdownToDoc,
   MemoCreateSchema,
@@ -671,6 +672,22 @@ export const updateMemoRecord = retryAtTableCutover(async (
     ? [createMemoRevisionStatementService(db, historySource, actorLabel, updatedAt)]
     : [];
 
+  // A note-bound table attachment can be retired once it is removed from the
+  // table and no other note still references it. Library uploads stay intact.
+  const removedAttachmentIds = !activeTable && current.shared_table_revision == null && currentTable && nextTable
+    ? [...listTableAttachmentResourceIds(currentTable)].filter((resourceId) => !listTableAttachmentResourceIds(nextTable).has(resourceId))
+    : [];
+  const releasedResources = removedAttachmentIds.length
+    ? await db.prepare(
+      `SELECT id, object_key, storage_config_id
+       FROM resources
+       WHERE memo_id = ? AND is_deleted = 0 AND id IN (${removedAttachmentIds.map(() => "?").join(", ")})
+         AND NOT EXISTS (
+           SELECT 1 FROM memo_resource_references ref
+           WHERE ref.resource_id = resources.id AND ref.memo_id <> ?
+         )`,
+    ).bind(id, ...removedAttachmentIds, id).all<ReleasedTableResource & { object_key: string; storage_config_id: string }>()
+    : { results: [] };
   const currentDoc = parseDoc(current.content_json);
   const nextEmbeddedCanvasIds = hasDocumentUpdate && !nextTable && !nextWhiteboard
     ? listEmbeddedCanvasResourceIds(contentJson)
@@ -700,6 +717,11 @@ export const updateMemoRecord = retryAtTableCutover(async (
     )
     : [];
   const releasedResourceRows = [
+    ...(releasedResources.results ?? []).map((row) => ({
+      id: row.id,
+      objectKey: row.object_key,
+      storageConfigId: row.storage_config_id,
+    })),
     ...releasedWhiteboardRows,
     ...releasedEmbeddedCanvasRows,
   ];

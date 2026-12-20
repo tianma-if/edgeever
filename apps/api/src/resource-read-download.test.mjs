@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { classifyAssetCategory, resourceNameKey } from "@edgeever/shared";
 import { sha256 } from "./hash-utils.ts";
 import { fetchEdgeEverApp } from "./index.ts";
 import { COMPANION_MCP_TOOLS } from "./companion-tool-catalog.ts";
@@ -21,15 +22,28 @@ const PNG = Buffer.from(
 );
 const executionContext = { waitUntil: () => undefined, passThroughOnException: () => undefined };
 
-const temporaryDirectories = [];
+const temporaryInstances = [];
 afterEach(async () => {
-  await Promise.all(temporaryDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
+  const instances = temporaryInstances.splice(0);
+  for (const { sqlite } of instances) {
+    try {
+      sqlite.close();
+    } catch {
+      // The database may already have been closed by a test.
+    }
+  }
+  await Promise.all(instances.map(({ directory }) => rm(directory, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  })));
 });
 
 const createInstance = async () => {
   const directory = await mkdtemp(`${tmpdir()}/edgeever-resource-read-download-`);
-  temporaryDirectories.push(directory);
   const sqlite = new Database(join(directory, "edgeever.sqlite"), { create: true });
+  temporaryInstances.push({ directory, sqlite });
   sqlite.exec("PRAGMA foreign_keys = ON");
   const migrationDirectory = new URL("../../../migrations/", import.meta.url);
   for (const name of (await readdir(migrationDirectory)).filter((value) => value.endsWith(".sql")).sort()) {
@@ -38,6 +52,12 @@ const createInstance = async () => {
 
   sqlite.query("INSERT OR IGNORE INTO workspaces (id, name, is_personal) VALUES ('ws_default', 'Personal', 1)").run();
   sqlite.query("INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_other', 'Other', 1)").run();
+  const insertRoot = sqlite.query(
+    `INSERT OR IGNORE INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+     VALUES (?, ?, NULL, 'Attachments', 'attachments')`,
+  );
+  insertRoot.run("rf_root_ws_default", "ws_default");
+  insertRoot.run("rf_root_ws_other", "ws_other");
   sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_allowed', 'ws_default', 'Allowed')").run();
   sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_private', 'ws_default', 'Private')").run();
   sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_other', 'ws_other', 'Other')").run();
@@ -117,16 +137,21 @@ const createInstance = async () => {
     });
     sqlite.query(
       `INSERT INTO resources (
-        id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type,
-        filename, byte_size, sha256, created_at, updated_at, is_deleted
-      ) VALUES (?, ?, 'local', ?, 'builtin', ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+        kind, asset_category, mime_type, filename, name_key, byte_size, sha256,
+        created_at, updated_at, is_deleted
+      ) VALUES (?, ?, ?, ?, 'local', ?, 'builtin', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       resourceId,
+      workspaceId,
+      `rf_root_${workspaceId}`,
       memoId,
       objectKey,
       kind,
+      classifyAssetCategory(mimeType, filename),
       mimeType,
       filename,
+      resourceNameKey(filename),
       declaredByteSize ?? bytes.byteLength,
       "deadbeef",
       now,

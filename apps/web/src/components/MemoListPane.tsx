@@ -67,26 +67,10 @@ const WeChatCopyProgress = lazy(() =>
 
 const isDesktopViewport = () => window.matchMedia("(min-width: 1024px)").matches;
 
-const MobileListActionsSheet = lazy(() =>
-  import("./MemoListMobileSheets").then((module) => ({
-    default: module.MobileListActionsSheet,
-  })),
-);
-const MobileMoveSheet = lazy(() =>
-  import("./MemoListMobileSheets").then((module) => ({
-    default: module.MobileMoveSheet,
-  })),
-);
-const MobileSelectionMoreSheet = lazy(() =>
-  import("./MemoListMobileSheets").then((module) => ({
-    default: module.MobileSelectionMoreSheet,
-  })),
-);
-const MobileMemoActionsSheet = lazy(() =>
-  import("./MemoListMobileSheets").then((module) => ({
-    default: module.MobileMemoActionsSheet,
-  })),
-);
+const MobileListActionsSheet = lazy(() => import("./MemoListMobileSheets").then(({ MobileListActionsSheet }) => ({ default: MobileListActionsSheet })));
+const MobileMoveSheet = lazy(() => import("./MemoListMobileSheets").then(({ MobileMoveSheet }) => ({ default: MobileMoveSheet })));
+const MobileSelectionMoreSheet = lazy(() => import("./MemoListMobileSheets").then(({ MobileSelectionMoreSheet }) => ({ default: MobileSelectionMoreSheet })));
+const MobileMemoActionsSheet = lazy(() => import("./MemoListMobileSheets").then(({ MobileMemoActionsSheet }) => ({ default: MobileMemoActionsSheet })));
 
 export const MemoListPane = ({
   notebooks,

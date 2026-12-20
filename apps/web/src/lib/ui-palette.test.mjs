@@ -16,29 +16,15 @@ describe("application color system", () => {
     expect(contrastRatio("#11694a", "#f0f8f4")).toBeGreaterThanOrEqual(4.5);
   });
 
-  test("keeps the brand button readable in both themes", () => {
-    const button = readFileSync(new URL("../components/ui/button.tsx", import.meta.url), "utf8");
-    expect(globals).toContain("--brand-button: #12845b;");
-    expect(globals).toContain("--brand-button-hover: #11694a;");
-    expect(globals).toContain("--brand-button-fg: #ffffff;");
-    expect(globals).toContain("--brand-button: #24b986;");
-    expect(globals).toContain("--brand-button-hover: #3ecf9b;");
-    expect(globals).toContain("--brand-button-fg: #071a14;");
-    expect(button).toContain('brand: "bg-[var(--brand-button)] text-[var(--brand-button-fg)] hover:bg-[var(--brand-button-hover)] border-transparent"');
-    expect(contrastRatio("#ffffff", "#12845b")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#ffffff", "#11694a")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#071a14", "#24b986")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#071a14", "#3ecf9b")).toBeGreaterThanOrEqual(4.5);
-  });
-
-  test("keeps menus, switches, and secondary icons in ink while dark primary actions use the brand accent", () => {
+  test("keeps menus, switches, solid buttons, and secondary icons in neutral ink", () => {
     const button = readFileSync(new URL("../components/ui/button.tsx", import.meta.url), "utf8");
     const switchSource = readFileSync(new URL("../components/ui/switch.tsx", import.meta.url), "utf8");
     const checkbox = readFileSync(new URL("../components/ui/checkbox.tsx", import.meta.url), "utf8");
     const settings = readFileSync(new URL("../components/SettingsPane.tsx", import.meta.url), "utf8");
 
-    expect(button).toContain("export const DARK_PRIMARY_BUTTON_CLASS_NAME");
-    expect(button).toContain("solid: `bg-primary/85 text-primary-foreground hover:bg-primary/95 border-primary/85 ${DARK_PRIMARY_BUTTON_CLASS_NAME}`");
+    expect(button).toContain("export const DARK_ACTION_PRIMARY_CLASS_NAME");
+    expect(button).toContain("dark:border-[var(--action-primary-bg)] dark:bg-[var(--action-primary-bg)] dark:text-[var(--action-primary-fg)]");
+    expect(button).toContain("solid: `bg-primary/85 text-primary-foreground hover:bg-primary/95 border-primary/85 ${DARK_ACTION_PRIMARY_CLASS_NAME}`");
     expect(button).not.toContain("bg-emerald-500");
 
     expect(globals).toContain("--primary: 213 13% 16%;");
@@ -49,8 +35,10 @@ describe("application color system", () => {
     expect(globals).not.toContain("--accent-foreground: 158 70% 25%;");
     expect(globals).toContain("--switch-track-on: #525252;");
     expect(globals).toContain("--checkbox-on: #525252;");
-    expect(globals).not.toContain("--switch-track-on: #e8e8e8;");
     expect(globals).toContain("--switch-thumb-on: #f0f0f0;");
+    expect(globals).toContain("--checkbox-mark: #f0f0f0;");
+    expect(globals).not.toContain("--switch-track-on: #e8e8e8;");
+    expect(globals).not.toContain("--checkbox-on: #e8e8e8;");
     expect(switchSource).toContain("data-[state=checked]:bg-[var(--switch-track-on)]");
     expect(switchSource).not.toContain("bg-emerald-500");
     expect(checkbox).toContain("data-[state=checked]:bg-[var(--checkbox-on)]");
@@ -59,6 +47,26 @@ describe("application color system", () => {
     expect(contrastRatio("#ffffff", "#525252")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio("#ffffff", "#24292f")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio("#f0f0f0", "#525252")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("keeps dark filled actions on neutral charcoal instead of the light primary token", () => {
+    const button = readFileSync(new URL("../components/ui/button.tsx", import.meta.url), "utf8");
+    const shareDialog = readFileSync(new URL("../components/dialogs/share-dialog-layout.ts", import.meta.url), "utf8");
+    const assetPicker = readFileSync(new URL("../components/assets/AssetPickerDialog.tsx", import.meta.url), "utf8");
+    const folderSelect = readFileSync(new URL("../components/assets/AssetFolderTreeSelect.tsx", import.meta.url), "utf8");
+    const assetsParts = readFileSync(new URL("../components/AssetsPaneParts.tsx", import.meta.url), "utf8");
+
+    expect(globals).toContain("--action-primary-bg: #525252;");
+    expect(globals).toContain("--action-primary-bg-hover: #666666;");
+    expect(globals).toContain("--action-primary-fg: #f0f0f0;");
+    expect(contrastRatio("#f0f0f0", "#525252")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#f0f0f0", "#666666")).toBeGreaterThanOrEqual(4.5);
+
+    expect(button).toContain("export const DARK_ACTION_SURFACE_CLASS_NAME");
+    expect(shareDialog).toContain("DARK_ACTION_PRIMARY_CLASS_NAME");
+    expect(assetPicker).toContain("DARK_ACTION_SURFACE_CLASS_NAME");
+    expect(folderSelect).toContain("DARK_ACTION_SURFACE_CLASS_NAME");
+    expect(assetsParts).toContain("DARK_ACTION_SURFACE_CLASS_NAME");
   });
 
   test("keeps structured table chrome and controls free of brand green", () => {
@@ -138,12 +146,16 @@ describe("application color system", () => {
     // The feature stylesheet must not carry a second palette or shadow the app tokens.
     expect(shareManagementCss).not.toContain("--esm-");
     expect(shareManagementCss).not.toContain("--slate-50-rgb:");
+    expect(shareManagementCss).not.toMatch(/(?:emerald|green)-\d|--brand-green|#16a06e|#12c578|#36d98e/i);
     expect(globals).toContain("--border-strong: #cbd5e1;");
     expect(globals).toContain("--border-strong: #45474a;");
     expect(globals).toContain("--action-primary-bg: hsl(var(--primary));");
-    expect(globals).toContain("--action-primary-bg: var(--brand-button);");
     expect(globals).toContain("--action-primary-fg: hsl(var(--primary-foreground));");
-    expect(globals).toContain("--action-primary-fg: var(--brand-button-fg);");
+    expect(globals).toContain("--action-primary-bg: #525252;");
+    expect(globals).toContain("--action-primary-fg: #f0f0f0;");
+    expect(globals).not.toContain("--brand-button");
+    expect(shareManagementCss).toContain("accent-color: var(--action-primary-bg)");
+    expect(shareManagementCss).toContain(".esm-share-block.is-selecting .esm-checkbox:checked { border-color: var(--action-primary-bg); background: var(--action-primary-bg); }");
     expect(globals).toContain("--row-hover: #fbfdff;");
     expect(globals).toContain("--row-hover: #1b1c1e;");
     expect(globals).toContain("--focus-ring: rgb(100 116 139 / .18);");

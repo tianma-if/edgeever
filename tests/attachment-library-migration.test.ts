@@ -51,7 +51,8 @@ describe("attachment library migration", () => {
     expect(rows[2]).toMatchObject({ id: "res_three", asset_category: "other" });
     expect(rows[3]).toMatchObject({ id: "res_four", asset_category: "document" });
     expect(rows[4]).toMatchObject({ id: "res_five", asset_category: "document" });
-    expect(rows[1].name_key).not.toBe(rows[0].name_key);
+    expect(rows[0]).toMatchObject({ filename: "Photo.PNG", name_key: "photo.png" });
+    expect(rows[1]).toMatchObject({ filename: "photo.png", name_key: "photo.png" });
     expect(database.query("SELECT object_key FROM resources WHERE id = 'res_one'").get()).toEqual({ object_key: "objects/one" });
 
     const references = database.query("SELECT memo_id, resource_id FROM memo_resource_references ORDER BY resource_id").all();
@@ -114,11 +115,15 @@ describe("attachment library migration", () => {
     expect(database.query("SELECT COUNT(*) AS count FROM resource_download_tokens").get()).toEqual({ count: 0 });
   });
 
-  test("enforces one file and folder name namespace across both tables", () => {
+  test("enforces one library file namespace while allowing memo-bound duplicate names", () => {
     const database = new Database(":memory:");
     database.exec("PRAGMA foreign_keys = ON");
     for (const path of migrations) apply(database, path);
     const rootId = `rf_root_${"ws_default"}`;
+    database.run("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_namespace', 'ws_default', 'Namespace')");
+    database.run(
+      "INSERT INTO memos (id, workspace_id, notebook_id, title) VALUES ('memo_namespace', 'ws_default', 'nb_namespace', 'Namespace')",
+    );
     database.run(
       `INSERT INTO resources (
          id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name, object_key,
@@ -139,6 +144,26 @@ describe("attachment library migration", () => {
     database.run(
       `INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
        VALUES ('rf_namespace_owner', 'ws_default', ?, 'Folder', 'folder')`,
+      [rootId],
+    );
+    database.run(
+      `INSERT INTO resources (
+         id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name, object_key,
+         storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size,
+         sha256, revision, metadata_json, is_deleted, created_at, updated_at
+       ) VALUES ('res_memo_duplicate', 'ws_default', ?, 'memo_namespace', NULL, 'test', 'memo-duplicate.txt',
+         'builtin', 'attachment', 'document', 'text/plain', 'shared.txt', 'shared.txt', 1, NULL, 1, '{}', 0,
+         '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+      [rootId],
+    );
+    database.run(
+      `INSERT INTO resources (
+         id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name, object_key,
+         storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size,
+         sha256, revision, metadata_json, is_deleted, created_at, updated_at
+       ) VALUES ('res_memo_folder_duplicate', 'ws_default', ?, 'memo_namespace', NULL, 'test', 'memo-folder.txt',
+         'builtin', 'attachment', 'document', 'text/plain', 'Folder', 'folder', 1, NULL, 1, '{}', 0,
+         '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
       [rootId],
     );
     expect(() => database.run(

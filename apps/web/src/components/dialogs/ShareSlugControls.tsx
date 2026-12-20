@@ -46,7 +46,7 @@ export const ShareAddressLengthControl = ({
         aria-label={t("sharing.addressLength")}
         aria-valuetext={t("sharing.addressLengthValue", { length })}
         onChange={(event) => onChange(normalizeShareAddressLength(event.target.value))}
-        className="h-1.5 w-full cursor-pointer accent-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
+        className="h-1.5 w-full cursor-pointer accent-slate-600 disabled:cursor-not-allowed disabled:opacity-60"
       />
       <div className="flex justify-between text-[10px] tabular-nums text-slate-400" aria-hidden="true">
         <span>{SHARE_ADDRESS_MIN_LENGTH}</span>

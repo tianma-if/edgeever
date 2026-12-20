@@ -6,7 +6,6 @@ import {
   docToText,
   emptyDoc,
   markdownToDoc,
-  nextAvailableAssetName,
   parseDiagramDocument,
   parseTableDocument,
   resourceNameKey,
@@ -23,7 +22,7 @@ import { getMemoDetail, getMemoDetailRow } from "./memo-service";
 import { upsertMemoSearchDocumentStatement } from "./memo-search-index";
 import { notebookExists } from "./notebook-service";
 import { resolveObjectStorage } from "./object-storage";
-import { inferImageExtension, listUsedAssetNameKeys } from "./resource-service";
+import { inferImageExtension } from "./resource-service";
 import { getWorkspaceId } from "./request-auth";
 import { SharedTableStore } from "./shared-table-store";
 import { compactSharedMemo, readActiveTableStorage } from "./table-memo-storage";
@@ -152,7 +151,6 @@ export const duplicateMemoRecord = async (
   const now = isoNow();
   const destination = await resolveObjectStorage(context.env);
   const copies: (DuplicateResourceRow & { newId: string; newObjectKey: string })[] = [];
-  const usedNamesByFolder = new Map<string, Set<string>>();
   const writtenKeys: string[] = [];
   const deleteWrittenObjects = async () => {
     if (!writtenKeys.length) return;
@@ -183,15 +181,9 @@ export const duplicateMemoRecord = async (
       }
       const newId = createId("res");
       const targetFolderId = options.targetResourceFolderId ?? resource.folder_id;
-      let usedNames = usedNamesByFolder.get(targetFolderId);
-      if (!usedNames) {
-        usedNames = await listUsedAssetNameKeys(db, targetWorkspaceId, targetFolderId);
-        usedNamesByFolder.set(targetFolderId, usedNames);
-      }
-      const filename = nextAvailableAssetName(resource.filename || newId, usedNames);
-      usedNames.add(resourceNameKey(filename));
+      const filename = resource.filename || newId;
       const extension = resource.kind === "image"
-        ? inferImageExtension(resource.filename ?? "", resource.mime_type ?? "")
+        ? inferImageExtension(filename, resource.mime_type ?? "")
         : "";
       const newObjectKey = `workspaces/${targetWorkspaceId}/memos/${newMemoId}/${newId}${extension}`;
       await destination.store.put(newObjectKey, bytes, {

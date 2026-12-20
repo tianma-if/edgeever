@@ -35,7 +35,7 @@ describe("local DEV Demo reset", () => {
       sqlite.exec("INSERT INTO memos (id, notebook_id, title, workspace_id) VALUES ('junk-note', 'junk-book', 'Junk note', 'ws_default')");
       sqlite.query("UPDATE memos SET title = 'Modified demo' WHERE id = ?").run(DEMO_SEED_MEMOS[0].id);
       await storage.resources.put("junk-blob", new TextEncoder().encode("junk"));
-      sqlite.exec("INSERT INTO resources (id, memo_id, bucket_name, object_key, kind, mime_type, filename, byte_size, sha256) VALUES ('junk-file', 'junk-note', 'local', 'junk-blob', 'attachment', 'text/plain', 'junk.txt', 4, 'unused')");
+      sqlite.exec("INSERT INTO resources (id, workspace_id, folder_id, memo_id, bucket_name, object_key, kind, asset_category, mime_type, filename, name_key, byte_size, sha256) VALUES ('junk-file', 'ws_default', 'rf_root_ws_default', 'junk-note', 'local', 'junk-blob', 'attachment', 'other', 'text/plain', 'junk.txt', 'junk.txt', 4, 'unused')");
       const oldIdentity = sqlite.query("SELECT created_at FROM workspaces WHERE id = 'ws_default'").get().created_at;
       sqlite.exec("UPDATE maintenance_leases SET expires_at = '2000-01-01T00:00:00.000Z'");
 

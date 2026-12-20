@@ -703,7 +703,6 @@ const RichEditorPane = ({
           isDesktopColumn={prefs.isDesktopColumn}
           editorColumnMatchesArticle={chrome.editorColumnMatchesArticle}
           editorScrollbarGutter={layout.editorScrollbarGutter}
-          editorColumnWidth={layout.editorColumnWidth}
           titleStatusClearancePx={layout.titleStatusClearancePx}
           setHeaderTitleSlot={layout.setHeaderTitleSlot}
           setHeaderStatusCluster={layout.setHeaderStatusCluster}
