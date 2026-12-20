@@ -211,6 +211,16 @@ export const notebookExists = async (db: DatabaseAdapter, workspaceId: string, i
     "SELECT id FROM notebooks WHERE id = ? AND workspace_id = ? AND is_deleted = 0",
   ).bind(id, workspaceId).first<{ id: string }>());
 
+/**
+ * `slug = 'inbox'` is reserved by `idx_notebooks_one_active_inbox` as the
+ * fallback identity for each workspace's default Inbox notebook. User-created
+ * or renamed notebooks named "inbox" must not claim that reserved slug.
+ */
+const resolveNonInboxNotebookSlug = (name: string) => {
+  const slug = slugify(name);
+  return slug === "inbox" ? "inbox-2" : slug;
+};
+
 export const createNotebookRecord = async (
   db: DatabaseAdapter,
   workspaceId: string,
@@ -233,7 +243,7 @@ export const createNotebookRecord = async (
         `INSERT INTO notebooks (id, workspace_id, parent_id, name, slug, sort_order, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .bind(id, workspaceId, parentId, input.name, slugify(input.name), sortOrder, now, now),
+      .bind(id, workspaceId, parentId, input.name, resolveNonInboxNotebookSlug(input.name), sortOrder, now, now),
     auditStatement(db, actor.actorType, actor.actorId, "notebook.create", "notebook", id, {
       name: input.name,
       parentId,
@@ -284,7 +294,7 @@ export const updateNotebookRecord = async (
   const nextName = input.name ?? current.name;
   const nextParentId = input.parentId === undefined ? current.parentId : input.parentId;
   const nextSortOrder = input.sortOrder ?? current.sortOrder;
-  const nextSlug = isInboxNotebook(current, workspaceId) ? "inbox" : slugify(nextName);
+  const nextSlug = isInboxNotebook(current, workspaceId) ? "inbox" : resolveNonInboxNotebookSlug(nextName);
   const now = isoNow();
 
   if (nextParentId === id) {

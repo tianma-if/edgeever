@@ -1602,4 +1602,19 @@ describe("real desktop-app exports", () => {
     expect((await session.index.page("issue")).filter(issue => issue.code === "outsideRoot")).toHaveLength(5);
     await session.close();
   });
+
+  test("markdown folder import succeeds when subfolders are named inbox", async () => {
+    const { client, db } = await target();
+    const session = new NoteImportSession("markdown", [
+      { path: "inbox/note.md", file: new File(["# Root Inbox Note\n\nBody"], "note.md") },
+      { path: "projects/inbox/nested.md", file: new File(["# Nested Inbox Note\n\nBody"], "nested.md") },
+    ], new MemoryImportIndex(), crypto.randomUUID(), { markdownRootName: "Vault" });
+    expect(await session.scan()).toMatchObject({ errors: 0, notes: 2, notebooks: 4 });
+    expect(await executeNoteImport({ reader: session, index: session.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 2, failed: 0 });
+    const { notebooks } = await client.listNotebooks();
+    const inboxNotebooks = notebooks.filter(nb => nb.name === "inbox");
+    expect(inboxNotebooks).toHaveLength(2);
+    expect(inboxNotebooks.every(nb => nb.slug !== "inbox")).toBe(true);
+    await session.close(); db.close();
+  });
 });
