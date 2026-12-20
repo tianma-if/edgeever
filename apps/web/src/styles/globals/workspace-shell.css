@@ -96,7 +96,12 @@ html[data-edgeever-extension-theme] body {
 }
 
 .edgeever-create-memo-icon {
-  background-image: linear-gradient(135deg, #36d98e, #12c578);
+  color: var(--edgeever-theme-create-memo-button-foreground, #ffffff);
+  background-image: linear-gradient(
+    135deg,
+    var(--edgeever-theme-create-memo-button-start, #36d98e),
+    var(--edgeever-theme-create-memo-button-end, #12c578)
+  );
 }
 
 .edgeever-create-memo-split__more-label {

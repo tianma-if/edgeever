@@ -16,6 +16,7 @@ const SHOW_DESCENDANT_NOTES_KEY = "edgeever.mobile.showDescendantNotes";
 const TAP_BODY_TO_EDIT_KEY = "edgeever.mobile.tapBodyToEdit";
 const LOCALE_PREFERENCE_KEY = "edgeever.mobile.localePreference";
 const THEME_PREFERENCE_KEY = "edgeever.mobile.themePreference";
+const LAST_INSTANCE_URL_KEY = "edgeever.mobile.lastInstanceUrl";
 
 export type MobileMemoListDensity = "preview" | "compact";
 export type MobileLocalePreference = "system" | "zh-CN" | "zh-TW" | "en-US" | "ja" | "pl" | "ru" | "es" | "de" | "fr";
@@ -127,3 +128,18 @@ export const writeMobileStartupNotebookPreference = (scope: string, preference: 
 
 export const rememberMobileNotebook = (scope: string, notebookId: string | null) =>
   AsyncStorage.setItem(startupNotebookStorageKeys(scope).recent, notebookId ?? "").catch(() => undefined);
+
+export const readMobileLastInstanceUrl = async (): Promise<string> => {
+  try {
+    const value = await AsyncStorage.getItem(LAST_INSTANCE_URL_KEY);
+    return value?.trim() ?? "";
+  } catch {
+    return "";
+  }
+};
+
+export const writeMobileLastInstanceUrl = async (url: string): Promise<void> => {
+  const normalized = url.trim();
+  if (!normalized) return;
+  await AsyncStorage.setItem(LAST_INSTANCE_URL_KEY, normalized).catch(() => undefined);
+};

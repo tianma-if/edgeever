@@ -45,6 +45,9 @@ export function describeCompanionTool(
   if (name === "create_memo" || name === "create_table_memo" || name === "create_diagram_memo" || name === "create_infographic_memo" || name === "create_poster_memo" || name === "use_note_template") {
     return [effect("created", memo)];
   }
+  if (name === "open_table_row_memo") {
+    return [effect(record?.created === true ? "created" : "read", memo)];
+  }
   if (name === "update_memo" || name === "update_diagram" || name === "update_poster" || name === "restore_memo_revision") {
     const id = memo?.id ?? String(args.memoId ?? "");
     const before = prior(id);

@@ -401,4 +401,48 @@ describe("MCP read_resource and create_resource_download_url", () => {
     expect(COMPANION_MCP_TOOLS.some((tool) => tool.name === "read_resource")).toBe(true);
     expect(COMPANION_MCP_TOOLS.some((tool) => tool.name === "create_resource_download_url")).toBe(false);
   });
+
+  test("upgrades http origin to https when behind an HTTPS reverse proxy without trusting forwarded hosts", async () => {
+    const instance = await createInstance();
+    const { resourceId } = await instance.insertMemoWithResource({
+      mimeType: "audio/webm",
+      filename: "meeting.webm",
+      bytes: Buffer.from("webm-bytes"),
+    });
+
+    const callAt = async (url, extraHeaders = {}) => {
+      const response = await instance.fetchApp(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${READ_TOKEN}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          ...extraHeaders,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 99,
+          method: "tools/call",
+          params: { name: "create_resource_download_url", arguments: { resourceId } },
+        }),
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()).result.structuredContent;
+    };
+
+    const viaXfp = await callAt("http://notes.example.com/mcp", { "X-Forwarded-Proto": "https, http" });
+    expect(viaXfp.downloadUrl).toBe("https://notes.example.com/api/public/resource-downloads");
+    expect(viaXfp.curl).toContain("'https://notes.example.com/api/public/resource-downloads'");
+
+    const viaForwarded = await callAt("http://notes.example.com/mcp", {
+      Forwarded: 'for=203.0.113.1;proto="https";host="evil.example.com"',
+    });
+    expect(viaForwarded.downloadUrl).toBe("https://notes.example.com/api/public/resource-downloads");
+
+    const plainHttp = await callAt("http://notes.example.com/mcp");
+    expect(plainHttp.downloadUrl).toBe("http://notes.example.com/api/public/resource-downloads");
+
+    const neverDowngrade = await callAt("https://notes.example.com/mcp", { "X-Forwarded-Proto": "http" });
+    expect(neverDowngrade.downloadUrl).toBe("https://notes.example.com/api/public/resource-downloads");
+  });
 });

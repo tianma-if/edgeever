@@ -54,6 +54,9 @@ describe("note properties", () => {
       expect(docToMarkdown(markdownToDoc(original))).toStartWith(`---\n${source}\n---`);
       expect(mergeMarkdownFrontMatter(original, { title: "New" })).toBe(original);
     }
+    const placeholder = parseNoteProperties("title:\ndate: {{date}}\nupdated: {{date}}");
+    expect(placeholder.error).toContain('line 2 ("date: {{date}}")');
+    expect(placeholder.error).toContain('line 3 ("updated: {{date}}")');
   });
 
   test("limits oversized headers and alias expansion without losing raw source", () => {

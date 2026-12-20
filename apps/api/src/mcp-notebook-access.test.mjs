@@ -604,4 +604,50 @@ describe("table tools honor the notebook whitelist", () => {
       memoId: created.memo.id, expectedRevision: created.memo.revision, cells: { [created.fields[0].id]: "X" },
     })).rejects.toMatchObject({ code: "notebook_access_denied", status: 403 });
   });
+
+  test("row memo discovery and open_table_row_memo respect notebook whitelists", async () => {
+    const { context, makeAuth } = createFixture();
+    const admin = makeAuth(null);
+    const call = (auth, tool, args) => callMcpTool(context, auth, tool, args);
+
+    const created = await call(admin, "create_table_memo", {
+      notebookId: "nb_allowed",
+      title: "Allowed Row Pages",
+      fields: [{ name: "Title", type: "text" }],
+    });
+    const fieldId = created.fields[0].id;
+    const enabled = await call(admin, "update_table_schema", {
+      memoId: created.memo.id,
+      expectedRevision: created.revision,
+      operations: [{ op: "set_page_field", fieldId }],
+    });
+    const row = await call(admin, "add_table_record", {
+      memoId: created.memo.id,
+      expectedRevision: enabled.revision,
+      cells: { [fieldId]: "Linked item" },
+    });
+
+    const reader = makeAuth([{ notebookId: "nb_allowed", read: true, write: false }], "read");
+    const writer = makeAuth([{ notebookId: "nb_allowed", read: true, write: true }], "write");
+    const otherWriter = makeAuth([{ notebookId: "nb_secret", read: true, write: true }], "write");
+
+    // Read-only and out-of-scope tokens cannot open/create row memos.
+    await expect(call(reader, "open_table_row_memo", { memoId: created.memo.id, recordId: row.recordId }))
+      .rejects.toMatchObject({ code: "notebook_access_denied", status: 403 });
+    await expect(call(otherWriter, "open_table_row_memo", { memoId: created.memo.id, recordId: row.recordId }))
+      .rejects.toMatchObject({ code: "notebook_access_denied", status: 403 });
+
+    // Authorized writer opens/creates the row memo and sees rowMemoId in get_table_records.
+    const opened = await call(writer, "open_table_row_memo", { memoId: created.memo.id, recordId: row.recordId });
+    expect(opened.created).toBe(true);
+    const visible = await call(writer, "get_table_records", { memoId: created.memo.id, recordId: row.recordId });
+    expect(visible.records[0].rowMemoId).toBe(opened.memo.id);
+
+    // Moving the linked row memo to a non-whitelisted notebook hides rowMemoId and blocks reopening.
+    await call(admin, "move_memos", { memoIds: [opened.memo.id], notebookId: "nb_secret" });
+    const hidden = await call(writer, "get_table_records", { memoId: created.memo.id, recordId: row.recordId });
+    expect(hidden.records[0]).not.toHaveProperty("rowMemoId");
+    await expect(call(writer, "open_table_row_memo", { memoId: created.memo.id, recordId: row.recordId }))
+      .rejects.toMatchObject({ code: "notebook_access_denied", status: 403 });
+  });
 });

@@ -2,7 +2,6 @@ import type { MemoView } from "@/lib/app-helpers";
 import { MOBILE_EDITOR_RETURN_PARAM } from "@/lib/mobile-editor";
 
 export const WORKSPACE_HOME_PATH = "/";
-export const WORKSPACE_WORKBENCH_PATH = "/workbench";
 const WORKSPACE_NOTES_PREFIX = "/notes/";
 export const WORKSPACE_SETTINGS_PATH = "/settings";
 export const WORKSPACE_PLUGINS_PATH = "/plugins";
@@ -38,7 +37,6 @@ export type WorkspaceRouteState = {
   isExecutionCenter: boolean;
   isAssets: boolean;
   isTags: boolean;
-  isWorkbench: boolean;
   isToolRoute: boolean;
   isEditorRoute: boolean;
   isTrash: boolean;
@@ -90,9 +88,8 @@ export const resolveWorkspaceRoute = (pathname: string, search: string): Workspa
   const isExecutionCenter = normalizedPathname === WORKSPACE_EXECUTION_CENTER_PATH;
   const isAssets = normalizedPathname === WORKSPACE_ASSETS_PATH;
   const isTags = normalizedPathname === WORKSPACE_TAGS_PATH;
-  const isWorkbench = normalizedPathname === WORKSPACE_WORKBENCH_PATH;
   const isToolRoute =
-    isSettings || isPlugins || isTemplates || isAiPrompts || isExecutionCenter || isAssets || isTags || isWorkbench;
+    isSettings || isPlugins || isTemplates || isAiPrompts || isExecutionCenter || isAssets || isTags;
 
   const pathMemoId = parseNotePathMemoId(normalizedPathname);
   const isEditorRoute = normalizedPathname === WORKSPACE_HOME_PATH || pathMemoId !== null;
@@ -135,7 +132,6 @@ export const resolveWorkspaceRoute = (pathname: string, search: string): Workspa
     isExecutionCenter,
     isAssets,
     isTags,
-    isWorkbench,
     isToolRoute,
     isEditorRoute,
     isTrash,

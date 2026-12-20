@@ -2,6 +2,7 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { globSync, readFileSync } from "node:fs";
 import { Database } from "bun:sqlite";
 import { claimPosterRender } from "./poster-render-service";
+import { SharedTableMigration } from "./table-storage-migration";
 import { registerPosterRenderRoutes } from "./poster-render-routes";
 import { PosterRenderEvents } from "./cloudflare-poster-render-events";
 import { POSTER_RENDER_AVAILABLE } from "@edgeever/shared/poster-render-events";
@@ -24,13 +25,15 @@ class SqliteD1PreparedStatement {
     return { results: this.db.query(this.sql).all(...this.bindings), success: true, meta: {} };
   }
 
-  async first() {
-    return this.db.query(this.sql).get(...this.bindings) ?? null;
+  async first(columnName) {
+    const row = this.db.query(this.sql).get(...this.bindings) ?? null;
+    if (row === null || columnName === undefined) return row;
+    return row[columnName] ?? null;
   }
 
   async run() {
-    this.db.query(this.sql).run(...this.bindings);
-    return { success: true, meta: {} };
+    const result = this.db.query(this.sql).run(...this.bindings);
+    return { results: [], success: true, meta: { changes: result?.changes ?? 0 } };
   }
 }
 
@@ -44,8 +47,10 @@ class SqliteD1Database {
   }
 
   async batch(statements) {
-    return this.db.transaction(() => statements.map((statement) =>
-      this.db.query(statement.sql).run(...statement.bindings)))();
+    return this.db.transaction(() => statements.map((statement) => {
+      const result = this.db.query(statement.sql).run(...statement.bindings);
+      return { results: [], success: true, meta: { changes: result?.changes ?? 0 } };
+    }))();
   }
 }
 
@@ -1335,5 +1340,120 @@ describe("MCP template and AI instruction management", () => {
     expect(afterRead.history.events).toHaveLength(0);
     expect(afterRead.records[0].cells[idOf.Note]).toBe("");
     expect(afterRead.records[0].cells[changesId]).toBe(0);
+  });
+
+  test("open_table_row_memo opens or creates row memos idempotently and get_table_records reports rowMemoId", async () => {
+    const { sqlite, context, auth } = createFixture();
+    sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_1', 'ws_mcp', 'Projects')").run();
+    sqlite.query("INSERT INTO api_tokens (id, workspace_id, name, token_hash, scopes_json) VALUES ('tok_mcp', 'ws_mcp', 'MCP', 'hash', '[\"read:memos\",\"write:memos\"]')").run();
+    const call = (tool, args, overrideAuth = auth) => callMcpTool(context, overrideAuth, tool, args);
+
+    const created = await call("create_table_memo", {
+      notebookId: "nb_1",
+      title: "Project Tracker",
+      fields: [
+        { name: "Task", type: "text" },
+        { name: "Owner", type: "text" },
+      ],
+    });
+    const memoId = created.memo.id;
+    const taskFieldId = created.fields[0].id;
+    const ownerFieldId = created.fields[1].id;
+
+    const added = await call("add_table_record", {
+      memoId,
+      expectedRevision: created.revision,
+      cells: { [taskFieldId]: "Ship row memo MCP", [ownerFieldId]: "Alice" },
+    });
+    const second = await call("add_table_record", {
+      memoId,
+      expectedRevision: added.revision,
+      cells: { [taskFieldId]: "Write docs", [ownerFieldId]: "Bob" },
+    });
+
+    // Rejects before a row-memo column is enabled.
+    await expect(call("open_table_row_memo", { memoId, recordId: added.recordId }))
+      .rejects.toMatchObject({ code: "row_page_not_enabled", status: 404 });
+
+    // Enable row-memo entry on Task column.
+    const enabled = await call("update_table_schema", {
+      memoId,
+      expectedRevision: second.revision,
+      operations: [{ op: "set_page_field", fieldId: taskFieldId }],
+    });
+    expect(enabled.fields.find((field) => field.id === taskFieldId)?.page).toBe(true);
+
+    // Before creating a row memo, records omit rowMemoId.
+    const beforeRead = await call("get_table_records", { memoId });
+    expect(beforeRead.records[0]).not.toHaveProperty("rowMemoId");
+    expect(beforeRead.records[1]).not.toHaveProperty("rowMemoId");
+
+    // Concurrent first open creates exactly one row memo and returns it idempotently.
+    const [firstOpen, secondOpen] = await Promise.all([
+      call("open_table_row_memo", { memoId, recordId: added.recordId }),
+      call("open_table_row_memo", { memoId, recordId: added.recordId }),
+    ]);
+    expect(firstOpen.memo.id).toBe(secondOpen.memo.id);
+    expect([firstOpen.created, secondOpen.created].filter(Boolean)).toHaveLength(1);
+    expect(firstOpen.memo.title).toBe("Ship row memo MCP");
+    expect(firstOpen.memo.rowPage).toEqual({ tableId: memoId, recordId: added.recordId });
+    expect(firstOpen.memo).not.toHaveProperty("contentJson");
+
+    // Reopening returns created=false and supports format="all".
+    const reopened = await call("open_table_row_memo", { memoId, recordId: added.recordId, format: "all" });
+    expect(reopened.created).toBe(false);
+    expect(reopened.memo.id).toBe(firstOpen.memo.id);
+    expect(reopened.memo.contentJson).toBeDefined();
+    expect(reopened.memo.contentText).toBe("");
+
+    // get_table_records reports rowMemoId only on rows with an active row memo.
+    const afterOpen = await call("get_table_records", { memoId });
+    expect(afterOpen.records.find((row) => row.id === added.recordId)?.rowMemoId).toBe(firstOpen.memo.id);
+    expect(afterOpen.records.find((row) => row.id === second.recordId)).not.toHaveProperty("rowMemoId");
+
+    // Editing the row memo updates its body and syncs the title back to the table.
+    const edited = await call("update_memo", {
+      memoId: firstOpen.memo.id,
+      expectedRevision: firstOpen.memo.revision,
+      title: "Ship row memo MCP v2",
+      contentMarkdown: "## Notes\n\nDetails here.",
+    });
+    expect(edited.memo.title).toBe("Ship row memo MCP v2");
+    const syncedTable = await call("get_table_records", { memoId, recordId: added.recordId });
+    expect(syncedTable.records[0].cells[taskFieldId]).toBe("Ship row memo MCP v2");
+    expect(syncedTable.records[0].rowMemoId).toBe(firstOpen.memo.id);
+
+    // Trashing the row memo hides rowMemoId in get_table_records and fails reopen with 409 row_page_trashed.
+    await call("trash_memos", { memoIds: [firstOpen.memo.id] });
+    const afterTrash = await call("get_table_records", { memoId, recordId: added.recordId });
+    expect(afterTrash.records[0]).not.toHaveProperty("rowMemoId");
+    await expect(call("open_table_row_memo", { memoId, recordId: added.recordId }))
+      .rejects.toMatchObject({ code: "row_page_trashed", status: 409 });
+
+    // Missing record, non-table memo, missing scope, and other workspace are rejected.
+    await expect(call("open_table_row_memo", { memoId, recordId: "rec_missing" }))
+      .rejects.toMatchObject({ code: "not_found", status: 404 });
+    const plain = await call("create_memo", { notebookId: "nb_1", title: "Plain", contentMarkdown: "hi" });
+    await expect(call("open_table_row_memo", { memoId: plain.memo.id, recordId: added.recordId }))
+      .rejects.toMatchObject({ code: "not_table", status: 400 });
+    await expect(call("open_table_row_memo", { memoId, recordId: second.recordId }, { ...auth, scopes: ["read:memos"] }))
+      .rejects.toMatchObject({ code: "forbidden", status: 403 });
+    await expect(call("open_table_row_memo", { memoId, recordId: second.recordId }, { ...auth, workspaceId: "ws_other" }))
+      .rejects.toMatchObject({ code: "not_found", status: 404 });
+
+    // Also works when shared table storage is activated.
+    const migration = new SharedTableMigration(context.env.storage.db);
+    let state = await migration.start();
+    while (state.phase === "copying") state = await migration.advance();
+    await migration.activate();
+    const sharedOpened = await call("open_table_row_memo", { memoId, recordId: second.recordId });
+    expect(sharedOpened.created).toBe(true);
+    expect(sharedOpened.memo.title).toBe("Write docs");
+    expect(sharedOpened.memo.rowPage).toEqual({ tableId: memoId, recordId: second.recordId });
+    const sharedTableRead = await call("get_table_records", { memoId, recordId: second.recordId });
+    expect(sharedTableRead.records[0].rowMemoId).toBe(sharedOpened.memo.id);
+    const sharedReopened = await call("open_table_row_memo", { memoId, recordId: second.recordId });
+    expect(sharedReopened.created).toBe(false);
+    expect(sharedReopened.memo.id).toBe(sharedOpened.memo.id);
   });
 });

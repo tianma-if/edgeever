@@ -113,7 +113,7 @@ describe("shared companion MCP adapter", () => {
     expect(parsePosterDocument((await getMemoDetail(f.db, scope.workspaceId, created.id)).contentMarkdown).copy.title).toBe("Focus on what matters");
   });
   test("reuses the exact reviewed MCP definitions, with no administration or upload tools", () => {
-    expect(COMPANION_MCP_TOOLS).toHaveLength(66);
+    expect(COMPANION_MCP_TOOLS).toHaveLength(67);
     for (const definition of COMPANION_MCP_TOOLS) expect(MCP_TOOLS.includes(definition)).toBe(true);
     for (const name of ["upload_memo_image", "upload_memo_attachment", "create_resource_upload_url", "create_resource_download_url", "empty_trash", "share_memo"]) {
       expect(() => validateCompanionTool(name, {})).toThrow();
@@ -179,7 +179,7 @@ describe("shared companion MCP adapter", () => {
   test("read and dry-run tools reuse MCP without writing or requiring a proposal", async () => {
     const f = await setup();
     const tools = createCompanionTools({ ...f, scope, signal: new AbortController().signal, assertActive: async () => {}, sources: [] });
-    expect(Object.keys(tools)).toHaveLength(68);
+    expect(Object.keys(tools)).toHaveLength(69);
     expect(await tools.get_memo.execute({ memoId: f.notes[0].id })).toMatchObject({ content: "One original content" });
     expect(await tools.trash_memos.execute({ memoIds: [f.notes[0].id], dryRun: true })).toMatchObject({ dryRun: true });
     expect(await getMemoDetail(f.db, scope.workspaceId, f.notes[0].id)).not.toBeNull();
@@ -824,5 +824,61 @@ describe("shared companion MCP adapter", () => {
     const pdfResult = await tools.read_resource.execute({ resourceId: "res_pdf" });
     expect(pdfResult).toMatchObject({ available: false, mode: "unavailable", reason: "unsupported_media_type", canDownload: false });
     expect(pdfResult.message).not.toContain("create_resource_download_url");
+  });
+
+  test("opens or creates a table row memo, records receipt, and marks it inspected for update_memo", async () => {
+    const f = await setup();
+    const doc = createDefaultTableDocument();
+    doc.fields[0].page = true;
+    const table = await createMemoRecord(f.db, scope.workspaceId, {
+      notebookId: "ideas",
+      title: "Topics",
+      contentMarkdown: serializeTableDocument(doc),
+    }, actor, "owner");
+    const recordId = doc.records[0].id;
+    const sources = [];
+    const run = { tools: [], todos: [], questions: [] };
+    const tools = createCompanionTools({
+      ...f,
+      scope,
+      signal: new AbortController().signal,
+      assertActive: async () => {},
+      sources,
+      run,
+    });
+
+    const created = await tools.open_table_row_memo.execute({ memoId: table.id, recordId });
+    expect(created).toMatchObject({
+      applied: true,
+      created: true,
+      notebookId: "ideas",
+      rowPage: { tableId: table.id, recordId },
+      content: "",
+      truncated: false,
+    });
+    expect(sources.map(source => source.id)).toContain(created.id);
+    expect(run.tools.at(-1)?.effects).toMatchObject([{ kind: "created", memoId: created.id }]);
+
+    // Companion can immediately edit the opened row memo without hitting companion_action_unread.
+    const updated = await tools.update_memo.execute({
+      memoId: created.id,
+      contentMarkdown: "## Detail\n\nFilled by companion.",
+    });
+    expect(updated).toMatchObject({ applied: true, id: created.id });
+
+    // Reopening returns created=false with the updated body and a read receipt.
+    const reopened = await tools.open_table_row_memo.execute({ memoId: table.id, recordId });
+    expect(reopened).toMatchObject({
+      applied: true,
+      created: false,
+      id: created.id,
+      content: "## Detail\n\nFilled by companion.",
+      truncated: false,
+    });
+    expect(run.tools.at(-1)?.effects).toMatchObject([{ kind: "read", memoId: created.id }]);
+
+    // get_table_records exposes the linked rowMemoId.
+    const tableRead = await tools.get_table_records.execute({ memoId: table.id, recordId });
+    expect(tableRead.records[0].rowMemoId).toBe(created.id);
   });
 });

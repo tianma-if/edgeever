@@ -1,7 +1,7 @@
 import { isRecord } from "./extension-common";
 
 export type PluginJsonValue = null | boolean | number | string | PluginJsonValue[] | { [key: string]: PluginJsonValue };
-export type PluginPanelPresentation = "dialog" | "fullscreen";
+export type PluginPanelPresentation = "dialog" | "fullscreen" | "workspace";
 export type PluginPanelPurpose = "workflow" | "dashboard" | "preview" | "onboarding";
 
 export interface PluginPanelOpenOptions {

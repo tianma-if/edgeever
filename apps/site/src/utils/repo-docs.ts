@@ -37,7 +37,7 @@ export const REPO_DOCS: Record<RepoDocId, RepoDocDefinition> = {
     rawPath: "/docs/plugins.md",
     eyebrow: "开发者文档 · Plugin API v2",
     description:
-      "EdgeEver 客户端插件（@edgeever/plugin-api）与无代码主题扩展开发指南：清单规范、API 命名空间、首页工作台卡片、桌面窗口材质、结构化笔记编辑、事件与错误码速查。",
+      "EdgeEver 客户端插件（@edgeever/plugin-api）与无代码主题扩展开发指南：清单规范、API 命名空间、自定义工作台与仪表盘、桌面窗口材质、结构化笔记编辑、事件与错误码速查。",
     relatedDocPath: "/docs/plugin-marketplace-policy/",
     relatedDocLabel: "官方插件市场上架政策",
     showAiPrompt: true,
@@ -51,7 +51,7 @@ export const REPO_DOCS: Record<RepoDocId, RepoDocDefinition> = {
     rawPath: "/en/docs/plugins.md",
     eyebrow: "Developer Docs · Plugin API v2",
     description:
-      "EdgeEver client plugin (@edgeever/plugin-api) and codeless theme guide: manifest contract, API namespaces, workbench widgets, desktop window materials, structured note editing, events, and error codes.",
+      "EdgeEver client plugin (@edgeever/plugin-api) and codeless theme guide: manifest contract, API namespaces, custom workbenches & dashboards, desktop window materials, structured note editing, events, and error codes.",
     relatedDocPath: "/en/docs/plugin-marketplace-policy/",
     relatedDocLabel: "Plugin Marketplace Policy",
     showAiPrompt: true,
@@ -390,7 +390,7 @@ export function buildAiPluginPrompt(locale: RepoDocLocale, siteOrigin = SITE_ORI
     return `请先阅读 EdgeEver 插件开发与 API 文档：${origin}/docs/plugins.md
 然后基于 @edgeever/plugin-api（apiVersion: "2"）帮我设计并实现一个 EdgeEver 客户端插件：
 1. 生成合规的 manifest.json（声明最小必需 permissions、networkHosts 和 settings Schema）与单文件打包入口 main.js（可附带 styles.css）。
-2. 所有笔记、结构化笔记、工作台卡片、编辑器或设置交互严格遵守文档中的并发校验、生命周期回收和平台能力边界。
+2. 所有笔记、结构化笔记、工作区面板、编辑器或设置交互严格遵守文档中的并发校验、生命周期回收和平台能力边界。
 3. 告诉我本地构建命令以及如何通过 GitHub Release 或本地 Manifest 地址加载调试。
 
 我要实现的插件功能是：[在这里描述你的插件需求]`;

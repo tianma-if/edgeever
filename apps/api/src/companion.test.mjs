@@ -645,6 +645,9 @@ describe("actual AI SDK companion runtime", () => {
     expect(COMPANION_INSTRUCTIONS).toContain("You can delete empty notebooks with delete_notebook");
     expect(COMPANION_INSTRUCTIONS).toContain("Ordinary notebook deletion is not emptying the trash");
     expect(COMPANION_INSTRUCTIONS).toContain("delete note templates");
+    expect(COMPANION_INSTRUCTIONS).toContain("list_memo_resources");
+    expect(COMPANION_INSTRUCTIONS).toContain("including when the note body is empty");
+    expect(COMPANION_INSTRUCTIONS).toContain("cite attachment filenames");
   });
 
   test("the real tool loop applies tag writes immediately without a confirmation card", async () => {

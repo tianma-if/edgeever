@@ -16,6 +16,8 @@ export const THEME_TOKEN_NAMES = [
   "color.border",
   "color.accent",
   "color.accentForeground",
+  "color.createMemoButton",
+  "color.createMemoButtonForeground",
   "color.success",
   "color.warning",
   "color.danger",
@@ -72,6 +74,7 @@ export interface ThemeContrastWarning {
     | "text-on-surface"
     | "textMuted-on-surface"
     | "accentForeground-on-accent"
+    | "createMemoButtonForeground-on-createMemoButton"
     | "codeBlockText-on-codeBlockBackground"
     | "inlineCodeText-on-inlineCodeBackground"
     | "blockquoteText-on-blockquoteBackground"
@@ -108,6 +111,8 @@ const COLOR_THEME_TOKENS = new Set<ThemeTokenName>([
   "color.border",
   "color.accent",
   "color.accentForeground",
+  "color.createMemoButton",
+  "color.createMemoButtonForeground",
   "color.success",
   "color.warning",
   "color.danger",
@@ -252,6 +257,7 @@ export const getThemeContrastWarnings = (tokens: ThemeTokens): ThemeContrastWarn
     { pair: "text-on-surface", foregroundToken: "color.text", backgroundToken: "color.surface", minimum: 4.5 },
     { pair: "textMuted-on-surface", foregroundToken: "color.textMuted", backgroundToken: "color.surface", minimum: 4.5 },
     { pair: "accentForeground-on-accent", foregroundToken: "color.accentForeground", backgroundToken: "color.accent", minimum: 4.5 },
+    { pair: "createMemoButtonForeground-on-createMemoButton", foregroundToken: "color.createMemoButtonForeground", backgroundToken: "color.createMemoButton", minimum: 4.5 },
     { pair: "codeBlockText-on-codeBlockBackground", foregroundToken: "color.codeBlockText", backgroundToken: "color.codeBlockBackground", minimum: 4.5 },
     { pair: "inlineCodeText-on-inlineCodeBackground", foregroundToken: "color.inlineCodeText", backgroundToken: "color.inlineCodeBackground", minimum: 4.5 },
     { pair: "blockquoteText-on-blockquoteBackground", foregroundToken: "color.blockquoteText", backgroundToken: "color.blockquoteBackground", minimum: 4.5 },

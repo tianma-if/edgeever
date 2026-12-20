@@ -14,7 +14,6 @@ describe("workspace route resolution", () => {
       isExecutionCenter: false,
       isAssets: false,
       isTags: false,
-      isWorkbench: false,
       memoId: null,
       memoView: "notebook",
     });
@@ -45,11 +44,6 @@ describe("workspace route resolution", () => {
     expect(resolveWorkspaceRoute("/execution-center", "").isExecutionCenter).toBe(true);
     expect(resolveWorkspaceRoute("/assets", "").isAssets).toBe(true);
     expect(resolveWorkspaceRoute("/tags", "").isTags).toBe(true);
-    expect(resolveWorkspaceRoute("/workbench", "")).toMatchObject({
-      isWorkbench: true,
-      isToolRoute: true,
-      isEditorRoute: false,
-    });
   });
 
   test("only treats editor routes as trash or workspace views", () => {

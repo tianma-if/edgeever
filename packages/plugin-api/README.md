@@ -52,22 +52,27 @@ Speech plugins can transcribe a note attachment with `context.ai.transcribeResou
 
 Dashboard and workflow panels can ask EdgeEver to render system chrome (header actions, search, tabs, selects, empty states) through `mount` context `shell.set()`, while the plugin keeps owning the body DOM.
 
-Plugins declaring `ui:workbench` can register Home Workbench widgets via `context.ui.workbench.registerWidget()` and navigate to the workbench with `context.ui.workbench.open()`. Prefer declarative `render()` views so EdgeEver renders consistent host-styled cards (`summary`, `stats`, `progress`, `items`, `actions`, `empty`); use `mount(container, ctx)` (optionally with `defaultSize: "full"` and `chrome: "frameless"`) for custom interactive visualizations or portal canvases:
+### Custom Workbenches & Dashboards
+
+Combine `context.ui.sidebar.registerItem()` (with `icon: "layout-grid"` and `active` highlight state) with a `purpose: "dashboard"`, `presentation: "workspace"` panel (plus `openNote` / `openNotebook` / `openTag`) to embed a full-width, frameless custom workbench or portal beside the left sidebar without adding default navigation entries for users who do not install the plugin:
 
 ```ts
-context.ui.workbench.registerWidget({
-  id: "today-focus",
-  title: "Today Focus",
-  icon: "list-todo",
-  defaultSize: "compact", // "compact" | "wide" | "full"
-  chrome: "card", // "card" | "frameless"
-  refreshEvents: ["note.created", "note.updated"],
-  async render() {
-    const { notes } = await context.notes.query({ limit: 5, sort: "updated-desc" });
-    return {
-      stats: [{ label: "Recent", value: String(notes.length) }],
-      items: notes.map((note) => ({ id: note.id, title: note.title || "Untitled", noteId: note.id })),
-    };
+const nav = context.ui.sidebar.registerItem({
+  id: "ops-dashboard",
+  label: "Dashboard",
+  icon: "layout-grid",
+  onClick: () => context.ui.panels.open("ops-portal"),
+});
+
+context.ui.panels.register({
+  id: "ops-portal",
+  title: "Ops Portal",
+  purpose: "dashboard",
+  presentation: "workspace",
+  mount(container) {
+    nav.update({ active: true });
+    container.innerHTML = `<div class="ops-portal">...</div>`;
+    return () => nav.update({ active: false });
   },
 });
 ```

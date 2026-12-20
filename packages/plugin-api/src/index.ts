@@ -10,7 +10,6 @@ import type {
   PluginInfographicDocument,
   PluginInfographicEditInput,
 } from "./structured-notes";
-import type { PluginWorkbenchWidget } from "./workbench";
 import type { PluginSettingValue } from "./manifest";
 import type { PluginThemeState } from "./theme";
 import type {
@@ -21,7 +20,6 @@ import type {
 } from "./panel-chrome";
 
 export * from "./structured-notes";
-export * from "./workbench";
 export type {
   ExtensionPlatform,
   LocalizedExtensionMetadata,
@@ -353,6 +351,7 @@ export interface PluginEmbedRenderer {
 }
 
 export const PLUGIN_SIDEBAR_ICONS = [
+  "layout-grid",
   "list-todo",
   "calendar",
   "bell",
@@ -374,6 +373,7 @@ export interface PluginSidebarItemInput {
   icon?: PluginSidebarIcon;
   badge?: number | null;
   badgeTone?: PluginSidebarBadgeTone;
+  active?: boolean;
   onClick: () => void | Promise<void>;
 }
 
@@ -382,6 +382,7 @@ export interface PluginSidebarItemUpdate {
   icon?: PluginSidebarIcon;
   badge?: number | null;
   badgeTone?: PluginSidebarBadgeTone;
+  active?: boolean;
 }
 
 export interface PluginSidebarItemHandle {
@@ -579,10 +580,6 @@ export interface PluginContext {
     panels: {
       register(panel: PluginPanel): () => void;
       open(panelId: string, options?: PluginPanelOpenOptions): Promise<void>;
-    };
-    workbench: {
-      registerWidget(widget: PluginWorkbenchWidget): () => void;
-      open(): Promise<void>;
     };
   };
 }
