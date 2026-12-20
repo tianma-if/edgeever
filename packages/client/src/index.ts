@@ -542,6 +542,12 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       return request<MemoResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}${suffix}`);
     },
 
+    getTablePageNotebook: (memoId: string) =>
+      request<{ notebookId: string | null }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/page-notebook`),
+    setTablePageNotebook: (memoId: string, notebookId: string | null) =>
+      request<{ notebookId: string | null }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/page-notebook`, {
+        method: "PUT", body: JSON.stringify({ notebookId }),
+      }),
     openTablePage: (memoId: string, recordId: string) =>
       request<{ memo: MemoDetail }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/page`, {
         method: "POST", body: JSON.stringify({ recordId }),

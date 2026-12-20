@@ -60,7 +60,8 @@ export type BackupTablePage = {
 };
 export type BackupVersion = { identity: string; backupRevision: string };
 export type BackupTableSnapshot = { revisionId: string | null; header: TableDocument; rowCount: number; propertyHistoryCount?: number; propertyHistoryPaths?: string[] };
-export type BackupTableRestoreStart = { restoreId: string; memo: MemoDetail; snapshots: number };
+export type BackupMemoDetail = MemoDetail & { pageNotebookId?: string };
+export type BackupTableRestoreStart = { restoreId: string; memo: BackupMemoDetail; snapshots: number };
 export type BackupTableRestoreSnapshot = {
   ordinal: number;
   revision: JsonBackupRevision | null;
@@ -79,7 +80,7 @@ export type JsonBackupResource = Omit<Resource, "url"> & {
 };
 
 export type JsonBackupMemo = {
-  memo: MemoDetail;
+  memo: BackupMemoDetail;
   revisions: JsonBackupRevision[];
   resources: JsonBackupResource[];
 };
@@ -138,6 +139,7 @@ export const JsonBackupRevisionSchema = z.object({
 });
 
 export const BackupMemoDetailSchema = z.object({
+  pageNotebookId: z.string().min(1).max(80).optional(),
   rowPage: z.object({ tableId: z.string().min(1), recordId: z.string().min(1).max(80) }).optional(),
   id: z.string().trim().min(1),
   notebookId: z.string().trim().min(1),

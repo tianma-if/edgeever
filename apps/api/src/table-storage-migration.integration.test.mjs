@@ -1724,6 +1724,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     }
     const before = await getMemoDetail(source.db, workspace, id);
     source.sqlite.exec(readFileSync("migrations/0116_table_row_pages.sql", "utf8"));
+    source.sqlite.exec(readFileSync("migrations/0124_table_page_notebook.sql", "utf8"));
     source.sqlite.close();
     Object.assign(source, source.open());
     const { db, sqlite } = source;
@@ -1761,7 +1762,19 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     const start = count();
     await expect(client.openTablePage(id, table.records[0].id)).rejects.toMatchObject({ code: "row_page_title_invalid" });
     expect(count()).toBe(start);
+    expect(await client.getTablePageNotebook(id)).toEqual({ notebookId: null });
+    await expect(client.setTablePageNotebook(id, "absent")).rejects.toMatchObject({ code: "row_page_notebook_unavailable" });
+    sqlite.query("INSERT INTO notebooks(id, name, workspace_id) VALUES ('row_book', 'Row notes', ?)").run(workspace);
+    await client.setTablePageNotebook(id, "row_book");
+    sqlite.exec("UPDATE notebooks SET is_deleted = 1 WHERE id = 'row_book'");
+    await expect(open()).rejects.toMatchObject({ code: "row_page_notebook_unavailable" });
+    expect(count()).toBe(start);
+    sqlite.exec("UPDATE notebooks SET is_deleted = 0 WHERE id = 'row_book'");
     const [first, second] = await Promise.all([open(), open()]);
+    expect(first.memo.notebookId).toBe("row_book");
+    await client.setTablePageNotebook(id, null);
+    expect((await open()).memo.id).toBe(first.memo.id);
+    await client.setTablePageNotebook(id, "row_book");
     expect(first.memo.id).toBe(second.memo.id);
     expect(count()).toBe(start + 1);
     expect(first.memo.rowPage).toEqual({ tableId: id, recordId: record.id });
@@ -1804,6 +1817,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     delete renamed.fields[0].page;
     renamed.records[1].cells.name = "After restore";
     await updateMemoRecord(target.db, workspace, id, { contentMarkdown: serializeTableDocument(renamed) }, actor, "test");
+    expect(await destination.getTablePageNotebook(id)).toEqual({ notebookId: "row_book" });
     const reopened = (await destination.openTablePage(id, record.id)).memo;
     expect(reopened.title).toBe("After restore");
     expect((await getTable(target.db)).fields[0].page).toBe(true);

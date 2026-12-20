@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   parseTableHistory, type TableHistory,
   BACKUP_TABLE_ROW_BATCH, BackupMemoDetailSchema, emptyDoc, JsonBackupRevisionSchema, normalizeTags,
-  type BackupTableRestoreSnapshot, type BackupTableRestoreStart, type BackupTableRow, type MemoDetail, type TableDocument,
+  type BackupTableRestoreSnapshot, type BackupTableRestoreStart, type BackupTableRow, type BackupMemoDetail, type TableDocument,
 } from "@edgeever/shared";
 import { AppError } from "./app-error";
 import { auditStatement } from "./audit";
@@ -45,7 +45,7 @@ const changed = () => new AppError("backup_destination_changed", "The destinatio
 const incomplete = () => new AppError("backup_restore_incomplete", "One or more table snapshots are missing records.", 409);
 const unavailable = () => new AppError("backup_table_storage_inactive", "Activate shared table storage before restoring this backup.", 409);
 const targetToken = `json_array(m.workspace_id, m.notebook_id, m.title, m.tags_json, m.is_pinned, m.is_archived,
-  m.is_deleted, m.updated_at, c.revision, c.content_hash, h.revision)`;
+  m.is_deleted, m.updated_at, c.revision, c.content_hash, h.revision, m.page_notebook_id)`;
 const target = `FROM memos m
   LEFT JOIN memo_contents c ON c.memo_id = m.id LEFT JOIN ee_table_heads h ON h.table_id = m.id AND h.workspace_id = m.workspace_id
     AND h.migration_run_id = (SELECT run_id FROM ee_table_activation WHERE id=1)`;
@@ -137,7 +137,7 @@ export class ChunkedTableRestore {
     if (job.published) return;
     const { ordinal, revision, table } = input;
     const current = ordinal === job.snapshot_count - 1;
-    const memo = JSON.parse(job.memo_json) as MemoDetail;
+    const memo = JSON.parse(job.memo_json) as BackupMemoDetail;
     if (ordinal >= job.snapshot_count || current !== (revision === null) || (revision && revision.memoId !== job.memo_id) ||
         Boolean(table) !== ((revision ?? memo).sharedTableRevision != null)) throw invalid("A backup snapshot does not match its memo.");
     const header = table ? tableHeader(table.header) : null;
@@ -223,7 +223,7 @@ export class ChunkedTableRestore {
     if (job.published) return;
     const { sql, id, workspace } = this;
     const memoId = job.memo_id;
-    const memo = JSON.parse(job.memo_json) as MemoDetail;
+    const memo = JSON.parse(job.memo_json) as BackupMemoDetail;
     const completeSql = `(SELECT count(*) FROM ee_table_restore_snapshots WHERE job_id = ?1) = ?2
       AND NOT EXISTS (SELECT 1 FROM ee_table_restore_snapshots s WHERE s.job_id = ?1 AND s.row_count <> (
         SELECT count(*) FROM ee_table_restore_rows r WHERE r.job_id = s.job_id AND r.ordinal = s.ordinal))
@@ -263,10 +263,10 @@ export class ChunkedTableRestore {
         sql`INSERT INTO ee_table_assertion SELECT 0 FROM ee_table_restore_snapshots s JOIN memo_revisions r ON r.id = s.revision_id
           WHERE s.job_id = ${id} AND r.memo_id <> ${memoId} LIMIT 1`,
         sql`INSERT INTO memos(id,workspace_id,notebook_id,title,excerpt,tags_json,is_pinned,is_archived,is_deleted,source_memo_ids,merge_source_count,
-          created_by,updated_by,created_at,updated_at) VALUES(${memoId},${workspace},${memo.notebookId},${memo.title},${memo.excerpt},
+          created_by,updated_by,created_at,updated_at,page_notebook_id) VALUES(${memoId},${workspace},${memo.notebookId},${memo.title},${memo.excerpt},
           ${JSON.stringify(normalizeTags(memo.tags))},${Number(memo.isPinned)},${Number(memo.isArchived)},0,${JSON.stringify(memo.sourceMemoIds)},
-          ${memo.mergeSourceCount},'restore','restore',${memo.createdAt},${memo.updatedAt})
-          ON CONFLICT(id) DO UPDATE SET notebook_id = excluded.notebook_id,title = excluded.title,excerpt = excluded.excerpt,
+          ${memo.mergeSourceCount},'restore','restore',${memo.createdAt},${memo.updatedAt},${memo.pageNotebookId ?? null})
+          ON CONFLICT(id) DO UPDATE SET page_notebook_id = excluded.page_notebook_id,notebook_id = excluded.notebook_id,title = excluded.title,excerpt = excluded.excerpt,
             tags_json = excluded.tags_json,is_pinned = excluded.is_pinned,is_archived = excluded.is_archived,is_deleted = 0,deleted_at = NULL,
             source_memo_ids = excluded.source_memo_ids,merge_source_count = excluded.merge_source_count,merged_into_memo_id = NULL,
             updated_by = 'restore',updated_at = excluded.updated_at`,
