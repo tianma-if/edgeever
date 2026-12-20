@@ -181,6 +181,7 @@ export const WorkspaceSidebarAndList = ({
         {(runtime.isDesktop || visibleActivePane === "notebooks") && (
           <Suspense fallback={<PaneLoadingFallback label={t("workspace.loading.notebooks")} />}>
             <NotebookPane
+              sidebar={prefs.sidebar}
               notebooks={queries.notebooks}
               isLoading={queries.notebooksQuery.isLoading}
               authRequired={authRequired}

@@ -10,13 +10,15 @@ const source = [
 
 test("keeps proactive AI out of primary navigation", () => {
   const primaryNav = source.split('aria-label={t("notebookPane.entries")}>')[1]?.split("</nav>")[0];
-  expect(primaryNav).toContain('label={t("notebookPane.allMemos")}');
+  const entries = source.split("const navigation = orderEntries(")[1]?.split("], sidebar.navigation)")[0];
+  expect(entries).toContain('label: t("notebookPane.allMemos")');
+  expect(primaryNav).toContain("navigation.map");
   expect(primaryNav).toContain('__EDGEEVER_DEVELOPMENT_PROFILE__ === "local"');
   expect(primaryNav).toContain('t("demo.resetButton")');
-  expect(primaryNav).not.toContain('label={t("companion.navTitle")}');
-  expect(primaryNav).not.toContain("onClick={onOpenCompanion}");
-  expect(primaryNav).not.toContain('label={t("todoReminders.navTitle")}');
-  expect(primaryNav).toContain("pluginSnapshot.sidebarItems.map");
+  expect(entries).not.toContain('t("companion.navTitle")');
+  expect(entries).not.toContain("onOpenCompanion");
+  expect(entries).not.toContain('t("todoReminders.navTitle")');
+  expect(entries).toContain("pluginSnapshot.sidebarItems.map");
 });
 
 test("keeps the desktop create-note control compact with one neutral outline", () => {
@@ -127,10 +129,10 @@ describe("NotebookPane sidebar collapse", () => {
 
     expect(rail).toContain('aria-label={t("notebookPane.newMemo")}');
     expect(rail).toContain("<LayoutGrid");
-    expect(rail).toContain('label={t("notebookPane.allMemos")}');
+    expect(rail).toContain("navigation.map");
     expect(rail).toContain('label={t("notebookPane.notebooks")}');
-    expect(rail).toContain('label={t("mobileSheets.tags")}');
-    expect(rail).toContain('label={t("notebookPane.trash")}');
+    expect(rail).toContain("renderShortcuts(true)");
+    expect(source).toContain('label: t("notebookPane.trash")');
     expect(rail).toContain("<SidebarCollapseButton collapsed");
     expect(rail).toContain('tooltipSide="right"');
   });

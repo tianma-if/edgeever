@@ -21,8 +21,34 @@ import {
   type DesktopFocusWidth,
   type ShortcutSettings,
 } from "@/lib/app-helpers";
+import { defaultSidebar, sidebarStorageKey, type SidebarPreference } from "@/lib/sidebar-preference";
 
-export const useWorkspacePreferences = () => {
+export const useWorkspacePreferences = (scope: string) => {
+  const key = sidebarStorageKey(scope);
+  const [sidebar, setSidebar] = useState<SidebarPreference>(() => {
+    try {
+      const stored = localStorage.getItem(key);
+      if (!stored) return defaultSidebar;
+      const value = JSON.parse(stored);
+      if ([value?.navigation, value?.shortcuts, value?.hidden].every(Array.isArray)) return value;
+      console.warn("Invalid sidebar preferences");
+    } catch (error) {
+      console.warn("Could not read sidebar preferences", error);
+    }
+    // As with other workspace preferences, restricted storage must not block startup.
+    return defaultSidebar;
+  });
+  const updateSidebar = (next: SidebarPreference) => {
+    try {
+      if (next === defaultSidebar) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(next));
+    } catch (error) {
+      // Keep the current workspace usable when browser storage is restricted.
+      console.warn("Could not save sidebar preferences", error);
+    }
+    setSidebar(next);
+  };
+
   const [imageCompressionEnabled, setImageCompressionEnabled] = useState(readImageCompressionPreference);
   const [desktopFocusMode, setDesktopFocusModeState] = useState(readDesktopFocusModePreference);
   const [desktopFocusWidth, setDesktopFocusWidthState] = useState(readDesktopFocusWidthPreference);
@@ -74,6 +100,8 @@ export const useWorkspacePreferences = () => {
   }, [setNotebookSidebarWidth]);
 
   return {
+    sidebar,
+    updateSidebar,
     desktopFocusMode,
     desktopFocusWidth,
     imageCompressionEnabled,

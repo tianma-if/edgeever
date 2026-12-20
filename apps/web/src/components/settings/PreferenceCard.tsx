@@ -1,3 +1,4 @@
+import { SidebarSettingsItem, type SidebarSettingsProps } from "@/components/settings/SidebarSettingsItem";
 import { AlignLeft, AlignVerticalSpaceAround, AppWindow, BookOpenText, ChartNoAxesCombined, ChevronsDownUp, Code2, Heading, Highlighter, Image, Languages, ListOrdered, ListTree, MousePointerClick, MoveHorizontal, Palette, Pilcrow, Quote, Rows3, Sparkles, SpellCheck, SunMoon, Type } from "lucide-react";
 import { lazy, Suspense, useState, useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -120,6 +121,7 @@ interface PreferenceCardProps {
   section: PreferenceSectionKey;
   startupNotebook: StartupNotebookSettingsProps;
   demoMode?: boolean;
+  sidebarSettings: SidebarSettingsProps;
   imageCompressionEnabled: boolean;
   onImageCompressionChange: (enabled: boolean) => void;
   noteProse: ResolvedNoteProse;
@@ -130,6 +132,7 @@ export const PreferenceCard = ({
   section,
   startupNotebook,
   demoMode = false,
+  sidebarSettings,
   imageCompressionEnabled,
   onImageCompressionChange,
   noteProse,
@@ -246,6 +249,7 @@ export const PreferenceCard = ({
         <PreferenceSection title={t("settings.groups.interface")}>
           <LoginItemSettingsItem />
           <MenuBarSettingsItem />
+          <SidebarSettingsItem {...sidebarSettings} />
           <StartupNotebookSettingsItem {...startupNotebook} />
           <div className="flex min-h-16 flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="flex min-w-0 items-center gap-3">

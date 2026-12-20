@@ -2,6 +2,17 @@ import { enUS as shared } from "@edgeever/shared/i18n/en-US";
 
 export const enUS = {
   ...shared,
+  sidebarSettings: {
+    label: "Sidebar",
+    customize: "Customize",
+    title: "Customize sidebar",
+    hint: "Drag within each group or focus a handle and press ↑ or ↓. Changes apply immediately.",
+    navigation: "Navigation",
+    shortcuts: "Shortcuts",
+    move: "Move {{name}}",
+    reset: "Restore defaults",
+    done: "Done",
+  },
   spreadsheetImport: {
     "size": "{{rows}} records · {{columns}} fields",
     "header": "Header row (0 for no header)",
