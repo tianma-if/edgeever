@@ -361,6 +361,25 @@ final class ChromeParityTests: XCTestCase {
         XCTAssertTrue(actions.contains("runPreview()"))
     }
 
+    func testDarkModePrimaryButtonsUseAdaptiveContrastAndSheetImagePicker() throws {
+        let theme = try readShippedSource("DesignSystem/Theme.swift")
+        XCTAssertTrue(theme.contains("static let primaryActionText = Color(light: 0xFFFFFF, dark: 0x121315)"))
+
+        let memoEdit = try readShippedSource("Features/Workspace/MemoEditView.swift")
+        XCTAssertTrue(memoEdit.contains(".foregroundStyle(canSubmitDone ? AppTheme.primaryActionText : AppTheme.secondary)"))
+        XCTAssertFalse(memoEdit.contains(".foregroundStyle(canSubmitDone ? Color.white : AppTheme.secondary)"))
+        XCTAssertTrue(memoEdit.contains(".sheet(isPresented: $showImageSourcePicker"))
+        XCTAssertFalse(memoEdit.contains(".confirmationDialog(\n            env.preferences.t(\"添加图片\""))
+
+        let notesList = try readShippedSource("Features/Workspace/NotesListView.swift")
+        XCTAssertTrue(notesList.contains(".foregroundStyle(AppTheme.primaryActionText)"))
+
+        let editorHtml = try readIOSFile("EditorBundle/index.html")
+        let mirroredHtml = try readIOSFile("EdgeEver/Resources/EditorBundle/index.html")
+        XCTAssertFalse(editorHtml.contains("▧+"))
+        XCTAssertFalse(mirroredHtml.contains("▧+"))
+    }
+
     // MARK: - Helpers
 
     private func readShippedSource(_ relativeUnderEdgeEver: String) throws -> String {

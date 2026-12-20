@@ -51,6 +51,7 @@ struct MemoEditView: View {
     @State private var showNotebookPicker = false
     @State private var showTagPicker = false
     @State private var showImageSourcePicker = false
+    @State var pendingImageSourceAction: ImagePickerRoute?
     @State var imagePickerRoute: ImagePickerRoute?
     @State var isImportingImageBatch = false
     @State var showCameraAccessAlert = false
@@ -277,20 +278,80 @@ struct MemoEditView: View {
                 }
             )
         }
-        .confirmationDialog(
-            env.preferences.t("添加图片", en: "Add image", pl: "Dodaj obraz"),
-            isPresented: $showImageSourcePicker,
-            titleVisibility: .visible
-        ) {
-            Button(env.preferences.t("拍照", en: "Take photo", pl: "Zrób zdjęcie")) {
-                scheduleCameraCapture()
+        .sheet(isPresented: $showImageSourcePicker, onDismiss: {
+            handlePendingImageSourceDismissal()
+        }) {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(env.preferences.t("添加图片", en: "Add image", pl: "Dodaj obraz"))
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(AppTheme.title)
+                    Text(env.preferences.t("直接拍照或选择已有照片", en: "Take a new photo or choose an existing one", pl: "Zrób nowe zdjęcie lub wybierz istniejące"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(AppTheme.secondary)
+                }
+
+                VStack(spacing: 10) {
+                    Button {
+                        pendingImageSourceAction = .camera
+                        showImageSourcePicker = false
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "camera")
+                                .font(.system(size: 16, weight: .semibold))
+                                .frame(width: 22)
+                            Text(env.preferences.t("拍照", en: "Take photo", pl: "Zrób zdjęcie"))
+                                .font(.system(size: 15, weight: .semibold))
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(AppTheme.title)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 46)
+                        .background(AppTheme.searchFill)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        pendingImageSourceAction = .library
+                        showImageSourcePicker = false
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "photo.on.rectangle")
+                                .font(.system(size: 16, weight: .semibold))
+                                .frame(width: 22)
+                            Text(env.preferences.t("从相册选择", en: "Choose from library", pl: "Wybierz z biblioteki"))
+                                .font(.system(size: 15, weight: .semibold))
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(AppTheme.title)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 46)
+                        .background(AppTheme.searchFill)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(role: .cancel) {
+                        pendingImageSourceAction = nil
+                        showImageSourcePicker = false
+                    } label: {
+                        Text(env.preferences.t("取消", en: "Cancel", pl: "Anuluj"))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(AppTheme.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 42)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            Button(env.preferences.t("从相册选择", en: "Choose from library", pl: "Wybierz z biblioteki")) {
-                scheduleImagePicker(.library)
-            }
-            Button(env.preferences.t("取消", en: "Cancel", pl: "Anuluj"), role: .cancel) {}
-        } message: {
-            Text(env.preferences.t("直接拍照或选择已有照片", en: "Take a new photo or choose an existing one", pl: "Zrób nowe zdjęcie lub wybierz istniejące"))
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AppTheme.card)
+            .presentationDetents([.height(256)])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(AppTheme.card)
         }
         // fullScreenCover avoids nested-sheet bugs when MemoEditView itself is already a fullScreenCover.
         // PHPicker + NSItemProvider (not SwiftUI PhotosPicker/Transferable) is the reliable path.
@@ -465,7 +526,7 @@ struct MemoEditView: View {
                         } else {
                             Text(env.preferences.t("完成", en: "Done", pl: "Gotowe"))
                                 .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(canSubmitDone ? Color.white : AppTheme.secondary)
+                                .foregroundStyle(canSubmitDone ? AppTheme.primaryActionText : AppTheme.secondary)
                         }
                     }
                     .frame(minWidth: 58, minHeight: 36)

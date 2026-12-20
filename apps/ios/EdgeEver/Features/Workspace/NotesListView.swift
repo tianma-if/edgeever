@@ -414,7 +414,7 @@ struct NotesListView: View {
                                 Text(env.preferences.t("新建笔记", en: "New note", pl: "Nowa notatka"))
                                     .font(.system(size: 13, weight: .heavy))
                             }
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(AppTheme.primaryActionText)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 38)
                             .background(AppTheme.title)

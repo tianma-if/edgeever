@@ -4,6 +4,18 @@ import SwiftUI
 extension MemoEditView {
     // MARK: - Image source
 
+    @MainActor
+    func handlePendingImageSourceDismissal() {
+        guard let route = pendingImageSourceAction else { return }
+        pendingImageSourceAction = nil
+        switch route {
+        case .camera:
+            beginCameraCapture()
+        case .library:
+            imagePickerRoute = .library
+        }
+    }
+
     func scheduleImagePicker(_ route: ImagePickerRoute) {
         Task { @MainActor in
             // Let the confirmation dialog finish dismissing before presenting UIKit.

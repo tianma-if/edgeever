@@ -15,6 +15,7 @@ enum AppTheme {
     static let searchActiveFill = Color(light: 0xECFDF5, dark: 0x21342B)
     static let disabledFill = Color(light: 0xCBD5E1, dark: 0x383A3D)
     static let disabledText = Color(light: 0xF8FAFC, dark: 0x949598)
+    static let primaryActionText = Color(light: 0xFFFFFF, dark: 0x121315)
     static let sheetHandle = Color(light: 0xCBD5E1, dark: 0x696B6D)
 
     // Text
