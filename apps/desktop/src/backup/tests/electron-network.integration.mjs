@@ -118,6 +118,9 @@ const roundTrip = async ({ stage, directory, cleanup, address, baseline, runElec
   const source = await instance("source"); const target = await instance("target");
   const { notebook } = await source.client.createNotebook({ name: "Network backup" });
   const { memo } = await source.client.createMemo({ notebookId: notebook.id, title: "Proxy round trip", contentMarkdown: "Streaming backup and restore" });
+  const seedResourceCount = Number(source.database.query(
+    "SELECT COUNT(*) AS count FROM resources WHERE workspace_id = 'ws_default' AND is_deleted = 0",
+  ).get().count);
   // Only the streaming case needs a large attachment. Cache freshness still
   // performs two exports and restores the updated bytes with a small fixture.
   const attachmentSize = repeatedExport ? 64 * 1024 : Number(process.env.EDGE_EVER_BACKUP_ATTACHMENT_MIB ?? 32) * 1024 * 1024;
@@ -165,10 +168,15 @@ const roundTrip = async ({ stage, directory, cleanup, address, baseline, runElec
   expect(mutableCacheHeaders).toHaveLength(exportCount);
   expect(mutableCacheHeaders.every(({ cacheControl }) => cacheControl?.includes("private") && cacheControl.includes("max-age=3600"))).toBe(true);
   // Only the streaming restore's part count grows with the fixture size.
-  // Each export also reads the v4 folder/library metadata, and restore
-  // writes the exported root folder before restoring notes and attachments.
-  const fixedRequests = repeatedExport ? 66 : 47;
-  expect(paths, JSON.stringify(paths)).toHaveLength(fixedRequests + Math.ceil(bytes.length / RESOURCE_UPLOAD_PART_BYTES));
+  // Seed attachments each add one blob download per export and a restore
+  // start/part/complete. Fixture attachments and control requests contribute
+  // the remaining 23/36 requests, with the streaming fixture's extra parts
+  // counted separately below.
+  const controlRequests = repeatedExport ? 36 : 23;
+  const expectedRequests = controlRequests
+    + seedResourceCount * (exportCount + 3)
+    + Math.ceil(bytes.length / RESOURCE_UPLOAD_PART_BYTES);
+  expect(paths, JSON.stringify(paths)).toHaveLength(expectedRequests);
 };
 
 const fault = (stage) => async ({ cleanup, address, baseline, runElectron }) => {
