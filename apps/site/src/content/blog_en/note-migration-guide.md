@@ -1,7 +1,7 @@
 ---
 draft: false
 title: "Third-Party Notes Import Guide: Native Import & AI Agent Migration"
-snippet: "Import notes from Evernote, Obsidian, and Joplin via native one-click GUI, or migrate Notion, flomo, and Memos using AI Agent & MCP."
+snippet: "Import notes from Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Markdown, Word (.docx), and CSV/XLSX via native one-click GUI, or migrate Memos and custom sources using AI Agent & MCP."
 image: {
     src: "/images/evernote-migration.jpg",
     alt: "Third-Party Notes Import Guide"
@@ -16,13 +16,13 @@ EdgeEver supports importing notes from other products directly. Two methods are 
 
 ---
 
-## 1. Native One-Click Import (Evernote / Obsidian / Joplin)
+## 1. Native One-Click Import (Evernote / Obsidian / Notion / SiYuan / flomo / Joplin / Markdown / Word / Spreadsheets)
 
 Operate directly in EdgeEver Web or Desktop without CLI commands or MCP setup.
 
 ### Step 1: Open the Import Entrance
 
-Go to **Settings → Backup & Import → Import from Other Apps**, then click **Start Import**.
+Go to **Settings → Backup & Import → Import from Other Apps**, then click **Start Import** (or choose **Import notes** directly from the New Note dropdown menu).
 
 ![Import from other apps entrance](/images/import-from-other-note/import-in-setting.png)
 
@@ -38,9 +38,17 @@ Select your source platform in the dialog, then drag and drop or browse files:
 - **Obsidian**:
   - Drag and drop your local Vault folder directly, or compress the Vault into a `.zip`.
   - Automatically parses Front Matter, tags, and Wiki-link images (`![[image.png]]`), while ignoring `.obsidian` and `.git`.
+- **Notion**:
+  - Export **Markdown & CSV** (including subpages and files), then drag and drop the original `.zip` (multi-part archives supported) or extracted folder; Notion ID suffixes are stripped automatically while preserving hierarchies and attachments.
+- **SiYuan**:
+  - Export **Markdown** with `assets`, then choose the `.zip` or extracted folder to preserve images and media attachments.
+- **flomo**:
+  - Export the HTML `.zip` archive from flomo web or desktop and drag it directly in to preserve prose, tags, timestamps, and images.
 - **Joplin**:
   - In the desktop client, go to **File → Export all** and export as a **.jex** file (or RAW / Markdown directory).
   - Drag and drop the `.jex` file or a directory zipped as `.zip`. Embedded resource attachments are resolved automatically.
+- **Markdown / Word (`.docx`) / Spreadsheets (`.csv` · `.xlsx`)**:
+  - Import standalone Markdown files or folders, convert Word (`.docx`) documents into editable notes, or turn CSV / XLSX worksheets directly into multi-dimensional table notes.
 
 ### Step 3: Confirm Import and Verify
 
@@ -50,9 +58,9 @@ Select your source platform in the dialog, then drag and drop or browse files:
 
 ---
 
-## 2. AI Agent Import (Notion / flomo / Memos, etc.)
+## 2. AI Agent Import (Memos / Custom Sources, etc.)
 
-For platforms without a built-in GUI parser, use EdgeEver's Remote MCP with your AI assistant (Claude Code, Cursor, Codex, WorkBuddy, etc.) via a single prompt.
+For platforms without a built-in GUI parser—or when you want cloud-to-cloud migration and cleanup—use EdgeEver's Remote MCP with your AI assistant (Claude Code, Codex, OpenCode, Cursor, WorkBuddy, etc.) via a single prompt.
 
 ### Step 1: Configure EdgeEver MCP
 

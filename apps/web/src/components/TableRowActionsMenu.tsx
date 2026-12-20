@@ -5,8 +5,8 @@ import {
   Copy,
   GripVertical,
   History,
+  Maximize2,
   MoreHorizontal,
-  PanelRightOpen,
   Trash2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -62,7 +62,7 @@ function TableRowMenuItems({
   return (
     <>
       <Item onSelect={onOpenDetail} className="gap-2">
-        <PanelRightOpen className="size-3.5" aria-hidden="true" />
+        <Maximize2 className="size-3.5" aria-hidden="true" />
         {t("structuredTable.detail.open")}
       </Item>
       <Item onSelect={onActivity} className="gap-2">
@@ -198,7 +198,7 @@ export function TableRowDetailTrigger({ onOpenDetail }: { onOpenDetail: () => vo
           }}
           className="pointer-events-none absolute right-1.5 top-[7px] z-[2] size-6 rounded border border-[var(--workspace-divider)] bg-card/95 text-slate-500 opacity-0 shadow-xs transition-opacity hover:bg-workspace-selection hover:text-slate-900 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
         >
-          <PanelRightOpen className="size-3.5" aria-hidden="true" />
+          <Maximize2 className="size-3" aria-hidden="true" />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{t("structuredTable.detail.open")}</TooltipContent>

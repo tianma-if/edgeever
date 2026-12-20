@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+
+const readReleaseSource = () => [
+  "./release/args-and-notes.mjs",
+  "./release/superseded-drafts.mjs",
+  "./release/shell-and-assets.mjs",
+  "./release/workflows-and-checkpoints.mjs",
+  "./release.mjs",
+].map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
 import {
   auditReleaseCommitCoverage,
   buildIssueBody,
@@ -40,7 +48,7 @@ describe("release automation", () => {
 
   test("dispatches a unified post-release endpoint timing report", () => {
     expect(RELEASE_WORKFLOWS.timings).toBe("release-timings.yml");
-    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    const releaseSource = readReleaseSource();
     expect(releaseSource).toContain("desktop_run_id=\${desktopRunId}");
     expect(releaseSource).toContain("mobile_run_id=\${mobileRunId}");
     expect(releaseSource).toContain("docker_run_id=\${dockerRunId}");
@@ -50,7 +58,7 @@ describe("release automation", () => {
   });
 
   test("blocks publication until the Draft Android APK passes the Play signature gate", () => {
-    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    const releaseSource = readReleaseSource();
     const signatureGate = releaseSource.indexOf('label: "Draft Android Play signature gate"');
     const publication = releaseSource.indexOf('"--draft=false"');
 
@@ -60,7 +68,7 @@ describe("release automation", () => {
   });
 
   test("blocks publication until the offline-signed Windows update passes an independent audit", () => {
-    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    const releaseSource = readReleaseSource();
     const signing = releaseSource.indexOf("signDraftWindowsUpdate({");
     const audit = releaseSource.indexOf('label: "Draft signed Windows update audit"');
     const publication = releaseSource.indexOf('"--draft=false"');
@@ -82,7 +90,7 @@ describe("release automation", () => {
   });
 
   test("checks the offline Windows key before creating release state", () => {
-    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    const releaseSource = readReleaseSource();
     const releaseMain = releaseSource.indexOf("const releaseMain = async");
     const keyCheck = releaseSource.indexOf("assertWindowsUpdateSigningKey({", releaseMain);
     const issueCreation = releaseSource.indexOf('"issue",\n      "create"', releaseMain);
@@ -91,7 +99,7 @@ describe("release automation", () => {
   });
 
   test("starts Play delivery as soon as Android preparation finishes", () => {
-    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    const releaseSource = readReleaseSource();
     const androidReady = releaseSource.lastIndexOf("const androidReleaseReady");
     const mobileWait = releaseSource.indexOf('label: "Draft Android assets"', androidReady);
     const playDelivery = releaseSource.indexOf("await ensurePlayDelivery", androidReady);
@@ -104,7 +112,7 @@ describe("release automation", () => {
   });
 
   test("starts App Store delivery from the native iOS tree without blocking GitHub publication", () => {
-    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    const releaseSource = readReleaseSource();
     const iosPlan = releaseSource.indexOf('planNativeRelease("ios"');
     const iosDispatch = releaseSource.indexOf("startIosStoreDelivery(");
     const publication = releaseSource.indexOf('"--draft=false"');
@@ -645,7 +653,7 @@ describe("release automation", () => {
   });
 
   test("validates iOS App Store What's New before dry-run exit or repository mutations", () => {
-    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    const releaseSource = readReleaseSource();
     const resolveCall = releaseSource.indexOf("const appStoreReleaseNotes = iosPlan.rebuild");
     const dryRunBranch = releaseSource.indexOf("if (options.dryRun) {", resolveCall);
     expect(resolveCall).toBeGreaterThanOrEqual(0);
@@ -653,7 +661,7 @@ describe("release automation", () => {
   });
 
   test("persists localized in-app release changes when preparing versions", () => {
-    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    const releaseSource = readReleaseSource();
     const updateCall = releaseSource.indexOf("const versionPaths = updateReleaseVersions({");
     const localizedChanges = releaseSource.indexOf(
       "localizedChanges: options.localizedChanges",
@@ -802,7 +810,7 @@ describe("release automation", () => {
   });
 
   test("syncs Web Clipper version when extension sources change during a release", () => {
-    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    const releaseSource = readReleaseSource();
     expect(RELEASE_WORKFLOWS.extension).toBe("extension-store.yml");
     expect(releaseSource).toContain('planNativeRelease("extension", changedFiles)');
     expect(releaseSource).toContain("extensionRebuild: extensionPlan.rebuild");

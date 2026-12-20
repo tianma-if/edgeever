@@ -1,0 +1,170 @@
+import type {
+  InternalMemoShare,
+  InternalNotebookShare,
+  InternalShareRecipient,
+  MemoNotebookSite,
+  MemoShare,
+  NotebookShare,
+  NotebookSiteContents,
+  NotebookSiteExclusions,
+  NotebookSiteMemoPreview,
+  NotebookSiteSearchResult,
+  NotebookSiteUpdate,
+  PublicMemoShare,
+  PublicNotebookShare,
+  PublicTableForm,
+  SharedWithMeMemoDetail,
+  SharedWithMeMemoSummary,
+  SharedWithMeNotebook,
+  SharedWithMeSummary,
+  TableFormSettings,
+  TableFormUpdateInput,
+} from "@edgeever/shared";
+import type {
+  ListMemoSharesResponse,
+  MemoShareResponse,
+  PublicMemoShareResponse,
+} from "./client-types";
+import type { createRequestTransport } from "./request-transport";
+
+export const createSharingEndpoints = (transport: ReturnType<typeof createRequestTransport>) => {
+  const { request } = transport;
+  return {
+    getPublicNotebookShare: (token: string) =>
+      request<{ share: PublicNotebookShare }>(`/api/public/notebook-shares/${encodeURIComponent(token)}`),
+    resolveNotebookSite: (slug: string) => request<{ token: string }>(`/api/public/notebook-sites/${encodeURIComponent(slug)}/resolve`),
+    searchPublicNotebook: (token: string, input: { q?: string; tag?: string; cursor?: string | null }) => {
+      const params = new URLSearchParams();
+      if (input.q) params.set("q", input.q);
+      if (input.tag) params.set("tag", input.tag);
+      if (input.cursor) params.set("cursor", input.cursor);
+      return request<NotebookSiteSearchResult>(`/api/public/notebook-shares/${encodeURIComponent(token)}/search?${params}`);
+    },
+    previewPublicNotebookMemo: (token: string, memoId: string) => request<{ memo: NotebookSiteMemoPreview }>(`/api/public/notebook-shares/${encodeURIComponent(token)}/memos/${encodeURIComponent(memoId)}/preview`),
+    updateNotebookSite: (id: string, input: NotebookSiteUpdate) => request<{ share: NotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share/site`, { method: "PATCH", body: JSON.stringify(input) }),
+    getMemoNotebookSites: (memoId: string) => request<{ sites: MemoNotebookSite[] }>(`/api/v1/memos/${encodeURIComponent(memoId)}/notebook-sites`),
+    listNotebookSiteMemos: (id: string, input: { q?: string; visibility?: "all" | "public" | "excluded"; cursor?: string | null; limit?: number }) => {
+      const params = new URLSearchParams();
+      if (input.q) params.set("q", input.q);
+      if (input.visibility) params.set("visibility", input.visibility);
+      if (input.cursor) params.set("cursor", input.cursor);
+      if (input.limit !== undefined) params.set("limit", String(input.limit));
+      return request<NotebookSiteContents>(`/api/v1/notebooks/${encodeURIComponent(id)}/share/memos?${params}`);
+    },
+    listNotebookSiteExclusions: (id: string, cursor?: string | null) => request<NotebookSiteExclusions>(`/api/v1/notebooks/${encodeURIComponent(id)}/share/excluded-memos${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
+    setNotebookSiteExclusion: (id: string, memoId: string, excluded: boolean) => request<{ memoId: string; excluded: boolean }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share/memos/${encodeURIComponent(memoId)}`, { method: "PATCH", body: JSON.stringify({ excluded }) }),
+    getPublicNotebookMemo: (token: string, memoId: string) =>
+      request<{ share: PublicMemoShare; memoUrls: Record<string, string> }>(`/api/public/notebook-shares/${encodeURIComponent(token)}/memos/${encodeURIComponent(memoId)}`),
+    unlockPublicNotebookShare: (token: string, password: string) =>
+      request<{ ok: true }>(`/api/public/notebook-shares/${encodeURIComponent(token)}/unlock`, { method: "POST", body: JSON.stringify({ password }) }),
+    updateNotebookShare: (id: string, input: { passwordProtected: boolean }) =>
+      request<{ share: NotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`, { method: "PATCH", body: JSON.stringify(input) }),
+    listNotebookShares: () => request<{ shares: NotebookShare[] }>("/api/v1/notebook-shares"),
+    getNotebookShare: (id: string) => request<{ share: NotebookShare | null }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`),
+    createNotebookShare: (id: string) => request<{ share: NotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`, { method: "POST" }),
+    revokeNotebookShare: (id: string) => request<{ ok: true }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`, { method: "DELETE" }),
+
+    listInternalShareRecipients: (q?: string) =>
+      request<{ recipients: InternalShareRecipient[] }>(`/api/v1/internal-shares/recipients${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+    listMemoInternalShares: (memoId: string) =>
+      request<{ shares: InternalMemoShare[] }>(`/api/v1/memos/${encodeURIComponent(memoId)}/internal-shares`),
+    createMemoInternalShare: (memoId: string, input: { userId?: string; username?: string }) =>
+      request<{ share: InternalMemoShare }>(`/api/v1/memos/${encodeURIComponent(memoId)}/internal-shares`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    revokeMemoInternalShare: (memoId: string, userId: string) =>
+      request<{ ok: true }>(`/api/v1/memos/${encodeURIComponent(memoId)}/internal-shares/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+      }),
+    listNotebookInternalShares: (notebookId: string) =>
+      request<{ shares: InternalNotebookShare[] }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/internal-shares`),
+    createNotebookInternalShare: (notebookId: string, input: { userId?: string; username?: string }) =>
+      request<{ share: InternalNotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/internal-shares`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    revokeNotebookInternalShare: (notebookId: string, userId: string) =>
+      request<{ ok: true }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/internal-shares/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+      }),
+    getSharedWithMeSummary: () =>
+      request<SharedWithMeSummary>("/api/v1/shared-with-me/summary"),
+    listSharedWithMeNotebooks: () =>
+      request<{ notebooks: SharedWithMeNotebook[] }>("/api/v1/shared-with-me/notebooks"),
+    listSharedWithMeMemos: (input: { notebookId?: string | null; q?: string; limit?: number; cursor?: string | null } = {}) => {
+      const params = new URLSearchParams();
+      if (input.notebookId) params.set("notebookId", input.notebookId);
+      if (input.q) params.set("q", input.q);
+      if (input.limit !== undefined) params.set("limit", String(input.limit));
+      if (input.cursor) params.set("cursor", input.cursor);
+      const query = params.toString();
+      return request<{ memos: SharedWithMeMemoSummary[]; nextCursor: string | null }>(`/api/v1/shared-with-me/memos${query ? `?${query}` : ""}`);
+    },
+    getSharedWithMeMemo: (memoId: string) =>
+      request<{ memo: SharedWithMeMemoDetail }>(`/api/v1/shared-with-me/memos/${encodeURIComponent(memoId)}`),
+
+    getPublicMemoShare: (token: string) =>
+      request<PublicMemoShareResponse>(`/api/public/shares/${encodeURIComponent(token)}`),
+
+    unlockPublicMemoShare: (token: string, password: string) =>
+      request<{ ok: true }>(`/api/public/shares/${encodeURIComponent(token)}/unlock`, {
+        method: "POST",
+        body: JSON.stringify({ password }),
+      }),
+
+    getMemoShare: (memoId: string) =>
+      request<MemoShareResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}/share`),
+
+    listMemoShares: (offset = 0, limit = 50) =>
+      request<ListMemoSharesResponse>(`/api/v1/memo-shares?offset=${offset}&limit=${limit}`),
+
+    createMemoShare: (memoId: string) =>
+      request<{ share: MemoShare }>(`/api/v1/memos/${encodeURIComponent(memoId)}/share`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      }),
+
+    updateMemoShare: (memoId: string, payload: { passwordProtected?: boolean; password?: string; slug?: string | null; showUpdatedAt?: boolean; showBranding?: boolean; expiresAt?: string | null }) =>
+      request<{ share: MemoShare }>(`/api/v1/memos/${encodeURIComponent(memoId)}/share`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+
+    revokeMemoShare: (memoId: string) =>
+      request<{ ok: true }>(`/api/v1/memos/${encodeURIComponent(memoId)}/share`, { method: "DELETE" }),
+
+    getTableForm: (memoId: string) =>
+      request<{ form: TableFormSettings | null }>(`/api/v1/memos/${encodeURIComponent(memoId)}/form`),
+
+    updateTableForm: (memoId: string, payload: TableFormUpdateInput) =>
+      request<{ form: TableFormSettings }>(`/api/v1/memos/${encodeURIComponent(memoId)}/form`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }),
+
+    getPublicTableForm: (token: string) =>
+      request<{ form: PublicTableForm }>(`/api/public/forms/${encodeURIComponent(token)}`),
+
+    unlockPublicTableForm: (token: string, password: string) =>
+      request<{ ok: true }>(`/api/public/forms/${encodeURIComponent(token)}/unlock`, {
+        method: "POST",
+        body: JSON.stringify({ password }),
+      }),
+
+    submitPublicTableForm: (token: string, cells: Record<string, unknown>) =>
+      request<{ ok: true }>(`/api/public/forms/${encodeURIComponent(token)}/submissions`, {
+        method: "POST",
+        body: JSON.stringify({ cells }),
+      }),
+
+    uploadPublicTableFormFile: (token: string, file: File) => {
+      const form = new FormData();
+      form.append("file", file, file.name || "attachment");
+      return request<{ resource: { id: string; filename: string; mimeType: string; byteSize: number } }>(
+        `/api/public/forms/${encodeURIComponent(token)}/resources`,
+        { method: "POST", body: form },
+      );
+    },
+  };
+};

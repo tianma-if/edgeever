@@ -11,10 +11,11 @@ const rustRpcSource = readFileSync(
   new URL("../../../crates/desktop-sidecar/src/rpc.rs", import.meta.url),
   "utf8",
 );
-const rustMemoSource = readFileSync(
-  new URL("../../../crates/desktop-sidecar/src/memo.rs", import.meta.url),
-  "utf8",
-);
+const rustMemoSource = [
+  readFileSync(new URL("../../../crates/desktop-sidecar/src/memo.rs", import.meta.url), "utf8"),
+  readFileSync(new URL("../../../crates/desktop-sidecar/src/memo/batch.rs", import.meta.url), "utf8"),
+  readFileSync(new URL("../../../crates/desktop-sidecar/src/memo/search.rs", import.meta.url), "utf8"),
+].join("\n");
 const electronRpcSource = readFileSync(
   new URL("../../../apps/desktop/src/main/rpc.mjs", import.meta.url),
   "utf8",

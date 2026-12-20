@@ -1,18 +1,30 @@
 ---
 import { Icon } from "astro-icon/components";
 import { homeEditorialCopy } from "@/data/home-editorial";
-import { getSiteLocale } from "@/i18n";
+import { getCanonicalContentPath } from "@/data/seo";
+import { getSiteLocale, siteCopy } from "@/i18n";
 
-import flowchartImg from "../../../../docs/assets/best-practices/original-image/ai-diagram/ai-flowchart.png";
-import githubClipImg from "../../../../docs/assets/best-practices/original-image/web-clipper/github/github-in-note.png";
-import xhsClipImg from "../../../../docs/assets/best-practices/original-image/web-clipper/xiaohongshu/xiaohongshu-liusu-in-note.png";
-import tableImg from "../../../../docs/assets/best-practices/original-image/database-note/database-hot-select.png";
-import posterImg from "../../../../docs/assets/best-practices/original-image/poster/ai-generate-poster.png";
-import pluginImg from "../../../../docs/assets/best-practices/original-image/plugin/official-in.png";
+import flowchartImgZh from "@/assets/showcase/flowchart-zh.png";
+import flowchartImgEn from "@/assets/showcase/flowchart-en.png";
+import clipperImgZh from "@/assets/showcase/clipper-zh.png";
+import clipperImgEn from "@/assets/showcase/clipper-en.png";
+import tableImgZh from "../../../../assets/readme/table-hero/desktop-source.png";
+import tableImgEn from "../../../../assets/readme/table-hero/desktop-source-en.png";
+import posterImgZh from "@/assets/showcase/poster-zh.png";
+import posterImgEn from "@/assets/showcase/poster-en.png";
+import pluginImgZh from "@/assets/showcase/plugins-zh.png";
+import pluginImgEn from "@/assets/showcase/plugins-en.png";
 
 const locale = getSiteLocale(Astro.url.pathname);
 const copy = homeEditorialCopy[locale].more;
-const clipperImg = locale === "zh-CN" || locale === "zh-TW" ? xhsClipImg : githubClipImg;
+const pluginDocsLabel = siteCopy[locale].nav.pluginDocs;
+const pluginDocsHref = getCanonicalContentPath(locale, "/docs/plugins");
+const isChinese = locale === "zh-CN" || locale === "zh-TW";
+const flowchartImg = isChinese ? flowchartImgZh : flowchartImgEn;
+const clipperImg = isChinese ? clipperImgZh : clipperImgEn;
+const tableImg = isChinese ? tableImgZh : tableImgEn;
+const posterImg = isChinese ? posterImgZh : posterImgEn;
+const pluginImg = isChinese ? pluginImgZh : pluginImgEn;
 ---
 
 <section class="py-20 sm:py-28">
@@ -167,6 +179,13 @@ const clipperImg = locale === "zh-CN" || locale === "zh-TW" ? xhsClipImg : githu
             <p class="mt-2.5 text-[15px] leading-relaxed text-ink-body">
               {copy.cards.plugins.desc}
             </p>
+            <a
+              href={pluginDocsHref}
+              class="mt-3.5 inline-flex items-center gap-1.5 text-[14px] font-semibold text-brand-text transition-colors hover:text-brand-hover"
+            >
+              <span>{pluginDocsLabel}</span>
+              <span aria-hidden="true">→</span>
+            </a>
           </div>
           <div class="mt-7 pl-7 sm:pl-10">
             <div class="overflow-hidden rounded-tl-2xl bg-white shadow-[0_0_32px_rgba(15,23,42,0.08)] ring-1 ring-black/[0.04]">
@@ -177,7 +196,7 @@ const clipperImg = locale === "zh-CN" || locale === "zh-TW" ? xhsClipImg : githu
                 alt={copy.cards.plugins.title}
                 loading="lazy"
                 decoding="async"
-                class="block w-full max-h-64 object-cover object-top"
+                class="block w-full h-auto"
               />
             </div>
           </div>

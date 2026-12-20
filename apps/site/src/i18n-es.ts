@@ -24,6 +24,7 @@ export const esSiteCopy = {
     notionMigration: "Migrar desde Notion",
     flomoMigration: "Migrar desde Flomo",
     bestPractices: "Casos de uso",
+    pluginDocs: "Docs de API de plugins",
     advancedPlay: "Flujos con agentes IA",
     blog: "Blog",
     backToBlog: "Volver al blog",
@@ -270,7 +271,7 @@ export const esSiteCopy = {
       },
       {
         title: "Migra desde otras aplicaciones de notas",
-        summary: "Importación nativa en un clic para Evernote, Obsidian y Joplin, o aprovecha agentes de IA y MCP para Notion, flomo y Memos.",
+        summary: "Importación nativa en un clic para Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown y CSV / XLSX, o migra Memos y más con agentes de IA y MCP.",
         href: "/blog/note-migration-guide",
         cta: "Ver guía de migración",
       },

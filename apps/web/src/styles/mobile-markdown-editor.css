@@ -789,7 +789,7 @@ html.dark .edgeever-mobile-tiptap-content a:hover {
   padding: 1rem 0.75rem 0.75rem;
   border: 1px solid #e3ece7;
   border-radius: 8px;
-  background: var(--workspace-editor, #f8fafb);
+  background: var(--workspace-editor, #fcfcfd);
   scrollbar-color: rgb(100 116 139 / 0.35) transparent;
 }
 

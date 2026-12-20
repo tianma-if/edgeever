@@ -40,6 +40,8 @@ await context.notes.editMarkdown(noteId, {
   edits: [{ from: 0, to: 0, insert: "- [ ] New task\n" }],
 });
 await context.ui.openNote(noteId, { search: "New task" }); // requires ui:navigation
+await context.ui.openNotebook(notebookId); // requires ui:navigation
+await context.ui.openTag("inbox"); // requires ui:navigation
 ```
 
 Bulk-indexing plugins can page through `context.notes.queryContent()`. The API also exposes workspace templates, full live-editor reads and range edits, template mutation events, and programmatic opening of a plugin's own registered panels.
@@ -49,6 +51,26 @@ AI plugins can call `context.ai.status()` and `context.ai.generate({ system, pro
 Speech plugins can transcribe a note attachment with `context.ai.transcribeResource(noteId, resourceId)`, or pass an audio/video `Blob` or `File` to `context.ai.transcribeMedia(media)`. EdgeEver extracts audio on the client and calls the user's configured speech provider directly. Neither method accepts a media URL or returns the provider credential.
 
 Dashboard and workflow panels can ask EdgeEver to render system chrome (header actions, search, tabs, selects, empty states) through `mount` context `shell.set()`, while the plugin keeps owning the body DOM.
+
+Plugins declaring `ui:workbench` can register Home Workbench widgets via `context.ui.workbench.registerWidget()` and navigate to the workbench with `context.ui.workbench.open()`. Prefer declarative `render()` views so EdgeEver renders consistent host-styled cards (`summary`, `stats`, `progress`, `items`, `actions`, `empty`); use `mount(container, ctx)` (optionally with `defaultSize: "full"` and `chrome: "frameless"`) for custom interactive visualizations or portal canvases:
+
+```ts
+context.ui.workbench.registerWidget({
+  id: "today-focus",
+  title: "Today Focus",
+  icon: "list-todo",
+  defaultSize: "compact", // "compact" | "wide" | "full"
+  chrome: "card", // "card" | "frameless"
+  refreshEvents: ["note.created", "note.updated"],
+  async render() {
+    const { notes } = await context.notes.query({ limit: 5, sort: "updated-desc" });
+    return {
+      stats: [{ label: "Recent", value: String(notes.length) }],
+      items: notes.map((note) => ({ id: note.id, title: note.title || "Untitled", noteId: note.id })),
+    };
+  },
+});
+```
 
 Canvas-style plugins can read and conflict-safely replace resource bytes, open full-screen guarded panels with JSON state, and register constrained block embed renderers:
 
@@ -76,7 +98,7 @@ await context.tables.edit(noteId, {
 });
 ```
 
-Use `dryRun: true` to preview batches without saving. Schema changes that affect populated cells additionally require `allowDataChanges: true`. Generic Markdown writes to special notes throw `STRUCTURED_NOTE_REQUIRED`; title/tag updates preserve their original body. Use `context.posters.get()` / `edit()` for element patches, layers, groups, and canvas changes, and `context.infographics.get()` / `edit()` for nested data, template, and theme changes. Both expose `capabilities()` and require the same revision/hash/snapshot baseline. Locked poster elements are protected; infographic changes must round-trip through the existing AntV parser without losing unrequested values or styles. See the [structured note guide](../../docs/plugin-development.md#reading-and-editing-structured-notes) for operations, limits, and migration errors.
+Use `dryRun: true` to preview batches without saving. Schema changes that affect populated cells additionally require `allowDataChanges: true`. Generic Markdown writes to special notes throw `STRUCTURED_NOTE_REQUIRED`; title/tag updates preserve their original body. Use `context.posters.get()` / `edit()` for element patches, layers, groups, and canvas changes, and `context.infographics.get()` / `edit()` for nested data, template, and theme changes. Both expose `capabilities()` and require the same revision/hash/snapshot baseline. Locked poster elements are protected; infographic changes must round-trip through the existing AntV parser without losing unrequested values or styles. See the [structured note guide](../../docs/plugin-development.md#6-structured-notes-diagrams-tables-posters-infographics) for operations, limits, and migration errors.
 
 Plugin writes use transactional local snapshot checks and refuse to reset unresolved sync conflicts. Desktop hosts must support the guarded native save method; older hosts throw `HOST_UPGRADE_REQUIRED` rather than falling back to an unguarded write. Native content, history, and outbox changes commit together. Cloud history retains the existing snapshot interval.
 
@@ -88,5 +110,16 @@ const unsubscribe = context.events.on("theme.changed", ({ appearance, activeThem
   // React to light/dark switches or active extension theme changes
 });
 ```
+
+Desktop appearance plugins can request native window backdrop materials (macOS `vibrancy` and Windows 11 22H2+ `backgroundMaterial`) with optional transparent window backgrounds through `context.ui.window` (no extra permission required; automatically resets to opaque on deactivation and degrades to `supportsMaterial: false` on Web, Linux, and Windows 10):
+
+```ts
+const caps = await context.ui.window.getCapabilities();
+if (caps.supportsMaterial) {
+  await context.ui.window.setMaterial({ material: "glass" }); // "none" | "glass" | "mica" | "sidebar" | "hud"
+}
+```
+
+When applied, EdgeEver sets `data-edgeever-window-material` and `data-edgeever-window-transparent="true"` on `<html>` (making `html` and `body` transparent so plugin `styles.css` can render translucent surfaces over the native backdrop).
 
 See the full [Plugin Development Guide](../../docs/plugin-development.md) ([简体中文](../../docs/plugin-development.zh-CN.md)) for all namespaces, events, error codes, and theme tokens.

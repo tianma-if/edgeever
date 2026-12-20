@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 enum StructuredTableFieldType: String, Sendable, Equatable {
     case text
@@ -27,9 +28,97 @@ struct StructuredTableRecord: Identifiable, Sendable, Equatable {
     var cells: [String: JSONValue]
 }
 
+struct StructuredTableViewColumn: Sendable, Equatable {
+    let fieldId: String
+    let width: Double?
+    let hidden: Bool
+}
+
+struct StructuredTableFilter: Sendable, Equatable {
+    let fieldId: String
+    let operatorName: String
+    let value: JSONValue?
+    let values: [String]
+    let endValue: String?
+    let isLegacy: Bool
+}
+
+struct StructuredTableSort: Sendable, Equatable {
+    let fieldId: String
+    let ascending: Bool
+    let isLegacy: Bool
+}
+
+enum StructuredTableViewLayout: Sendable, Equatable {
+    case grid
+    case board(fieldId: String)
+    case calendar(fieldId: String)
+    case gallery
+    case list
+    case chart
+}
+
+struct StructuredTableGroupSpec: Sendable, Equatable {
+    let fieldId: String
+    let ascending: Bool
+}
+
+enum StructuredTableDisplayMode: String, Sendable, Equatable {
+    case grid
+    case list
+    case board
+    case gallery
+}
+
 struct StructuredTableViewInfo: Identifiable, Sendable, Equatable {
     let id: String
     let name: String
+    let matchAll: Bool
+    let filters: [StructuredTableFilter]
+    let sorts: [StructuredTableSort]
+    let columns: [StructuredTableViewColumn]
+    let layout: StructuredTableViewLayout
+    let groupBy: StructuredTableGroupSpec?
+
+    var defaultDisplayMode: StructuredTableDisplayMode {
+        switch layout {
+        case .board: return .board
+        case .gallery: return .gallery
+        case .list: return .list
+        case .grid, .calendar, .chart: return .grid
+        }
+    }
+}
+
+struct StructuredTableGridColumnSpec: Sendable, Equatable {
+    let frozenField: StructuredTableField
+    let frozenWidth: CGFloat
+    let scrollFields: [StructuredTableField]
+    let widths: [String: CGFloat]
+    let totalScrollWidth: CGFloat
+}
+
+struct StructuredTableCompactListLayout: Sendable, Equatable {
+    let titleField: StructuredTableField
+    let checkboxField: StructuredTableField?
+    let primaryBadgeField: StructuredTableField?
+    let secondaryFields: [StructuredTableField]
+}
+
+struct StructuredTableRecordSection: Identifiable, Sendable, Equatable {
+    let id: String
+    let label: String
+    let isEmpty: Bool
+    let field: StructuredTableField?
+    let records: [StructuredTableRecord]
+}
+
+struct StructuredTableBoardLane: Identifiable, Sendable, Equatable {
+    let id: String
+    let label: String
+    let isEmpty: Bool
+    let optionValue: String
+    let records: [StructuredTableRecord]
 }
 
 enum StructuredTableOperationPayload: Sendable, Equatable {
@@ -141,18 +230,27 @@ struct StructuredTableDocument: Sendable, Equatable {
         }
 
         var views: [StructuredTableViewInfo] = []
-        if case .array(let rawViews) = root["views"] {
+        if version == 1, case .object(let legacyView) = root["view"] {
+            views.append(parseLegacyView(legacyView))
+        } else if case .array(let rawViews) = root["views"] {
             for item in rawViews {
-                guard case .object(let obj) = item, case .string(let id) = obj["id"] else { continue }
-                let name: String = {
-                    if case .string(let n) = obj["name"] { return n }
-                    return ""
-                }()
-                views.append(StructuredTableViewInfo(id: id, name: name))
+                guard case .object(let obj) = item,
+                      let parsedView = parseNamedView(obj)
+                else { continue }
+                views.append(parsedView)
             }
         }
         if views.isEmpty {
-            views = [StructuredTableViewInfo(id: "default", name: "")]
+            views = [StructuredTableViewInfo(
+                id: "default",
+                name: "",
+                matchAll: true,
+                filters: [],
+                sorts: [],
+                columns: [],
+                layout: .grid,
+                groupBy: nil
+            )]
         }
 
         let hasRules: Bool = {
@@ -172,6 +270,159 @@ struct StructuredTableDocument: Sendable, Equatable {
         )
     }
 
+    private static func parseLegacyView(_ obj: [String: JSONValue]) -> StructuredTableViewInfo {
+        var filters: [StructuredTableFilter] = []
+        if case .array(let rawFilters) = obj["filters"] {
+            for item in rawFilters {
+                guard case .object(let fObj) = item,
+                      case .string(let fieldId) = fObj["fieldId"],
+                      case .string(let op) = fObj["operator"]
+                else { continue }
+                filters.append(StructuredTableFilter(
+                    fieldId: fieldId,
+                    operatorName: op,
+                    value: fObj["value"],
+                    values: [],
+                    endValue: nil,
+                    isLegacy: true
+                ))
+            }
+        }
+        var sorts: [StructuredTableSort] = []
+        if case .object(let sObj) = obj["sort"],
+           case .string(let fieldId) = sObj["fieldId"] {
+            let dir: String = {
+                if case .string(let d) = sObj["direction"] { return d }
+                return "asc"
+            }()
+            sorts.append(StructuredTableSort(fieldId: fieldId, ascending: dir != "desc", isLegacy: true))
+        }
+        return StructuredTableViewInfo(
+            id: "default",
+            name: "",
+            matchAll: true,
+            filters: filters,
+            sorts: sorts,
+            columns: [],
+            layout: .grid,
+            groupBy: nil
+        )
+    }
+
+    private static func parseNamedView(_ obj: [String: JSONValue]) -> StructuredTableViewInfo? {
+        guard case .string(let id) = obj["id"], !id.isEmpty else { return nil }
+        let name: String = {
+            if case .string(let n) = obj["name"] { return n }
+            return ""
+        }()
+        let matchAll: Bool = {
+            if case .string(let m) = obj["match"] { return m != "any" }
+            return true
+        }()
+        var filters: [StructuredTableFilter] = []
+        if case .array(let rawFilters) = obj["filters"] {
+            for item in rawFilters {
+                guard case .object(let fObj) = item,
+                      case .string(let fieldId) = fObj["fieldId"],
+                      case .string(let op) = fObj["operator"]
+                else { continue }
+                var values: [String] = []
+                if case .array(let arr) = fObj["values"] {
+                    for v in arr {
+                        if case .string(let s) = v { values.append(s) }
+                    }
+                }
+                let endValue: String? = {
+                    if case .string(let s) = fObj["endValue"] { return s }
+                    return nil
+                }()
+                let isLegacy: Bool = {
+                    if case .bool(let flag) = fObj["legacy"] { return flag }
+                    return false
+                }()
+                filters.append(StructuredTableFilter(
+                    fieldId: fieldId,
+                    operatorName: op,
+                    value: fObj["value"],
+                    values: values,
+                    endValue: endValue,
+                    isLegacy: isLegacy
+                ))
+            }
+        }
+        var sorts: [StructuredTableSort] = []
+        if case .array(let rawSorts) = obj["sorts"] {
+            for item in rawSorts {
+                guard case .object(let sObj) = item,
+                      case .string(let fieldId) = sObj["fieldId"]
+                else { continue }
+                let dir: String = {
+                    if case .string(let d) = sObj["direction"] { return d }
+                    return "asc"
+                }()
+                let isLegacy: Bool = {
+                    if case .bool(let flag) = sObj["legacy"] { return flag }
+                    return false
+                }()
+                sorts.append(StructuredTableSort(fieldId: fieldId, ascending: dir != "desc", isLegacy: isLegacy))
+            }
+        }
+        var columns: [StructuredTableViewColumn] = []
+        if case .array(let rawCols) = obj["columns"] {
+            for item in rawCols {
+                guard case .object(let cObj) = item,
+                      case .string(let fieldId) = cObj["fieldId"]
+                else { continue }
+                let width: Double? = {
+                    if case .number(let w) = cObj["width"], w.isFinite { return w }
+                    return nil
+                }()
+                let hidden: Bool = {
+                    if case .bool(let h) = cObj["hidden"] { return h }
+                    return false
+                }()
+                columns.append(StructuredTableViewColumn(fieldId: fieldId, width: width, hidden: hidden))
+            }
+        }
+        let layout: StructuredTableViewLayout = {
+            guard case .object(let lObj) = obj["layout"],
+                  case .string(let type) = lObj["type"]
+            else { return .grid }
+            switch type {
+            case "board":
+                if case .string(let fid) = lObj["fieldId"] { return .board(fieldId: fid) }
+                return .grid
+            case "calendar":
+                if case .string(let fid) = lObj["fieldId"] { return .calendar(fieldId: fid) }
+                return .grid
+            case "gallery": return .gallery
+            case "list": return .list
+            case "chart": return .chart
+            default: return .grid
+            }
+        }()
+        let groupBy: StructuredTableGroupSpec? = {
+            guard case .object(let gObj) = obj["groupBy"],
+                  case .string(let fieldId) = gObj["fieldId"], !fieldId.isEmpty
+            else { return nil }
+            let asc: Bool = {
+                if case .string(let dir) = gObj["direction"] { return dir != "desc" }
+                return true
+            }()
+            return StructuredTableGroupSpec(fieldId: fieldId, ascending: asc)
+        }()
+        return StructuredTableViewInfo(
+            id: id,
+            name: name,
+            matchAll: matchAll,
+            filters: filters,
+            sorts: sorts,
+            columns: columns,
+            layout: layout,
+            groupBy: groupBy
+        )
+    }
+
     static func newRecordId() -> String {
         "rec_\(UUID().uuidString.lowercased())"
     }
@@ -182,20 +433,6 @@ struct StructuredTableDocument: Sendable, Equatable {
 
     func checkboxField() -> StructuredTableField? {
         fields.first(where: { $0.type == .checkbox && !$0.isFormula })
-    }
-
-    func filteredRecords(searchQuery: String) -> [StructuredTableRecord] {
-        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !trimmed.isEmpty else { return records }
-        let terms = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
-        return records.filter { record in
-            let haystack = fields
-                .map { displayString(for: $0, value: record.cells[$0.id]) }
-                .filter { !$0.isEmpty }
-                .joined(separator: " ")
-                .lowercased()
-            return terms.allSatisfy { haystack.contains($0) }
-        }
     }
 
     func displayString(for field: StructuredTableField, value: JSONValue?) -> String {

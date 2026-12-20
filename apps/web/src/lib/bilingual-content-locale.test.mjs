@@ -21,7 +21,7 @@ describe("bilingual content locale", () => {
     const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
     expect(read("../components/EvernoteImportGuidePane.tsx"))
       .toContain("prefersChineseContent(i18n.resolvedLanguage) ? migrationGuideMarkdown : migrationGuideEnglishMarkdown");
-    expect(read("../components/WorkspaceApp.tsx"))
+    expect(read("../hooks/useWorkspaceQueries.ts"))
       .toContain("const demoNotebook = prefersChineseContent(i18n.resolvedLanguage)");
   });
 });

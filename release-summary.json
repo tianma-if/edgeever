@@ -1,55 +1,40 @@
 {
-  "version": "2.67.0",
+  "version": "2.68.0",
   "changes": {
     "en-US": [
-      "Overhaul structured tables with a record detail drawer, multi-select fields, grouping, column summaries, in-table search, 20-step undo/redo, CSV/XLSX export, inline trailing ghost row creation, seamless floating cell editing, Feishu-style row selection/batch ops and creatable option picker, redesigned automation and activity history dialogs, plus native mobile structured table views.",
-      "Add native in-app video playback for video attachments on Android and iOS.",
-      "Add in-app QuickLook attachment preview on iOS so PDFs and other documents can be viewed directly.",
-      "Fix iOS share clipping not automatically processing pending shared payloads when returning to the foreground.",
-      "Add a swipeable left notebook drawer with folder drill-down navigation on Android.",
-      "Support proportional image sizing on insertion and corner-drag resizing for mind-map node images on Web and Desktop (@yu7777777777, #1149).",
-      "Support selecting and remembering the model and thinking level for local ACP agents in the desktop AI sidebar.",
-      "Fix stale multi-select modifier states in the Web and Desktop note list and add a clear-selection action bar."
+      "Add a customizable Workbench dashboard with built-in quick actions, workspace overview, pinned, and recent notes widgets, plus plugin widget and navigation APIs.",
+      "Redesign structured tables on mobile (Android and iOS) with a frozen-column horizontal grid, list/kanban/gallery layouts, view switching, in-table search, and record editing.",
+      "Add opt-in current date/time auto-fill for new structured table rows, in-app lightbox preview for image attachments, clearer view picker descriptions, and fixed column width and trailing column layout issues.",
+      "Add a desktop window material API for plugins to enable native translucent window effects (macOS Vibrancy and Windows Mica/Acrylic).",
+      "Unify light workspace surfaces on Web and Desktop with a low-chroma charcoal palette for clearer hierarchy and contrast across panes."
     ],
     "zh-CN": [
-      "全面升级多维表格体验：新增记录详情抽屉、多选字段、按字段分组、列统计、表内搜索、20 步撤销重做、CSV/XLSX 导出、尾行幽灵行直接录入、单元格内联浮层编辑、飞书风格行多选/批量操作与可新建选项选择器、新版自动化与活动历史弹窗，并同步补齐移动端多维表格视图。",
-      "移动端（Android / iOS）支持在应用内原生播放笔记中的视频附件。",
-      "iOS 端在附件操作中新增 QuickLook 应用内预览，可直接查看 PDF 等文档。",
-      "修复 iOS 端从外部应用分享剪藏后切回前台时未自动处理待剪藏内容的问题。",
-      "Android 端新增可单手右滑呼出的左侧笔记本抽屉，支持目录内文件夹层级下钻导航。",
-      "思维导图支持节点图片按原比例插入适配，并可在 Web 与桌面端拖拽右下角等比例缩放（@yu7777777777，#1149）。",
-      "桌面端 AI 侧边栏支持为本地 ACP Agent 选择模型与思考强度并记住偏好。",
-      "修复 Web 与桌面端笔记列表误入多选状态的问题，并新增一键取消选择操作栏。"
+      "新增自定义工作台（Workbench）面板，内置快捷操作、工作区概览、置顶与最近笔记等组件，并支持插件注册工作台小组件与工作区导航。",
+      "重构移动端（Android 与 iOS）多维表格体验，支持冻结首列的横向滚动网格与列表、看板、画廊等多视图布局，并支持视图切换、表内搜索及行记录编辑。",
+      "多维表格日期字段支持可选「新建记录自动填入当前日期/时间」，新增图片附件应用内灯箱预览，优化记录详情图标与视图场景说明，并修复固定列宽与尾列延展排版问题。",
+      "桌面端插件新增窗口材质 API，支持主题启用原生半透明毛玻璃（macOS Vibrancy 与 Windows Mica/Acrylic）窗口效果。",
+      "统一 Web 与桌面端浅色工作区为低饱和炭灰层次色阶，提升侧边栏、笔记列表与编辑区的视觉层次与对比度。"
     ],
     "ja": [
-      "多次元テーブルを全面刷新しました。レコード詳細ドロワー、複数選択フィールド、グループ化、列集計、表内検索、20段階の元に戻す/やり直し、CSV/XLSXエクスポート、末尾のゴースト行による直接追加、セル内フローティング編集、行複数選択・一括操作、選択肢の即時作成ピッカー、新しい自動化・履歴ダイアログを追加し、モバイル版の多次元テーブル表示にも対応しました。",
-      "AndroidおよびiOSで、ノート内の動画添付ファイルをアプリ内でネイティブ再生できるようになりました。",
-      "iOSの添付ファイル操作にQuickLookプレビューを追加し、PDFなどのドキュメントをアプリ内で直接閲覧できるようになりました。",
-      "iOSで外部アプリから共有クリップした後、フォアグラウンド復帰時に保留中の共有データが自動処理されない不具合を修正しました。",
-      "Android版に片手で右スワイプして開ける左ノートブックドロワーと、フォルダ階層ドリルダウンナビゲーションを追加しました。",
-      "マインドマップのノード画像で元比率に合わせた挿入と、Web・デスクトップでの右下ドラッグによる等比率リサイズに対応しました（@yu7777777777, #1149）。",
-      "デスクトップ版AIサイドバーで、ローカルACPエージェントのモデルと思考レベルを選択・保持できるようになりました。",
-      "Web・デスクトップ版のノート一覧で複数選択状態が意図せず残る問題を修正し、選択解除バーを追加しました。"
+      "クイック操作、ワークスペース概要、ピン留め・最近のノートを備えたカスタマイズ可能なワークベンチを追加し、プラグインのウィジェットおよびナビゲーション API に対応しました。",
+      "モバイル版の多次元テーブルを刷新し、先頭列固定の横スクロールグリッド、リスト／カンバン／ギャラリー表示、ビュー切替、テーブル内検索、レコード編集に対応しました。",
+      "多次元テーブルの新規行で現在日時を自動入力するオプションと画像添付のアプリ内ライトボックスプレビューを追加し、ビュー説明と列幅レイアウトを改善しました。",
+      "デスクトップ向けプラグインにウィンドウマテリアル API を追加し、半透明テーマ表現に対応しました。",
+      "Web およびデスクトップ版のライトモードの配色を低彩度チャコール基調に統一し、ペイン間の視認性とコントラストを改善しました。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Add native structured table viewing and record editing, including multi-select fields.",
-      "Play video attachments natively inside the app without leaving your note.",
-      "Add QuickLook attachment preview so PDFs and other documents open directly in the app.",
-      "Fix pending share-extension clippings not being processed automatically when returning to the foreground."
+      "Redesign structured tables on iOS with a frozen-column horizontal grid, list, kanban, and gallery layouts, plus view switching, in-table search, and record creation/editing.",
+      "Support opt-in current date/time auto-fill for new structured table rows, refine view descriptions, and improve overall stability."
     ],
     "zh-CN": [
-      "新增多维表格原生视图与记录编辑支持，支持多选字段与结构化数据浏览。",
-      "支持在笔记内原生播放视频附件，无需跳出应用。",
-      "附件操作新增 QuickLook 应用内预览，可直接查看 PDF 等文档。",
-      "修复从外部应用分享剪藏后切回前台时未自动处理待剪藏内容的问题。"
+      "重构 iOS 端多维表格体验，支持冻结首列的横向滚动网格与列表、看板、画廊等多视图布局，并支持视图切换、表内搜索与行记录新增及编辑。",
+      "多维表格日期字段支持新建记录自动填入当前日期/时间，并优化视图说明文案与底层模块稳定性。"
     ],
     "ja": [
-      "多次元テーブルのネイティブ閲覧・レコード編集（複数選択フィールドを含む）に対応しました。",
-      "ノート内の動画添付ファイルをアプリ内でそのままネイティブ再生できるようになりました。",
-      "添付ファイル操作にQuickLookプレビューを追加し、PDFなどのドキュメントをアプリ内で直接表示できるようになりました。",
-      "外部アプリから共有クリップした後、フォアグラウンド復帰時に保留中のクリップが自動処理されない不具合を修正しました。"
+      "iOS の多次元テーブルを刷新し、先頭列固定の横スクロールグリッド、リスト／カンバン／ギャラリー表示、ビュー切替、テーブル内検索、レコード作成・編集に対応しました。",
+      "多次元テーブルの新規行での現在日時自動入力に対応し、ビュー説明と安定性を改善しました。"
     ]
   }
 }

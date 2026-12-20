@@ -115,8 +115,18 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
     try {
       const computed = { ...source.computed, [selectedId]: value };
       const prepared = original && !wasFormula ? clearTableFieldCells(document, selectedId) : document;
+      const cleaned = prepared.fields.some((field) => field.id === selectedId && field.autoFillNow)
+        ? {
+          ...prepared,
+          fields: prepared.fields.map((field) => {
+            if (field.id !== selectedId) return field;
+            const { autoFillNow: _removed, ...rest } = field;
+            return rest;
+          }),
+        }
+        : prepared;
       checkCalculationTypes(fields, computed, source.rules ?? []);
-      for (const row of prepared.records) evaluateFormula({ field: selectedId }, row, computed, undefined, source.history);
+      for (const row of cleaned.records) evaluateFormula({ field: selectedId }, row, computed, undefined, source.history);
       if (original && !wasFormula && hasTableFieldValues(source, selectedId)) {
         const confirmKey = original.type === "attachment"
           ? "calculations.confirmConvertAttachment"
@@ -124,9 +134,9 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
         if (!window.confirm(t(confirmKey))) return;
       }
       const next: TableDocument = {
-        ...prepared,
+        ...cleaned,
         computed,
-        views: getTableViews(prepared),
+        views: getTableViews(cleaned),
         schemaVersion: source.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || formulaRequiresEngine(value)
           ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION,
       };

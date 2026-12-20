@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const componentSource = readFileSync(new URL("./MemoTitleInput.tsx", import.meta.url), "utf8");
-const editorSource = readFileSync(new URL("./EditorPane.tsx", import.meta.url), "utf8");
-const diagramSource = readFileSync(new URL("./DiagramEditorPane.tsx", import.meta.url), "utf8");
+const editorSource = readFileSync(new URL("./editor/EditorPaneHeader.tsx", import.meta.url), "utf8");
+const diagramSource = readFileSync(new URL("./diagram/DiagramEditorHeader.tsx", import.meta.url), "utf8");
 const tableSource = readFileSync(new URL("./TableEditorPane.tsx", import.meta.url), "utf8");
 
 describe("shared memo title input", () => {

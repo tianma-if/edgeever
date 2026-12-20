@@ -1,7 +1,7 @@
 ---
 draft: false
 title: "第三方笔记导入指引：原生一键导入与 AI Agent 协同"
-snippet: "支持印象笔记/Evernote、Obsidian、Joplin 原生一键导入，并通过 AI Agent (MCP) 协同迁移 Notion、flomo、Memos 等全量笔记。"
+snippet: "支持印象笔记/Evernote、Obsidian、Notion、思源笔记、flomo、Joplin、Markdown、Word（.docx）与 CSV/XLSX 原生一键导入，并可通过 AI Agent (MCP) 协同迁移 Memos 等知识库。"
 image: {
     src: "/images/evernote-migration.jpg",
     alt: "第三方笔记导入指引"
@@ -16,13 +16,13 @@ EdgeEver 支持从其他笔记产品直接导入数据。目前提供**原生一
 
 ---
 
-## 一、原生一键导入（Evernote / Obsidian / Joplin）
+## 一、原生一键导入（Evernote / Obsidian / Notion / 思源 / flomo / Joplin / Markdown / Word / 表格）
 
 无需配置命令行或 MCP，在 Web 网页端或桌面端直接操作。
 
 ### 步骤 1：打开导入入口
 
-进入 **设置 → 备份与导入 → 从其他应用导入**，点击 **开始导入**。
+进入 **设置 → 备份与导入 → 从其他应用导入**，点击 **开始导入**（也可在「新建笔记」下拉菜单直接点击 **导入笔记**）。
 
 ![从其他应用导入入口](/images/import-from-other-note/import-in-setting.png)
 
@@ -38,9 +38,17 @@ EdgeEver 支持从其他笔记产品直接导入数据。目前提供**原生一
 - **Obsidian**：
   - 直接拖入本地 Vault 文件夹，或将 Vault 打包为 `.zip` 拖入。
   - 自动保留 Front Matter、标签与 Wiki 双链图片（`![[image.png]]`），自动忽略 `.obsidian` 与 `.git` 等配置目录。
+- **Notion**：
+  - 导出 **Markdown & CSV**（包含子页面与文件），直接拖入原始 `.zip`（支持多卷导出）或解压目录，自动清理 Notion ID 后缀并保留层级与附件。
+- **思源笔记 / SiYuan**：
+  - 导出包含 `assets` 的 **Markdown**，选择 `.zip` 或解压目录，自动保留图片与音视频附件。
+- **flomo**：
+  - 在 flomo 网页版或客户端导出全局 HTML `.zip`，直接拖入即可保留正文、标签、创建时间与配图。
 - **Joplin**：
   - 在客户端点击 **文件 → 导出全部**，导出为 **.jex** 文件（或 RAW / Markdown 目录）。
   - 将 `.jex` 文件或目录打包的 `.zip` 拖入，自动关联并转存正文中的资源附件。
+- **通用 Markdown / Word（`.docx`） / 电子表格（`.csv` · `.xlsx`）**：
+  - 支持直接导入 Markdown 文件或目录、将 Word（`.docx`）文档转为可编辑笔记，以及将 CSV / XLSX 工作表一键导入为多维表格笔记。
 
 ### 步骤 3：确认导入并核验
 
@@ -50,9 +58,9 @@ EdgeEver 支持从其他笔记产品直接导入数据。目前提供**原生一
 
 ---
 
-## 二、通过 AI Agent 导入（Notion / flomo / Memos 等）
+## 二、通过 AI Agent 导入（Memos / 自定义数据源等）
 
-对于暂未内置原生解析器的平台，借助 EdgeEver 的 Remote MCP 接口，通过 AI 助手（Claude Code、Cursor、Codex、WorkBuddy 等）一条 Prompt 即可完成迁移。
+对于暂未内置原生解析器的平台（或希望在线云对云同步清洗历史笔记时），借助 EdgeEver 的 Remote MCP 接口，通过 AI 助手（Claude Code、Codex、OpenCode、Cursor、WorkBuddy 等）一条 Prompt 即可完成迁移。
 
 ### 步骤 1：配置 EdgeEver MCP
 

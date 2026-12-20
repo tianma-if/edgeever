@@ -1,0 +1,383 @@
+---
+import type { MarkdownHeading } from "astro";
+import Container from "@/components/container.astro";
+import Layout from "@/layouts/Layout.astro";
+import {
+  buildBreadcrumbList,
+  buildOrganization,
+  buildTechArticle,
+  CANONICAL_CONTENT_LOCALES,
+  normalizeSiteOrigin,
+} from "@/data/seo";
+import { buildAiPluginPrompt, postProcessDocHtml, type RepoDocLocale } from "@/utils/repo-docs";
+
+interface Props {
+  locale: RepoDocLocale;
+  title: string;
+  description: string;
+  eyebrow: string;
+  sitePath: string;
+  rawPath: string;
+  sourceUrl: string;
+  repoFile: string;
+  relatedDocPath: string;
+  relatedDocLabel: string;
+  showAiPrompt: boolean;
+  html: string;
+  headings: MarkdownHeading[];
+}
+
+const {
+  locale,
+  title,
+  description,
+  eyebrow,
+  sitePath,
+  rawPath,
+  sourceUrl,
+  repoFile,
+  relatedDocPath,
+  relatedDocLabel,
+  showAiPrompt,
+  html,
+  headings,
+} = Astro.props;
+
+const isZh = locale === "zh-CN";
+const siteOrigin = normalizeSiteOrigin(Astro.site);
+const canonicalUrl = new URL(sitePath, `${siteOrigin}/`).toString();
+const processedHtml = postProcessDocHtml(html, locale);
+const tocItems = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const aiPromptText = showAiPrompt ? buildAiPluginPrompt(locale, siteOrigin) : "";
+
+const labels = isZh
+  ? {
+      home: "首页",
+      docsSection: "开发者文档",
+      copyAiPrompt: "复制给 AI 写插件",
+      copiedAiPrompt: "已复制提示词",
+      rawMarkdown: "原始 Markdown (.md)",
+      viewSource: "GitHub 源文件",
+      onThisPage: "本页目录",
+      mobileToc: "目录导航",
+      relatedTitle: "相关文档",
+      sourceNote: "单一真源：本文在构建时直接同步自仓库",
+      backHome: "返回首页",
+    }
+  : {
+      home: "Home",
+      docsSection: "Developer Docs",
+      copyAiPrompt: "Copy prompt for AI",
+      copiedAiPrompt: "Prompt copied",
+      rawMarkdown: "Raw Markdown (.md)",
+      viewSource: "Source on GitHub",
+      onThisPage: "On this page",
+      mobileToc: "Table of contents",
+      relatedTitle: "Related",
+      sourceNote: "Single source of truth: synced at build time from",
+      backHome: "Back to Home",
+    };
+
+const docJsonLd = [
+  buildOrganization(siteOrigin),
+  buildTechArticle({
+    locale,
+    headline: title,
+    description,
+    url: canonicalUrl,
+    siteOrigin,
+  }),
+  buildBreadcrumbList(
+    locale,
+    [{ name: title, path: sitePath }],
+    siteOrigin,
+  ),
+];
+---
+
+<Layout
+  title={title}
+  description={description}
+  openGraphType="article"
+  articleAuthor="EdgeEver Team"
+  articleSection={labels.docsSection}
+  canonicalPath={sitePath}
+  alternateLocales={CANONICAL_CONTENT_LOCALES}
+  seoAlternateLocales={CANONICAL_CONTENT_LOCALES}
+  jsonLd={docJsonLd}
+>
+  <Container>
+    <div class="py-12 md:py-16">
+      <!-- Header -->
+      <header class="max-w-[820px] border-b border-black/[0.06] pb-8">
+        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs font-medium text-ink-muted">
+          <a
+            href={isZh ? "/" : "/en/"}
+            class="transition-colors hover:text-brand-text"
+          >
+            {labels.home}
+          </a>
+          <span aria-hidden="true">/</span>
+          <span class="text-ink-body">{labels.docsSection}</span>
+        </nav>
+
+        <p class="mt-4 inline-flex items-center rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold tracking-wide text-brand-text">
+          {eyebrow}
+        </p>
+
+        <h1 class="mt-4 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl lg:text-[42px] lg:leading-[1.16]">
+          {title}
+        </h1>
+
+        <p class="mt-4 text-base leading-relaxed text-ink-body sm:text-[17px]">
+          {description}
+        </p>
+
+        <!-- Action Bar -->
+        <div class="mt-6 flex flex-wrap items-center gap-2.5">
+          {
+            showAiPrompt && (
+              <button
+                type="button"
+                data-copy-ai-prompt
+                data-prompt-text={aiPromptText}
+                data-label-default={labels.copyAiPrompt}
+                data-label-copied={labels.copiedAiPrompt}
+                class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2"
+              >
+                <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+                <span data-copy-ai-label>{labels.copyAiPrompt}</span>
+              </button>
+            )
+          }
+
+          <a
+            href={rawPath}
+            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink-body transition-colors hover:bg-surface-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2"
+          >
+            <svg class="h-3.5 w-3.5 shrink-0 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            <span>{labels.rawMarkdown}</span>
+          </a>
+
+          <a
+            href={relatedDocPath}
+            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink-body transition-colors hover:bg-surface-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2"
+          >
+            <span>{relatedDocLabel}</span>
+            <span aria-hidden="true">→</span>
+          </a>
+
+          <a
+            href={sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2"
+          >
+            <span>{labels.viewSource}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Mobile TOC -->
+      {
+        tocItems.length > 0 && (
+          <details class="mt-8 rounded-2xl bg-surface p-4 lg:hidden">
+            <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
+              <span>{labels.mobileToc}</span>
+              <span class="text-xs text-ink-muted">{tocItems.length}</span>
+            </summary>
+            <nav aria-label={labels.mobileToc} class="mt-3 border-t border-black/[0.06] pt-3">
+              <ul class="space-y-1.5 text-[13.5px]">
+                {
+                  tocItems.map((item) => (
+                    <li class={item.depth === 3 ? "pl-3.5" : ""}>
+                      <a
+                        href={`#${item.slug}`}
+                        class="block py-0.5 text-ink-body transition-colors hover:text-brand-text"
+                      >
+                        {item.text}
+                      </a>
+                    </li>
+                  ))
+                }
+              </ul>
+            </nav>
+          </details>
+        )
+      }
+
+      <!-- Main Grid: Content + Sticky TOC -->
+      <div class="mt-10 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start">
+        <article class="min-w-0">
+          <div class="prose doc-prose max-w-none" set:html={processedHtml} />
+
+          <footer class="mt-14 flex flex-col gap-4 border-t border-black/[0.06] pt-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
+            <p>
+              {labels.sourceNote}{" "}
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-medium text-ink-body underline decoration-brand/40 underline-offset-4 transition-colors hover:text-brand-text"
+              >
+                <code>{repoFile}</code>
+              </a>
+            </p>
+            <a
+              href={isZh ? "/" : "/en/"}
+              class="inline-flex items-center gap-1.5 font-semibold text-ink-body transition-colors hover:text-brand-text"
+            >
+              <span aria-hidden="true">←</span>
+              <span>{labels.backHome}</span>
+            </a>
+          </footer>
+        </article>
+
+        <!-- Desktop Sticky TOC -->
+        {
+          tocItems.length > 0 && (
+            <aside class="hidden lg:sticky lg:top-24 lg:block">
+              <div class="max-h-[calc(100vh-8rem)] overflow-y-auto pr-2">
+                <p class="text-xs font-semibold uppercase tracking-wider text-ink">
+                  {labels.onThisPage}
+                </p>
+                <nav aria-label={labels.onThisPage} class="mt-3">
+                  <ul class="space-y-1.5 border-l border-black/[0.06] text-[13px] leading-snug">
+                    {
+                      tocItems.map((item) => (
+                        <li>
+                          <a
+                            href={`#${item.slug}`}
+                            data-toc-link={item.slug}
+                            class:list={[
+                              "block border-l-2 border-transparent py-1 transition-colors hover:text-brand-text -ml-px",
+                              item.depth === 3 ? "pl-6 text-ink-muted" : "pl-3.5 font-medium text-ink-body",
+                            ]}
+                          >
+                            {item.text}
+                          </a>
+                        </li>
+                      ))
+                    }
+                  </ul>
+                </nav>
+
+                <div class="mt-8 rounded-2xl bg-surface p-4">
+                  <p class="text-xs font-semibold uppercase tracking-wider text-ink">
+                    {labels.relatedTitle}
+                  </p>
+                  <ul class="mt-2.5 space-y-2 text-[13px]">
+                    <li>
+                      <a
+                        href={relatedDocPath}
+                        class="text-ink-body transition-colors hover:text-brand-text"
+                      >
+                        {relatedDocLabel} →
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href={rawPath}
+                        class="text-ink-muted transition-colors hover:text-brand-text"
+                      >
+                        {labels.rawMarkdown}
+                      </a>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </aside>
+          )
+        }
+      </div>
+    </div>
+  </Container>
+
+  <script is:inline>
+    (() => {
+      const copyButton = document.querySelector("[data-copy-ai-prompt]");
+      if (copyButton instanceof HTMLButtonElement) {
+        let timer = null;
+        copyButton.addEventListener("click", async () => {
+          const text = copyButton.dataset.promptText || "";
+          const labelNode = copyButton.querySelector("[data-copy-ai-label]");
+          if (!text) return;
+
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const textarea = document.createElement("textarea");
+            textarea.value = text;
+            textarea.style.position = "fixed";
+            textarea.style.opacity = "0";
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand("copy");
+            document.body.removeChild(textarea);
+          }
+
+          if (labelNode) {
+            labelNode.textContent = copyButton.dataset.labelCopied || "Copied";
+          }
+          if (timer) window.clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            if (labelNode) {
+              labelNode.textContent = copyButton.dataset.labelDefault || "Copy";
+            }
+          }, 2200);
+        });
+      }
+
+      const tocLinks = Array.from(document.querySelectorAll("[data-toc-link]"));
+      if (tocLinks.length === 0 || !("IntersectionObserver" in window)) return;
+
+      const linkMap = new Map();
+      const targets = [];
+      for (const link of tocLinks) {
+        const slug = link.getAttribute("data-toc-link");
+        if (!slug) continue;
+        const heading = document.getElementById(slug);
+        if (heading) {
+          linkMap.set(slug, link);
+          targets.push(heading);
+        }
+      }
+      if (targets.length === 0) return;
+
+      const setActive = (slug) => {
+        for (const [id, link] of linkMap.entries()) {
+          if (id === slug) {
+            link.classList.add("border-brand", "text-brand-text", "font-semibold");
+            link.classList.remove("border-transparent", "text-ink-muted", "text-ink-body");
+          } else {
+            link.classList.remove("border-brand", "text-brand-text", "font-semibold");
+            link.classList.add("border-transparent");
+          }
+        }
+      };
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (visible[0]?.target?.id) {
+            setActive(visible[0].target.id);
+          }
+        },
+        { rootMargin: "-96px 0px -70% 0px", threshold: 0 },
+      );
+
+      for (const heading of targets) {
+        observer.observe(heading);
+      }
+    })();
+  </script>
+</Layout>

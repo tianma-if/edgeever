@@ -395,7 +395,7 @@ export function TableGhostRow({
           </td>
         );
       })}
-      <td className="border-b border-[var(--workspace-divider)] px-1 py-1 align-middle" />
+      <td className="border-b border-[var(--workspace-divider)] px-0 py-1 align-middle" />
     </tr>
   );
 }

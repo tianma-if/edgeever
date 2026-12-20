@@ -1,22 +1,33 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-const workspaceSource = readFileSync(
-  new URL("../apps/mobile/src/screens/WorkspaceScreen.tsx", import.meta.url),
-  "utf8"
-);
-const workspaceEditorsSource = readFileSync(
-  new URL("../apps/mobile/src/screens/WorkspaceEditors.tsx", import.meta.url),
-  "utf8"
-);
-const memoDetailSource = readFileSync(
-  new URL("../apps/mobile/src/screens/WorkspaceMemoDetail.tsx", import.meta.url),
-  "utf8"
-);
-const localTiptapEditorSource = readFileSync(
-  new URL("../apps/mobile/src/components/LocalTiptapEditor.tsx", import.meta.url),
-  "utf8"
-);
+const workspaceSource = [
+  readFileSync(new URL("../apps/mobile/src/screens/WorkspaceScreen.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/useWorkspaceQueries.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/useWorkspaceNavigation.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/useWorkspaceMutations.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/WorkspaceChromeModals.tsx", import.meta.url), "utf8"),
+].join("\n");
+const workspaceEditorsSource = [
+  readFileSync(new URL("../apps/mobile/src/screens/WorkspaceEditors.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/CreateMemoChrome.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/editor-shared.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/RichEditorModal.tsx", import.meta.url), "utf8"),
+].join("\n");
+const memoDetailSource = [
+  readFileSync(new URL("../apps/mobile/src/screens/WorkspaceMemoDetail.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/MemoDetailChrome.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/MemoDetailHeader.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/MemoDetailMetadataPickers.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/screens/workspace/useMemoDetailViewerState.ts", import.meta.url), "utf8"),
+].join("\n");
+const localTiptapEditorSource = [
+  readFileSync(new URL("../apps/mobile/src/components/LocalTiptapEditor.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/components/local-tiptap/use-local-tiptap-commands.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/components/local-tiptap/use-local-tiptap-interactions.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/components/local-tiptap/mermaid-and-codeblock.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/mobile/src/components/local-tiptap/note-image-export.ts", import.meta.url), "utf8"),
+].join("\n");
 const notesViewSource = readFileSync(
   new URL("../apps/mobile/src/screens/WorkspaceNotesView.tsx", import.meta.url),
   "utf8"
@@ -25,10 +36,10 @@ const iosWorkspaceViewSource = readFileSync(
   new URL("../apps/ios/EdgeEver/Features/Workspace/WorkspaceView.swift", import.meta.url),
   "utf8"
 );
-const iosMemoDetailSource = readFileSync(
-  new URL("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView.swift", import.meta.url),
-  "utf8"
-);
+const iosMemoDetailSource = [
+  readFileSync(new URL("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView.swift", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView+Actions.swift", import.meta.url), "utf8"),
+].join("\n");
 const mobilePickersSource = readFileSync(
   new URL("../apps/mobile/src/screens/WorkspacePickers.tsx", import.meta.url),
   "utf8"
@@ -106,7 +117,7 @@ describe("mobile app scope", () => {
   test("opens existing-note editing in place without a blocking getMemo", () => {
     const openRichEditorSource = workspaceSource.slice(
       workspaceSource.indexOf("const openRichEditor ="),
-      workspaceSource.indexOf("const memos = useMemo"),
+      workspaceSource.indexOf("const applyAiDraftToMemo ="),
     );
     expect(openRichEditorSource).not.toContain("client.getMemo");
     expect(openRichEditorSource).not.toContain("listMobileSyncQueueItems");
@@ -117,7 +128,7 @@ describe("mobile app scope", () => {
     expect(localTiptapEditorSource).toContain("editor.setEditable(!isViewer)");
     expect(memoDetailSource).toContain("{visible ? (");
     expect(memoDetailSource).toContain(") : null}");
-    expect(memoDetailSource).toContain('accessibilityLabel="返回" accessibilityRole="button" disabled={editor.uploading}');
+    expect(memoDetailSource).toContain('accessibilityLabel="返回" accessibilityRole="button" disabled={editorUploading}');
   });
 
   test("carries workspace search into note detail and scrolls active matches", () => {

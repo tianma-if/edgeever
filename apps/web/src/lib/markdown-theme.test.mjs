@@ -83,7 +83,12 @@ describe("markdown theme contracts", () => {
 
   test("phone preview is toggled from the note header instead of the format toolbar", () => {
     const toolbar = readFileSync(new URL("../components/EditorToolbar.tsx", import.meta.url), "utf8");
-    const editorPane = readFileSync(new URL("../components/EditorPane.tsx", import.meta.url), "utf8");
+    const editorPane = [
+      readFileSync(new URL("../components/EditorPane.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/editor/EditorPaneMoreMenu.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/editor/EditorPaneCanvas.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/editor/useEditorPanePreferences.ts", import.meta.url), "utf8"),
+    ].join("\n");
     expect(toolbar).not.toContain("onPhonePreviewChange");
     expect(editorPane).toContain("PhonePreviewGlyph");
     expect(editorPane).toContain("handlePhonePreviewChange");

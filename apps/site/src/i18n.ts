@@ -218,6 +218,7 @@ export const siteCopy = {
       notionMigration: "从 Notion 迁移",
       flomoMigration: "从 Flomo 迁移",
       bestPractices: "真机演示",
+      pluginDocs: "插件开发文档",
       advancedPlay: "搭配AI Agent的玩法",
       blog: "博客",
       backToBlog: "返回博客",
@@ -462,7 +463,7 @@ export const siteCopy = {
         },
         {
           title: "第三方笔记平滑迁入",
-          summary: "原生一键导入印象笔记、Obsidian、Joplin，或通过 AI Agent (MCP) 极简无缝迁移 Notion、flomo、Memos。",
+          summary: "原生一键导入印象笔记、Obsidian、Notion、思源、flomo、Joplin、Word（.docx）、Markdown 与 CSV / XLSX，或通过 AI Agent (MCP) 协同迁移 Memos 等平台。",
           href: "/blog/note-migration-guide",
           cta: "查看迁移指南",
         },
@@ -504,6 +505,7 @@ export const siteCopy = {
       notionMigration: "Migrate from Notion",
       flomoMigration: "Migrate from Flomo",
       bestPractices: "Showcase",
+      pluginDocs: "Plugin API Docs",
       advancedPlay: "AI Agent plays",
       blog: "Blog",
       backToBlog: "Back to blog",
@@ -748,7 +750,7 @@ export const siteCopy = {
         },
         {
           title: "Migrate from Third-Party Notes",
-          summary: "Native one-click import for Evernote, Obsidian, and Joplin, or leverage AI Agent & MCP for Notion, flomo, and Memos.",
+          summary: "Native one-click import for Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown, and CSV / XLSX, or migrate Memos and more via AI Agent & MCP.",
           href: "/blog/note-migration-guide",
           cta: "Read migration guide",
         },

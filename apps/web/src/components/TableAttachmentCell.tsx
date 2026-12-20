@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, Paperclip, Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -18,6 +18,48 @@ import { toDesktopResourceDownloadUrl, toDesktopResourceUrl } from "@/lib/deskto
 import type { EdgeEverRepository } from "@/lib/repository";
 
 export type AttachmentUploadState = "uploading" | { error: string };
+
+export type TableImagePreviewTarget = {
+  src: string;
+  alt: string;
+};
+
+const ImageViewer = lazy(() =>
+  import("@/components/editor/ImageViewer").then((module) => ({ default: module.ImageViewer })),
+);
+
+export function TableImagePreview({
+  image,
+  onClose,
+}: {
+  image: TableImagePreviewTarget | null;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  if (!image) return null;
+  return (
+    <div
+      className="contents"
+      onClick={(event) => event.stopPropagation()}
+      onContextMenu={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <Suspense fallback={null}>
+        <ImageViewer
+          open
+          src={image.src}
+          alt={image.alt}
+          closeLabel={t("editor.closeImagePreview")}
+          viewerLabel={t("editor.imageViewer")}
+          zoomInLabel={t("editor.imageZoomIn")}
+          zoomOutLabel={t("editor.imageZoomOut")}
+          onClose={onClose}
+        />
+      </Suspense>
+    </div>
+  );
+}
 
 export const attachmentItems = (value: TableCellValue): TableAttachment[] =>
   Array.isArray(value) ? value.filter((item): item is TableAttachment => typeof item !== "string") : [];
@@ -111,6 +153,7 @@ export const AttachmentCell = ({
   const uploadError = typeof uploadState === "object" ? uploadState.error : null;
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<TableImagePreviewTarget | null>(null);
   const items = attachmentItems(record.cells[field.id] ?? null);
   const limitReached = items.length >= TABLE_ATTACHMENT_LIMIT;
 
@@ -171,15 +214,14 @@ export const AttachmentCell = ({
             {image ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="h-8 w-8 shrink-0 overflow-hidden rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                  <button
+                    type="button"
+                    onClick={() => setPreviewImage({ src: href, alt: item.filename })}
+                    className="h-8 w-8 shrink-0 cursor-zoom-in overflow-hidden rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
                     aria-label={openLabel}
                   >
                     <img src={href} alt="" className="h-full w-full object-cover" />
-                  </a>
+                  </button>
                 </TooltipTrigger>
                 <TooltipContent>{openLabel}</TooltipContent>
               </Tooltip>
@@ -281,6 +323,7 @@ export const AttachmentCell = ({
       </Button>
       {uploadError ? <p className="text-xs text-rose-600">{uploadError}</p> : null}
       {copyError ? <p className="text-xs text-rose-600" role="alert">{copyError}</p> : null}
+      <TableImagePreview image={previewImage} onClose={() => setPreviewImage(null)} />
     </div>
   );
 };

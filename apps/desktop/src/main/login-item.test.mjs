@@ -304,7 +304,9 @@ describe("login item controller", () => {
 
 describe("desktop login item wiring", () => {
   test("settings, startup, and uninstall share the same login item", () => {
-    const main = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+    const main = ["./index.mjs", "./main-windows-and-recovery.mjs", "./main-ipc-handlers.mjs"]
+      .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+      .join("\n");
     const preload = readFileSync(new URL("../preload/index.cjs", import.meta.url), "utf8");
     const installer = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "nsis", "installer.nsh"), "utf8");
     const settings = readFileSync(new URL("../../../web/src/components/settings/LoginItemSettingsItem.tsx", import.meta.url), "utf8");

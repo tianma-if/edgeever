@@ -24,6 +24,7 @@ export const zhTwSiteCopy = {
     notionMigration: "從 Notion 遷移",
     flomoMigration: "從 Flomo 遷移",
     bestPractices: "真機展示",
+    pluginDocs: "外掛開發文件",
     advancedPlay: "搭配 AI Agent 的玩法",
     blog: "部落格",
     backToBlog: "返回部落格",
@@ -270,7 +271,7 @@ export const zhTwSiteCopy = {
       },
       {
         title: "第三方筆記平滑遷入",
-        summary: "原生一鍵匯入 Evernote、Obsidian、Joplin，或透過 AI Agent (MCP) 極簡無縫遷移 Notion、flomo、Memos。",
+        summary: "原生一鍵匯入 Evernote、Obsidian、Notion、思源、flomo、Joplin、Word（.docx）、Markdown 與 CSV / XLSX，或透過 AI Agent (MCP) 協同遷移 Memos 等平台。",
         href: "/blog/note-migration-guide",
         cta: "查看遷移指南",
       },

@@ -24,6 +24,7 @@ export const plSiteCopy = {
     notionMigration: "Migracja z Notion",
     flomoMigration: "Migracja z Flomo",
     bestPractices: "Prezentacja",
+    pluginDocs: "Dokumentacja API wtyczek",
     advancedPlay: "Praca z agentami AI",
     blog: "Blog",
     backToBlog: "Wróć do bloga",
@@ -271,7 +272,7 @@ export const plSiteCopy = {
       },
       {
         title: "Migracja z innych aplikacji",
-        summary: "Natywny import z Evernote, Obsidian i Joplin jednym kliknięciem lub migracja z Notion, flomo i Memos za pomocą AI Agent (MCP).",
+        summary: "Natywny import jednym kliknięciem z Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown i CSV / XLSX lub migracja z Memos i innych przez AI Agent (MCP).",
         href: "/blog/note-migration-guide",
         cta: "Przeczytaj poradnik migracji",
       },

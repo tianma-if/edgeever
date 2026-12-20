@@ -167,7 +167,9 @@ describe("native clipboard snapshot authorization", () => {
     expect(bridge.pasteClipboard).toBeUndefined();
   });
   test("keeps non-fullscreen renderer permissions denied and removes the native paste-event command", () => {
-    const main = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+    const main = ["./index.mjs", "./main-ipc-handlers.mjs"]
+      .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+      .join("\n");
     const preload = readFileSync(new URL("../preload/index.cjs", import.meta.url), "utf8");
     expect(main).toContain("registerClipboardReadIpc(ipcMain");
     expect(main).toContain("setPermissionRequestHandler(createPermissionRequestHandler(");

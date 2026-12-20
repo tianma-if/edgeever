@@ -240,13 +240,21 @@ describe("poster sync base, remap, and draft lifecycle", () => {
   });
 
   test("PosterEditorPane subscribes to sync remap/ack events and flushes preview sync immediately", () => {
-    const paneSource = readFileSync(new URL("../components/PosterEditorPane.tsx", import.meta.url), "utf8");
-    const workspaceSource = readFileSync(new URL("../components/WorkspaceApp.tsx", import.meta.url), "utf8");
+    const paneSource = [
+      readFileSync(new URL("../components/PosterEditorPane.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/poster/usePosterPersistence.ts", import.meta.url), "utf8"),
+    ].join("\n");
+    const workspaceSource = [
+      readFileSync(new URL("../components/WorkspaceApp.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/workspace/WorkspaceRightPane.tsx", import.meta.url), "utf8"),
+    ].join("\n");
+    const surfaceSource = readFileSync(new URL("../components/workspace/WorkspaceEditorSurface.tsx", import.meta.url), "utf8");
     expect(paneSource).toContain("MEMO_ID_REMAPPED_EVENT");
     expect(paneSource).toContain("MEMO_SYNC_ACKNOWLEDGED_EVENT");
     expect(paneSource).toContain("notifySyncQueueChanged()");
     expect(paneSource).toContain("waitForMappedMemoId");
     expect(paneSource).toContain("createEditorInstanceMemoIdentity");
-    expect(workspaceSource).toMatch(/<PosterEditorPane\s+memo=\{selectedMemo\}[\s\S]*?onRegisterPendingSave=\{registerPendingEditorSave\}/);
+    expect(workspaceSource).toContain("onRegisterPendingEditorSave={registerPendingEditorSave}");
+    expect(surfaceSource).toMatch(/<PosterEditorPane\s+memo=\{selectedMemo\}[\s\S]*?onRegisterPendingSave=\{onRegisterPendingEditorSave\}/);
   });
 });

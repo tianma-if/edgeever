@@ -3,6 +3,9 @@ import {
   getThemeContrastWarnings,
   mergeCommunityMarketplace,
   normalizePluginPanelChrome,
+  normalizePluginWorkbenchWidgetChrome,
+  normalizePluginWorkbenchWidgetSizes,
+  normalizePluginWorkbenchWidgetView,
   parseExtensionManifest,
   parseMarketplaceRegistry,
   rememberMarketplaceRevocations,
@@ -568,5 +571,68 @@ describe("panel chrome", () => {
     expect(normalizePluginPanelChrome({
       toolbar: [{ type: "tabs", key: "view", value: "missing", options: [{ value: "open", label: "Open" }] }],
     }).toolbar).toEqual([{ type: "tabs", key: "view", value: "open", options: [{ value: "open", label: "Open" }] }]);
+  });
+});
+
+describe("workbench widgets", () => {
+  test("accepts ui:workbench in plugin manifests", () => {
+    expect(parseExtensionManifest({
+      type: "plugin",
+      id: "org.edgeever.workbench-demo",
+      name: "Workbench Demo",
+      version: "1.0.0",
+      apiVersion: "2",
+      settingsUi: "host",
+      entry: "./main.js",
+      permissions: ["notes:read", "ui:workbench"],
+    }).permissions).toEqual(["notes:read", "ui:workbench"]);
+  });
+
+  test("normalizes widget sizes and chrome modes", () => {
+    expect(normalizePluginWorkbenchWidgetSizes()).toEqual({
+      defaultSize: "compact",
+      allowedSizes: ["compact", "wide", "full"],
+    });
+    expect(normalizePluginWorkbenchWidgetSizes("full", ["compact", "wide"])).toEqual({
+      defaultSize: "compact",
+      allowedSizes: ["compact", "wide"],
+    });
+    expect(normalizePluginWorkbenchWidgetChrome(undefined)).toBe("card");
+    expect(normalizePluginWorkbenchWidgetChrome("frameless")).toBe("frameless");
+    expect(normalizePluginWorkbenchWidgetChrome("unknown")).toBe("card");
+  });
+
+  test("sanitizes declarative workbench widget views and clamps progress/limits", () => {
+    const normalized = normalizePluginWorkbenchWidgetView({
+      summary: "  Today focus  ",
+      stats: [
+        { label: "Due", value: "3", hint: "today" },
+        { label: "", value: "ignored" },
+      ],
+      progress: [
+        { label: "Weekly goal", value: 120, max: 100, hint: "done" },
+        { label: "Negative", value: -5, max: 10 },
+      ],
+      items: [
+        { id: "t1", title: "Ship workbench", subtitle: "MVP", meta: "Today", noteId: "memo-1", actionId: "complete" },
+        { id: "t1", title: "Duplicate id ignored" },
+      ],
+      actions: [
+        { id: "refresh", label: "Refresh", variant: "primary" },
+        { id: "bad id", label: "Bad" },
+      ],
+      empty: { title: "No tasks", description: "All clear", action: { id: "add", label: "Add" } },
+    });
+    expect(normalized).toEqual({
+      summary: "Today focus",
+      stats: [{ label: "Due", value: "3", hint: "today" }],
+      progress: [
+        { label: "Weekly goal", value: 100, max: 100, hint: "done" },
+        { label: "Negative", value: 0, max: 10 },
+      ],
+      items: [{ id: "t1", title: "Ship workbench", subtitle: "MVP", meta: "Today", noteId: "memo-1", actionId: "complete" }],
+      actions: [{ id: "refresh", label: "Refresh", variant: "primary" }],
+      empty: { title: "No tasks", description: "All clear", action: { id: "add", label: "Add", variant: "default" } },
+    });
   });
 });

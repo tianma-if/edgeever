@@ -1,0 +1,735 @@
+import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { Export, Graph, History, Keyboard, Scroller, Selection, type Edge, type Node } from "@antv/x6";
+import {
+  FLOWCHART_EDGE_ROUTER,
+  MIND_MAP_CONNECTOR_NAME,
+  architectureEdgeRouter,
+  type DiagramDocument,
+  type DiagramStructure,
+  type DiagramTheme,
+} from "@edgeever/shared";
+import type { DiagramImage } from "@/components/DiagramImagePreview";
+import { focusArchitectureRelations } from "@/lib/architecture-relations";
+import { diagramEditorSnapshot } from "@/lib/diagram-editor-snapshot";
+import { compactFlowchartNodeSize } from "@/lib/diagram-layout";
+import { diagramCanvasIsReady } from "@/lib/diagram-scroller-fit";
+import type { DiagramAppearance } from "@/lib/diagram-theme";
+import { DIAGRAM_ZOOM_SCALE_MAX, DIAGRAM_ZOOM_SCALE_MIN } from "@/lib/diagram-zoom";
+import { inferArchitectureResourceIcon } from "./architecture-library";
+import {
+  applyOrthogonalEdgePorts,
+  edgeMetadata,
+  graphToDocument,
+  nodeMetadata,
+} from "./diagram-graph-cells";
+import {
+  applyGraphPalette,
+  applyMindMapHierarchy,
+  removeGraphSelection,
+} from "./diagram-graph-operations";
+import type {
+  FlowPointerDragState,
+  FlowPort,
+  FlowQuickCreateState,
+  MindMapInsertRelation,
+  NodeData,
+  NodeEditorState,
+} from "./diagram-types";
+import {
+  FLOW_QUICK_CREATE_HEIGHT,
+  FLOW_QUICK_CREATE_WIDTH,
+  SCROLLER_AUTORESIZE_SETTLE_MS,
+  bindDiagramScrollerFit,
+  centerDiagramContent,
+  createId,
+  ensureDiagramPaperContainsNodes,
+  fitDiagramContent,
+  getDiagramScroller,
+  isConnectableDiagram,
+  resolveDiagramNodeImageHref,
+  setFlowNodePortsActive,
+  setOnlyFlowNodePortsActive,
+  usesOrthogonalDiagramEdges,
+  zoomDiagram,
+} from "./diagram-viewport";
+
+type UseDiagramGraphLifecycleOptions = {
+  document: DiagramDocument | null;
+  documentTheme: DiagramTheme;
+  documentStructure: DiagramStructure;
+  editorInstanceMemoKey: string | null;
+  graphReloadVersion: number;
+  readOnly: boolean;
+  containerRef: MutableRefObject<HTMLDivElement | null>;
+  canvasSurfaceRef: MutableRefObject<HTMLDivElement | null>;
+  scrollerResumeTimerRef: MutableRefObject<number | null>;
+  graphRef: MutableRefObject<Graph | null>;
+  insertNodeRef: MutableRefObject<(relation: MindMapInsertRelation, baseNodeId?: string) => void>;
+  openFlowQuickCreateRef: MutableRefObject<(node: Node) => void>;
+  titleRef: MutableRefObject<string>;
+  themeRef: MutableRefObject<DiagramTheme>;
+  structureRef: MutableRefObject<DiagramStructure>;
+  appearanceRef: MutableRefObject<DiagramAppearance>;
+  savedSnapshotRef: MutableRefObject<string>;
+  viewOnlyRef: MutableRefObject<boolean>;
+  spacePanActiveRef: MutableRefObject<boolean>;
+  resizeUndoGraphRef: MutableRefObject<Graph | null>;
+  singleTouchRef: MutableRefObject<boolean>;
+  flowQuickCreateRef: MutableRefObject<FlowQuickCreateState | null>;
+  flowPointerDragRef: MutableRefObject<FlowPointerDragState | null>;
+  nodeEditorRef: MutableRefObject<NodeEditorState | null>;
+  beginNodeEdit: (node: Node) => void;
+  dismissFlowQuickCreate: () => void;
+  setZoomPercent: Dispatch<SetStateAction<number>>;
+  setHistoryState: Dispatch<SetStateAction<{ undo: boolean; redo: boolean }>>;
+  setDirty: Dispatch<SetStateAction<boolean>>;
+  setDirtyVersion: Dispatch<SetStateAction<number>>;
+  setSelectedNodeId: Dispatch<SetStateAction<string | null>>;
+  setSelectedNodeLabel: Dispatch<SetStateAction<string>>;
+  setSelectedEdgeId: Dispatch<SetStateAction<string | null>>;
+  setSelectedEdgeLabel: Dispatch<SetStateAction<string>>;
+  setHasSelection: Dispatch<SetStateAction<boolean>>;
+  setImagePreview: Dispatch<SetStateAction<DiagramImage | null>>;
+  setFlowQuickCreate: Dispatch<SetStateAction<FlowQuickCreateState | null>>;
+  t: (key: string) => string;
+};
+
+export const useDiagramGraphLifecycle = ({
+  document,
+  documentTheme,
+  documentStructure,
+  editorInstanceMemoKey,
+  graphReloadVersion,
+  readOnly,
+  containerRef,
+  canvasSurfaceRef,
+  scrollerResumeTimerRef,
+  graphRef,
+  insertNodeRef,
+  openFlowQuickCreateRef,
+  titleRef,
+  themeRef,
+  structureRef,
+  appearanceRef,
+  savedSnapshotRef,
+  viewOnlyRef,
+  spacePanActiveRef,
+  resizeUndoGraphRef,
+  singleTouchRef,
+  flowQuickCreateRef,
+  flowPointerDragRef,
+  nodeEditorRef,
+  beginNodeEdit,
+  dismissFlowQuickCreate,
+  setZoomPercent,
+  setHistoryState,
+  setDirty,
+  setDirtyVersion,
+  setSelectedNodeId,
+  setSelectedNodeLabel,
+  setSelectedEdgeId,
+  setSelectedEdgeLabel,
+  setHasSelection,
+  setImagePreview,
+  setFlowQuickCreate,
+  t,
+}: UseDiagramGraphLifecycleOptions) => {
+  useEffect(() => {
+    if (!containerRef.current || !document) return;
+    const appearance = appearanceRef.current;
+    let graph!: Graph;
+    graph = new Graph({
+      container: containerRef.current,
+      autoResize: true,
+      async: true,
+      grid: document.kind === "architecture" ? {
+        size: 20,
+        visible: true,
+        type: "dot",
+        args: {
+          color: appearance === "dark" ? "rgba(255, 255, 255, 0.12)" : "rgba(15, 23, 42, 0.08)",
+          thickness: 1.2,
+        },
+      } : false,
+      panning: false,
+      mousewheel: { enabled: true, modifiers: ["ctrl", "meta"], minScale: DIAGRAM_ZOOM_SCALE_MIN, maxScale: DIAGRAM_ZOOM_SCALE_MAX },
+      interacting: () => !readOnly && !spacePanActiveRef.current,
+      connecting: {
+        // The port's transparent hit area is larger than the visible node.
+        // Connect to its center so arrowheads reach the node border.
+        connectionPoint: document.kind === "architecture" ? "anchor" : "boundary",
+        allowBlank: document.kind === "flowchart",
+        allowLoop: false,
+        allowNode: false,
+        allowEdge: false,
+        allowPort: isConnectableDiagram(document.kind),
+        allowMulti: false,
+        highlight: isConnectableDiagram(document.kind),
+        snap: { radius: 24 },
+        router: document.kind === "architecture"
+          ? architectureEdgeRouter("", "", [])
+          : usesOrthogonalDiagramEdges(document.kind) ? FLOWCHART_EDGE_ROUTER : "normal",
+        connector: document.kind === "mind-map" ? MIND_MAP_CONNECTOR_NAME : "rounded",
+        validateConnection: ({ sourceCell, targetCell, sourcePort, targetPort }) => {
+          if (!isConnectableDiagram(document.kind) || !sourceCell || !sourcePort) return false;
+          if (!targetCell) return true;
+          return Boolean(targetPort && sourceCell.id !== targetCell.id);
+        },
+        createEdge: (): Edge => {
+          dismissFlowQuickCreate();
+          const restoreHistory = graph.isHistoryEnabled();
+          if (restoreHistory) graph.disableHistory();
+          return graph.createEdge({
+            ...edgeMetadata(
+              { id: createId("edge"), source: "", target: "" },
+              document.kind,
+              themeRef.current,
+              appearanceRef.current,
+            ),
+            data: { quickConnectDraft: true, restoreHistory },
+          });
+        },
+      },
+    });
+    graph.use(new Scroller({
+      enabled: true,
+      autoResize: true,
+      padding: 32,
+      pannable: { enabled: true, eventTypes: ["leftMouseDown", "rightMouseDown"] },
+      className: "edgeever-diagram-scroller",
+    }));
+    bindDiagramScrollerFit(graph);
+    graphRef.current = graph;
+    graph.use(new History({
+      enabled: !readOnly,
+      // A resized mind map keeps its undo history after autosave until closed.
+      ...(document.kind === "mind-map" ? { stackSize: 64 } : {}),
+    }));
+    graph.use(new Export());
+    graph.use(new Keyboard({
+      enabled: !readOnly,
+      global: false,
+      guard: (event) => {
+        const target = event.target;
+        return !(target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)));
+      },
+    }));
+    graph.use(new Selection({
+      enabled: true,
+      multiple: true,
+      multipleSelectionModifiers: ["ctrl", "meta", "shift"],
+      rubberband: true,
+      modifiers: "shift",
+      movable: !readOnly,
+      // X6's selection overlay otherwise intercepts the second click on a thumbnail.
+      pointerEvents: (cells) => document.kind === "mind-map" && cells.length === 1
+        && cells[0].getData<NodeData>()?.imageResourceId ? "none" : "auto",
+      showNodeSelectionBox: true,
+      showEdgeSelectionBox: true,
+    }));
+    let relationHover: { type: "node" | "edge"; id: string } | null = null;
+    let relationSelection: { type: "node" | "edge"; id: string } | null = null;
+    const refreshRelationFocus = () => {
+      if (document.kind === "architecture") {
+        focusArchitectureRelations(graph, containerRef.current, relationHover ?? relationSelection);
+      }
+    };
+    if (document.kind === "architecture") {
+      graph.on("render:done", refreshRelationFocus);
+    }
+    graph.addNodes(document.nodes.map((node) => {
+      const inferredResourceIcon = document.kind === "architecture" && !node.resourceIcon
+        ? inferArchitectureResourceIcon(node.label, t)
+        : undefined;
+      return nodeMetadata({
+        ...node,
+        ...(inferredResourceIcon ? { resourceIcon: inferredResourceIcon } : {}),
+      }, documentTheme, document.kind, appearance, documentStructure);
+    }));
+    if (document.kind === "architecture") {
+      for (const node of graph.getNodes()) {
+        const parentId = node.getData<NodeData>()?.parentId;
+        const parent = parentId ? graph.getCellById(parentId) : null;
+        if (parent?.isNode()) parent.addChild(node);
+      }
+    }
+    graph.addEdges(document.edges.map((edge) => edgeMetadata(edge, document.kind, documentTheme, appearance, documentStructure)));
+    if (usesOrthogonalDiagramEdges(document.kind)) applyOrthogonalEdgePorts(graph, document.kind);
+    if (document.kind === "architecture") {
+      graph.on("node:mouseenter", ({ node }: { node: Node }) => {
+        if (node.getData<NodeData>()?.shape === "boundary") return;
+        relationHover = { type: "node", id: node.id };
+        refreshRelationFocus();
+      });
+      graph.on("node:mouseleave", ({ node }: { node: Node }) => {
+        if (relationHover?.type === "node" && relationHover.id === node.id) relationHover = null;
+        refreshRelationFocus();
+      });
+      graph.on("edge:mouseenter", ({ edge }: { edge: Edge }) => {
+        relationHover = { type: "edge", id: edge.id };
+        refreshRelationFocus();
+      });
+      graph.on("edge:mouseleave", ({ edge }: { edge: Edge }) => {
+        if (relationHover?.type === "edge" && relationHover.id === edge.id) relationHover = null;
+        refreshRelationFocus();
+      });
+    }
+    applyGraphPalette(graph, documentTheme, document.kind, appearance, documentStructure);
+    graph.on("scale", () => setZoomPercent(Math.round(graph.scale().sx * 100)));
+    graph.cleanHistory();
+    const scroller = getDiagramScroller(graph);
+    scroller?.disableAutoResize();
+    const settleLoadedViewport = () => {
+      if (graphRef.current !== graph) return false;
+      if (!diagramCanvasIsReady(canvasSurfaceRef.current)) return false;
+      ensureDiagramPaperContainsNodes(graph);
+      fitDiagramContent(graph, document, containerRef.current, 32);
+      return true;
+    };
+    settleLoadedViewport();
+    graph.once("render:done", settleLoadedViewport);
+    const loadFitFrame = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => settleLoadedViewport());
+    });
+    const canvasSurface = canvasSurfaceRef.current;
+    let loadFitObserver: ResizeObserver | null = null;
+    if (canvasSurface) {
+      loadFitObserver = new ResizeObserver(() => {
+        if (settleLoadedViewport()) loadFitObserver?.disconnect();
+      });
+      loadFitObserver.observe(canvasSurface);
+    }
+    const loadFitTimer = window.setTimeout(() => {
+      if (graphRef.current !== graph) return;
+      loadFitObserver?.disconnect();
+      scroller?.enableAutoResize();
+      scroller?.updateScroller();
+      settleLoadedViewport();
+    }, SCROLLER_AUTORESIZE_SETTLE_MS);
+
+    const updateHistory = () => setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+    const refreshArchitecturePorts = () => {
+      if (document.kind !== "architecture") return;
+      const historyEnabled = graph.isHistoryEnabled();
+      if (historyEnabled) graph.disableHistory();
+      try {
+        applyOrthogonalEdgePorts(graph, document.kind);
+      } finally {
+        if (historyEnabled) graph.enableHistory();
+      }
+    };
+    const markDirty = () => {
+      if (viewOnlyRef.current) return;
+      if (!readOnly) {
+        const currentDocument = graphToDocument(graph, document.kind, themeRef.current, structureRef.current);
+        const hasChanges = savedSnapshotRef.current !== diagramEditorSnapshot(titleRef.current, currentDocument);
+        setDirty(hasChanges);
+        if (hasChanges) setDirtyVersion((current) => current + 1);
+      }
+      updateHistory();
+    };
+    const clearSelectionAfterHistory = () => {
+      relationSelection = null;
+      relationHover = null;
+      refreshRelationFocus();
+      refreshArchitecturePorts();
+      applyGraphPalette(graph, themeRef.current, document.kind, appearanceRef.current, structureRef.current);
+      graph.cleanSelection();
+      if (isConnectableDiagram(document.kind)) setOnlyFlowNodePortsActive(graph);
+      setSelectedNodeId(null);
+      setSelectedNodeLabel("");
+      setSelectedEdgeId(null);
+      setSelectedEdgeLabel("");
+      setHasSelection(false);
+      setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+        titleRef.current,
+        graphToDocument(graph, document.kind, themeRef.current, structureRef.current),
+      ));
+    };
+    graph.on("model:updated", markDirty);
+    graph.on("history:change", updateHistory);
+    graph.on("history:undo", clearSelectionAfterHistory);
+    graph.on("history:redo", clearSelectionAfterHistory);
+    graph.on("node:selected", ({ node }: { node: Node }) => {
+      if (isConnectableDiagram(document.kind)) setFlowNodePortsActive(graph, node, true);
+    });
+    graph.on("node:unselected", ({ node }: { node: Node }) => {
+      if (isConnectableDiagram(document.kind)) setFlowNodePortsActive(graph, node, false);
+    });
+    const previewThumbnail = (node: Node, target: EventTarget | null) => {
+      const data = node.getData<NodeData>();
+      if (document.kind !== "mind-map" || !data?.imageResourceId || !(target instanceof Element)
+        || !target.matches("image[data-mind-map-image]")) return false;
+      setImagePreview({ src: resolveDiagramNodeImageHref(data.imageResourceId), alt: data.label });
+      return true;
+    };
+    graph.on("node:click", ({ node, e }) => {
+      const data = node.getData<NodeData>();
+      relationSelection = document.kind === "architecture" && data?.shape !== "boundary"
+        ? { type: "node", id: node.id }
+        : null;
+      refreshRelationFocus();
+      dismissFlowQuickCreate();
+      if (isConnectableDiagram(document.kind)) setOnlyFlowNodePortsActive(graph, node);
+      containerRef.current?.focus({ preventScroll: true });
+      setSelectedNodeId(node.id);
+      setSelectedNodeLabel(data?.label ?? "");
+      setSelectedEdgeId(null);
+      setSelectedEdgeLabel("");
+      setHasSelection(true);
+      // Keep the toolbar selection in sync even when X6 emits a tap as a click.
+      const eventType = e.originalEvent?.type;
+      if ((readOnly && eventType === "mouseup") || (singleTouchRef.current && eventType === "touchend")) {
+        // Suppress the compatibility mouse click after a tap; it can hit the
+        // newly opened overlay or clear the selection behind it.
+        if (previewThumbnail(node, e.target)) e.preventDefault();
+      }
+    });
+    graph.on("node:dblclick", ({ node, e }) => {
+      if (!previewThumbnail(node, e.target)) beginNodeEdit(node);
+    });
+    graph.on("node:mouseup", () => {
+      if (document.kind === "architecture") {
+        refreshArchitecturePorts();
+        return;
+      }
+      if (document.kind !== "mind-map") return;
+      const historyEnabled = graph.isHistoryEnabled();
+      if (historyEnabled) graph.disableHistory();
+      try {
+        applyMindMapHierarchy(graph, themeRef.current, appearanceRef.current, structureRef.current);
+      } finally {
+        if (historyEnabled) graph.enableHistory();
+      }
+    });
+    graph.on("edge:click", ({ edge }: { edge: Edge }) => {
+      relationSelection = { type: "edge", id: edge.id };
+      refreshRelationFocus();
+      dismissFlowQuickCreate();
+      if (isConnectableDiagram(document.kind)) setOnlyFlowNodePortsActive(graph);
+      setSelectedNodeId(null);
+      setSelectedNodeLabel("");
+      setSelectedEdgeId(edge.id);
+      setSelectedEdgeLabel(String(edge.getLabels()[0]?.attrs?.label?.text ?? ""));
+      setHasSelection(true);
+    });
+    graph.on("blank:click", () => {
+      relationSelection = null;
+      relationHover = null;
+      refreshRelationFocus();
+      dismissFlowQuickCreate();
+      if (isConnectableDiagram(document.kind)) setOnlyFlowNodePortsActive(graph);
+      setSelectedNodeId(null);
+      setSelectedNodeLabel("");
+      setSelectedEdgeId(null);
+      setSelectedEdgeLabel("");
+      setHasSelection(false);
+    });
+    graph.on("edge:removed", ({ edge }: { edge: Edge }) => {
+      if (relationSelection?.type === "edge" && relationSelection.id === edge.id) relationSelection = null;
+      if (relationHover?.type === "edge" && relationHover.id === edge.id) relationHover = null;
+      refreshRelationFocus();
+      const draft = edge.getData<{ quickConnectDraft?: boolean; restoreHistory?: boolean }>();
+      if (flowQuickCreateRef.current?.draftEdgeId === edge.id) {
+        flowQuickCreateRef.current = null;
+        setFlowQuickCreate(null);
+      }
+      if (draft?.quickConnectDraft && draft.restoreHistory) graph.enableHistory();
+    });
+    graph.on("node:removed", ({ node }: { node: Node }) => {
+      if (relationSelection?.type === "node" && relationSelection.id === node.id) relationSelection = null;
+      if (relationHover?.type === "node" && relationHover.id === node.id) relationHover = null;
+      refreshRelationFocus();
+    });
+    const showFlowQuickCreate = (
+      edge: Edge,
+      sourceNodeId: string,
+      sourcePort: FlowPort | undefined,
+      point: { x: number; y: number },
+      restoreHistory: boolean,
+    ) => {
+      if (!containerRef.current) return;
+      const overlayPoint = graph.localToGraph(point);
+      const nextQuickCreate: FlowQuickCreateState = {
+        draftEdgeId: edge.id,
+        restoreHistory,
+        sourceNodeId,
+        sourcePort,
+        x: point.x,
+        y: point.y,
+        left: Math.max(12, Math.min(overlayPoint.x + 12, containerRef.current.clientWidth - FLOW_QUICK_CREATE_WIDTH - 12)),
+        top: Math.max(12, Math.min(overlayPoint.y + 12, containerRef.current.clientHeight - FLOW_QUICK_CREATE_HEIGHT - 12)),
+      };
+      flowQuickCreateRef.current = nextQuickCreate;
+      setFlowQuickCreate(nextQuickCreate);
+      if (restoreHistory) graph.enableHistory();
+    };
+    const openFlowQuickCreate = (sourceNode: Node) => {
+      dismissFlowQuickCreate();
+      const sourceBounds = sourceNode.getBBox();
+      const nextSize = compactFlowchartNodeSize("process");
+      const sourcePort: FlowPort = "right";
+      const point = {
+        x: sourceBounds.x + sourceBounds.width + 96 + nextSize.width / 2,
+        y: sourceBounds.y + sourceBounds.height / 2,
+      };
+      const restoreHistory = graph.isHistoryEnabled();
+      if (restoreHistory) graph.disableHistory();
+      const draftEdge = graph.addEdge({
+        ...edgeMetadata(
+          { id: createId("edge"), source: sourceNode.id, target: "" },
+          document.kind,
+          themeRef.current,
+          appearanceRef.current,
+        ),
+        source: { cell: sourceNode.id, port: sourcePort },
+        target: point,
+        data: { quickConnectDraft: true, restoreHistory },
+      });
+      showFlowQuickCreate(draftEdge, sourceNode.id, sourcePort, point, restoreHistory);
+    };
+    openFlowQuickCreateRef.current = openFlowQuickCreate;
+    graph.on("edge:connected", ({ edge, isNew, type, currentCell, currentPort, currentPoint }) => {
+      if (!isConnectableDiagram(document.kind) || !isNew || type !== "target") return;
+      const sourceNodeId = edge.getSourceCellId();
+      const source = edge.getSource();
+      const draft = edge.getData<{ restoreHistory?: boolean }>();
+      const removeDraft = () => {
+        graph.removeCell(edge);
+        if (draft?.restoreHistory) graph.enableHistory();
+      };
+      if (!sourceNodeId) {
+        removeDraft();
+        return;
+      }
+      if (currentCell?.isNode()) {
+        removeDraft();
+        graph.startBatch("connect");
+        graph.addEdge({
+          ...edgeMetadata(
+            { id: edge.id, source: sourceNodeId, target: currentCell.id },
+            document.kind,
+            themeRef.current,
+            appearanceRef.current,
+          ),
+          source,
+          target: { cell: currentCell.id, ...(currentPort ? { port: currentPort } : {}) },
+        });
+        graph.stopBatch("connect");
+        if (usesOrthogonalDiagramEdges(document.kind)) applyOrthogonalEdgePorts(graph, document.kind);
+        return;
+      }
+      if (!currentPoint || !containerRef.current) {
+        removeDraft();
+        return;
+      }
+      showFlowQuickCreate(
+        edge,
+        sourceNodeId,
+        "port" in source && typeof source.port === "string" ? source.port as FlowPort : undefined,
+        currentPoint,
+        Boolean(draft?.restoreHistory),
+      );
+    });
+    const handleFlowPointerDown = (event: PointerEvent) => {
+      if (document.kind !== "flowchart" || readOnly || event.button !== 0) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const port = target?.closest(".x6-port-body");
+      const node = target?.closest(".x6-node");
+      const sourcePort = port?.getAttribute("port") as FlowPort | null;
+      const sourceNodeId = node?.getAttribute("data-cell-id");
+      if (!sourcePort || !sourceNodeId) return;
+      flowPointerDragRef.current = {
+        sourceNodeId,
+        sourcePort,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+      };
+    };
+    const handleFlowPointerUp = (event: PointerEvent) => {
+      const pointerDrag = flowPointerDragRef.current;
+      flowPointerDragRef.current = null;
+      if (!pointerDrag || document.kind !== "flowchart" || readOnly) return;
+      if (Math.hypot(event.clientX - pointerDrag.startClientX, event.clientY - pointerDrag.startClientY) < 8) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest(".x6-port-body") || target?.closest(".x6-node")) return;
+      const container = containerRef.current;
+      if (!container) return;
+      const bounds = container.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) return;
+      const clientPoint = { x: event.clientX, y: event.clientY };
+      window.setTimeout(() => {
+        if (graphRef.current !== graph || flowQuickCreateRef.current) return;
+        const point = graph.clientToLocal(clientPoint);
+        const existingDraft = graph.getEdges().find((candidate) => candidate.getData<{ quickConnectDraft?: boolean }>()?.quickConnectDraft);
+        const restoreHistory = existingDraft
+          ? Boolean(existingDraft.getData<{ restoreHistory?: boolean }>()?.restoreHistory)
+          : graph.isHistoryEnabled();
+        if (!existingDraft && restoreHistory) graph.disableHistory();
+        const draftEdge = existingDraft ?? graph.addEdge({
+          ...edgeMetadata(
+            { id: createId("edge"), source: pointerDrag.sourceNodeId, target: "" },
+            document.kind,
+            themeRef.current,
+            appearanceRef.current,
+          ),
+          source: { cell: pointerDrag.sourceNodeId, port: pointerDrag.sourcePort },
+          target: point,
+          data: { quickConnectDraft: true, restoreHistory },
+        });
+        showFlowQuickCreate(draftEdge, pointerDrag.sourceNodeId, pointerDrag.sourcePort, point, restoreHistory);
+      }, 0);
+    };
+    const containerElement = containerRef.current;
+    containerElement.addEventListener("pointerdown", handleFlowPointerDown, true);
+    window.addEventListener("pointerup", handleFlowPointerUp, true);
+    graph.bindKey(["backspace", "delete"], (event) => {
+      event.preventDefault();
+      if (!removeGraphSelection(graph)) return;
+      setSelectedNodeId(null);
+      setSelectedNodeLabel("");
+      setSelectedEdgeId(null);
+      setSelectedEdgeLabel("");
+      setHasSelection(false);
+      setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+        titleRef.current,
+        graphToDocument(graph, document.kind, themeRef.current, structureRef.current),
+      ));
+      setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+    });
+    graph.bindKey("enter", (event) => {
+      event.preventDefault();
+      const selected = graph.getSelectedCells().find((cell) => cell.isNode());
+      if (document.kind === "mind-map") {
+        insertNodeRef.current("sibling", selected?.id);
+      } else if (selected?.isNode()) {
+        beginNodeEdit(selected);
+      }
+    });
+    graph.bindKey("tab", (event) => {
+      event.preventDefault();
+      const selected = graph.getSelectedCells().find((cell) => cell.isNode());
+      if (document.kind === "mind-map") {
+        insertNodeRef.current("child", selected?.id);
+      } else if (document.kind === "flowchart" && selected?.isNode()) {
+        openFlowQuickCreate(selected);
+      }
+    });
+    if (isConnectableDiagram(document.kind)) {
+      graph.bindKey(["meta+d", "ctrl+d"], (event) => {
+        event.preventDefault();
+        const selectedNodes = graph.getSelectedCells().filter((cell): cell is Node => cell.isNode());
+        if (selectedNodes.length === 0) return;
+        graph.startBatch("duplicate");
+        const duplicates = selectedNodes.map((node) => {
+          const data = node.getData<NodeData>();
+          const position = node.getPosition();
+          const duplicate = graph.addNode(nodeMetadata({
+            id: createId("node"),
+            label: data?.label ?? (document.kind === "architecture" ? t("diagram.newService") : t("diagram.newStep")),
+            x: position.x + 24,
+            y: position.y + 24,
+            width: node.getSize().width,
+            height: node.getSize().height,
+            shape: data?.shape ?? "process",
+            ...(data?.parentId ? { parentId: data.parentId } : {}),
+            ...(data?.resourceIcon ? { resourceIcon: data.resourceIcon } : {}),
+          }, themeRef.current, document.kind, appearanceRef.current, structureRef.current));
+          const parent = data?.parentId ? graph.getCellById(data.parentId) : null;
+          if (parent?.isNode()) parent.addChild(duplicate);
+          return duplicate;
+        });
+        graph.stopBatch("duplicate");
+        graph.cleanSelection();
+        duplicates.forEach((node) => graph.select(node));
+        const lastNode = duplicates.at(-1);
+        setSelectedNodeId(lastNode?.id ?? null);
+        setSelectedNodeLabel(lastNode?.getData<NodeData>()?.label ?? "");
+        setHasSelection(duplicates.length > 0);
+      });
+    }
+    const nudgeSelection = (event: KeyboardEvent) => {
+      const selectedNodes = graph.getSelectedCells().filter((cell): cell is Node => cell.isNode());
+      if (selectedNodes.length === 0) return;
+      event.preventDefault();
+      const distance = event.shiftKey ? 10 : 1;
+      const movement = {
+        ArrowUp: { dx: 0, dy: -distance },
+        ArrowDown: { dx: 0, dy: distance },
+        ArrowLeft: { dx: -distance, dy: 0 },
+        ArrowRight: { dx: distance, dy: 0 },
+      }[event.key];
+      if (!movement) return;
+      graph.startBatch("nudge");
+      selectedNodes.forEach((node) => node.translate(movement.dx, movement.dy));
+      graph.stopBatch("nudge");
+    };
+    graph.bindKey(["up", "down", "left", "right", "shift+up", "shift+down", "shift+left", "shift+right"], nudgeSelection);
+    graph.bindKey("0", (event) => {
+      event.preventDefault();
+      fitDiagramContent(graph, document, containerRef.current);
+    });
+    graph.bindKey("1", (event) => {
+      event.preventDefault();
+      ensureDiagramPaperContainsNodes(graph);
+      zoomDiagram(graph, 1, true);
+      ensureDiagramPaperContainsNodes(graph);
+      centerDiagramContent(graph);
+    });
+    graph.bindKey("esc", (event) => {
+      if (!flowQuickCreateRef.current) return;
+      event.preventDefault();
+      dismissFlowQuickCreate();
+    });
+    graph.bindKey(["meta+z", "ctrl+z"], (event) => {
+      event.preventDefault();
+      graph.undo();
+      applyGraphPalette(graph, themeRef.current, document.kind, appearanceRef.current, structureRef.current);
+      graph.cleanSelection();
+      setSelectedNodeId(null);
+      setSelectedNodeLabel("");
+      setSelectedEdgeId(null);
+      setSelectedEdgeLabel("");
+      setHasSelection(false);
+      setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+      setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+        titleRef.current,
+        graphToDocument(graph, document.kind, themeRef.current, structureRef.current),
+      ));
+    });
+    graph.bindKey(["meta+shift+z", "ctrl+shift+z", "ctrl+y"], (event) => {
+      event.preventDefault();
+      graph.redo();
+      applyGraphPalette(graph, themeRef.current, document.kind, appearanceRef.current, structureRef.current);
+      graph.cleanSelection();
+      setSelectedNodeId(null);
+      setSelectedNodeLabel("");
+      setSelectedEdgeId(null);
+      setSelectedEdgeLabel("");
+      setHasSelection(false);
+      setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+      setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+        titleRef.current,
+        graphToDocument(graph, document.kind, themeRef.current, structureRef.current),
+      ));
+    });
+    return () => {
+      if (containerElement) delete containerElement.dataset.relationsFocused;
+      containerElement?.removeEventListener("pointerdown", handleFlowPointerDown, true);
+      window.removeEventListener("pointerup", handleFlowPointerUp, true);
+      flowPointerDragRef.current = null;
+      openFlowQuickCreateRef.current = () => undefined;
+      nodeEditorRef.current = null;
+      loadFitObserver?.disconnect();
+      window.clearTimeout(loadFitTimer);
+      window.cancelAnimationFrame(loadFitFrame);
+      if (scrollerResumeTimerRef.current !== null) {
+        window.clearTimeout(scrollerResumeTimerRef.current);
+        scrollerResumeTimerRef.current = null;
+      }
+      graphRef.current = null;
+      if (resizeUndoGraphRef.current === graph) resizeUndoGraphRef.current = null;
+      graph.dispose();
+    };
+  }, [beginNodeEdit, dismissFlowQuickCreate, graphReloadVersion, editorInstanceMemoKey, readOnly]);
+};

@@ -2,10 +2,22 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const actionsSource = readFileSync(new URL("./MemoEditorHeaderActions.tsx", import.meta.url), "utf8");
-const editorSource = readFileSync(new URL("./EditorPane.tsx", import.meta.url), "utf8");
-const diagramSource = readFileSync(new URL("./DiagramEditorPane.tsx", import.meta.url), "utf8");
+const editorPaneSource = readFileSync(new URL("./EditorPane.tsx", import.meta.url), "utf8");
+const editorHeaderSource = readFileSync(new URL("./editor/EditorPaneHeader.tsx", import.meta.url), "utf8");
+const editorMoreMenuSource = readFileSync(new URL("./editor/EditorPaneMoreMenu.tsx", import.meta.url), "utf8");
+const editorOverlaysSource = readFileSync(new URL("./editor/EditorPaneOverlays.tsx", import.meta.url), "utf8");
+const editorCanvasSource = readFileSync(new URL("./editor/EditorPaneCanvas.tsx", import.meta.url), "utf8");
+const editorSource = [editorPaneSource, editorHeaderSource, editorMoreMenuSource, editorOverlaysSource, editorCanvasSource].join("\n");
+const diagramSource = [
+  readFileSync(new URL("./DiagramEditorPane.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./diagram/DiagramEditorHeader.tsx", import.meta.url), "utf8"),
+].join("\n");
 const tableSource = readFileSync(new URL("./TableEditorPane.tsx", import.meta.url), "utf8");
-const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
+const workspaceSource = [
+  readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./workspace/WorkspaceRightPane.tsx", import.meta.url), "utf8"),
+].join("\n");
+const workspaceSurfaceSource = readFileSync(new URL("./workspace/WorkspaceEditorSurface.tsx", import.meta.url), "utf8");
 const densitySource = readFileSync(new URL("./MemoEditorChromeDensity.ts", import.meta.url), "utf8");
 const editorToolbarSource = readFileSync(new URL("./EditorToolbar.tsx", import.meta.url), "utf8");
 const diagramToolbarSource = readFileSync(new URL("./DiagramToolbar.tsx", import.meta.url), "utf8");
@@ -59,13 +71,14 @@ describe("shared memo editor header actions", () => {
     expect(tableSource).toContain("<AiSidebar");
     expect(tableSource).not.toContain("infographic=");
     expect(diagramSource).not.toContain("infographic=");
-    const diagramPane = workspaceSource.slice(workspaceSource.indexOf("<DiagramEditorPane"), workspaceSource.indexOf("<InfographicEditorPane"));
-    const tablePane = workspaceSource.slice(workspaceSource.indexOf("<TableEditorPane"), workspaceSource.indexOf("<EditorPane\n"));
+    const diagramPane = workspaceSurfaceSource.slice(workspaceSurfaceSource.indexOf("<DiagramEditorPane"), workspaceSurfaceSource.indexOf("<InfographicEditorPane"));
+    const tablePane = workspaceSurfaceSource.slice(workspaceSurfaceSource.indexOf("<TableEditorPane"), workspaceSurfaceSource.indexOf("<EditorPane\n"));
+    expect(workspaceSource).toContain("companionAvailable={authRequired && Boolean(user) && !demoMode}");
     expect(diagramPane).toContain("aiAssistantOpenToken={noteAiAssistantOpenToken}");
-    expect(diagramPane).toContain("companionAvailable={authRequired && Boolean(user) && !demoMode}");
+    expect(diagramPane).toContain("companionAvailable={companionAvailable}");
     expect(tablePane).toContain("aiAssistantOpenToken={noteAiAssistantOpenToken}");
     expect(tablePane).toContain("notebooks={notebooks}");
-    expect(tablePane).toContain("companionAvailable={authRequired && Boolean(user) && !demoMode}");
+    expect(tablePane).toContain("companionAvailable={companionAvailable}");
   });
 
   test("leaves sequential note navigation to the memo list", () => {
@@ -109,12 +122,12 @@ describe("shared memo editor header actions", () => {
   });
 
   test("renders linked connectors in the editor header as an icon-only button with tooltip details", () => {
-    const connectorHeaderBlock = editorSource.slice(
-      editorSource.indexOf("{!readOnly && primaryConnectorLink ? ("),
-      editorSource.indexOf("<MemoEditorHeaderActions"),
+    const connectorHeaderBlock = editorHeaderSource.slice(
+      editorHeaderSource.indexOf("{!readOnly && primaryConnectorLink ? ("),
+      editorHeaderSource.indexOf("<EditorPaneMoreMenu"),
     );
     expect(connectorHeaderBlock).toContain("<ConnectorProviderIcon providerId={primaryConnectorLink.providerId}");
-    expect(connectorHeaderBlock).toContain('size={memoConnectorLinks.length > 1 ? "sm" : "icon"}');
+    expect(connectorHeaderBlock).toContain('size={memoConnectorLinksCount > 1 ? "sm" : "icon"}');
     expect(connectorHeaderBlock).toContain("label={connectorButtonTooltip}");
     expect(connectorHeaderBlock).toContain("aria-label={connectorButtonTooltip}");
     expect(connectorHeaderBlock).not.toContain("primaryConnectorLink.connectorName");

@@ -407,7 +407,8 @@ describe("table view UI contracts", () => {
     const grid = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
 
     expect(actions).not.toContain("Expand");
-    expect(actions).toContain("PanelRightOpen");
+    expect(actions).not.toContain("PanelRightOpen");
+    expect(actions).toContain("Maximize2");
     expect(actions).toContain("TableRowContextMenu");
     expect(actions).toContain("TableRowDetailTrigger");
     expect(actions).toContain("ContextMenuTrigger");
@@ -418,7 +419,7 @@ describe("table view UI contracts", () => {
     const actionsCellStart = actions.indexOf("export function TableRowActionsCell");
     const actionsCellBody = actions.slice(actionsCellStart);
     expect(actionsCellBody).toContain("MoreHorizontal");
-    expect(actionsCellBody).not.toContain("PanelRightOpen");
+    expect(actionsCellBody).not.toContain("Maximize2");
     expect(actionsCellBody).not.toContain("structuredTable.detail.open");
 
     const leadCellStart = actions.indexOf("export function TableRowLeadCell");
@@ -427,15 +428,20 @@ describe("table view UI contracts", () => {
     expect(leadCellBody).toContain("data-row-index");
     expect(leadCellBody).toContain("GripVertical");
     expect(leadCellBody).toContain("shiftKey");
-    expect(leadCellBody).not.toContain("PanelRightOpen");
+    expect(leadCellBody).not.toContain("Maximize2");
 
     const detailTriggerBody = actions.slice(detailTriggerStart, actions.indexOf("export function TableRowContextMenu"));
-    expect(detailTriggerBody).toContain("PanelRightOpen");
+    expect(detailTriggerBody).toContain("Maximize2");
     expect(detailTriggerBody).toContain("structuredTable.detail.open");
     expect(detailTriggerBody).toContain("data-row-detail-trigger");
 
     expect(grid).toContain("const TABLE_LEAD_WIDTH = 60;");
     expect(grid).toContain("const TABLE_ACTION_WIDTH = 40;");
+    expect(grid).toContain("min-w-full table-fixed");
+    expect(grid).toContain('<col data-table-trailing-col="" />');
+    expect(grid).not.toContain("<col style={{ width: TABLE_ACTION_WIDTH }} />");
+    expect(grid).toContain('<div className="flex w-10 items-center justify-center">');
+    expect(grid).toContain('<div className="w-10">');
     expect(grid).toContain("<TableRowContextMenu");
     expect(grid).toContain("<TableRowDetailTrigger onOpenDetail={rowActions.onOpenDetail} />");
   });
@@ -482,6 +488,9 @@ describe("table view UI contracts", () => {
     expect(editor).not.toContain("text-emerald-");
     expect(recordCell).not.toContain("text-emerald-");
     expect(fieldEditor).not.toContain("text-emerald-");
+    expect(fieldEditor).toContain("isDateLikeFieldType");
+    expect(fieldEditor).toContain("structuredTable.autoFillCurrentDate");
+    expect(fieldEditor).toContain("structuredTable.autoFillCurrentTime");
     expect(editor).toContain("overflow-clip bg-transparent");
     expect(recordCell).toContain("quietEmpty");
     expect(grid).toContain("border-b border-r border-[var(--workspace-divider)]");

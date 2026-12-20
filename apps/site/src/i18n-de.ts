@@ -24,6 +24,7 @@ export const deSiteCopy = {
     notionMigration: "Von Notion migrieren",
     flomoMigration: "Von Flomo migrieren",
     bestPractices: "Praxisbeispiele",
+    pluginDocs: "Plugin-API-Doku",
     advancedPlay: "KI-Agenten Workflows",
     blog: "Blog",
     backToBlog: "Zurück zum Blog",
@@ -270,7 +271,7 @@ export const deSiteCopy = {
       },
       {
         title: "Notizen von Drittanbietern migrieren",
-        summary: "Nativer 1-Klick-Import für Evernote, Obsidian und Joplin oder nahtlose Migration via KI-Agent & MCP für Notion, flomo und Memos.",
+        summary: "Nativer 1-Klick-Import für Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown und CSV / XLSX oder Migration von Memos u. a. via KI-Agent & MCP.",
         href: "/blog/note-migration-guide",
         cta: "Migrationsleitfaden lesen",
       },
