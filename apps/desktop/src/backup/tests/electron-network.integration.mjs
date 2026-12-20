@@ -158,14 +158,16 @@ const roundTrip = async ({ stage, directory, cleanup, address, baseline, runElec
   expect(Buffer.from(await restoredMutable.arrayBuffer()).equals(mutableBytes)).toBe(true);
   expect(auth.every(value => value.authorization === "Bearer fixture-bearer" && value.cookie === null)).toBe(true);
   expect(paths.filter(path => path === "source:GET /api/v1/backups/state")).toHaveLength(repeatedExport ? 5 : 2);
-  expect(paths.filter(path => path.startsWith("source:GET /api/v1/backups/data"))).toHaveLength(3 * exportCount);
+  expect(paths.filter(path => path.startsWith("source:GET /api/v1/backups/data"))).toHaveLength(5 * exportCount);
   expect(paths.filter(path => path === `source:GET /api/v1/resources/${resource.id}/blob`)).toHaveLength(exportCount);
   expect(paths.filter(path => path === `source:GET /api/v1/resources/${mutableResource.id}/blob`)).toHaveLength(exportCount);
   const mutableCacheHeaders = attachmentCacheHeaders.filter(value => value.path === `/api/v1/resources/${mutableResource.id}/blob`);
   expect(mutableCacheHeaders).toHaveLength(exportCount);
   expect(mutableCacheHeaders.every(({ cacheControl }) => cacheControl?.includes("private") && cacheControl.includes("max-age=3600"))).toBe(true);
   // Only the streaming restore's part count grows with the fixture size.
-  const fixedRequests = repeatedExport ? 61 : 44;
+  // Each export also reads the v4 folder/library metadata, and restore
+  // writes the exported root folder before restoring notes and attachments.
+  const fixedRequests = repeatedExport ? 66 : 47;
   expect(paths, JSON.stringify(paths)).toHaveLength(fixedRequests + Math.ceil(bytes.length / RESOURCE_UPLOAD_PART_BYTES));
 };
 

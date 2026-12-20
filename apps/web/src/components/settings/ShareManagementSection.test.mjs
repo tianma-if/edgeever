@@ -267,7 +267,7 @@ describe("share management pagination and view reporting", () => {
     expect(assetsPaneSource).toContain(
       "<ShareManagementCard userId={userId} noteProse={noteProse} assetListOnly onWorkspaceChanged={refreshWorkspaceAfterChange} />",
     );
-    expect(workspaceAppSource).toContain("const refreshWorkspaceAfterChange = useCallback(async () => {");
+    expect(workspaceAppSource).toContain('const refreshWorkspaceAfterChange = useCallback(async () => { await runtime.refreshWorkspaceFromServer("manual"); },');
     expect(workspaceRightPaneSource.match(/refreshWorkspaceAfterChange={refreshWorkspaceAfterChange}/g)).toHaveLength(2);
   });
 
