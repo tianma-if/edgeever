@@ -1,67 +1,49 @@
 {
-  "version": "2.69.0",
+  "version": "2.70.0",
   "changes": {
     "en-US": [
-      "Add sidebar customization on Web and Desktop to reorder or toggle navigation entries and quick tools, with one-click reset to defaults. Thanks to @bhwa233 (#1171).",
-      "Extend structured table quick search (Ctrl/Cmd + F) in the current view with continuous pinyin matching, hidden-column and attachment-name search, and match highlighting. Thanks to @bhwa233 (#1131).",
-      "Add in-editor audio recording on Android to record and upload voice attachments directly inside notes.",
-      "Remember and prefill the last logged-in instance URL on the Android login screen after sign-out or session expiry.",
-      "Fix Android WeChat article clipping getting stuck on Creating with an unresponsive back button when rehosting multiple images.",
-      "Fix iOS Dark Mode contrast for the Done button, vector toolbar icon rendering, and the image source picker sheet layout.",
-      "Replace the built-in Workbench sidebar entry with a new workspace panel presentation in the plugin API for custom dashboards and full-width workspace views, resolving the unresponsive Workbench entry.",
-      "Allow themes to customize the color of the New Memo button via the theme API.",
-      "Skip files with invalid frontmatter during Markdown/Obsidian import and report them in the summary instead of aborting the entire import.",
-      "Fix HTTP 500 errors when creating or importing a notebook named inbox due to a reserved slug collision.",
-      "Expose open_table_row_memo and return rowMemoId from get_table_records in MCP and the built-in AI assistant for direct table row note access.",
-      "Improve note attachment reading guidance for the built-in AI assistant and ACP agents, and honor forwarded HTTPS protocols when generating resource transfer URLs behind reverse proxies.",
-      "Fix HTTP 500 errors during resumable multipart uploads on the S3 storage backend under self-hosted Bun runtimes.",
-      "Allow template creation requests from sync clients to pass a null description instead of failing with HTTP 400. Thanks to @he-can (#1183)."
+      "Add default notebook setting for new structured table row notes so clicking a row title creates the linked note directly in the chosen notebook (requires database migration 0124). Thanks to @sivdead (#1167).",
+      "Add client-local PDF text extraction and audio attachment reading/transcription to the built-in AI assistant, and support audio attachment reading in MCP.",
+      "Fix desktop file association creating duplicate notes when reopening the same local Markdown file, reusing the existing note and prompting when the file has changed.",
+      "Add custom plugin sidebar views and an activity bar to the plugin system so plugins can provide dedicated panels in the workspace sidebar.",
+      "Add a read-only desktop AI agent session scanning API (context.agentSessions) so authorized plugins can safely inspect local coding assistant sessions.",
+      "List EdgeEver AI Memory (v0.2.0) in the official plugin marketplace to scan local AI coding sessions and maintain User Profile and Long-Term Memory notes.",
+      "Save exported note images and downloaded attachments directly to Download/EdgeEver via MediaStore on Android.",
+      "Fix mid-word English line wrapping on the poster canvas and adjust demo poster text layout and template previews to prevent overlap."
     ],
     "zh-CN": [
-      "Web 与桌面端支持自定义侧边栏导航入口和快捷工具栏的显示顺序与显隐，并支持随时恢复默认配置。感谢 @bhwa233（#1171）。",
-      "多维表格支持当前视图内快捷搜索（Ctrl/Cmd + F），支持连续拼音与首字母匹配、隐藏列与附件名检索及结果高亮。感谢 @bhwa233（#1131）。",
-      "Android 端笔记编辑器新增内置录音功能，支持直接录制音频并上传为笔记附件。",
-      "Android 端登录页自动记住并预填上次登录的实例地址，退出登录或会话失效后无需重复输入。",
-      "修复 Android 端剪藏含多张图片的微信公众号文章时持续停留在「正在创建」且返回键无响应的问题。",
-      "修复 iOS 端深色模式下的完成按钮对比度、顶部工具栏矢量图标渲染以及插入图片操作弹窗的显示问题。",
-      "移除内置「工作台」入口，改为在插件面板 API 中新增 workspace 工作区面板呈现模式，方便通过插件定制仪表盘与工作区页面，并同步解决原工作台入口点击无响应问题。",
-      "主题 API 支持自定义左上角「新建笔记」按钮的颜色，满足个性化主题配色需求。",
-      "Markdown / Obsidian 导入遇到 Frontmatter 无法解析的文件时改为跳过并汇总提示，不再中断整批导入。",
-      "修复创建或导入名为 inbox 的笔记本时因 slug 冲突返回 HTTP 500 的问题。",
-      "MCP 与内置 AI 助手新增 open_table_row_memo 工具，并在 get_table_records 结果中返回 rowMemoId，支持直接访问与编辑多维表格行笔记。",
-      "完善内置 AI 助手与 ACP Agent 读取笔记附件的指引与传输链接生成，并修复反向代理 HTTPS 环境下附件下载链接未沿用转发协议的问题。",
-      "修复自托管 Bun 环境下启用 S3 对象存储时，分片上传接口因传入 Web ReadableStream 返回 HTTP 500 的问题。",
-      "修复同步客户端创建未填写描述的笔记模板时，服务端因拒绝 null 描述字段返回 HTTP 400 的问题。感谢 @he-can（#1183）。"
+      "多维表格支持为新行笔记设置默认笔记本，点击行标题创建独立笔记时将自动保存到指定笔记本（需先应用数据库迁移 0124）。感谢 @sivdead（#1167）。",
+      "内置 AI 助手新增客户端本地 PDF 文本提取与音频附件读取/转写能力，MCP 新增音频附件读取支持。",
+      "修复桌面端通过文件关联重复打开同一个本地 Markdown 文档时会反复创建重复笔记的问题，改为复用已有笔记并在文件内容变化时提示确认。",
+      "插件系统新增自定义侧边栏视图与活动栏切换能力，支持插件在工作区左侧提供独立的交互面板。",
+      "桌面端插件 API 新增只读的本机 AI Agent 会话扫描能力（context.agentSessions），供授权插件安全读取常见编程助手的历史会话。",
+      "官方插件市场上架「EdgeEver AI 记忆（v0.2.0）」插件，支持定时扫描本机 AI 编程助手会话并维护用户画像与长期记忆笔记。",
+      "Android 端导出笔记图片与下载附件现支持通过系统 MediaStore 直接保存到 Download/EdgeEver 目录。",
+      "修复海报画布中英文单词在词中被截断换行的问题，并优化示例海报与模板预览的文字排布避免重叠。"
     ],
     "ja": [
-      "Webおよびデスクトップ版で、サイドバーのナビゲーション項目とクイックツールの並び替え・表示切替およびデフォルト復元に対応しました。@bhwa233 さんありがとうございます（#1171）。",
-      "多次元テーブルの現在ビュー内クイック検索（Ctrl/Cmd + F）を拡張し、ピンイン連続一致、非表示列・添付ファイル名検索、および一致箇所のハイライトに対応しました。@bhwa233 さんありがとうございます（#1131）。",
-      "Android版のノートエディターに録音機能を追加し、音声を直接録音して添付ファイルとしてアップロードできるようになりました。",
-      "Android版のログイン画面で前回ログインしたインスタンスURLを記憶・自動入力し、サインアウトやセッション切れ後の再入力を省けるようにしました。",
-      "Android版で複数画像を含む記事をクリップした際、「作成中」のまま進まず戻るボタンが反応しなくなる不具合を修正しました。",
-      "iOS版のダークモードにおける「完了」ボタンのコントラスト、ツールバーのベクターアイコン表示、および画像選択シートのレイアウト不具合を修正しました。",
-      "組み込みのワークベンチ項目を廃止し、プラグインAPIにworkspaceパネル表示モードを追加してカスタムダッシュボードを構築できるようにしました。あわせて従来のワークベンチ項目が反応しない問題を解消しました。",
-      "テーマAPIで「新規ノート」ボタンの色をカスタマイズできるようになりました。",
-      "Markdown / Obsidianのインポート時にFrontmatterの解析に失敗したファイルをスキップして結果に一覧表示し、全体のインポートを中断しないようにしました。",
-      "inboxという名前のノートブックを作成またはインポートする際にスラッグ競合でHTTP 500エラーになる不具合を修正しました。",
-      "MCPおよび内蔵AIアシスタントにopen_table_row_memoを追加し、get_table_recordsでrowMemoIdを返すようにしてテーブル行ノートへ直接アクセスできるようにしました。",
-      "内蔵AIアシスタントおよびACPエージェントによるノート添付ファイル読み取りの案内を改善し、リバースプロキシ配下でHTTPS転送プロトコルが添付ダウンロードURLに正しく反映されるように修正しました。",
-      "セルフホストのBun環境でS3ストレージバックエンド使用時に、マルチパートアップロードがHTTP 500エラーになる不具合を修正しました。",
-      "同期クライアントから説明がnullのテンプレートを作成した際にHTTP 400エラーになる不具合を修正しました。@he-can さんありがとうございます（#1183）。"
+      "構造化テーブルで行ノートを新規作成する際のデフォルトノートブック設定に対応しました（データベース移行 0124 が必要です）。@sivdead さんに感謝します（#1167）。",
+      "内蔵 AI アシスタントにクライアント側での PDF テキスト抽出および音声添付ファイルの読み取り・文字起こし機能を追加し、MCP でも音声添付ファイルの読み取りに対応しました。",
+      "デスクトップのファイル関連付けから同じローカル Markdown ファイルを再度開いた際にノートが重複作成される問題を修正し、既存ノートを再利用してファイル変更時に確認ダイアログを表示するようにしました。",
+      "プラグインシステムにカスタムサイドバービューとアクティビティバーを追加し、プラグインがワークスペースのサイドバーに専用パネルを提供できるようにしました。",
+      "デスクトップ版プラグイン API に読み取り専用のローカル AI エージェントセッションスキャン機能（context.agentSessions）を追加しました。",
+      "公式プラグインマーケットプレイスに「EdgeEver AI Memory（v0.2.0）」を追加し、ローカル AI セッションからユーザープロフィールと長期記憶ノートを維持できるようにしました。",
+      "Android でエクスポートしたノート画像や添付ファイルを MediaStore 経由で Download/EdgeEver フォルダへ直接保存できるようになりました。",
+      "ポスターキャンバスで英単語が途中で改行される不具合を修正し、デモポスターおよびテンプレートプレビューの文字重なりを解消しました。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Fix Dark Mode contrast for the Done button, vector toolbar icon rendering, and the image source picker sheet layout.",
-      "Improve sync and server compatibility, including template sync and attachment transfer reliability."
+      "Support default notebook settings for structured table row notes and sync updated shared models and localizations.",
+      "Sync built-in AI assistant PDF/audio attachment capabilities and poster text layout improvements across shared packages."
     ],
     "zh-CN": [
-      "修复深色模式下的完成按钮对比度、顶部工具栏矢量图标渲染以及插入图片操作弹窗的显示问题。",
-      "提升同步与服务端兼容性，修复模板同步与附件传输场景下的请求失败问题。"
+      "同步支持多维表格新行笔记默认笔记本相关数据结构，并更新共享模块与多语言文案。",
+      "同步内置 AI 助手附件读取能力及海报排版相关的共享模块更新与稳定性改进。"
     ],
     "ja": [
-      "ダークモードにおける「完了」ボタンのコントラスト、ツールバーのベクターアイコン表示、および画像選択シートのレイアウト不具合を修正しました。",
-      "同期およびサーバー互換性を改善し、テンプレート同期や添付ファイル転送時のエラーを修正しました。"
+      "構造化テーブルの行ノート用デフォルトノートブック設定に対応するデータモデルおよび多言語文言を更新しました。",
+      "内蔵 AI アシスタントの添付ファイル読み取り機能およびポスター描画に関する共有パッケージの更新と安定性改善を反映しました。"
     ]
   }
 }
