@@ -55,6 +55,7 @@ import {
 } from "@/lib/workspace-url";
 import { useNoteProse } from "@/hooks/useNoteProse";
 import { useWorkspaceDesktopImports } from "@/hooks/useWorkspaceDesktopImports";
+import type { DesktopMarkdownOpenConflict } from "@/lib/desktop-markdown-open";
 import { useWorkspaceMutations } from "@/hooks/useWorkspaceMutations";
 import { useWorkspaceNavigation } from "@/hooks/useWorkspaceNavigation";
 import { useWorkspaceNoteWindows } from "@/hooks/useWorkspaceNoteWindows";
@@ -168,6 +169,8 @@ export const WorkspaceApp = ({
   const [notebookNameDialog, setNotebookNameDialog] = useState<NotebookNameDialogState | null>(null);
   const [notebookDeleteConfirmation, setNotebookDeleteConfirmation] = useState<Notebook | null>(null);
   const [appNoticeDialog, setAppNoticeDialog] = useState<AppNoticeDialogState | null>(null);
+  const [desktopMarkdownConflictQueue, setDesktopMarkdownConflictQueue] = useState<DesktopMarkdownOpenConflict[]>([]);
+  const desktopMarkdownConflict = desktopMarkdownConflictQueue[0] ?? null;
   const pendingEditorSaveRef = useRef<(() => Promise<boolean>) | null>(null);
   const registerPendingEditorSave = useCallback((save: (() => Promise<boolean>) | null) => {
     pendingEditorSaveRef.current = save;
@@ -336,6 +339,7 @@ export const WorkspaceApp = ({
   const mobileSearchActive = mobileBottomNavActive === "search";
   const workspaceBackTargetActive = Boolean(
     appNoticeDialog ||
+      desktopMarkdownConflict ||
       plugin.pendingCatalogTrustPluginIds.length > 0 ||
       notebookDeleteConfirmation ||
       notebookNameDialog ||
@@ -355,6 +359,7 @@ export const WorkspaceApp = ({
     !runtime.isDesktop &&
       visibleActivePane === "memos" &&
       !appNoticeDialog &&
+      !desktopMarkdownConflict &&
       plugin.pendingCatalogTrustPluginIds.length === 0 &&
       !notebookDeleteConfirmation &&
       !notebookNameDialog &&
@@ -676,7 +681,12 @@ export const WorkspaceApp = ({
     handleCreateMemo: mutations.handleCreateMemo,
   });
 
-  const { handleImportMarkdownFiles } = useWorkspaceDesktopImports({
+  const {
+    handleImportMarkdownFiles,
+    isResolvingDesktopMarkdownConflict,
+    resolveDesktopMarkdownConflict,
+    dismissDesktopMarkdownConflict,
+  } = useWorkspaceDesktopImports({
     repository,
     queryClient,
     localDataScope,
@@ -689,6 +699,8 @@ export const WorkspaceApp = ({
     createMemoNotebookId: queries.createMemoNotebookId,
     imageCompressionEnabled: prefs.imageCompressionEnabled,
     creatingMemoSelectionRef,
+    selectedMemoIdRef: selection.selectedMemoIdRef,
+    pendingEditorSaveRef,
     noteWindowCommandRef: noteWindows.noteWindowCommandRef,
     setTemplatesOpen,
     setMobileBottomNavActive,
@@ -697,8 +709,9 @@ export const WorkspaceApp = ({
     setWeChatImportsInProgress,
     setWeChatImportFailureId,
     setAppNoticeDialog,
+    desktopMarkdownConflictQueue,
+    setDesktopMarkdownConflictQueue,
     revealCreatedMemo: mutations.revealCreatedMemo,
-    createMemoMutate: mutations.createMemoMutation.mutate,
     createMemoMutateAsync: mutations.createMemoMutation.mutateAsync,
     handleCreateMemo: mutations.handleCreateMemo,
     handleCreateNotebook: mutations.handleCreateNotebook,
@@ -930,6 +943,10 @@ export const WorkspaceApp = ({
           appNoticeDialog={appNoticeDialog}
           onCloseAppNotice={() => setAppNoticeDialog(null)}
           onShowAppNotice={setAppNoticeDialog}
+          desktopMarkdownConflict={desktopMarkdownConflict}
+          isResolvingDesktopMarkdownConflict={isResolvingDesktopMarkdownConflict}
+          onResolveDesktopMarkdownConflict={(action) => { void resolveDesktopMarkdownConflict(action); }}
+          onCancelDesktopMarkdownConflict={dismissDesktopMarkdownConflict}
           wechatImportFailureId={wechatImportFailureId}
           onClearWeChatImportFailure={() => setWeChatImportFailureId(null)}
           pendingCatalogTrustPluginIds={plugin.pendingCatalogTrustPluginIds}

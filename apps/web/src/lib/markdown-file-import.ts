@@ -11,9 +11,12 @@ export const getMarkdownFileTitle = (fileName: string) => {
   return title.slice(0, MAX_MEMO_TITLE_LENGTH);
 };
 
-export const readMarkdownFile = async (file: Pick<File, "name" | "text">) => {
-  const contentMarkdown = (await file.text()).replace(/^\uFEFF/, "");
+export const parseMarkdownFileContent = (fileName: string, rawContent: string) => {
+  const contentMarkdown = rawContent.replace(/^\uFEFF/, "");
   const properties = splitMarkdownFrontMatter(contentMarkdown);
   const mapped = properties?.values ? getMappedNoteProperties(properties.values) : {};
-  return { title: getMarkdownFileTitle(file.name), ...mapped, contentMarkdown };
+  return { title: getMarkdownFileTitle(fileName), ...mapped, contentMarkdown };
 };
+
+export const readMarkdownFile = async (file: Pick<File, "name" | "text">) =>
+  parseMarkdownFileContent(file.name, await file.text());

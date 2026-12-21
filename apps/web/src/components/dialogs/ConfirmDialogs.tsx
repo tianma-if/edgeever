@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { Notebook } from "@edgeever/shared";
+import type { DesktopMarkdownConflictAction, DesktopMarkdownOpenConflict } from "@/lib/desktop-markdown-open";
 
 // Types derived from App.tsx
 export type MemoDeleteConfirmation = { kind: "single" | "bulk"; memoIds: string[]; permanent: boolean };
@@ -193,6 +194,55 @@ export const NotebookNameDialog = ({
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export const DesktopMarkdownConflictDialog = ({
+  conflict,
+  isWorking,
+  onResolve,
+  onCancel,
+}: {
+  conflict: DesktopMarkdownOpenConflict;
+  isWorking: boolean;
+  onResolve: (action: DesktopMarkdownConflictAction) => void;
+  onCancel: () => void;
+}) => {
+  const { t } = useTranslation();
+  const noteTitle = (conflict.existingMemo.title ?? "").trim() || conflict.parsed.title || conflict.fileName;
+
+  return (
+    <Dialog open={true} onOpenChange={(open) => { if (!open && !isWorking) onCancel(); }}>
+      <DialogContent className="max-w-lg p-0 overflow-hidden border border-slate-200 bg-card shadow-lg rounded-lg">
+        <DialogHeader className="flex flex-row items-start gap-4 border-b border-slate-200 px-5 py-5 text-left">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
+            <ShieldCheck className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <DialogTitle className="font-semibold text-slate-950">
+              {t("memoList.openMarkdownChangedTitle")}
+            </DialogTitle>
+            <DialogDescription className="mt-1 text-sm leading-5 text-slate-500">
+              {t("memoList.openMarkdownChangedDescription", {
+                fileName: conflict.fileName,
+                noteTitle,
+              })}
+            </DialogDescription>
+          </div>
+        </DialogHeader>
+        <DialogFooter className="flex flex-col-reverse gap-2 px-5 py-4 sm:flex-row sm:flex-wrap sm:justify-end border-t border-slate-50 bg-slate-50/50">
+          <Button className="justify-center" variant="outline" onClick={() => onResolve("save-as-new")} disabled={isWorking}>
+            {t("memoList.openMarkdownSaveAsNew")}
+          </Button>
+          <Button className="justify-center" variant="outline" onClick={() => onResolve("update-existing")} disabled={isWorking}>
+            {t("memoList.openMarkdownUpdateExisting")}
+          </Button>
+          <Button className="justify-center" variant="solid" onClick={() => onResolve("open-existing")} disabled={isWorking}>
+            {isWorking ? t("common.processing") : t("memoList.openMarkdownOpenExisting")}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
