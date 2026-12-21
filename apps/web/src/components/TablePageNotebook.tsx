@@ -1,5 +1,4 @@
-import { useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, ApiRequestError } from "@/lib/api";
 import { isLocalMemoId } from "@/lib/local-mirror";
@@ -12,34 +11,38 @@ const unavailable = (error: unknown) =>
 export function usePageNotebookSave(memoId: string) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const pending = useRef<Promise<boolean> | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const saveKey = ["table-page-notebook-save", memoId];
+  type SaveState = { pending: Promise<boolean> | null; error: string | null };
+  const { data } = useQuery<SaveState>({ queryKey: saveKey, queryFn: skipToken });
+  const wait = () => client.getQueryData<SaveState>(saveKey)?.pending;
+  const finish = (error: string | null) => {
+    client.setQueryData<SaveState>(saveKey, { pending: null, error });
+  };
 
   const save = async (id: string) => {
-    setSaving(true);
-    setError(null);
     try {
       const result = await api.setTablePageNotebook(memoId, id || null);
       const key = notebookKey(memoId);
       await client.cancelQueries({ queryKey: key });
       client.setQueryData(key, result);
+      finish(null);
       return true;
     } catch (reason) {
-      setError(unavailable(reason) ? t("structuredTable.pageNotebookUnavailable")
+      finish(unavailable(reason) ? t("structuredTable.pageNotebookUnavailable")
         : !navigator.onLine ? t("structuredTable.pageNotebookOffline") : t("structuredTable.pageNotebookSaveError"));
       return false;
-    } finally {
-      pending.current = null;
-      setSaving(false);
     }
   };
 
   return {
-    memoId, saving, error,
-    change: (id: string) => { pending.current ??= save(id); },
-    wait: () => pending.current,
-    reportUnavailable: () => setError(t("structuredTable.pageNotebookUnavailable")),
+    memoId, saving: Boolean(data?.pending), error: data?.error ?? null,
+    change: (id: string) => {
+      if (!wait()) client.setQueryData<SaveState>(saveKey, { pending: save(id), error: null });
+    },
+    wait,
+    reportUnavailable: () => {
+      if (!wait()) finish(t("structuredTable.pageNotebookUnavailable"));
+    },
   };
 }
 

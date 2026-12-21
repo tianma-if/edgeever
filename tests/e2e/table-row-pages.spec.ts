@@ -293,6 +293,9 @@ test("new row notes follow the table default while linked notes stay in their no
       records: ["季度评审", "发布计划", "团队例会", "回顾总结"].map((name, index) => ({ id: "r" + index, cells: { name } })),
       views: [{ id: "all", name: "全部事项", match: "all", filters: [], sorts: [] }],
     };
+    const sibling = (await (await request.post("/api/v1/memos", { data: {
+      notebookId: source.id, title: "同本笔记 " + suffix, contentMarkdown: "切换笔记",
+    } })).json()).memo;
     const { memo } = await (await request.post("/api/v1/memos", { data: {
       notebookId: source.id, title: source.name, contentMarkdown: serializeTableDocument(table), contentJson: markdownToDoc(tableFallbackMarkdown(table)),
     } })).json();
@@ -384,6 +387,11 @@ test("new row notes follow the table default while linked notes stay in their no
       await page.getByRole("option", { name: other.name, exact: true }).click();
       await page.keyboard.press("Escape");
       await expect(selector).toHaveCount(0);
+      await expect(page.getByText("保存中", { exact: true })).toBeVisible();
+      await page.locator(`[data-memo-id="${sibling.id}"] button`).first().click({ timeout: 8000 });
+      await expect(grid).toHaveCount(0);
+      await page.locator(`[data-memo-id="${memo.id}"] button`).first().click({ timeout: 8000 });
+      await expect(page.getByText("保存中", { exact: true })).toBeVisible();
       await grid.getByText("发布计划", { exact: true }).click();
       await expect(grid.locator('[data-record-id="r1"] [data-row-page-link]')).toBeDisabled();
       await expect(page.getByText("保存中", { exact: true })).toBeVisible();
