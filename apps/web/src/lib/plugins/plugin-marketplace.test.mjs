@@ -83,6 +83,26 @@ describe("bundled plugin marketplace", () => {
     });
   });
 
+  test("pins the official AI Memory release and all distributed assets", async () => {
+    const registry = parseMarketplaceRegistry(await Bun.file(new URL("../../../public/extensions/registry.json", import.meta.url)).json());
+    const entry = registry.entries.find((candidate) => candidate.id === "org.edgeever.plugins.ai-memory");
+
+    expect(entry).toMatchObject({
+      author: "tianma-if",
+      publisher: "edgeever",
+      repositoryUrl: "https://github.com/tianma-if/edgeever-ai-memory",
+      distribution: { type: "github", repositoryUrl: "https://github.com/tianma-if/edgeever-ai-memory" },
+      verification: {
+        version: "0.1.0",
+        checksums: {
+          manifestJson: "e9734aa6c75d63b353ca66ea07be89ae549e3e2a7695a4593c69d98edfd3f44d",
+          mainJs: "9b468529286303c262c16984a217ddb2c4261a132191d7a9aa5ac8b402649587",
+          stylesCss: "557d2a35c41b5ffb9dcd92e57efb8609f4c4d0c7b489c98c18e6d3b421af14a2",
+        },
+      },
+    });
+  });
+
   test("resolves a newer official GitHub release with verified asset checksums", async () => {
     const registry = parseMarketplaceRegistry({
       registryVersion: "1",
