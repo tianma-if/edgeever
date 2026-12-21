@@ -283,6 +283,23 @@ describe("extension manifests", () => {
     })).toMatchObject({ permissions: ["network", "network:public"] });
   });
 
+  test("allows local AI agent session read permission", () => {
+    expect(parseExtensionManifest({
+      type: "plugin",
+      id: "org.edgeever.plugins.ai-memory",
+      name: "AI Memory",
+      version: "0.1.0",
+      apiVersion: "2",
+      settingsUi: "host",
+      entry: "./main.js",
+      platforms: ["desktop"],
+      permissions: ["agent-sessions:read", "ai:generate", "schedules"],
+    })).toMatchObject({
+      platforms: ["desktop"],
+      permissions: ["agent-sessions:read", "ai:generate", "schedules"],
+    });
+  });
+
   test("normalizes a host-rendered plugin settings schema", () => {
     const manifest = parseExtensionManifest({
       type: "plugin",

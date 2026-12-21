@@ -117,6 +117,7 @@ export type {
 
 export class EdgeEverPluginHost {
   private readonly aiAdapter?: PluginHostOptions["aiAdapter"];
+  private readonly agentSessionsAdapter?: PluginHostOptions["agentSessionsAdapter"];
   private readonly publicNetworkAdapter?: PluginHostOptions["publicNetworkAdapter"];
   private readonly repository: EdgeEverRepository;
   private readonly scope: string;
@@ -185,6 +186,7 @@ export class EdgeEverPluginHost {
 
   constructor(options: PluginHostOptions) {
     this.aiAdapter = options.aiAdapter;
+    this.agentSessionsAdapter = options.agentSessionsAdapter;
     this.publicNetworkAdapter = options.publicNetworkAdapter;
     this.repository = options.repository;
     this.scope = options.scope;
@@ -893,6 +895,7 @@ export class EdgeEverPluginHost {
         scope: this.scope,
         repository: this.repository,
         aiAdapter: this.aiAdapter,
+        agentSessionsAdapter: this.agentSessionsAdapter,
         publicNetworkAdapter: this.publicNetworkAdapter,
         secretStorage: this.secretStorage,
         scheduleAdapter: this.scheduleAdapter,

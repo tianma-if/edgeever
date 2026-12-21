@@ -48,7 +48,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 - **必填**：`type: "plugin"`、`id`（反向域名）、`name`、`version`（SemVer）、`apiVersion: "2"`、`settingsUi: "host"`、`entry`（GitHub 分发固定 `./main.js`）。
 - **可选**：`description`、`author`、`locales`（BCP 47 键覆盖 `name`/`description`，≤ 50 项）、`platforms`（`"web" | "desktop" | "android" | "ios"`）、`permissions`、`networkHosts`（纯主机名不含协议/端口/路径，支持 `*.example.com`）、`settings`（宿主表单 Schema，≤ 50 字段）。
-- **可用权限标识（披露用）**：`notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`。
+- **可用权限标识（披露用）**：`notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `storage` `secrets` `network` `network:public` `schedules` `ai:generate` `agent-sessions:read`。
 - **入口生命周期**：`main.js` 默认导出 `{ activate(context), deactivate?() }`（TS 可用 `definePlugin(...)`）。`activate` 可返回清理函数；所有注册方法均返回 dispose 函数，停用时宿主自动回收。
 
 ### 2. 核心 API 速查（笔记、编辑器、存储、网络、定时任务、AI）
@@ -74,6 +74,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 | **`context.schedules`** | `schedules` | `upsert`, `list`, `remove` | **仅桌面端**；按 `key` 幂等更新，应用开启期间运行，`missedRunPolicy`: `"run-once" \| "skip"` |
 | **`context.events`** | *(无)* | `on(event, handler)` | 订阅工作区、设置与主题事件（见第 7 节） |
 | **`context.ai`** | `ai:generate` | `status`, `generate`, `transcribeResource`, `transcribeMedia` | 凭据由宿主保管；桌面端启用「本机 Agent (ACP)」时自动路由至所选本机 Agent（串行、单次无状态纯文本，禁用笔记 MCP 与工具权限审批，失败直接报错不回退内置模型）；`transcribeMedia` 接受独立音频/视频 `Blob`/`File` |
+| **`context.agentSessions`** | `agent-sessions:read` | `listSources`, `scan` | **仅桌面端**；只读扫描本机常见 AI Agent（`claude-code`、`codex`、`antigravity`）历史会话，按 `since` 增量过滤，宿主内置常见密钥脱敏、符号链接逃逸防护及大小/条数上限；旧桌面端抛 `HOST_UPGRADE_REQUIRED` |
 
 ### 3. 宿主托管设置（`settings` Schema）
 

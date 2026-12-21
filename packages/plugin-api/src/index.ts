@@ -111,6 +111,61 @@ export interface PluginWindowMaterialResult {
   transparentBackground: boolean;
 }
 
+export const PLUGIN_AGENT_SESSION_SOURCES = [
+  "claude-code",
+  "codex",
+  "antigravity",
+] as const;
+export type PluginAgentSessionSource = (typeof PLUGIN_AGENT_SESSION_SOURCES)[number];
+
+export interface PluginAgentSessionSourceStatus {
+  source: PluginAgentSessionSource;
+  available: boolean;
+  rootPath: string | null;
+  sessionCount: number;
+  latestUpdatedAt: string | null;
+}
+
+export interface PluginAgentSessionMessage {
+  role: "user" | "assistant";
+  text: string;
+  timestamp: string | null;
+}
+
+export interface PluginAgentSessionRecord {
+  source: PluginAgentSessionSource;
+  sessionId: string;
+  title: string | null;
+  workspacePath: string | null;
+  startedAt: string | null;
+  updatedAt: string;
+  messageCount: number;
+  truncated: boolean;
+  messages: PluginAgentSessionMessage[];
+}
+
+export interface PluginAgentSessionScanInput {
+  sources?: PluginAgentSessionSource[];
+  /** ISO-8601 timestamp; only sessions/messages updated after this point are included. */
+  since?: string;
+  /** Maximum number of sessions returned (default 40, max 200). */
+  maxSessions?: number;
+  /** Maximum number of messages kept per session (default 40, max 200). */
+  maxMessagesPerSession?: number;
+  /** Maximum characters kept per message (default 2000, max 8000). */
+  maxCharsPerMessage?: number;
+  /** Maximum total characters across all returned messages (default 120000, max 500000). */
+  maxTotalChars?: number;
+}
+
+export interface PluginAgentSessionScanResult {
+  scannedAt: string;
+  sessions: PluginAgentSessionRecord[];
+  skippedCount: number;
+  truncated: boolean;
+  warnings: string[];
+}
+
 export const PLUGIN_API_ERROR_CODES = [
   "NOTE_CONFLICT",
   "RESOURCE_CONFLICT",
@@ -480,6 +535,12 @@ export interface PluginContext {
     generate(input: { system: string; prompt: string; maxOutputTokens?: number; signal?: AbortSignal }): Promise<{ text: string }>;
     transcribeResource(noteId: string, resourceId: string): Promise<{ text: string; resourceId: string; filename: string }>;
     transcribeMedia(media: Blob, options?: { signal?: AbortSignal }): Promise<{ text: string }>;
+  };
+  agentSessions: {
+    /** Lists supported local AI agent session stores detected on this desktop device. Desktop only. */
+    listSources(): Promise<PluginAgentSessionSourceStatus[]>;
+    /** Scans local AI agent sessions read-only with built-in secret redaction and size bounds. Desktop only. */
+    scan(input?: PluginAgentSessionScanInput): Promise<PluginAgentSessionScanResult>;
   };
   notes: {
     query(input?: PluginNoteQuery): Promise<PluginNoteQueryResult>;

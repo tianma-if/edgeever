@@ -28,6 +28,7 @@ export const PLUGIN_PERMISSIONS = [
   "network",
   "network:public",
   "ai:generate",
+  "agent-sessions:read",
   "storage",
   "secrets",
   "schedules",

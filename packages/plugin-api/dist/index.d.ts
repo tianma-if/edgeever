@@ -29,6 +29,51 @@ export interface PluginWindowMaterialResult {
     material: PluginWindowMaterial;
     transparentBackground: boolean;
 }
+export declare const PLUGIN_AGENT_SESSION_SOURCES: readonly ["claude-code", "codex", "antigravity"];
+export type PluginAgentSessionSource = (typeof PLUGIN_AGENT_SESSION_SOURCES)[number];
+export interface PluginAgentSessionSourceStatus {
+    source: PluginAgentSessionSource;
+    available: boolean;
+    rootPath: string | null;
+    sessionCount: number;
+    latestUpdatedAt: string | null;
+}
+export interface PluginAgentSessionMessage {
+    role: "user" | "assistant";
+    text: string;
+    timestamp: string | null;
+}
+export interface PluginAgentSessionRecord {
+    source: PluginAgentSessionSource;
+    sessionId: string;
+    title: string | null;
+    workspacePath: string | null;
+    startedAt: string | null;
+    updatedAt: string;
+    messageCount: number;
+    truncated: boolean;
+    messages: PluginAgentSessionMessage[];
+}
+export interface PluginAgentSessionScanInput {
+    sources?: PluginAgentSessionSource[];
+    /** ISO-8601 timestamp; only sessions/messages updated after this point are included. */
+    since?: string;
+    /** Maximum number of sessions returned (default 40, max 200). */
+    maxSessions?: number;
+    /** Maximum number of messages kept per session (default 40, max 200). */
+    maxMessagesPerSession?: number;
+    /** Maximum characters kept per message (default 2000, max 8000). */
+    maxCharsPerMessage?: number;
+    /** Maximum total characters across all returned messages (default 120000, max 500000). */
+    maxTotalChars?: number;
+}
+export interface PluginAgentSessionScanResult {
+    scannedAt: string;
+    sessions: PluginAgentSessionRecord[];
+    skippedCount: number;
+    truncated: boolean;
+    warnings: string[];
+}
 export declare const PLUGIN_API_ERROR_CODES: readonly ["NOTE_CONFLICT", "RESOURCE_CONFLICT", "INVALID_MARKDOWN_EDIT", "STRUCTURED_NOTE_REQUIRED", "INVALID_STRUCTURED_EDIT", "NOTE_TYPE_MISMATCH", "TABLE_DATA_CHANGES_REQUIRED", "HOST_UPGRADE_REQUIRED"];
 export type PluginApiErrorCode = (typeof PLUGIN_API_ERROR_CODES)[number];
 export interface PluginApiError extends Error {
@@ -374,6 +419,12 @@ export interface PluginContext {
         }): Promise<{
             text: string;
         }>;
+    };
+    agentSessions: {
+        /** Lists supported local AI agent session stores detected on this desktop device. Desktop only. */
+        listSources(): Promise<PluginAgentSessionSourceStatus[]>;
+        /** Scans local AI agent sessions read-only with built-in secret redaction and size bounds. Desktop only. */
+        scan(input?: PluginAgentSessionScanInput): Promise<PluginAgentSessionScanResult>;
     };
     notes: {
         query(input?: PluginNoteQuery): Promise<PluginNoteQueryResult>;

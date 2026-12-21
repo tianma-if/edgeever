@@ -26,6 +26,7 @@ import type { PluginSecretStorage } from "@/lib/plugins/plugin-secret-store";
 import type { PluginPackageStorage } from "@/lib/plugins/plugin-package-store";
 import type { CommunityRegistryStorage } from "@/lib/plugins/community-registry-store";
 import type { PluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
+import type { PluginAgentSessionsAdapter } from "./plugin-agent-sessions-adapter";
 import type { PluginWindowMaterialAdapter } from "./plugin-window-material-adapter";
 
 export interface InstalledExtension {
@@ -173,6 +174,7 @@ export interface PluginHostOptions {
   scheduleAdapter?: PluginScheduleAdapter;
   catalogAdapter?: PluginCatalogAdapter;
   windowMaterialAdapter?: PluginWindowMaterialAdapter;
+  agentSessionsAdapter?: PluginAgentSessionsAdapter;
 }
 
 export interface ActivePlugin {

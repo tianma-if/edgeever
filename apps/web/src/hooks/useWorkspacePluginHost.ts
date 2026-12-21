@@ -9,6 +9,7 @@ import { createPluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
 import { EdgeEverPluginHost, type RegisteredPluginPanel, type RegisteredPluginSidebarView } from "@/lib/plugins/plugin-host";
 import { loadResolvedPluginMarketplace } from "@/lib/plugins/plugin-marketplace";
 import { createPluginScheduleAdapter } from "@/lib/plugins/plugin-schedule-adapter";
+import { createDesktopAgentSessionsAdapter } from "@/lib/plugins/plugin-agent-sessions-adapter";
 import { createDesktopWindowMaterialAdapter } from "@/lib/plugins/plugin-window-material-adapter";
 import { hasAcknowledgedPluginTrustWarning } from "@/lib/plugins/plugin-trust";
 import { updateOfficialMarketplacePlugins } from "@/lib/plugins/plugin-updates";
@@ -88,11 +89,16 @@ export const useWorkspacePluginHost = ({
     () => createDesktopWindowMaterialAdapter(window.edgeeverDesktop),
     [],
   );
+  const pluginAgentSessionsAdapter = useMemo(
+    () => createDesktopAgentSessionsAdapter(window.edgeeverDesktop),
+    [],
+  );
 
   const pluginHost = useMemo(() => new EdgeEverPluginHost({
     repository,
     scope: localDataScope,
     aiAdapter: pluginAiAdapter,
+    agentSessionsAdapter: pluginAgentSessionsAdapter,
     publicNetworkAdapter: pluginPublicNetworkAdapter,
     onNotice: (message) => setAppNoticeDialog({ title: t("plugins.noticeTitle"), description: message }),
     scheduleAdapter: pluginScheduleAdapter,
@@ -111,6 +117,7 @@ export const useWorkspacePluginHost = ({
   }), [
     localDataScope,
     pluginAiAdapter,
+    pluginAgentSessionsAdapter,
     pluginCatalogAdapter,
     pluginPublicNetworkAdapter,
     pluginScheduleAdapter,

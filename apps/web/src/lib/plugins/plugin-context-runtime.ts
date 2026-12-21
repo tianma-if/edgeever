@@ -64,6 +64,7 @@ export interface PluginRuntimeContextDeps {
   scope: string;
   repository: EdgeEverRepository;
   aiAdapter?: PluginHostOptions["aiAdapter"];
+  agentSessionsAdapter?: PluginHostOptions["agentSessionsAdapter"];
   publicNetworkAdapter?: PluginHostOptions["publicNetworkAdapter"];
   secretStorage: PluginSecretStorage;
   scheduleAdapter?: PluginScheduleAdapter;
@@ -95,7 +96,7 @@ export const createPluginRuntimeContext = (
   deps: PluginRuntimeContextDeps,
 ): Pick<
   PluginContext,
-  "ai" | "commands" | "schedules" | "events" | "storage" | "secrets" | "editor" | "settings" | "network" | "ui"
+  "ai" | "agentSessions" | "commands" | "schedules" | "events" | "storage" | "secrets" | "editor" | "settings" | "network" | "ui"
 > => {
   const {
     manifest,
@@ -103,6 +104,7 @@ export const createPluginRuntimeContext = (
     scope,
     repository,
     aiAdapter,
+    agentSessionsAdapter,
     publicNetworkAdapter,
     secretStorage,
     scheduleAdapter,
@@ -176,6 +178,28 @@ export const createPluginRuntimeContext = (
         const { transcribeMediaBlob } = await import("@/lib/transcribe-note-resource");
         const result = await transcribeMediaBlob(media, signal);
         signal.throwIfAborted();
+        return result;
+      },
+    },
+    agentSessions: {
+      listSources: async () => {
+        assertPermission(manifest, "agent-sessions:read");
+        lifetime.signal.throwIfAborted();
+        if (!agentSessionsAdapter) {
+          throw new Error("Local AI agent session scanning is only available in the EdgeEver desktop app.");
+        }
+        const result = await agentSessionsAdapter.listSources();
+        lifetime.signal.throwIfAborted();
+        return result;
+      },
+      scan: async (input) => {
+        assertPermission(manifest, "agent-sessions:read");
+        lifetime.signal.throwIfAborted();
+        if (!agentSessionsAdapter) {
+          throw new Error("Local AI agent session scanning is only available in the EdgeEver desktop app.");
+        }
+        const result = await agentSessionsAdapter.scan(input);
+        lifetime.signal.throwIfAborted();
         return result;
       },
     },

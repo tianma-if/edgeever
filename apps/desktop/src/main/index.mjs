@@ -41,6 +41,7 @@ import { createUpdateNetworkDiagnostics } from "./update-network-diagnostics.mjs
 import { normalizeUpdateProgress } from "./update-progress.mjs";
 import { userDataDirectoryFromArguments } from "./user-data-directory.mjs";
 import { shouldQuitAfterAllWindowsClosed } from "./window-lifecycle.mjs";
+import { createAgentSessionScanner } from "./agent-sessions.mjs";
 import { createWindowMaterialController } from "./window-material.mjs";
 import { showWindow } from "./window-visibility.mjs";
 import { registerWindowsShareMenu } from "./windows-share-menu.mjs";
@@ -153,6 +154,10 @@ const windowMaterialController = createWindowMaterialController({
   osRelease: osRelease(),
   nativeTheme,
   getMainWindow: () => windowsController.getMainWindow(),
+  writeDiagnostic,
+});
+
+const agentSessionScanner = createAgentSessionScanner({
   writeDiagnostic,
 });
 
@@ -567,6 +572,7 @@ const startApplication = async () => {
     loginItems,
     getMenuBarPreferences: () => menuBarPreferences,
     windowMaterialController,
+    agentSessionScanner,
     getRecoveredAfterAbnormalExit: () => recoveredAfterAbnormalExit,
     flushPendingScheduledTaskRuns,
     desktopRuntimeSystemInfo,

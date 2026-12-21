@@ -71,6 +71,7 @@ export const registerDesktopMainIpc = async ({
   loginItems,
   getMenuBarPreferences,
   windowMaterialController,
+  agentSessionScanner,
   getRecoveredAfterAbnormalExit,
   flushPendingScheduledTaskRuns,
   desktopRuntimeSystemInfo,
@@ -208,6 +209,21 @@ export const registerDesktopMainIpc = async ({
       return { applied: false, material: "none", transparentBackground: false };
     }
     return windowMaterialController?.apply(options) ?? { applied: false, material: "none", transparentBackground: false };
+  });
+  ipcMain.handle("desktop:agent-sessions-sources", async (event) => {
+    if (event.sender !== getMainWindow()?.webContents || event.senderFrame !== event.sender.mainFrame) {
+      return [];
+    }
+    return agentSessionScanner ? await agentSessionScanner.listSources() : [];
+  });
+  ipcMain.handle("desktop:agent-sessions-scan", async (event, input) => {
+    if (event.sender !== getMainWindow()?.webContents || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error("Agent session scan must come from the main frame.");
+    }
+    if (!agentSessionScanner) {
+      throw new Error("Agent session scanner is unavailable.");
+    }
+    return await agentSessionScanner.scan(input);
   });
   ipcMain.handle("desktop:set-global-shortcut", (event, binding) => {
     if (event.sender !== getMainWindow()?.webContents) return null;
