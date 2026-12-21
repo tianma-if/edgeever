@@ -30,18 +30,16 @@ import {
   communityRegistryStorage,
   getPluginRevocation,
   isPluginIdRevoked,
-  readRevocationMap,
   type CommunityRegistryStorage,
 } from "@/lib/plugins/community-registry-store";
 import { parseGithubRepositoryUrl } from "@/lib/plugins/github-plugin-distribution";
+import type { PluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
 import {
-  planCatalogReconcile,
-  toLocalCatalogExtension,
-  toWorkspaceExtensionUpsert,
-  type PluginCatalogAdapter,
-} from "@/lib/plugins/plugin-catalog-sync";
-import { loadPluginMarketplace } from "@/lib/plugins/plugin-marketplace";
-import { hasAcknowledgedPluginTrustWarning } from "@/lib/plugins/plugin-trust";
+  enforceHostRevocations,
+  pushExtensionToCatalog,
+  removeExtensionFromCatalog,
+  syncHostCatalog,
+} from "./plugin-host-catalog";
 import { subscribeRepositoryMutations, type RepositoryMutationEvent } from "@/lib/repository-events";
 import type { WorkspaceExtension } from "@edgeever/shared";
 import { createPluginDataContext } from "./plugin-context-data";
@@ -282,122 +280,48 @@ export class EdgeEverPluginHost {
     return this.enqueueLifecycle(async () => this.enforceRevocationsOnce(revocations));
   }
 
-  private async enforceRevocationsOnce(extraRevocations?: readonly MarketplaceRevocation[]) {
-    const revocations = await readRevocationMap(this.registryStorage);
-    for (const item of extraRevocations ?? []) revocations.set(item.id, item);
-    if (revocations.size === 0) return [] as string[];
-
-    const disabledIds: string[] = [];
-    for (const extension of this.extensions.slice()) {
-      const extensionId = extension.manifest.id;
-      const revocation = revocations.get(extensionId);
-      if (!revocation) continue;
-      const isRunningOrEnabled = extension.enabled
-        || this.activePlugins.has(extensionId)
-        || this.activatingPlugins.has(extensionId)
-        || this.activeThemeId === extensionId;
-      if (!isRunningOrEnabled) continue;
-
-      const message = formatRevocationError(extensionId, revocation);
-      if (extension.manifest.type === "plugin") {
-        await this.deactivatePlugin(extensionId);
-      } else if (this.activeThemeId === extensionId) {
-        this.activeThemeId = null;
-        removeStorageItem(ACTIVE_THEME_STORAGE_KEY);
-      }
-      this.extensions = this.extensions.map((item) => item.manifest.id === extensionId
-        ? { ...item, enabled: false, error: message }
-        : item);
-      disabledIds.push(extensionId);
-    }
-
-    if (disabledIds.length === 0) return disabledIds;
-    this.applyActiveTheme();
-    this.persist();
-    for (const extensionId of disabledIds) {
-      const updated = this.extensions.find((item) => item.manifest.id === extensionId);
-      if (!updated) continue;
-      this.markCatalogDirty(extensionId);
-      await this.pushCatalog(updated).catch(() => undefined);
-    }
-    return disabledIds;
+  private enforceRevocationsOnce(extraRevocations?: readonly MarketplaceRevocation[]) {
+    return enforceHostRevocations({
+      registryStorage: this.registryStorage,
+      extraRevocations,
+      getExtensions: () => this.extensions,
+      setExtensions: (extensions) => { this.extensions = extensions; },
+      isExtensionRunningOrEnabled: (extension) => extension.enabled
+        || this.activePlugins.has(extension.manifest.id)
+        || this.activatingPlugins.has(extension.manifest.id)
+        || this.activeThemeId === extension.manifest.id,
+      deactivatePlugin: (extensionId) => this.deactivatePlugin(extensionId),
+      clearActiveTheme: (extensionId) => {
+        if (this.activeThemeId === extensionId) {
+          this.activeThemeId = null;
+          removeStorageItem(ACTIVE_THEME_STORAGE_KEY);
+        }
+      },
+      applyActiveTheme: () => this.applyActiveTheme(),
+      persist: () => this.persist(),
+      markCatalogDirty: (extensionId) => this.markCatalogDirty(extensionId),
+      pushCatalog: (extension) => this.pushCatalog(extension),
+    });
   }
 
   syncFromCatalog() {
     return this.enqueueLifecycle(async () => this.syncFromCatalogOnce());
   }
 
-  private async syncFromCatalogOnce() {
-    if (!this.catalogAdapter) return [] as string[];
-    let remote: WorkspaceExtension[];
-    try {
-      remote = await this.catalogAdapter.list();
-    } catch (error) {
-      this.catalogErrors = [{ extensionId: null, message: error instanceof Error ? error.message : String(error) }];
-      this.refreshSnapshot();
-      console.error("Workspace extension catalog sync failed.", error);
-      return [];
-    }
-
-    this.catalogErrors = [];
-    let officialIds = new Set<string>();
-    try {
-      // Reconciliation only needs the bundled publisher/id trust list, not
-      // a new GitHub release lookup and package download for every focus.
-      const marketplace = await loadPluginMarketplace();
-      officialIds = new Set(
-        marketplace.entries.filter((entry) => entry.publisher === "edgeever").map((entry) => entry.id),
-      );
-    } catch {
-      officialIds = new Set();
-    }
-
-    const actions = planCatalogReconcile({
-      local: this.extensions.map(toLocalCatalogExtension),
-      remote,
-      hasTrustAcknowledgement: hasAcknowledgedPluginTrustWarning(),
-      officialIds,
+  private syncFromCatalogOnce() {
+    return syncHostCatalog({
+      catalogAdapter: this.catalogAdapter,
+      getExtensions: () => this.extensions,
+      setCatalogErrors: (errors) => { this.catalogErrors = errors; },
+      pushCatalogError: (error) => { this.catalogErrors.push(error); },
+      adjustCatalogSyncSuspended: (delta) => { this.catalogSyncSuspended += delta; },
+      refreshSnapshot: () => this.refreshSnapshot(),
+      uninstall: (extensionId) => this.uninstall(extensionId),
+      installFromCatalogEntry: (entry) => this.installFromCatalogEntry(entry),
+      setEnabled: (extensionId, enabled) => this.setEnabled(extensionId, enabled),
+      patchCatalogUpdatedAt: (extensionId, catalogUpdatedAt) => this.patchCatalogUpdatedAt(extensionId, catalogUpdatedAt),
+      pushCatalog: (extension, options) => this.pushCatalog(extension, options),
     });
-    const pendingTrustPluginIds: string[] = [];
-    const failed = new Set<string>();
-    this.catalogSyncSuspended += 1;
-    try {
-      for (const action of actions) {
-        try {
-          if (action.type === "uninstall") {
-            await this.uninstall(action.extensionId);
-            continue;
-          }
-          if (action.type === "install") {
-            await this.installFromCatalogEntry(action.entry);
-            this.patchCatalogUpdatedAt(action.entry.extensionId, action.entry.updatedAt);
-            continue;
-          }
-          if (action.type === "setEnabled") {
-            if (failed.has(action.extensionId) || !this.extensions.some((item) => item.manifest.id === action.extensionId)) continue;
-            await this.setEnabled(action.extensionId, action.enabled);
-            const remoteEntry = remote.find((item) => item.extensionId === action.extensionId);
-            if (remoteEntry && !remoteEntry.deletedAt) this.patchCatalogUpdatedAt(action.extensionId, remoteEntry.updatedAt);
-            continue;
-          }
-          if (action.type === "awaitTrust") {
-            if (!failed.has(action.extensionId)) pendingTrustPluginIds.push(action.extensionId);
-            continue;
-          }
-          const extension = this.extensions.find((item) => item.manifest.id === action.extensionId);
-          if (extension) await this.pushCatalog(extension, { ignoreSuspend: true });
-        } catch (error) {
-          const extensionId = action.type === "install" ? action.entry.extensionId : action.extensionId;
-          this.catalogErrors.push({ extensionId, message: error instanceof Error ? error.message : String(error) });
-          if (action.type === "install") failed.add(action.entry.extensionId);
-          console.error("Workspace extension catalog sync failed.", error);
-        }
-      }
-    } finally {
-      this.catalogSyncSuspended -= 1;
-      this.refreshSnapshot();
-    }
-    return pendingTrustPluginIds;
   }
 
   private async installFromCatalogEntry(entry: WorkspaceExtension) {
@@ -976,24 +900,19 @@ export class EdgeEverPluginHost {
     this.persist();
   }
 
-  private async pushCatalog(extension: InstalledExtension, options?: { ignoreSuspend?: boolean }) {
-    if (!this.catalogAdapter) return;
-    if (this.catalogSyncSuspended > 0 && !options?.ignoreSuspend) return;
-    try {
-      const remote = await this.catalogAdapter.upsert(extension.manifest.id, toWorkspaceExtensionUpsert(extension));
-      this.patchCatalogUpdatedAt(extension.manifest.id, remote.updatedAt);
-    } catch (error) {
-      console.error("Workspace extension catalog sync failed.", error);
-    }
+  private pushCatalog(extension: InstalledExtension, options?: { ignoreSuspend?: boolean }) {
+    if (!this.catalogAdapter) return Promise.resolve();
+    if (this.catalogSyncSuspended > 0 && !options?.ignoreSuspend) return Promise.resolve();
+    return pushExtensionToCatalog(
+      this.catalogAdapter,
+      extension,
+      (extensionId, catalogUpdatedAt) => this.patchCatalogUpdatedAt(extensionId, catalogUpdatedAt),
+    );
   }
 
-  private async removeFromCatalog(extensionId: string) {
-    if (!this.catalogAdapter || this.catalogSyncSuspended > 0) return;
-    try {
-      await this.catalogAdapter.remove(extensionId);
-    } catch (error) {
-      console.error("Workspace extension catalog sync failed.", error);
-    }
+  private removeFromCatalog(extensionId: string) {
+    if (!this.catalogAdapter || this.catalogSyncSuspended > 0) return Promise.resolve();
+    return removeExtensionFromCatalog(this.catalogAdapter, extensionId);
   }
 
   private persist() {
