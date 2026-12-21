@@ -258,8 +258,8 @@ export function TableGalleryView({
                       <button
                         type="button"
                         disabled={Boolean(uploadingRecordId)}
-                        onClick={() => triggerCoverUpload(record.id)}
-                        className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-muted-foreground/75 transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60"
+                        onClick={(event) => { event.stopPropagation(); triggerCoverUpload(record.id); }}
+                        className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 text-muted-foreground/75 transition-colors hover:bg-workspace-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60"
                       >
                         {isUploading ? (
                           <>

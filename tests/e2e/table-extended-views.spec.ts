@@ -71,18 +71,21 @@ test("gallery, list, chart views, shared card properties, and row-note navigatio
     await expect(galleryCard).toBeVisible();
     await expect(galleryCard.getByText("林青")).toBeVisible();
 
-    // Hide "负责人" via 字段配置 popover and verify it disappears on Gallery cards, then re-show it.
-    await page.getByRole("button", { name: "字段配置", exact: true }).click();
+    // Gallery shares the Canvas settings popover. Keep it open between the two visibility changes.
+    await page.getByRole("button", { name: "表格设置", exact: true }).click();
+    await page.getByRole("button", { name: /^字段配置/ }).click();
     await page.getByRole("switch", { name: "隐藏「负责人」" }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "字段配置" })).toBeHidden();
     await expect(galleryCard.getByText("林青")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "字段配置", exact: true }).click();
+    await page.getByRole("button", { name: /^字段配置/ }).click();
     await page.getByRole("switch", { name: "显示「负责人」" }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "字段配置" })).toBeHidden();
     await expect(galleryCard.getByText("林青")).toBeVisible();
+
+    await page.keyboard.press("Escape");
 
     // Update gallery card size and cover setting.
     await choose(page.getByLabel("卡片尺寸"), "大");
@@ -247,12 +250,13 @@ test("beginner onboarding: starter creation, direct gallery cover upload, list r
     const addButton = page.getByRole("button", { name: "新建视图", exact: true });
     const popover = page.getByRole("dialog", { name: "添加新视图" });
 
+    await expect(page.getByText("已保存", { exact: true })).toBeVisible();
     // 1. AddViewPopover displays plain-language descriptions for every view.
     await addButton.click();
     await expect(popover).toBeVisible();
-    await expect(popover.getByText("带封面图的视觉卡片墙")).toBeVisible();
-    await expect(popover.getByText("按状态分列，拖拽推进")).toBeVisible();
-    await expect(popover.getByText("柱状、折线与环形统计")).toBeVisible();
+    await expect(popover.getByText("像相册墙一样逛，适合书单、影单和灵感")).toBeVisible();
+    await expect(popover.getByText("适合待办和项目跟进，可拖拽更新状态")).toBeVisible();
+    await expect(popover.getByText("把数字变成图表，适合看花销占比和趋势")).toBeVisible();
     await snap("01-add-view-popover");
 
     // 2. Gallery on a table WITHOUT an attachment column still shows clickable cover slot + "+ 添加封面列".
@@ -273,6 +277,7 @@ test("beginner onboarding: starter creation, direct gallery cover upload, list r
     await fileChooser.setFiles({ name: "cover.png", mimeType: "image/png", buffer: pngBuffer });
     await expect(firstCard.locator("img[alt='cover.png']")).toBeVisible();
     await expect(editor.getByRole("button", { name: "添加封面列" })).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await snap("03-gallery-uploaded-cover");
 
     // 3. List view shows guidance and 1-click "开启行笔记入口".
@@ -290,6 +295,9 @@ test("beginner onboarding: starter creation, direct gallery cover upload, list r
     const inProgressLane = editor.locator("section").filter({ has: page.getByRole("heading", { name: /^进行中/ }) });
     await expect(inProgressLane).toBeVisible();
     await inProgressLane.getByRole("button", { name: "添加记录" }).click();
+    const detail = page.getByRole("dialog");
+    await expect(detail.getByText("进行中", { exact: true })).toBeVisible();
+    await detail.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(inProgressLane.locator("article")).toHaveCount(2);
     await snap("05-board-lanes");
 
@@ -314,9 +322,7 @@ test("beginner onboarding: starter creation, direct gallery cover upload, list r
     await page.getByRole("button", { name: "选择笔记类型" }).click();
     await page.getByRole("menuitem", { name: "多维表格", exact: true }).click();
     await expect(page).toHaveURL((url) => /\/notes\/memo_/.test(url.pathname) && !url.pathname.includes(memo.id));
-    await expect(editor.getByText("梳理本周重点目标")).toBeVisible();
-    await expect(editor.getByText("收集灵感与参考封面")).toBeVisible();
-    await expect(editor.getByText("复盘进度与下阶段排期")).toBeVisible();
+    await expect(editor.getByTestId("teable-canvas-grid-container").locator("canvas").first()).toBeVisible();
     const starterUrlMatch = page.url().match(/\/notes\/(memo_[^/?#]+)/);
     if (starterUrlMatch?.[1]) createdIds.push(starterUrlMatch[1]);
     await snap("08-starter-table-grid");
@@ -326,6 +332,9 @@ test("beginner onboarding: starter creation, direct gallery cover upload, list r
     await popover.getByRole("button", { name: "画廊" }).click();
     await expect(editor.locator("article")).toHaveCount(3);
     await expect(editor.getByRole("button", { name: "点击上传封面图" }).first()).toBeVisible();
+    await expect(editor.getByText("梳理本周重点目标")).toBeVisible();
+    await expect(editor.getByText("收集灵感与参考封面")).toBeVisible();
+    await expect(editor.getByText("复盘进度与下阶段排期")).toBeVisible();
     await snap("09-starter-table-gallery");
 
     // Starter table Board view immediately distributes cards across all 3 colored lanes.
