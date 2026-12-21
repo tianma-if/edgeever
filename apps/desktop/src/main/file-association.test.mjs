@@ -21,6 +21,7 @@ describe("desktop file associations", () => {
 
   test("queues multiple markdown files with resolved paths and reveals the main window", async () => {
     const dir = mkdtempSync(join(tmpdir(), "edgeever-md-assoc-"));
+    let controller = null;
     try {
       const firstPath = join(dir, "first.md");
       const secondPath = join(dir, "second.markdown");
@@ -53,7 +54,7 @@ describe("desktop file associations", () => {
       }
       MockBrowserWindow.fromWebContents = () => null;
 
-      const controller = createMainWindowsController({
+      controller = createMainWindowsController({
         app: {
           isPackaged: false,
           getLocale: () => "zh-CN",
@@ -90,6 +91,7 @@ describe("desktop file associations", () => {
       expect(sent).toEqual([]);
 
       await controller.createWindow({ show: false });
+      controller.completeStartupGuard();
       controller.setRendererReady(true);
       controller.flushPendingMarkdownImport();
 
@@ -120,6 +122,8 @@ describe("desktop file associations", () => {
       expect(shownCount).toBeGreaterThan(beforeShownCount);
       expect(sent).toHaveLength(3);
     } finally {
+      controller?.completeStartupGuard();
+      controller?.clearRendererUnresponsiveTimer();
       rmSync(dir, { recursive: true, force: true });
     }
   });
