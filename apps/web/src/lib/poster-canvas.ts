@@ -11,6 +11,7 @@ import {
   Shadow,
   util,
   type FabricObject,
+  type GraphemeData,
 } from "fabric";
 import {
   PosterDocumentSchema,
@@ -22,6 +23,96 @@ import { BadgeBox } from "./poster-design/vendor/qiaomu/badge";
 import { loadPosterFont } from "./poster-design/fonts";
 import { grain } from "./poster-design/vendor/qiaomu/kit";
 import { paperListParagraphStyles } from "./poster-design/paper-list-content";
+
+const CJK_CHAR_RE = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+const LATIN_WORD_START_RE = /^[A-Za-z0-9]$/;
+const LATIN_WORD_CONT_RE = /^[A-Za-z0-9.'’_+%$@#-]+$/;
+const CLOSING_PUNCT_RE = /^[，。、！？；：）”’》】…,.!?;:)\]]$/;
+const OPENING_PUNCT_RE = /^[（“‘《【([]$/;
+const HORIZONTAL_SPACE_RE = /^[ \t]$/;
+
+/** Pure Latin/non-CJK copy wraps on word boundaries; CJK copy needs grapheme mode with Latin-word & punctuation protection. */
+export const shouldSplitPosterTextByGrapheme = (text: string): boolean =>
+  CJK_CHAR_RE.test(text);
+
+/** Groups graphemes inside CJK text so Latin words stay intact and closing punctuation/trailing spaces do not start a new line. */
+export function groupCjkWrapClusters(graphemes: string[]): string[][] {
+  const clusters: string[][] = [];
+  let index = 0;
+  while (index < graphemes.length) {
+    const cluster: string[] = [];
+    while (index < graphemes.length && OPENING_PUNCT_RE.test(graphemes[index])) {
+      cluster.push(graphemes[index]);
+      index++;
+    }
+    if (index < graphemes.length) {
+      const current = graphemes[index];
+      if (LATIN_WORD_START_RE.test(current)) {
+        cluster.push(current);
+        index++;
+        while (index < graphemes.length && LATIN_WORD_CONT_RE.test(graphemes[index])) {
+          cluster.push(graphemes[index]);
+          index++;
+        }
+      } else {
+        cluster.push(current);
+        index++;
+      }
+    }
+    if (
+      cluster.length === 1 &&
+      clusters.length > 0 &&
+      (CLOSING_PUNCT_RE.test(cluster[0]) || HORIZONTAL_SPACE_RE.test(cluster[0]))
+    ) {
+      clusters[clusters.length - 1].push(cluster[0]);
+      continue;
+    }
+    while (
+      index < graphemes.length &&
+      (CLOSING_PUNCT_RE.test(graphemes[index]) || HORIZONTAL_SPACE_RE.test(graphemes[index]))
+    ) {
+      cluster.push(graphemes[index]);
+      index++;
+    }
+    clusters.push(cluster);
+  }
+  return clusters;
+}
+
+class PosterTextbox extends Textbox {
+  override getGraphemeDataForRender(lines: string[]): GraphemeData {
+    if (!this.splitByGrapheme) {
+      return super.getGraphemeDataForRender(lines);
+    }
+    const maxClusterWidth = Math.max(0, this.width);
+    let largestWordWidth = 0;
+    const wordsData = lines.map((line, lineIndex) => {
+      const graphemes = this.graphemeSplit(line);
+      if (graphemes.length === 0) {
+        return [{ word: [] as string[], width: 0 }];
+      }
+      const entries: { word: string[]; width: number }[] = [];
+      let offset = 0;
+      for (const cluster of groupCjkWrapClusters(graphemes)) {
+        const width = this._measureWord(cluster, lineIndex, offset);
+        if (cluster.length > 1 && maxClusterWidth > 0 && width > maxClusterWidth) {
+          for (const grapheme of cluster) {
+            const graphemeWidth = this._measureWord([grapheme], lineIndex, offset);
+            largestWordWidth = Math.max(graphemeWidth, largestWordWidth);
+            entries.push({ word: [grapheme], width: graphemeWidth });
+            offset += 1;
+          }
+          continue;
+        }
+        largestWordWidth = Math.max(width, largestWordWidth);
+        entries.push({ word: cluster, width });
+        offset += cluster.length;
+      }
+      return entries;
+    });
+    return { wordsData, largestWordWidth };
+  }
+}
 
 export function makePosterGradient(
   value: PosterPaintGradient,
@@ -137,7 +228,7 @@ export const posterObject = async (
       charSpacing: element.charSpacing ?? 0,
       textAlign: element.textAlign,
       fill,
-      splitByGrapheme: true,
+      splitByGrapheme: shouldSplitPosterTextByGrapheme(element.text),
       styles: paperListParagraphStyles(element),
     };
     if (element.badge) {
@@ -151,7 +242,7 @@ export const posterObject = async (
       badge.editable = true;
       return badge;
     }
-    return new Textbox(element.text, textOptions);
+    return new PosterTextbox(element.text, textOptions);
   }
   if (element.type === "rect") {
     // Reuse the existing deterministic grain tile. The saved layer remains a
