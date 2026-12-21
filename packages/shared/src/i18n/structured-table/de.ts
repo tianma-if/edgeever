@@ -4,6 +4,19 @@ export const structuredTableDe = {
   ...structuredTableEnUS,
   dragSorted: "Vor dem Verschieben die Sortierung entfernen",
   dragComputed: "Bei Formeln ist das Verschieben nur innerhalb einer Gruppe möglich",
+  rowMenu: {
+    more: "Zeilenaktionen",
+    dragReorder: "Zeile durch Ziehen verschieben",
+    insertAbove: "Zeile darüber einfügen",
+    insertBelow: "Zeile darunter einfügen",
+  },
+  detail: {
+    open: "Datensatzdetails öffnen",
+    previousRecord: "Vorheriger Datensatz",
+    nextRecord: "Nächster Datensatz",
+    duplicateRecord: "Datensatz duplizieren",
+    hiddenInView: "In der Ansicht ausgeblendet",
+  },
   cellMenu: { paste: "Einfügen", clear: "Inhalt löschen", filter: "Nach diesem Wert filtern", pasteFailed: "Kein Zugriff auf die Zwischenablage. Bitte mit Tastenkürzel einfügen." },
   fieldPanel: {
     edit: "Feld bearbeiten",

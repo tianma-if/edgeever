@@ -4,6 +4,19 @@ export const structuredTablePl = {
   ...structuredTableEnUS,
   dragSorted: "Wyłącz sortowanie przed przeciąganiem wierszy",
   dragComputed: "Przy grupowaniu według formuły można przenosić wiersze tylko w obrębie grupy",
+  rowMenu: {
+    more: "Akcje wiersza",
+    dragReorder: "Przeciągnij, aby zmienić kolejność wierszy",
+    insertAbove: "Wstaw wiersz powyżej",
+    insertBelow: "Wstaw wiersz poniżej",
+  },
+  detail: {
+    open: "Otwórz szczegóły rekordu",
+    previousRecord: "Poprzedni rekord",
+    nextRecord: "Następny rekord",
+    duplicateRecord: "Duplikuj rekord",
+    hiddenInView: "Ukryte w widoku",
+  },
   cellMenu: { paste: "Wklej", clear: "Wyczyść zawartość", filter: "Filtruj według tej wartości", pasteFailed: "Nie można odczytać schowka. Użyj skrótu wklejania." },
   fieldPanel: {
     edit: "Edytuj pole",

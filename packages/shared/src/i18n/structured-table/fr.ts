@@ -4,6 +4,19 @@ export const structuredTableFr = {
   ...structuredTableEnUS,
   dragSorted: "Supprimez le tri avant de déplacer des lignes",
   dragComputed: "Avec une formule, déplacez les lignes uniquement dans leur groupe",
+  rowMenu: {
+    more: "Actions de ligne",
+    dragReorder: "Faire glisser pour réordonner la ligne",
+    insertAbove: "Insérer au-dessus",
+    insertBelow: "Insérer en dessous",
+  },
+  detail: {
+    open: "Ouvrir les détails de la fiche",
+    previousRecord: "Fiche précédente",
+    nextRecord: "Fiche suivante",
+    duplicateRecord: "Dupliquer la fiche",
+    hiddenInView: "Masqué dans cette vue",
+  },
   cellMenu: { paste: "Coller", clear: "Effacer le contenu", filter: "Filtrer par cette valeur", pasteFailed: "Presse-papiers inaccessible. Utilisez le raccourci pour coller." },
   fieldPanel: {
     edit: "Modifier le champ",

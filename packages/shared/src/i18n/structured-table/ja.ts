@@ -4,6 +4,19 @@ export const structuredTableJa = {
   ...structuredTableEnUS,
   dragSorted: "並べ替えを解除してから行をドラッグしてください",
   dragComputed: "数式でグループ化した行は同じグループ内でのみ移動できます",
+  rowMenu: {
+    more: "行の操作",
+    dragReorder: "ドラッグして行を並べ替え",
+    insertAbove: "上に行を挿入",
+    insertBelow: "下に行を挿入",
+  },
+  detail: {
+    open: "レコードの詳細を開く",
+    previousRecord: "前のレコード",
+    nextRecord: "次のレコード",
+    duplicateRecord: "レコードを複製",
+    hiddenInView: "ビューで非表示",
+  },
   cellMenu: { paste: "貼り付け", clear: "内容をクリア", filter: "この値で絞り込む", pasteFailed: "クリップボードを読み取れません。ショートカットで貼り付けてください。" },
   fieldPanel: {
     edit: "フィールドを編集",

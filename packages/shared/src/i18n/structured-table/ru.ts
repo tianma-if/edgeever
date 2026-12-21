@@ -4,6 +4,19 @@ export const structuredTableRu = {
   ...structuredTableEnUS,
   dragSorted: "Перед перемещением строк отключите сортировку",
   dragComputed: "При группировке по формуле строки можно перемещать только внутри группы",
+  rowMenu: {
+    more: "Действия со строкой",
+    dragReorder: "Перетащите строку для изменения порядка",
+    insertAbove: "Вставить строку выше",
+    insertBelow: "Вставить строку ниже",
+  },
+  detail: {
+    open: "Открыть сведения о записи",
+    previousRecord: "Предыдущая запись",
+    nextRecord: "Следующая запись",
+    duplicateRecord: "Дублировать запись",
+    hiddenInView: "Скрыто в представлении",
+  },
   cellMenu: { paste: "Вставить", clear: "Очистить содержимое", filter: "Фильтр по значению", pasteFailed: "Нет доступа к буферу обмена. Используйте сочетание клавиш для вставки." },
   fieldPanel: {
     edit: "Изменить поле",

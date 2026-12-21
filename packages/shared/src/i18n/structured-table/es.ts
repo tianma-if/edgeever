@@ -4,6 +4,19 @@ export const structuredTableEs = {
   ...structuredTableEnUS,
   dragSorted: "Quita la ordenación antes de mover filas",
   dragComputed: "Con fórmulas solo puedes mover filas dentro del grupo",
+  rowMenu: {
+    more: "Acciones de fila",
+    dragReorder: "Arrastra para reordenar la fila",
+    insertAbove: "Insertar fila encima",
+    insertBelow: "Insertar fila debajo",
+  },
+  detail: {
+    open: "Abrir detalles del registro",
+    previousRecord: "Registro anterior",
+    nextRecord: "Registro siguiente",
+    duplicateRecord: "Duplicar registro",
+    hiddenInView: "Oculto en esta vista",
+  },
   cellMenu: { paste: "Pegar", clear: "Borrar contenido", filter: "Filtrar por este valor", pasteFailed: "No se puede leer el portapapeles. Usa el atajo de teclado para pegar." },
   fieldPanel: {
     edit: "Editar campo",
