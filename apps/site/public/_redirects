@@ -71,3 +71,11 @@
 /ru/guides/evernote-migration /ru/blog/note-migration-guide/ 301
 /ru/guides/memos-migration /ru/blog/note-migration-guide/ 301
 /ru/guides/notion-migration /ru/blog/note-migration-guide/ 301
+
+# Redirect previously crawled broken relative .md links under /manual-deploy/
+/manual-deploy/deploy-cloudflare-button.zh-CN.md https://github.com/tianma-if/edgeever/blob/main/docs/deploy-cloudflare-button.zh-CN.md 301
+/manual-deploy/agent-deploy-cloudflare.zh-CN.md https://github.com/tianma-if/edgeever/blob/main/docs/agent-deploy-cloudflare.zh-CN.md 301
+/manual-deploy/cloudflare-workers-builds.zh-CN.md https://github.com/tianma-if/edgeever/blob/main/docs/cloudflare-workers-builds.zh-CN.md 301
+/en/manual-deploy/deploy-cloudflare-button.md https://github.com/tianma-if/edgeever/blob/main/docs/deploy-cloudflare-button.md 301
+/en/manual-deploy/agent-deploy-cloudflare.md https://github.com/tianma-if/edgeever/blob/main/docs/agent-deploy-cloudflare.md 301
+/en/manual-deploy/cloudflare-workers-builds.md https://github.com/tianma-if/edgeever/blob/main/docs/cloudflare-workers-builds.md 301
