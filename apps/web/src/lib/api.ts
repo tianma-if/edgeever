@@ -15,7 +15,6 @@ import {
   POSTER_RENDER_SESSION_PROTOCOL_PREFIX,
 } from "@edgeever/shared/poster-render-events";
 import { createClientUuid } from "./client-id";
-import { createWebCompanionAttachmentTools } from "./companion-local-tools";
 
 export { ApiRequestError };
 export type {
@@ -364,9 +363,22 @@ const desktopAiDirectEnabled = Boolean(
 export const directProviderFetch: typeof fetch = (input, init) =>
   client.fetchAiProvider(input, init);
 
-const companionAttachmentTools = createWebCompanionAttachmentTools({
-  getResourceResponse: (path, init) => client.getResourceResponse(path, init),
-});
+type WebCompanionAttachmentTools = ReturnType<
+  typeof import("./companion-local-tools").createWebCompanionAttachmentTools
+>;
+let companionAttachmentToolsPromise: Promise<WebCompanionAttachmentTools> | null = null;
+const loadCompanionAttachmentTools = () => {
+  companionAttachmentToolsPromise ??= import("./companion-local-tools").then(({ createWebCompanionAttachmentTools }) =>
+    createWebCompanionAttachmentTools({
+      getResourceResponse: (path, init) => client.getResourceResponse(path, init),
+    }),
+  );
+  return companionAttachmentToolsPromise;
+};
+const companionAttachmentTools: WebCompanionAttachmentTools = {
+  readResource: async (input) => (await loadCompanionAttachmentTools()).readResource(input),
+  transcribeResource: async (input) => (await loadCompanionAttachmentTools()).transcribeResource(input),
+};
 
 const client = createEdgeEverClient({
   baseUrl: getConfiguredDesktopApiBaseUrl,
