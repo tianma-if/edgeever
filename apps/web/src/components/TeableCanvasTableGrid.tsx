@@ -136,6 +136,7 @@ type Props = {
   onResizeColumn: (fieldId: string, width: number) => void;
   onColumnAction: (action: ColumnAction, field: TableField, index: number, anchor: FieldAnchor) => void;
   onChangeSummary: (fieldId: string, summary: TableSummaryType) => void;
+  onOpenPage?: (id: string) => void;
   onOpenDetail: (recordId: string) => void;
   onAddInGroup: (fieldId: string, seedValue: TableCellValue | undefined) => void;
   renderCell: (field: TableField, record: TableRecord) => ReactNode;
@@ -205,6 +206,21 @@ export function TeableCanvasTableGrid(props: Props) {
     return { records, points, collection, byRow };
   }, [activeView.groupBy, collapsed, groupField, rows, t]);
   const records = groups?.records ?? rows;
+
+  // Canvas has no DOM cells. Expose read-only layout measurements to the dev browser driver.
+  useLayoutEffect(() => {
+    const node = container.current;
+    if (!import.meta.env.DEV || !node) return;
+    const measure = (col: number | string, row: number | string) => {
+      const x = typeof col === "number" ? col : fields.findIndex(field => field.id === col);
+      const y = typeof row === "number" ? row : records.findIndex(record => record.id === row);
+      if (!fields[x] || !records[y]) return null;
+      const bounds = grid.current?.getCellBounds([x, y]);
+      return bounds && { ...bounds, field: fields[x].id, record: records[y].id };
+    };
+    Object.defineProperty(node, "measureGridCell", { value: measure, configurable: true });
+    return () => { Reflect.deleteProperty(node, "measureGridCell"); };
+  }, [fields, records]);
   const canDrag = !readOnly && !activeView.sorts.length;
   const [dragHint, setDragHint] = useState<"sorted" | "computed">();
   // Teable selects positions. Never let a reordered or hidden row redirect a batch action.
@@ -227,10 +243,10 @@ export function TeableCanvasTableGrid(props: Props) {
       id: field.id, name: field.name + (sort ? sort.direction === "asc" ? " ↑" : " ↓" : ""),
       icon: "field-" + (Object.hasOwn(document.computed ?? {}, field.id) ? "formula" : field.type),
       width: col?.width ?? (field.type === "attachment" ? 240 : field.type === "checkbox" ? 110 : 180),
-      readonly: readOnly || computed(field), hasMenu: !readOnly,
+      readonly: readOnly || computed(field) || Boolean(field.page && props.onOpenPage), hasMenu: !readOnly,
       statisticLabel: { showAlways: !!col?.summary && col.summary !== "none", label: t("structuredTable.summary.calculate") },
     };
-  }), [fields, columns, activeView.sorts, computed, document.computed, readOnly, t]);
+  }), [fields, columns, activeView.sorts, computed, document.computed, readOnly, props.onOpenPage, t]);
   const rowHeights = useMemo(() => {
     if (!theme || activeView.rowHeight !== "auto") return;
     const ctx = window.document.createElement("canvas").getContext("2d");
@@ -268,7 +284,7 @@ export function TeableCanvasTableGrid(props: Props) {
     const row = records[r];
     if (!field || !row) return { type: CellType.Text, data: "", displayData: "", readonly: true };
     const value = row.cells[field.id] ?? null;
-    const common = { id: row.id + "-" + field.id, readonly: readOnly || computed(field) };
+    const common = { id: row.id + "-" + field.id, readonly: readOnly || computed(field) || Boolean(field.page && props.onOpenPage) };
     const text = displayTableCell(field, value);
     switch (field.type) {
       case "attachment": {
@@ -300,9 +316,9 @@ export function TeableCanvasTableGrid(props: Props) {
         return { ...common, type: CellType.Link, data: text ? [text] : [], displayData: text,
           onClick: url ? () => window.open(url, "_blank", "noopener,noreferrer") : undefined };
       }
-      default: return { ...common, type: CellType.Text, data: text, displayData: text };
+      default: return { ...common, type: CellType.Text, data: text, displayData: text, isWrap: field.type === "text" };
     }
-  }, [fields, records, computed, readOnly, choices, t]);
+  }, [fields, records, computed, readOnly, props.onOpenPage, choices, t]);
 
   // Resolve the displayed row order once, before a rule or a sort can move a row.
   const write = (rowIndices: number[], colIndices: number[], cell: (field: TableField, r: number, c: number) => TableCellValue | undefined) => {
@@ -368,7 +384,7 @@ export function TeableCanvasTableGrid(props: Props) {
   };
 
   return <div ref={container} onPointerLeave={() => setDragHint(undefined)} onPointerDownCapture={e => { pointer.current = { x: e.clientX, y: e.clientY }; }}
-    className="relative h-full min-h-48 w-full overflow-hidden bg-workspace-editor" data-testid="teable-canvas-grid-container">
+    className="relative h-full min-h-48 w-full overflow-hidden bg-workspace-editor" data-testid="teable-canvas-grid-container" role="grid" aria-rowcount={records.length} aria-colcount={fields.length}>
     <Grid ref={grid} isTouchDevice={touch} style={{ width: "100%", height: "100%" }} theme={theme}
       columns={gridColumns} rowCount={records.length} rowHeight={heights[activeView.rowHeight ?? "low"]} rowHeights={rowHeights}
       columnHeaderHeight={34} freezeColumnCount={frozen + 1} rowIndexVisible rowControls={readOnly ? rowControls : dragControls}
@@ -398,7 +414,8 @@ export function TeableCanvasTableGrid(props: Props) {
         if (!row || !field) return;
         if (field.type === "attachment") {
           setTarget({ mode: "attachment", rows: [row.id], cols: [field.id], anchor: { ...pointer.current, width: 0, height: 0 } });
-        } else if (field.page || readOnly) props.onOpenDetail(row.id);
+        } else if (field.page && props.onOpenPage) props.onOpenPage(row.id);
+        else if (readOnly) props.onOpenDetail(row.id);
       }}
       onCopy={(selection, event) => {
         const { rows, cols } = indices(selection);

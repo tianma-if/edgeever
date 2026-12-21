@@ -11,6 +11,7 @@ import {
   isSelectLikeFieldType,
   listTableAttachmentResourceIds,
   removeTableRecord,
+  reorderTableRecord,
   saveTableViews,
   TABLE_ATTACHMENT_LIMIT,
   TABLE_FIELD_LIMIT,
@@ -38,17 +39,18 @@ import { TableLayout } from "@/components/TableLayout";
 import { TableGalleryView } from "@/components/TableGalleryView";
 import { TableListView } from "@/components/TableListView";
 import { TableChartView } from "@/components/TableChartView";
+import { TableGridView } from "./TableGridView";
 import { TeableCanvasTableGrid } from "./TeableCanvasTableGrid";
 import { useTableSelectionMode } from "@/components/useTableSelectionMode";
 import { TableBatchBar } from "@/components/TableBatchBar";
 import { TableAutomationButton } from "@/components/TableAutomationButton";
 import { TableHeaderMoreMenu } from "@/components/TableHeaderMoreMenu";
 import { TableRecordDetailDialog } from "@/components/TableRecordDetailDialog";
-import { attachmentItems } from "@/components/TableAttachmentCell";
+import { attachmentItems, ColumnResizeHandle } from "@/components/TableAttachmentCell";
 import { TableHistoryDialog } from "./TableHistoryDialog";
 import { TableCalculations } from "@/components/TableCalculations";
-import { displayTableCell } from "./TableFieldEditor";
-import { TableRecordCell, type EditingCell } from "./TableRecordCell";
+import { displayTableCell, TableFieldHeader } from "./TableFieldEditor";
+import { handleTableCellTab, TablePageTitleCell, TableRecordCell, type EditingCell } from "./TableRecordCell";
 import { attachmentUploadKey, markdownForTable, useTablePersistence } from "./useTablePersistence";
 import { useTableColumnActions } from "./useTableColumnActions";
 import { useTableViewState } from "./useTableViewState";
@@ -730,8 +732,72 @@ export const TableEditorPane = ({
               }}
               onAddNumberField={document.fields.length < TABLE_FIELD_LIMIT ? columnActions.addNumberFieldForChart : undefined}
             />
+          ) : import.meta.env.VITE_TABLE_RENDERER === "html" ? (
+            <TableGridView
+              memoId={memo.id}
+              document={document}
+              activeView={activeView}
+              rows={visibleRecords}
+              columns={columns}
+              gridFields={gridFields}
+              boundFields={boundFields}
+              readOnly={readOnly}
+              recordLimitReached={recordLimitReached}
+              scrollRef={scrollRef}
+              editingRecordId={editing?.recordId}
+              editingFieldId={editing?.fieldId}
+              inspectingRecordId={inspecting?.recordId}
+              selectedIds={selection.activeSelectedIds}
+              onToggleSelect={selection.toggleSelectRecord}
+              onToggleSelectAll={selection.toggleSelectAllVisible}
+              onMoveColumn={columnActions.moveColumn}
+              onResizeColumn={(fieldId, width) => {
+                void columnActions.editColumns((items) => {
+                  const idx = items.findIndex((item) => item.fieldId === fieldId);
+                  if (idx >= 0) items[idx] = { ...items[idx]!, width };
+                });
+              }}
+              onColumnAction={(action, field, index) => { void columnActions.runColumnAction(action, field, index, { x: window.innerWidth / 2, y: 100, width: 0, height: 0 }).catch(error => setEditError(String(error))); }}
+              onChangeSummary={columnActions.updateColumnSummary}
+              onReorderRow={(sourceId, targetId, after) => editRecord((table) => reorderTableRecord(table, sourceId, targetId, after))}
+              onOpenDetail={setDetailRecordId}
+              onInsertAbove={(recordId) => insertAdjacentRecord(recordId, false)}
+              onInsertBelow={(recordId) => insertAdjacentRecord(recordId, true)}
+              onAddInGroup={(fieldId, seedValue) => {
+                const newId = createTableId("rec");
+                if (editRecord((table) => addTableRecord(table, newId, seedValue !== undefined ? { [fieldId]: seedValue } : {}))) {
+                  setDetailRecordId(newId);
+                }
+              }}
+              onDuplicate={duplicateOneRecord}
+              onActivity={setActivityRow}
+              onDelete={deleteOneRecord}
+              onCellKeyDown={handleTableCellTab}
+              renderHeader={(field) => <TableFieldHeader document={document} field={field} readOnly={readOnly} commit={columnActions.commitField} />}
+              renderAddFieldHeader={!readOnly ? () => <TableFieldHeader document={document} readOnly={readOnly} commit={columnActions.commitField} iconOnly /> : undefined}
+              renderResizeHandle={(field, width, preview, commit) => (
+                <ColumnResizeHandle key={memo.id} name={field.name} width={width} preview={preview} commit={commit} />
+              )}
+              renderCell={(field, row) =>
+                field.page && onOpenPage && !readOnly && !(editing?.fieldId === field.id && editing.recordId === row.id) ? (
+                  <TablePageTitleCell
+                    field={field}
+                    record={row}
+                    isFirstColumn={gridFields[0]?.id === field.id}
+                    opening={opening}
+                    onOpenPage={(recordId) => { void openPage(recordId); }}
+                    onStartEditTitle={(cell, initialValue) => {
+                      editingRef.current = cell;
+                      draftRef.current = initialValue;
+                      setEditing(cell);
+                    }}
+                  />
+                ) : renderRecordCell(field, row)
+              }
+            />
           ) : (
             <TeableCanvasTableGrid
+              onOpenPage={!readOnly && onOpenPage ? id => { void openPage(id); } : undefined}
               key={JSON.stringify([memo.id, activeView.id, activeView.groupBy, activeView.sorts, activeView.filters])}
               document={document}
               activeView={activeView}

@@ -54,6 +54,8 @@ export function TableOptionPicker({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [dialog, setDialog] = useState<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const actionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const keyboardNavRef = useRef(false);
@@ -110,6 +112,8 @@ export function TableOptionPicker({
   );
 
   const setPopoverOpen = (next: boolean) => {
+    // Keep keyboard focus and pointer interaction inside a modal record detail.
+    if (next) setDialog(triggerRef.current?.closest<HTMLElement>('[role="dialog"]') ?? null);
     setOpen(next);
     if (!next) setQuery("");
     onOpenChange?.(next);
@@ -204,6 +208,7 @@ export function TableOptionPicker({
       <PopoverTrigger asChild>
         <button
           type="button"
+          ref={triggerRef}
           role="combobox"
           aria-expanded={open}
           aria-haspopup="listbox"
@@ -259,6 +264,7 @@ export function TableOptionPicker({
         />
       )}
       <PopoverContent
+        container={dialog}
         align="start"
         onOpenAutoFocus={(event) => {
           event.preventDefault();

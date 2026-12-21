@@ -461,7 +461,7 @@ describe("table view UI contracts", () => {
     expect(editor).not.toContain("structuredTable.batch.selectMode");
     expect(editor).toContain("selection.hasSelection");
     expect(editor).toContain("<TeableCanvasTableGrid");
-    expect(editor).not.toContain("<TableGridView");
+    expect(editor).toContain('import.meta.env.VITE_TABLE_RENDERER === "html"');
     expect(batchBar).not.toContain("structuredTable.batch.exitMode");
     expect(batchBar).toContain("structuredTable.batch.clear");
     expect(ghostRow).toContain("showLeadColumn");
