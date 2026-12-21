@@ -83,7 +83,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 ### 4. 自定义工作台与仪表盘（`ui.sidebar` + `ui.panels`）
 
-EdgeEver 不强制内置默认工作台；有需求的用户可安装插件，通过 **`context.ui.sidebar.registerItem()`** + **`context.ui.panels.register({ purpose: "dashboard", presentation: "workspace" })`** 按需构建专属工作台、运维门户或仪表盘（未安装插件时零入口、零干扰）：
+EdgeEver 不强制内置默认工作台；有需求的用户可安装插件，通过 **`context.ui.sidebar.registerItem()`**（向原生导航追加入口）或 **`context.ui.sidebar.registerView()`**（注册完整自定义左侧栏视图）结合 **`context.ui.panels.register({ purpose: "dashboard", presentation: "workspace" })`** 按需构建专属工作台、项目门户或仪表盘（未安装插件时零入口、零干扰）：
 
 - **嵌入式全宽画布（`presentation: "workspace"`）**：打开后保留左侧笔记本边栏、收起中间笔记列表，将右侧整块全宽区域交给 `mount(container, ctx)`。桌面端不调用 `shell.set()` 时为**无外框透明画布**，可直接承接 `ui.window.setMaterial` 毛玻璃效果并自由排版卡片、图表与监控面板；移动端保留宿主返回栏。
 - **弹窗叠加**：在 `workspace` 面板打开期间，插件仍可调用 `panels.open()` 弹出 `"dialog"` 表单/详情弹窗，不会卸载底层工作台。
@@ -95,6 +95,7 @@ EdgeEver 不强制内置默认工作台；有需求的用户可安装插件，�
 - **数据与直达导航**：结合 `notes.query` / `notebooks.list` / `tables.get` / `network.fetch` 汇总工作区或外部数据，点击卡片通过 `ui.openNote()` / `ui.openNotebook()` / `ui.openTag()` 直达对应内容。
 
 ```ts
+// 方式一：向原生侧栏追加轻量入口 + 右侧工作台画布
 const nav = context.ui.sidebar.registerItem({
   id: "ops-dashboard",
   label: "Dashboard",
@@ -115,6 +116,40 @@ context.ui.panels.register({
     return () => nav.update({ active: false });
   },
 });
+
+// 方式二：注册完整自定义左侧栏视图（右侧可混排插件面板与 EdgeEver 原生笔记/多维表格）
+context.ui.sidebar.registerView({
+  id: "project-hub",
+  title: "项目工作台",
+  icon: "layout-grid",
+  layout: "two-column", // 默认值；传 "three-column" 可保留中间笔记列表
+  mount(container, { close }) {
+    container.innerHTML = `
+      <div class="hub-nav">
+        <button data-action="gantt">进度甘特图</button>
+        <button data-action="table">需求变更台账</button>
+        <button data-action="exit">返回笔记</button>
+      </div>
+    `;
+    const onClick = (event: Event) => {
+      const action = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-action]")?.dataset.action;
+      if (action === "gantt") void context.ui.panels.open("ops-portal");
+      if (action === "table") void context.ui.openNote(tableNoteId); // 右侧直开原生多维表格，左侧不跳走
+      if (action === "exit") close(); // 或 context.ui.openNote(noteId, { exitSidebarView: true })
+    };
+    container.addEventListener("click", onClick);
+    return () => container.removeEventListener("click", onClick);
+  },
+});
+```
+
+```css
+/* styles.css：仅在当前插件侧栏激活时生效，不污染默认笔记侧栏 */
+#edgeever-notebook-sidebar[data-plugin-sidebar-view="com.example.project-hub:project-hub"] {
+  --workspace-sidebar: #1d1a33;
+  --workspace-divider: rgba(255, 255, 255, 0.08);
+  color: #f4f2ff;
+}
 ```
 
 ### 5. 桌面窗口材质（`ui.window`）

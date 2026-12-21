@@ -83,7 +83,7 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 
 ### 4. Custom Workbenches & Dashboards (`ui.sidebar` + `ui.panels`)
 
-EdgeEver does not impose a built-in workbench. Plugins can provide opt-in custom workbenches, ops portals, or dashboards by combining **`context.ui.sidebar.registerItem()`** with **`context.ui.panels.register({ purpose: "dashboard", presentation: "workspace" })`** (zero default UI footprint when uninstalled):
+EdgeEver does not impose a built-in workbench. Plugins can provide opt-in custom workbenches, project portals, or dashboards by combining **`context.ui.sidebar.registerItem()`** (a lightweight entry in the built-in sidebar) or **`context.ui.sidebar.registerView()`** (a full custom sidebar view) with **`context.ui.panels.register({ purpose: "dashboard", presentation: "workspace" })`** (zero default UI footprint when uninstalled):
 
 - **Embedded full-width canvas (`presentation: "workspace"`)**: keeps the left notebook sidebar visible, hides the middle note list, and hands the entire right workspace pane to `mount(container, ctx)`. When `shell.set()` is omitted on desktop, EdgeEver renders a **frameless transparent canvas** that pairs cleanly with `ui.window.setMaterial` vibrancy and custom card grids/charts (mobile keeps a host back header).
 - **Modal layering**: while a `workspace` panel is open, calling `panels.open()` for a `"dialog"` panel layers the dialog on top without unmounting the underlying workbench.
@@ -95,6 +95,7 @@ EdgeEver does not impose a built-in workbench. Plugins can provide opt-in custom
 - **Data & navigation**: pull workspace or live external data via `notes.query` / `notebooks.list` / `tables.get` / `network.fetch`, and jump to items with `ui.openNote()`, `ui.openNotebook()`, and `ui.openTag()`.
 
 ```ts
+// Option 1: lightweight entry in the built-in sidebar + full-width right workspace panel
 const nav = context.ui.sidebar.registerItem({
   id: "ops-dashboard",
   label: "Dashboard",
@@ -115,6 +116,40 @@ context.ui.panels.register({
     return () => nav.update({ active: false });
   },
 });
+
+// Option 2: full custom sidebar view (mixes plugin panels and native EdgeEver notes/tables on the right)
+context.ui.sidebar.registerView({
+  id: "project-hub",
+  title: "Project Hub",
+  icon: "layout-grid",
+  layout: "two-column", // default; pass "three-column" to keep the middle note list
+  mount(container, { close }) {
+    container.innerHTML = `
+      <div class="hub-nav">
+        <button data-action="gantt">Gantt Chart</button>
+        <button data-action="table">Change Log Table</button>
+        <button data-action="exit">Back to Notes</button>
+      </div>
+    `;
+    const onClick = (event: Event) => {
+      const action = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-action]")?.dataset.action;
+      if (action === "gantt") void context.ui.panels.open("ops-portal");
+      if (action === "table") void context.ui.openNote(tableNoteId); // opens native table editor while keeping this sidebar
+      if (action === "exit") close(); // or context.ui.openNote(noteId, { exitSidebarView: true })
+    };
+    container.addEventListener("click", onClick);
+    return () => container.removeEventListener("click", onClick);
+  },
+});
+```
+
+```css
+/* styles.css: scoped to this plugin's active sidebar view without affecting the built-in notes sidebar */
+#edgeever-notebook-sidebar[data-plugin-sidebar-view="com.example.project-hub:project-hub"] {
+  --workspace-sidebar: #1d1a33;
+  --workspace-divider: rgba(255, 255, 255, 0.08);
+  color: #f4f2ff;
+}
 ```
 
 ### 5. Desktop Window Materials (`ui.window`)
