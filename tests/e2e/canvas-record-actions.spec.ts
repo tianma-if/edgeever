@@ -308,17 +308,19 @@ test("Canvas attachments upload, open and remove without leaving the cell", asyn
 });
 
 test("fill handle repeats the source both down and up without appending rows", async ({ page }) => {
-  await withGrid(page, async ({ at, names }) => {
+  await withGrid(page, async ({ names }) => {
+    const d = canvasDriver(page);
+    await d.ready();
     const drag = async (source: number, to: number) => {
-      await at(145, source, "left");
-      await at(251, source + 17, "move");
-      await page.mouse.down();
-      await at(235, to, "move");
-      await page.mouse.up();
+      await d.cell("name", source, "single");
+      const start = await d.bounds("name", source);
+      const end = await d.bounds("name", to);
+      await d.drag(start.x + start.width - 1, start.y + start.height - 1,
+        end.x + end.width - 16, end.y + end.height / 2);
     };
-    await drag(52, 88);
+    await drag(0, 1);
     await names().toEqual(["甲", "甲", "丙"]);
-    await drag(124, 52);
+    await drag(2, 0);
     await names().toEqual(["丙", "丙", "丙"]);
   });
 });
@@ -464,6 +466,8 @@ test("Canvas recalculates dependencies and rules, retaining multiselect across b
   try {
     await page.goto("/notes/" + memo.id);
     const { grid, at, read, button } = await controls(page, memo.id);
+    const d = canvasDriver(page);
+    await d.ready();
     const detail = async (amount: string, level: string) => {
       await at(35, 49, "left");
       const dialog = page.getByRole("dialog");
@@ -473,10 +477,8 @@ test("Canvas recalculates dependencies and rules, retaining multiselect across b
       await expect(dialog).toBeHidden();
     };
     await detail("400", "常规");
-    await at(316, 52, "double");
-    const input = grid.locator("textarea, input:not(.opacity-0)").first();
-    await input.fill("3");
-    await input.press("Enter");
+    await d.edit("qty", 0, "3", "2");
+    await expect.poll(async () => (await read()).records[0].cells.qty).toBe(3);
     await detail("600", "重点");
     await at(487, 52, "double");
     await page.getByRole("option", { name: "配件", exact: true }).click();
