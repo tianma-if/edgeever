@@ -144,6 +144,11 @@ const roundTrip = async ({ stage, directory, cleanup, address, baseline, runElec
     return Response.json({ previousHash, hash, revisionBefore, revisionAfter, resourceUrl: mutableResource.url });
   };
 
+  // Include seeded attachments as well as the two created by this test.
+  const attachments = source.database.query(`
+    SELECT r.id, r.byte_size FROM resources r JOIN memos m ON m.id = r.memo_id
+    WHERE m.workspace_id = 'ws_default' AND m.is_deleted = 0 AND r.is_deleted = 0
+  `).all();
   const report = await runElectron({
     paths, source: address(source.url), target: address(target.url),
     control: `${source.url}/__fixture/status`, mutableResourceUrl: mutableResource.url,
@@ -159,14 +164,17 @@ const roundTrip = async ({ stage, directory, cleanup, address, baseline, runElec
   expect(auth.every(value => value.authorization === "Bearer fixture-bearer" && value.cookie === null)).toBe(true);
   expect(paths.filter(path => path === "source:GET /api/v1/backups/state")).toHaveLength(repeatedExport ? 5 : 2);
   expect(paths.filter(path => path.startsWith("source:GET /api/v1/backups/data"))).toHaveLength(3 * exportCount);
-  expect(paths.filter(path => path === `source:GET /api/v1/resources/${resource.id}/blob`)).toHaveLength(exportCount);
-  expect(paths.filter(path => path === `source:GET /api/v1/resources/${mutableResource.id}/blob`)).toHaveLength(exportCount);
+  for (const { id } of attachments) {
+    expect(paths.filter(path => path === `source:GET /api/v1/resources/${id}/blob`)).toHaveLength(exportCount);
+    expect(paths.filter(path => path === `target:POST /api/v1/restores/json/resources/${id}/uploads`)).toHaveLength(1);
+  }
   const mutableCacheHeaders = attachmentCacheHeaders.filter(value => value.path === `/api/v1/resources/${mutableResource.id}/blob`);
   expect(mutableCacheHeaders).toHaveLength(exportCount);
   expect(mutableCacheHeaders.every(({ cacheControl }) => cacheControl?.includes("private") && cacheControl.includes("max-age=3600"))).toBe(true);
-  // Only the streaming restore's part count grows with the fixture size.
-  const fixedRequests = repeatedExport ? 61 : 44;
-  expect(paths, JSON.stringify(paths)).toHaveLength(fixedRequests + Math.ceil(bytes.length / RESOURCE_UPLOAD_PART_BYTES));
+  // Each attachment is fetched once per export, then restored via start, parts and complete.
+  const parts = attachments.reduce((sum, row) => sum + Math.ceil(row.byte_size / RESOURCE_UPLOAD_PART_BYTES), 0);
+  const nonAttachmentRequests = repeatedExport ? 22 : 13;
+  expect(paths, JSON.stringify(paths)).toHaveLength(nonAttachmentRequests + attachments.length * (exportCount + 2) + parts);
 };
 
 const fault = (stage) => async ({ cleanup, address, baseline, runElectron }) => {
