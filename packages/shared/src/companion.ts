@@ -3,8 +3,12 @@ import { isAiTextAttachment, type AiAttachmentMediaType } from "./ai-assistant";
 import { aiGatewayExtractedFailureMessage } from "./ai-generation";
 import { localeEnglishNames, matchSupportedLocale } from "./i18n/locales";
 export {
+  extractFileToolOutput,
+  extractMcpAudioToolOutput,
   extractVisualToolOutput,
   VISUAL_OUTPUT_TOOL_NAMES,
+  type FileToolOutput,
+  type McpAudioToolOutput,
   type VisualToolImageMimeType,
   type VisualToolOutput,
 } from "./tool-visual-output";

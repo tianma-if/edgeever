@@ -179,7 +179,7 @@ describe("shared companion MCP adapter", () => {
   test("read and dry-run tools reuse MCP without writing or requiring a proposal", async () => {
     const f = await setup();
     const tools = createCompanionTools({ ...f, scope, signal: new AbortController().signal, assertActive: async () => {}, sources: [] });
-    expect(Object.keys(tools)).toHaveLength(69);
+    expect(Object.keys(tools)).toHaveLength(70);
     expect(await tools.get_memo.execute({ memoId: f.notes[0].id })).toMatchObject({ content: "One original content" });
     expect(await tools.trash_memos.execute({ memoIds: [f.notes[0].id], dryRun: true })).toMatchObject({ dryRun: true });
     expect(await getMemoDetail(f.db, scope.workspaceId, f.notes[0].id)).not.toBeNull();
@@ -824,6 +824,32 @@ describe("shared companion MCP adapter", () => {
     const pdfResult = await tools.read_resource.execute({ resourceId: "res_pdf" });
     expect(pdfResult).toMatchObject({ available: false, mode: "unavailable", reason: "unsupported_media_type", canDownload: false });
     expect(pdfResult.message).not.toContain("create_resource_download_url");
+
+    // Audio in companion read_resource avoids reading bytes on Workers and delegates to client.
+    await addResource("res_audio", "attachment", "audio/mpeg", "meeting.mp3", new TextEncoder().encode("ID3audio"));
+    const audioReadResult = await tools.read_resource.execute({ resourceId: "res_audio" });
+    expect(audioReadResult).toMatchObject({ available: false, mode: "unavailable", reason: "unsupported_media_type", canDownload: false });
+
+    // transcribe_resource validates authorization & media type and delegates local transcription to the client.
+    const transcribeDef = companionToolDefinitions({ ...f.input, allowWrites: false }).find(item => item.name === "transcribe_resource");
+    expect(transcribeDef).toBeTruthy();
+    const delegated = await tools.transcribe_resource.execute({ resourceId: "res_audio" });
+    expect(delegated).toMatchObject({
+      delegateToClient: true,
+      resource: { id: "res_audio", memoId, filename: "meeting.mp3" },
+    });
+    expect(run.tools.at(-1)).toMatchObject({
+      name: "transcribe_resource",
+      status: "done",
+      effects: [{ kind: "read", memoId, title: "meeting.mp3" }],
+    });
+
+    const nonAudioTranscribe = await tools.transcribe_resource.execute({ resourceId: "res_pdf" });
+    expect(nonAudioTranscribe).toMatchObject({
+      available: false,
+      reason: "unsupported_media_type",
+      resource: { id: "res_pdf" },
+    });
   });
 
   test("opens or creates a table row memo, records receipt, and marks it inspected for update_memo", async () => {

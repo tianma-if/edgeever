@@ -274,6 +274,45 @@ describe("MCP read_resource and create_resource_download_url", () => {
       reason: "unsupported_media_type",
       canDownload: true,
     });
+
+    const audioBytes = Buffer.from("ID3audio-bytes");
+    const audioRes = await instance.insertMemoWithResource({
+      kind: "attachment",
+      mimeType: "audio/mpeg",
+      filename: "meeting.mp3",
+      bytes: audioBytes,
+    });
+    const audioResult = await instance.callTool("read_resource", { resourceId: audioRes.resourceId });
+    expect(audioResult.isError).toBe(false);
+    expect(audioResult.structuredContent).toMatchObject({
+      available: true,
+      mode: "audio",
+      resource: { id: audioRes.resourceId, filename: "meeting.mp3", mimeType: "audio/mpeg" },
+    });
+    expect(audioResult.structuredContent.audio).toBeUndefined();
+    expect(audioResult.content).toHaveLength(2);
+    expect(audioResult.content[0].text).not.toContain(audioBytes.toString("base64"));
+    expect(audioResult.content[1]).toEqual({
+      type: "audio",
+      data: audioBytes.toString("base64"),
+      mimeType: "audio/mpeg",
+    });
+
+    const hugeAudioRes = await instance.insertMemoWithResource({
+      kind: "attachment",
+      mimeType: "audio/wav",
+      filename: "huge.wav",
+      bytes: audioBytes,
+      declaredByteSize: MAX_INLINE_IMAGE_BYTES + 1,
+    });
+    const hugeAudioResult = await instance.callTool("read_resource", { resourceId: hugeAudioRes.resourceId });
+    expect(hugeAudioResult.structuredContent).toMatchObject({
+      available: false,
+      mode: "unavailable",
+      reason: "audio_too_large",
+      canDownload: true,
+      maxBytes: MAX_INLINE_IMAGE_BYTES,
+    });
   });
 
   test("enforces read:resources scope, workspace isolation, deleted state, and notebook whitelist", async () => {

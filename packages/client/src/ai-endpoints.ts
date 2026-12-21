@@ -78,10 +78,67 @@ export const createAiEndpoints = (
       fetch: providerFetch(),
       signal: streamOptions.signal,
       onEvent: streamOptions.onEvent,
-      executeTool: (body) => request<CompanionToolExecuteResult>(
-        `/api/v1/companion/turns/${encodeURIComponent(turnId)}/tools`,
-        { method: "POST", body: JSON.stringify(body), signal: streamOptions.signal },
-      ),
+      executeTool: async (body) => {
+        const executed = await request<CompanionToolExecuteResult>(
+          `/api/v1/companion/turns/${encodeURIComponent(turnId)}/tools`,
+          { method: "POST", body: JSON.stringify(body), signal: streamOptions.signal },
+        );
+        const toolPayload = executed.result && typeof executed.result === "object" && !Array.isArray(executed.result)
+          ? executed.result as Record<string, unknown>
+          : null;
+        const resource = toolPayload?.resource && typeof toolPayload.resource === "object" && !Array.isArray(toolPayload.resource)
+          ? toolPayload.resource as import("@edgeever/shared").Resource
+          : null;
+        if (
+          body.name === "read_resource"
+          && resource
+          && toolPayload?.available === false
+          && toolPayload?.mode === "unavailable"
+          && toolPayload?.reason === "unsupported_media_type"
+          && options.companionAttachmentTools?.readResource
+        ) {
+          try {
+            const localResult = await options.companionAttachmentTools.readResource({
+              resource,
+              provider: prepared.provider,
+              signal: streamOptions.signal,
+            });
+            if (localResult !== null && localResult !== undefined) {
+              executed.result = localResult;
+            }
+          } catch (error) {
+            if (streamOptions.signal?.aborted) throw error;
+            executed.result = {
+              available: false,
+              mode: "unavailable",
+              reason: "local_attachment_failed",
+              resource,
+              message: error instanceof Error && error.message ? error.message : "Failed to inspect the attachment locally.",
+            };
+          }
+        } else if (
+          body.name === "transcribe_resource"
+          && resource
+          && toolPayload?.delegateToClient === true
+          && options.companionAttachmentTools?.transcribeResource
+        ) {
+          try {
+            executed.result = await options.companionAttachmentTools.transcribeResource({
+              resource,
+              signal: streamOptions.signal,
+            });
+          } catch (error) {
+            if (streamOptions.signal?.aborted) throw error;
+            executed.result = {
+              available: false,
+              reason: "local_transcription_failed",
+              resource,
+              message: error instanceof Error && error.message ? error.message : "Failed to transcribe the attachment locally.",
+            };
+          }
+        }
+        return executed;
+      },
       checkpoint: (body) => request(
         `/api/v1/companion/turns/${encodeURIComponent(turnId)}/checkpoint`,
         { method: "POST", body: JSON.stringify(body), signal: streamOptions.signal },

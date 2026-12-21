@@ -606,4 +606,158 @@ describe("direct companion multimodal tool outputs", () => {
     expect(serializedStep2).toContain('"inlineData":{"mimeType":"image/png","data":"AQID"}');
     expect(completed[0]).toMatchObject({ status: "completed", response: "Gemini saw the image." });
   });
+
+  test("anthropic sends native file document blocks when read_resource returns mode=file PDF", async () => {
+    const { streamDirectCompanion } = await import("./companion-direct-stream.ts");
+    const requestBodies = [];
+    let step = 0;
+
+    await streamDirectCompanion({
+      ...preparedTurn,
+      provider: "anthropic",
+      baseUrl: "https://api.anthropic.com/v1",
+      modelId: "claude-sonnet-4-5",
+      tools: [readResourceTool],
+    }, {
+      fetch: async (_url, init) => {
+        requestBodies.push(JSON.parse(String(init?.body)));
+        step += 1;
+        if (step === 1) {
+          return new Response([
+            `event: message_start\ndata: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-5","stop_reason":null,"usage":{"input_tokens":10,"output_tokens":1}}}`,
+            `event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_pdf","name":"read_resource","input":{}}}`,
+            `event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\\"resourceId\\":\\"res_pdf\\"}"}}`,
+            `event: content_block_stop\ndata: {"type":"content_block_stop","index":0}`,
+            `event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":10}}`,
+            `event: message_stop\ndata: {"type":"message_stop"}`,
+            "",
+          ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+        }
+        return new Response([
+          `event: message_start\ndata: {"type":"message_start","message":{"id":"msg_2","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-5","stop_reason":null,"usage":{"input_tokens":20,"output_tokens":1}}}`,
+          `event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+          `event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Read the PDF."}}`,
+          `event: content_block_stop\ndata: {"type":"content_block_stop","index":0}`,
+          `event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":10}}`,
+          `event: message_stop\ndata: {"type":"message_stop"}`,
+          "",
+        ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+      },
+      onEvent: () => {},
+      executeTool: async (body) => ({
+        result: {
+          available: true,
+          mode: "file",
+          resource: { id: "res_pdf", memoId: "memo_1", filename: "spec.pdf", mimeType: "application/pdf", byteSize: 4 },
+          file: { data: "JVBERi0=", mediaType: "application/pdf", filename: "spec.pdf" },
+        },
+        tools: [{ id: "t1", name: body.name, status: "done", effects: [] }],
+        todos: [],
+        questions: [],
+        pause: false,
+      }),
+      checkpoint: async () => {},
+      complete: async (body) => ({ turn: { ...preparedTurn.turn, ...body } }),
+    });
+
+    const toolResultBlock = requestBodies[1].messages.at(-1).content.find((item) => item.type === "tool_result");
+    expect(toolResultBlock.content).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: "document",
+        source: { type: "base64", media_type: "application/pdf", data: "JVBERi0=" },
+      }),
+    ]));
+    expect(toolResultBlock.content[0].text).not.toContain("JVBERi0=");
+  });
+
+  test("client companionAttachmentTools intercepts delegated transcribe_resource and unsupported read_resource", async () => {
+    let providerStep = 0;
+    const executedLocally = [];
+    const client = createEdgeEverClient({
+      baseUrl: "https://notes.example",
+      token: "user-token",
+      directAiGeneration: true,
+      companionAttachmentTools: {
+        readResource: async ({ resource, provider }) => {
+          executedLocally.push({ op: "read", id: resource.id, provider });
+          return { available: true, mode: "text", resource, text: "Extracted PDF text" };
+        },
+        transcribeResource: async ({ resource }) => {
+          executedLocally.push({ op: "transcribe", id: resource.id });
+          return { available: true, resource, transcript: "Spoken meeting notes", truncated: false };
+        },
+      },
+      fetch: async (url, init) => {
+        if (String(url).endsWith("/prepare")) {
+          return Response.json({
+            ...preparedTurn,
+            tools: [
+              readResourceTool,
+              { name: "transcribe_resource", description: "Transcribe", inputSchema: { type: "object", properties: { resourceId: { type: "string" } }, required: ["resourceId"] } },
+            ],
+          });
+        }
+        if (String(url).endsWith("/tools")) {
+          const body = JSON.parse(String(init?.body));
+          if (body.name === "read_resource") {
+            return Response.json({
+              result: { available: false, mode: "unavailable", reason: "unsupported_media_type", resource: { id: "res_pdf", memoId: "m1", filename: "doc.pdf", mimeType: "application/pdf", byteSize: 120 }, canDownload: false },
+              tools: [{ id: "t1", name: "read_resource", status: "done", effects: [] }],
+              todos: [],
+              questions: [],
+              pause: false,
+            });
+          }
+          return Response.json({
+            result: { delegateToClient: true, resource: { id: "res_aud", memoId: "m1", filename: "call.webm", mimeType: "audio/webm", byteSize: 400 } },
+            tools: [{ id: "t2", name: "transcribe_resource", status: "done", effects: [] }],
+            todos: [],
+            questions: [],
+            pause: false,
+          });
+        }
+        if (String(url).endsWith("/complete")) {
+          return Response.json({ ok: true, turn: { ...preparedTurn.turn, status: "completed", response: "Summary ready." } });
+        }
+        throw new Error(`unexpected instance ${url}`);
+      },
+      providerFetch: async (_url, init) => {
+        providerStep += 1;
+        const body = JSON.parse(String(init?.body));
+        if (providerStep === 1) {
+          return new Response([
+            `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"read_resource","arguments":"{\\"resourceId\\":\\"res_pdf\\"}"}}]}}]}`,
+            `data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`,
+            "data: [DONE]",
+            "",
+          ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+        }
+        if (providerStep === 2) {
+          expect(body.messages.at(-1)?.content).toContain("Extracted PDF text");
+          return new Response([
+            `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c2","type":"function","function":{"name":"transcribe_resource","arguments":"{\\"resourceId\\":\\"res_aud\\"}"}}]}}]}`,
+            `data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`,
+            "data: [DONE]",
+            "",
+          ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+        }
+        expect(body.messages.at(-1)?.content).toContain("Spoken meeting notes");
+        return new Response([
+          `data: {"choices":[{"delta":{"content":"Summary ready."}}]}`,
+          `data: {"choices":[{"delta":{},"finish_reason":"stop"}]}`,
+          "data: [DONE]",
+          "",
+        ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+      },
+    });
+
+    await client.streamCompanion(
+      { id: preparedTurn.turn.id, threadId: preparedTurn.turn.threadId, message: "Summarize" },
+      { onEvent: () => {} },
+    );
+    expect(executedLocally).toEqual([
+      { op: "read", id: "res_pdf", provider: "openai-compatible" },
+      { op: "transcribe", id: "res_aud" },
+    ]);
+  });
 });

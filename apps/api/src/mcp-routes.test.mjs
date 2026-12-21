@@ -70,6 +70,25 @@ test("read_resource emits MCP image content for images and plain JSON for text w
   const textResult = (await textResponse.json()).result;
   expect(textResult.content).toHaveLength(1);
   expect(textResult.structuredContent.text).toBe("line 1");
+
+  const audioApp = createApp({
+    callTool: async () => ({
+      available: true,
+      mode: "audio",
+      resource: { id: "res_3", filename: "voice.mp3", mimeType: "audio/mpeg" },
+      audio: { data: "SUQz", mimeType: "audio/mpeg" },
+    }),
+  });
+  const audioResponse = await audioApp.request("/mcp", mcpRequest({
+    jsonrpc: "2.0",
+    id: 12,
+    method: "tools/call",
+    params: { name: "read_resource", arguments: { resourceId: "res_3" } },
+  }, { "MCP-Protocol-Version": "2025-11-25" }));
+  const audioResult = (await audioResponse.json()).result;
+  expect(audioResult.content[1]).toEqual({ type: "audio", data: "SUQz", mimeType: "audio/mpeg" });
+  expect(audioResult.content[0].text).not.toContain("SUQz");
+  expect(audioResult.structuredContent.audio).toBeUndefined();
 });
 
 const mcpRequest = (payload, headers = {}) => ({

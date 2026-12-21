@@ -203,6 +203,7 @@ export const callMcpTool = async (
   name: string,
   args: Record<string, unknown>,
   dependencies: McpToolDependencies,
+  options?: { includeAudio?: boolean },
 ) => {
   const {
     clampNumber,
@@ -679,6 +680,7 @@ export const callMcpTool = async (
           maxBytes: args.maxBytes,
         },
         notebookAccess,
+        options,
       );
     }
     case "create_resource_download_url": {
