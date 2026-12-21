@@ -6,9 +6,11 @@ import type {
   NoteImageFontStyle,
   NoteImageTheme,
 } from "@edgeever/shared/note-image-card";
+import { Platform } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
+import { saveFileToAndroidDownloads } from "../../../modules/edgeever-downloads";
 import { Alert } from "../../components/LocalizedText";
 import type { LocalTiptapEditorRef } from "../../components/local-tiptap/types";
 import { useMobileNoteImagePreferences } from "../../hooks/useMobileNoteImagePreferences";
@@ -378,28 +380,47 @@ export function useMemoImageExport({
     }
   }, [resolvedLocale]);
 
+  const isSavingNoteImageRef = useRef(false);
+
   const savePreparedNoteImage = useCallback(async (prepared: MobilePreparedNoteImage) => {
-    // The Android directory picker needs the preview Modal to finish dismissing first.
-    setImageSavePickerOpen(true);
+    if (isSavingNoteImageRef.current) return;
+    isSavingNoteImageRef.current = true;
     let destination: string | null = null;
     let savedPath: string | null = null;
+    let openedSafPicker = false;
     try {
-      await new Promise((resolve) => setTimeout(resolve, 120));
-      const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync(
-        FileSystem.StorageAccessFramework.getUriForDirectoryInRoot("Pictures"),
-      );
-      if (!permission.granted) return;
-      destination = await FileSystem.StorageAccessFramework.createFileAsync(
-        permission.directoryUri,
-        prepared.filename.replace(/\.[^.]+$/, ""),
-        prepared.mimeType,
-      );
-      const base64 = await new File(prepared.uri).base64();
-      await FileSystem.StorageAccessFramework.writeAsStringAsync(destination, base64, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-      savedPath = getSavedImagePath(destination)
-        ?? formatMobileCopy(getMobileCatalog(resolvedLocale).mobile.imageShare.selectedFolder, { filename: prepared.filename });
+      if (Platform.OS === "android") {
+        try {
+          const saved = await saveFileToAndroidDownloads(prepared.uri, prepared.filename, prepared.mimeType);
+          if (saved) {
+            savedPath = saved.displayPath;
+          }
+        } catch (downloadsError) {
+          console.warn("[EdgeEverDownloads] Note image MediaStore save failed, falling back to SAF:", downloadsError);
+        }
+      }
+
+      if (!savedPath) {
+        // The Android directory picker needs the preview Modal to finish dismissing first.
+        openedSafPicker = true;
+        setImageSavePickerOpen(true);
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync(
+          FileSystem.StorageAccessFramework.getUriForDirectoryInRoot("Download"),
+        );
+        if (!permission.granted) return;
+        destination = await FileSystem.StorageAccessFramework.createFileAsync(
+          permission.directoryUri,
+          prepared.filename.replace(/\.[^.]+$/, ""),
+          prepared.mimeType,
+        );
+        const base64 = await new File(prepared.uri).base64();
+        await FileSystem.StorageAccessFramework.writeAsStringAsync(destination, base64, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        savedPath = getSavedImagePath(destination)
+          ?? formatMobileCopy(getMobileCatalog(resolvedLocale).mobile.imageShare.selectedFolder, { filename: prepared.filename });
+      }
     } catch (saveError) {
       if (destination) {
         await FileSystem.StorageAccessFramework.deleteAsync(destination, { idempotent: true }).catch(() => {});
@@ -413,7 +434,10 @@ export function useMemoImageExport({
           : (message || getMobileCatalog(resolvedLocale).mobile.common.tryAgainLater),
       );
     } finally {
-      setImageSavePickerOpen(false);
+      if (openedSafPicker) {
+        setImageSavePickerOpen(false);
+      }
+      isSavingNoteImageRef.current = false;
     }
     if (savedPath) {
       if (savedImageTipTimerRef.current !== null) clearTimeout(savedImageTipTimerRef.current);

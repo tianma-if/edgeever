@@ -876,57 +876,117 @@ export const openMobileResourceWithApp = async (
   });
 };
 
+export type MobileSaveAsResult =
+  | { kind: "downloads"; uri: string; filename: string; displayPath: string }
+  | { kind: "saf"; uri: string; filename: string; displayPath?: string }
+  | { kind: "share"; uri: string; filename: string };
+
+export type MobileSaveAsDeps = {
+  platformOs?: string;
+  storage?: MobileAttachmentCacheStorage;
+  now?: () => number;
+  maxBytes?: number;
+  metadataTimeoutMs?: number;
+  saveToAndroidDownloads?: (
+    sourceUri: string,
+    filename: string,
+    mimeType: string,
+  ) => Promise<{ uri: string; filename: string; displayPath: string } | null>;
+  saveWithSaf?: (
+    fileUri: string,
+    exportName: string,
+    mimeType: string,
+  ) => Promise<{ uri: string; filename: string }>;
+  shareFile?: (fileUri: string, options: { dialogTitle: string; mimeType: string }) => Promise<string>;
+};
+
+const defaultSaveWithAndroidSaf = async (
+  fileUri: string,
+  exportName: string,
+  mimeType: string,
+): Promise<{ uri: string; filename: string }> => {
+  const { File } = await import("expo-file-system");
+  const FileSystem = await import("expo-file-system/legacy");
+  const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+  if (!permission.granted) {
+    // Do not return null — callers treated that as success and closed the sheet.
+    throw new MobileResourceCancelledError("已取消下载");
+  }
+  const destination = await FileSystem.StorageAccessFramework.createFileAsync(
+    permission.directoryUri,
+    exportName,
+    mimeType,
+  );
+  await new File(fileUri).copy(new File(destination), { overwrite: true });
+  return { uri: destination, filename: exportName };
+};
+
 /**
- * Download resource to a user-chosen folder (Android SAF) or the system share sheet.
- * Android: the action sheet Modal must be closed first — SAF needs a free activity
- * result channel; otherwise the folder picker never appears and it looks like a no-op.
+ * Download resource to Android's public `Download/EdgeEver/` folder (via MediaStore on Android 10+),
+ * falling back to SAF / system share sheet when unavailable or on other platforms.
+ * Android: the action sheet Modal must be closed before launching system UI (SAF / share sheet /
+ * completion Alert) so Android's activity-result channel is free and alerts aren't occluded.
  */
 export const saveMobileResourceAs = async (
   client: AttachmentClient,
   target: MobileResourceTarget,
   options: MobileResourceDownloadOptions,
   hooks?: MobileResourceTransferHooks,
-) => {
-  const { Platform } = await import("react-native");
-  const { File } = await import("expo-file-system");
-  const { fileUri } = await ensureCachedMobileResource(client, target, options, hooks);
-  await hooks?.beforeSystemUi?.();
+  deps?: MobileSaveAsDeps,
+): Promise<MobileSaveAsResult> => {
+  const { fileUri } = await ensureCachedMobileResource(client, target, options, hooks, {
+    storage: deps?.storage,
+    now: deps?.now,
+    maxBytes: deps?.maxBytes,
+    metadataTimeoutMs: deps?.metadataTimeoutMs,
+  });
   const mimeType = resolveResourceMimeType(target.filename);
   const exportName = resolveExportFilename(target.filename, mimeType);
+  const platformOs = deps?.platformOs ?? (await import("react-native")).Platform.OS;
+  const shareFile = deps?.shareFile ?? shareCachedResource;
 
-  if (Platform.OS === "android") {
+  if (platformOs === "android") {
+    const saveToDownloads = deps?.saveToAndroidDownloads
+      ?? (await import("../../modules/edgeever-downloads")).saveFileToAndroidDownloads;
     try {
-      const FileSystem = await import("expo-file-system/legacy");
-      const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
-      if (!permission.granted) {
-        // Do not return null — callers treated that as success and closed the sheet.
-        throw new MobileResourceCancelledError("已取消下载");
+      const saved = await saveToDownloads(fileUri, exportName, mimeType);
+      if (saved) {
+        await hooks?.beforeSystemUi?.();
+        return {
+          kind: "downloads",
+          uri: saved.uri,
+          filename: saved.filename,
+          displayPath: saved.displayPath,
+        };
       }
-      const destination = await FileSystem.StorageAccessFramework.createFileAsync(
-        permission.directoryUri,
-        exportName,
-        mimeType
-      );
-      await new File(fileUri).copy(new File(destination), { overwrite: true });
-      return { kind: "saf" as const, uri: destination, filename: exportName };
+    } catch (error) {
+      console.warn("[EdgeEverDownloads] MediaStore save failed, falling back to SAF:", error);
+    }
+
+    await hooks?.beforeSystemUi?.();
+    const saveWithSaf = deps?.saveWithSaf ?? defaultSaveWithAndroidSaf;
+    try {
+      const safResult = await saveWithSaf(fileUri, exportName, mimeType);
+      return { kind: "saf", uri: safResult.uri, filename: safResult.filename };
     } catch (error) {
       if (error instanceof MobileResourceCancelledError) {
         throw error;
       }
       // SAF is flaky on some OEM builds — fall back to the share sheet so download still works.
-      await shareCachedResource(fileUri, {
+      await shareFile(fileUri, {
         dialogTitle: `下载 ${exportName}`,
         mimeType,
       });
-      return { kind: "share" as const, uri: fileUri, filename: exportName };
+      return { kind: "share", uri: fileUri, filename: exportName };
     }
   }
 
-  await shareCachedResource(fileUri, {
+  await hooks?.beforeSystemUi?.();
+  await shareFile(fileUri, {
     dialogTitle: `下载 ${exportName}`,
     mimeType,
   });
-  return { kind: "share" as const, uri: fileUri, filename: exportName };
+  return { kind: "share", uri: fileUri, filename: exportName };
 };
 
 export const openMobileAttachment = openMobileResource;
