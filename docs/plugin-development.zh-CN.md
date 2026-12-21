@@ -20,6 +20,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
   - [6. 结构化笔记（图表、多维表格、海报、信息图）](#6-结构化笔记图表多维表格海报信息图)
   - [7. 事件清单（`PluginEventMap`）](#7-事件清单plugineventmap)
   - [8. 标准错误码（`PLUGIN_API_ERROR_CODES`）](#8-标准错误码plugin_api_error_codes)
+  - [9. 本机 AI Agent 会话只读扫描（`agentSessions`）](#9-本机-ai-agent-会话只读扫描agentsessions)
 - [无代码主题扩展（Theme Manifest）](#无代码主题扩展theme-manifest)
 - [打包、分发与本地调试](#打包分发与本地调试)
 
@@ -203,7 +204,29 @@ if ((await context.ui.window.getCapabilities()).supportsMaterial) {
 - `NOTE_TYPE_MISMATCH`：特殊笔记类型与专用接口不匹配
 - `INVALID_STRUCTURED_EDIT`：结构化批次非法或无法无损回读
 - `TABLE_DATA_CHANGES_REQUIRED`：表格结构变更影响已有非空数据，缺 `allowDataChanges: true`
-- `HOST_UPGRADE_REQUIRED`：旧版桌面宿主缺少事务保存桥
+- `HOST_UPGRADE_REQUIRED`：旧版桌面宿主缺少所需原生桥（如事务保存桥或本机 AI 会话扫描桥）
+
+### 9. 本机 AI Agent 会话只读扫描（`agentSessions`）
+
+仅桌面端可用，需声明 `agent-sessions:read` 权限（建议在 `manifest.json` 声明 `"platforms": ["desktop"]`）：
+
+- **支持的会话源与固定目录**：
+  - `claude-code`：`~/.claude/projects/*/*.jsonl`（优先读取 `CLAUDE_CONFIG_DIR`），自动跳过 `subagents/`、`agent-*`、侧链与元信息记录。
+  - `codex`：`~/.codex/sessions` 与 `archived_sessions`（优先读取 `CODEX_HOME`），兼容 `.jsonl` 与 `.jsonl.zst`，跳过 `developer` 提示词并优先保留最终回复。
+  - `antigravity`：`~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl`，仅提取用户输入与有正文的规划回复。
+- **能力探测与增量扫描**：
+  - `await context.agentSessions.listSources()` 返回各源的 `{ source, available, rootPath, sessionCount, latestUpdatedAt }`（仅做目录与文件元信息探测，不解析正文）。
+  - `await context.agentSessions.scan(input?)` 返回 `{ scannedAt, sessions, skippedCount, truncated, warnings }`；支持 `sources`、`since`（ISO-8601 增量水位线，仅返回此后的会话/消息）及上限参数 `maxSessions`（默认 40，上限 200）、`maxMessagesPerSession`（默认 40，上限 200）、`maxCharsPerMessage`（默认 2000，上限 8000）、`maxTotalChars`（默认 120000，上限 500000）。按最近更新时间倒序优先返回最新会话。
+- **宿主侧安全边界与降级**：只读访问固定目录，拒绝逃逸根目录的符号链接，限制单文件体积，并在返回渲染进程前对常见 API Key、Token、Bearer/Basic、JWT 与私钥块执行内置脱敏。Web 端调用抛出桌面端专用提示；旧版桌面宿主抛出 `HOST_UPGRADE_REQUIRED`。
+
+```ts
+const sources = await context.agentSessions.listSources();
+const { scannedAt, sessions } = await context.agentSessions.scan({
+  sources: sources.filter((item) => item.available).map((item) => item.source),
+  since: lastSyncedAt,
+  maxSessions: 40,
+});
+```
 
 ---
 

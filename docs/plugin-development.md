@@ -20,6 +20,7 @@ EdgeEver supports **client plugins (JavaScript)** and **code-free themes (declar
   - [6. Structured Notes (Diagrams, Tables, Posters, Infographics)](#6-structured-notes-diagrams-tables-posters-infographics)
   - [7. Events (`PluginEventMap`)](#7-events-plugineventmap)
   - [8. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)](#8-standard-error-codes-plugin_api_error_codes)
+  - [9. Local AI Agent Session Scanning (`agentSessions`)](#9-local-ai-agent-session-scanning-agentsessions)
 - [Code-Free Themes (Theme Manifest)](#code-free-themes-theme-manifest)
 - [Packaging, Distribution & Local Testing](#packaging-distribution--local-testing)
 
@@ -203,7 +204,29 @@ Attached to `error.code`:
 - `NOTE_TYPE_MISMATCH`: Structured note kind does not match the called API
 - `INVALID_STRUCTURED_EDIT`: Invalid structured batch or lossy infographic round-trip
 - `TABLE_DATA_CHANGES_REQUIRED`: Table schema edit affects populated data without `allowDataChanges: true`
-- `HOST_UPGRADE_REQUIRED`: Older desktop host lacks the transactional save bridge
+- `HOST_UPGRADE_REQUIRED`: Older desktop host lacks a required native bridge (e.g. transactional save bridge or local AI agent session scanner bridge)
+
+### 9. Local AI Agent Session Scanning (`agentSessions`)
+
+Desktop only; requires the `agent-sessions:read` permission (recommended with `"platforms": ["desktop"]` in `manifest.json`):
+
+- **Supported sources & fixed roots**:
+  - `claude-code`: `~/.claude/projects/*/*.jsonl` (honors `CLAUDE_CONFIG_DIR`), skipping `subagents/`, `agent-*`, sidechain, and meta entries.
+  - `codex`: `~/.codex/sessions` and `archived_sessions` (honors `CODEX_HOME`), reading both `.jsonl` and `.jsonl.zst` archives, skipping developer prompts, and preferring final answers.
+  - `antigravity`: `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl`, extracting user inputs and non-empty planner responses.
+- **Discovery & incremental scanning**:
+  - `await context.agentSessions.listSources()` returns `{ source, available, rootPath, sessionCount, latestUpdatedAt }` per source (fast metadata inspection without parsing transcripts).
+  - `await context.agentSessions.scan(input?)` returns `{ scannedAt, sessions, skippedCount, truncated, warnings }`; accepts `sources`, `since` (ISO-8601 watermark returning only newer sessions/messages), and bounds `maxSessions` (default 40, max 200), `maxMessagesPerSession` (default 40, max 200), `maxCharsPerMessage` (default 2000, max 8000), and `maxTotalChars` (default 120000, max 500000). Most recently updated sessions are prioritized first.
+- **Host security boundaries & fallback**: Read-only access confined to fixed roots, rejects escaping symlinks, bounds raw/compressed file sizes, and redacts common API keys, tokens, Bearer/Basic headers, JWTs, and private key blocks before crossing IPC. Calls on Web throw a desktop-only error; older desktop hosts throw `HOST_UPGRADE_REQUIRED`.
+
+```ts
+const sources = await context.agentSessions.listSources();
+const { scannedAt, sessions } = await context.agentSessions.scan({
+  sources: sources.filter((item) => item.available).map((item) => item.source),
+  since: lastSyncedAt,
+  maxSessions: 40,
+});
+```
 
 ---
 
