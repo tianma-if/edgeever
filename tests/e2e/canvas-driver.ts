@@ -60,6 +60,9 @@ export function canvasDriver(page: Page) {
     await page.keyboard.press("Escape");
   }
   async function read(path: string) {
+    // A queue flush before the local save completes can race the initial sync.
+    // Wait for the local write before asking the server for the resulting data.
+    await expect(page.getByText("已保存", { exact: true })).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed")));
     const response = await page.request.get(path);
     expect(response.ok()).toBeTruthy();

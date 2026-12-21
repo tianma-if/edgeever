@@ -34,13 +34,19 @@ jobs:
   canvas:
     if: github.repository == 'tianma-if/edgeever'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Each shard uses a separate local account and serial browser sessions.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bun test apps/web/src/lib/table*.test.mjs apps/web/src/lib/teable-grid-adapter.test.mjs packages/shared/src/table*.test.mjs
+      - if: matrix.shard == 1
+        run: bun test apps/web/src/lib/table*.test.mjs apps/web/src/lib/teable-grid-adapter.test.mjs packages/shared/src/table*.test.mjs
       - run: bunx playwright install --with-deps chromium
-      - run: bun run test:e2e:canvas
+      - run: bun run test:e2e:canvas --shard=${{ matrix.shard }}/3 --reporter=list

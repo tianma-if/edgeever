@@ -1,6 +1,6 @@
 import { canvasDriver } from "./canvas-driver";
 import { test, expect, type Page } from "@playwright/test";
-import { parseTableDocument, serializeTableDocument, type TableDocument } from "@edgeever/shared";
+import { serializeTableDocument, type TableDocument } from "@edgeever/shared";
 
 async function withGrid(page: Page, run: (grid: Awaited<ReturnType<typeof controls>>) => Promise<void>, auto = false, mode?: "group" | "filter" | "sorted") {
   test.setTimeout(85000);
@@ -49,17 +49,15 @@ async function controls(page: Page, id: string) {
     await page.waitForTimeout(95);
     if (mode !== "move") await page.mouse.click(box.x + x, box.y + y, { button: mode === "right" ? "right" : "left", clickCount: mode === "double" ? 2 : 1 });
   };
-  const read = async () => {
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed")));
-    const { memo } = await (await page.request.get("/api/v1/memos/"+id)).json();
-    return parseTableDocument(memo.contentMarkdown)!;
-  };
+  const driver = canvasDriver(page);
+  const read = () => driver.read("/api/v1/memos/" + id);
   const names = () => expect.poll(async () => (await read()).records.map(r => r.cells.name ?? ""), { timeout: 14000 });
   return { grid, button, at, read, names };
 }
 
 test("row menu inserts and duplicates, range selection supports batch edits and removal", async ({ page }) => {
   await withGrid(page, async ({ at, names, button }) => {
+    await canvasDriver(page).ready();
     await at(30, 52);
     await button("在下方插入行").click();
     await names().toEqual(["甲", "", "乙", "丙"]);
@@ -229,6 +227,7 @@ test("Canvas date and time support apply, cancel and clear with reload", async (
 
 test("Canvas auto height maps a wrapped line back to the right record", async ({ page }) => {
   await withGrid(page, async ({ at, button, names }) => {
+    await canvasDriver(page).ready();
     await at(120, 96);
     await button("清空内容").click();
     await names().toEqual(["", "乙", "丙"]);

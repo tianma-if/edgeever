@@ -78,6 +78,8 @@ test("configure quick and advanced table automations and inspect record activity
 
     // 5. Trigger automation by changing status to 已完成, then inspect TableHistoryDialog
     const driver = canvasDriver(page);
+    await driver.ready();
+    await expect.poll(async () => (await driver.read(path)).rules?.length).toBe(1);
     await driver.cell("status", "r1");
     await page.getByRole("option", { name: "已完成" }).click();
     await expect.poll(async () => (await driver.read(path)).records[0]?.cells.doneAt).toMatch(/T.*Z$/);

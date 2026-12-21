@@ -97,6 +97,7 @@ test("a long grid keeps the edited record mounted across scrolling and saves onl
     const uploadStarted = new Promise<void>((resolve) => { startUpload = resolve; });
     const uploadReleased = new Promise<void>((resolve) => { releaseUpload = resolve; });
     const uploadUrl = `**${path}/resources`;
+    const uploaded = page.waitForResponse(uploadUrl);
     await page.route(uploadUrl, async (route) => {
       startUpload();
       await uploadReleased;
@@ -126,6 +127,7 @@ test("a long grid keeps the edited record mounted across scrolling and saves onl
     } finally {
       releaseUpload();
     }
+    expect((await uploaded).ok()).toBeTruthy();
     await expect.poll(async () => (await d.read(path)).records[0].cells.file).toMatchObject([{ filename: "sample.txt" }]);
     await expect(editor).toBeFocused();
     await expect(editor).toHaveValue("Still typing during upload");
