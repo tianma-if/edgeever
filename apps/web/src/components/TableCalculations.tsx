@@ -104,7 +104,7 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
   const validity = useCallback((_id: string, nextInvalid: boolean) => setInvalid(nextInvalid), []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const fields = document.fields.filter(field => field.type !== "attachment" && field.type !== "multiSelect");
+  const fields = document.fields.filter(field => field.type !== "attachment");
 
   const save = async () => {
     if (!name.trim() || source.fields.some(field => field.id !== selectedId && field.name === name.trim())) {
@@ -258,8 +258,8 @@ export function TableCalculations({
     return next;
   }), []);
 
-  const fields = document.fields.filter(field => field.type !== "attachment" && field.type !== "multiSelect");
-  const targets = fields.filter(field => !Object.hasOwn(computed, field.id));
+  const fields = document.fields.filter(field => field.type !== "attachment");
+  const targets = fields.filter(field => field.type !== "multiSelect" && !Object.hasOwn(computed, field.id));
   const fieldById = useMemo(() => new Map(fields.map(field => [field.id, field])), [fields]);
   const views = getTableViews(document);
   const update = (index: number, rule: TableRule) => {

@@ -230,7 +230,13 @@ test("every catalog signature parses and round-trips with the advertised arity",
     if (fn.name === "IN" || fn.name === "NOT_IN") args[0] = 'FIELD("status")';
     const parsed = parseTableFormula(fn.name + "(" + args.join(", ") + ")");
     expect(parseTableFormula(formatTableFormula(parsed))).toEqual(parsed);
-    if (variadic.has(fn.name)) {
+    if (["SUM", "MIN", "MAX", "AVG"].includes(fn.name)) {
+      for (const argumentsText of ["1", "1,2,3,4"]) {
+        const aggregate = parseTableFormula(fn.name + "(" + argumentsText + ")");
+        expect(parseTableFormula(formatTableFormula(aggregate))).toEqual(aggregate);
+      }
+      expect(() => parseTableFormula(fn.name + "()")).toThrow();
+    } else if (variadic.has(fn.name)) {
       const triple = parseTableFormula(fn.name + "(" + [...args, '"extra"'].join(", ") + ")");
       expect(parseTableFormula(formatTableFormula(triple))).toEqual(triple);
       expect(() => parseTableFormula(fn.name + '("onlyOne")')).toThrow();
@@ -349,4 +355,49 @@ test("computed fields reuse one value per evaluation and PREVIOUS uses the event
   expect(reads).toBe(1);
   expect(evaluateFormula({ field: "day", previous: true }, row, computed,
     { previous: row, variables: new Map(), time: "2020-05-10T12:00Z" }, undefined, { today: "2020-05-10" })).toBe("2020-05-10");
+});
+
+test("extended numeric, text and UTC functions validate, evaluate and survive formatting", () => {
+  for (const [source, expected] of [
+    ["SUM(1, 2, 4, 8)", 15], ["AVG(1, 2, 9)", 4], ["AVG(2, 6)", 4],
+    ["MIN(1, 0, -7)", -7], ["MAX(10, 20, 8)", 20], ["ROUND(9.5)", 10],
+    ["ROUND(10 / 3, 2)", 3.33], ["-5 % 3", -2], ["MOD(11, 4)", 3],
+    ["FLOOR(-2.3)", -3], ["CEIL(-2.3)", -2],
+    ['UPPER(TRIM(" ab "))', "AB"], ['LOWER("XY")', "xy"], ['LEN("中文")', 2],
+    ['CONTAINS("Table", "BLE")', true], ['LEFT("ABC", 2)', "AB"], ['RIGHT("ABC", 0)', ""],
+    ['YEAR("2026-01-01T00:20:00+08:00")', 2025], ['MONTH("2024-02-29")', 2], ['DAY("2024-02-29")', 29],
+  ]) {
+    const formula = parseTableFormula(source);
+    expect(formulaRequiresEngine(formula)).toBe(true);
+    expect(parseTableFormula(formatTableFormula(formula))).toEqual(formula);
+    const type = typeof expected === "number" ? "number" : typeof expected === "boolean" ? "checkbox" : "text";
+    checkCalculationTypes([{ id: "out", name: "Out", type }], { out: formula }, []);
+    expect(evaluateFormula(formula, { id: "r", cells: {} }, {})).toBe(expected);
+  }
+  for (const source of ['SUM("1", 2)', "LEFT(2, 1)", "YEAR(1)", "COUNT(123)", 'JOIN("tags")']) {
+    expect(() => checkCalculationTypes([{ id: "out", type: "number" }], { out: parseTableFormula(source) }, [])).toThrow();
+  }
+  expect(() => evaluateFormula(parseTableFormula("1 % 0"), { id: "r", cells: {} }, {})).toThrow();
+});
+
+test("selection functions use exact options in formulas and automation and require server support", async () => {
+  const { introducedTableCapabilities } = await import("./table-capabilities");
+  const base = { schemaVersion: 4, fields: [
+    { id: "tags", name: "Tags", type: "multiSelect", options: ["A", "AB"] },
+    { id: "n", name: "Count", type: "number" }, { id: "caption", name: "Caption", type: "text" },
+    { id: "flag", name: "Flag", type: "checkbox" }, { id: "title", name: "Title", type: "text" }],
+    records: [{ id: "r", cells: { tags: ["AB"], n: null, caption: null, flag: false, title: "" } }],
+    views: [{ id: "grid", name: "Grid", sorts: [], filters: [], match: "all" }] };
+  const computed = { n: parseTableFormula('COUNT(FIELD("tags"))'), caption: parseTableFormula('JOIN(FIELD("tags"))') };
+  const rules = [{ trigger: { field: "title" }, condition: parseTableFormula('INCLUDES(FIELD("tags"), "A")'),
+    actions: [{ field: "flag", value: true }] }];
+  checkCalculationTypes(base.fields, computed, rules);
+  expect(introducedTableCapabilities(base, { ...base, rules })).toEqual(["extendedFormulas"]);
+  expect(introducedTableCapabilities(base, { ...base, computed })).toEqual(["extendedFormulas"]);
+  const restored = parseTableDocument(serializeTableDocument({ ...base, computed, rules }));
+  const first = updateTableCell(restored, "r", "title", "First");
+  expect(first.records[0].cells.flag).toBe(false);
+  const second = updateTableCell(updateTableCell(first, "r", "tags", ["AB", "A"]), "r", "title", "Second");
+  expect(tableDisplayRecord(second, second.records[0]).cells).toMatchObject({ n: 2, caption: "AB, A", flag: true });
+  expect(() => removeTableField(second, "tags")).toThrow();
 });

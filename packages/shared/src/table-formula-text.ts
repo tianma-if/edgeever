@@ -1,6 +1,6 @@
 import { isOptionList } from "./table-view";
 import { parseExpressionAt, tokenizer, type Node } from "acorn";
-import { validFormulaShape, MAX_FORMULA_NODES, historyFunctions, type TableFunction, type Formula, type FormulaBinaryOp } from "./table-formula";
+import { extraUnaryOps, extraBinaryOps, validFormulaShape, MAX_FORMULA_NODES, historyFunctions, type TableFunction, type Formula, type FormulaBinaryOp } from "./table-formula";
 
 export const TABLE_FORMULA_FUNCTIONS = [
   { name: "FIELD", arguments: ["fieldId"], argumentTypes: ["text"], returns: "field" },
@@ -13,6 +13,27 @@ export const TABLE_FORMULA_FUNCTIONS = [
   { name: "EMPTY", arguments: ["value"], argumentTypes: ["any"], returns: "boolean" },
   { name: "NOT", arguments: ["value"], argumentTypes: ["boolean"], returns: "boolean" },
   { name: "ABS", arguments: ["value"], argumentTypes: ["number"], returns: "number" },
+  { name: "COUNT", arguments: ["field"], argumentTypes: ["multiSelect"], returns: "number" },
+  { name: "JOIN", arguments: ["field", "separator"], argumentTypes: ["multiSelect", "text"], returns: "text" },
+  { name: "INCLUDES", arguments: ["field", "option"], argumentTypes: ["multiSelect", "text"], returns: "boolean" },
+  { name: "FLOOR", arguments: ["value"], argumentTypes: ["number"], returns: "number" },
+  { name: "CEIL", arguments: ["value"], argumentTypes: ["number"], returns: "number" },
+  { name: "UPPER", arguments: ["text"], argumentTypes: ["text"], returns: "text" },
+  { name: "LOWER", arguments: ["text"], argumentTypes: ["text"], returns: "text" },
+  { name: "TRIM", arguments: ["text"], argumentTypes: ["text"], returns: "text" },
+  { name: "LEN", arguments: ["text"], argumentTypes: ["text"], returns: "number" },
+  { name: "YEAR", arguments: ["date"], argumentTypes: ["date | datetime"], returns: "number" },
+  { name: "MONTH", arguments: ["date"], argumentTypes: ["date | datetime"], returns: "number" },
+  { name: "DAY", arguments: ["date"], argumentTypes: ["date | datetime"], returns: "number" },
+  { name: "SUM", arguments: ["value", "..."], argumentTypes: ["number", "number"], returns: "number" },
+  { name: "AVG", arguments: ["value", "..."], argumentTypes: ["number", "number"], returns: "number" },
+  { name: "MIN", arguments: ["value", "..."], argumentTypes: ["number", "number"], returns: "number" },
+  { name: "MAX", arguments: ["value", "..."], argumentTypes: ["number", "number"], returns: "number" },
+  { name: "ROUND", arguments: ["value", "digits"], argumentTypes: ["number", "number"], returns: "number" },
+  { name: "MOD", arguments: ["value", "divisor"], argumentTypes: ["number", "number"], returns: "number" },
+  { name: "CONTAINS", arguments: ["text", "part"], argumentTypes: ["text", "text"], returns: "boolean" },
+  { name: "LEFT", arguments: ["text", "length"], argumentTypes: ["text", "number"], returns: "text" },
+  { name: "RIGHT", arguments: ["text", "length"], argumentTypes: ["text", "number"], returns: "text" },
   { name: "IF", arguments: ["condition", "yes", "no"], argumentTypes: ["boolean", "any", "any"], returns: "branch" },
   { name: "EQ", arguments: ["left", "right"], argumentTypes: ["any", "any"], returns: "boolean" },
   { name: "NEQ", arguments: ["left", "right"], argumentTypes: ["any", "any"], returns: "boolean" },
@@ -50,8 +71,12 @@ const infix: Record<string, FormulaBinaryOp> = {
   "-": "subtract",
   "*": "multiply",
   "/": "divide",
+  "%": "mod",
 };
+export const formulaOpName = (op: string) => op === "leftText" ? "LEFT" : op === "rightText" ? "RIGHT" : op.toUpperCase();
+
 const binary: Record<string, FormulaBinaryOp> = {
+  ...Object.fromEntries(extraBinaryOps.map(op => [formulaOpName(op), op])),
   EQ: "eq",
   NEQ: "neq",
   LT: "lt",
@@ -68,7 +93,26 @@ const binary: Record<string, FormulaBinaryOp> = {
   DAYS_BETWEEN: "daysBetween",
   CONCAT: "concat",
 };
+const aggregates = new Set(["SUM", "AVG", "MIN", "MAX"]);
 const variadicBinary = new Set(["AND", "OR", "CONCAT"]);
+
+function extendedFormulaCall(name: string, args: Formula[]): Formula | undefined {
+  const unary = extraUnaryOps.find(op => formulaOpName(op) === name);
+  if (unary && args.length === 1) return { op: unary, value: args[0]! };
+  const op = extraBinaryOps.find(key => formulaOpName(key) === name);
+  if (!op) return;
+  if (op === "join" && args.length === 1) return { op, left: args[0]!, right: ", " };
+  if (op === "round" && args.length === 1) return { op, left: args[0]!, right: 0 };
+  if (aggregates.has(name) && args.length) {
+    if (args.length === 1) return { op: "sum", left: args[0]!, right: 0 };
+    if (args.length > 2) {
+      // Averages of partial averages would give the last argument too much weight.
+      const combined = args.slice(1).reduce<Formula>((left, right) => ({ op: op === "avg" ? "sum" : op, left, right }), args[0]!);
+      return op === "avg" ? { op: "divide", left: combined, right: args.length } : combined;
+    }
+  }
+  if (args.length === 2) return { op, left: args[0]!, right: args[1]! };
+}
 type ExpressionNode = Node & Record<string, any>;
 
 /** Acorn handles syntax and positions. Only the existing formula model is accepted. */
@@ -102,9 +146,14 @@ export function parseTableFormula(source: string, functions: TableFunction[] = [
       return { call: custom, args: node.arguments.map(read) };
     }
     const definition = TABLE_FORMULA_FUNCTIONS.find(item => item.name === name);
-    const validArity = definition && (variadicBinary.has(name) || name === "IN" || name === "NOT_IN" ? node.arguments.length >= 2 : definition.arguments.length === node.arguments.length);
+    const count = node.arguments.length;
+    const validArity = definition && (aggregates.has(name) ? count >= 1
+      : name === "ROUND" || name === "JOIN" ? count === 1 || count === 2
+      : variadicBinary.has(name) || name === "IN" || name === "NOT_IN" ? count >= 2 : definition.arguments.length === count);
     if (!validArity || node.arguments.some((item: ExpressionNode) => item.type === "SpreadElement")) return reject(node, "Unknown function or incorrect arguments");
     const args: Formula[] = node.arguments.map(read);
+    const extended = extendedFormulaCall(name, args);
+    if (extended) return extended;
     const history = historyFunctions.find(item => item === name);
     if (history) {
       if (typeof args[0] !== "string" || !args[0] || (args.length > 1 && typeof args[1] !== "string")) return reject(node, "Expected field ID and optional text value");
@@ -143,7 +192,7 @@ export function formatTableFormula(formula: Formula): string {
   if ("today" in formula) return "TODAY()";
   if ("values" in formula) return (formula.op === "in" ? "IN" : "NOT_IN") + "(" + [formula.value, ...formula.values].map(formatTableFormula).join(", ") + ")";
   if ("value" in formula) {
-    const name = formula.op === "empty" ? "EMPTY" : formula.op === "not" ? "NOT" : "ABS";
+    const name = formulaOpName(formula.op);
     return `${name}(${formatTableFormula(formula.value)})`;
   }
   if (formula.op === "if") return `IF(${[formula.condition, formula.yes, formula.no].map(formatTableFormula).join(", ")})`;

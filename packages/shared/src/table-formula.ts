@@ -11,14 +11,18 @@ export function isTableTimestamp(value: unknown): value is string {
 export type FormulaValue = string | number | boolean | null;
 export const historyFunctions = ["HISTORY_LOG", "STATUS_PATH", "CHANGE_COUNT", "ENTER_COUNT", "LAST_ENTERED", "MINUTES_IN"] as const;
 export type HistoryFunction = typeof historyFunctions[number];
-export const formulaUnaryOps = ["empty", "not", "abs"] as const;
+export const extraUnaryOps = ["count", "floor", "ceil", "upper", "lower", "trim", "len", "year", "month", "day"] as const;
+export const extraBinaryOps = ["includes", "join", "sum", "avg", "min", "max", "round", "mod", "contains", "leftText", "rightText"] as const;
+export const formulaUnaryOps = ["empty", "not", "abs", ...extraUnaryOps] as const;
 export type FormulaUnaryOp = typeof formulaUnaryOps[number];
 export const formulaBinaryOps = [
+  ...extraBinaryOps,
   "eq", "neq", "lt", "lte", "gt", "gte", "and", "or",
   "add", "subtract", "multiply", "divide", "minutesBetween", "daysBetween", "concat",
 ] as const;
 export type FormulaBinaryOp = typeof formulaBinaryOps[number];
 export const engineOnlyFormulaOps = new Set<string>([
+  ...extraUnaryOps, ...extraBinaryOps,
   "in", "notIn", "not", "abs", "neq", "lt", "lte", "gt", "gte", "and", "or", "daysBetween", "concat",
 ]);
 export type TableFunction = { name: string; version: number; parameters: string[]; body: Formula };
@@ -184,6 +188,12 @@ export function checkCalculationTypes(fields: TableField[], computed: Record<str
     }
   }
   let parameters: Map<string, Kind[]> | undefined;
+  function requireTags(ref: Formula) {
+    if (!ref || typeof ref !== "object" || !("field" in ref) || parameters || ref.previous
+      || byId.get(ref.field)?.type !== "multiSelect" || Object.hasOwn(computed, ref.field)) {
+      throw new Error(location + ": Expected a multi-select field");
+    }
+  }
   function types(node: Formula): Kind[] {
     if (node === null) return ["null"];
     if (typeof node === "string") return [isTableTimestamp(node) ? "datetime" : isCalendarDate(node) ? "date" : "string"];
@@ -223,6 +233,10 @@ export function checkCalculationTypes(fields: TableField[], computed: Record<str
         types(ref);
         return ["boolean"];
       }
+      if (node.op === "count") {
+        requireTags(node.value);
+        return ["number"];
+      }
       if (node.op === "empty") {
         types(node.value);
         return ["boolean"];
@@ -231,12 +245,25 @@ export function checkCalculationTypes(fields: TableField[], computed: Record<str
         expectType(types(node.value), "boolean");
         return ["boolean"];
       }
+      if (node.op === "year" || node.op === "month" || node.op === "day") {
+        if (types(node.value).some(kind => kind !== "date" && kind !== "datetime")) throw new Error(location + ": Expected a date");
+        return ["number"];
+      }
+      if (node.op === "upper" || node.op === "lower" || node.op === "trim" || node.op === "len") {
+        expectType(types(node.value), "string");
+        return [node.op === "len" ? "number" : "string"];
+      }
       expectType(types(node.value), "number");
       return ["number"];
     }
     if (node.op === "if") {
       expectType(types(node.condition), "boolean");
       return [...new Set([...types(node.yes), ...types(node.no)])];
+    }
+    if (node.op === "join" || node.op === "includes") {
+      requireTags(node.left);
+      expectType(types(node.right), "string");
+      return [node.op === "join" ? "string" : "boolean"];
     }
     const left = types(node.left);
     const right = types(node.right);
@@ -246,6 +273,11 @@ export function checkCalculationTypes(fields: TableField[], computed: Record<str
       return ["boolean"];
     }
     if (node.op === "concat") return ["string"];
+    if (node.op === "contains" || node.op === "leftText" || node.op === "rightText") {
+      expectType(left, "string");
+      expectType(right, node.op === "contains" ? "string" : "number");
+      return [node.op === "contains" ? "boolean" : "string"];
+    }
     if (node.op === "lt" || node.op === "lte" || node.op === "gt" || node.op === "gte") {
       const combined = [...left, ...right];
       if (combined.includes("datetime") || combined.includes("date")) {
@@ -311,6 +343,14 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
   const path = new Set<string>();
   const cached = new Map<string, FormulaValue>();
   const resolvedToday = options?.today ?? localCalendarDate(event?.time ? new Date(event.time) : new Date());
+  function tags(ref: Formula): string[] {
+    if (ref && typeof ref === "object" && "field" in ref && !ref.previous && Object.hasOwn(row.cells, ref.field)) {
+      const value = row.cells[ref.field];
+      if (value === null) return [];
+      if (Array.isArray(value) && value.every(item => typeof item === "string")) return value as string[];
+    }
+    throw new Error("Expected a multi-select field");
+  }
   function read(node: Formula): FormulaValue {
     if (node === null || typeof node !== "object") return node;
     if ("call" in node) {
@@ -370,6 +410,7 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
       return value;
     }
     if ("value" in node) {
+      if (node.op === "count") return tags(node.value).length;
       const value = read(node.value);
       if ("values" in node) return node.values.length > 0 && node.values.includes(String(value ?? "")) === (node.op === "in");
       if (node.op === "empty") return value === null || value === "";
@@ -377,13 +418,33 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
         if (typeof value !== "boolean") throw new Error("Expected a boolean for not");
         return !value;
       }
-      if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Expected a number for abs");
+      if (node.op === "year" || node.op === "month" || node.op === "day") {
+        if (value === "" || value === null) return null;
+        if (!isCalendarDate(value) && !isTableTimestamp(value)) throw new Error("Expected a date");
+        const date = new Date(value);
+        return node.op === "year" ? date.getUTCFullYear() : node.op === "month" ? date.getUTCMonth() + 1 : date.getUTCDate();
+      }
+      if (node.op === "upper" || node.op === "lower" || node.op === "trim" || node.op === "len") {
+        if (typeof value !== "string") throw new Error("Expected text");
+        if (node.op === "len") return value.length;
+        if (node.op === "trim") return value.trim();
+        return node.op === "upper" ? value.toUpperCase() : value.toLowerCase();
+      }
+      if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Expected a number for " + node.op);
+      if (node.op === "floor") return Math.floor(value);
+      if (node.op === "ceil") return Math.ceil(value);
       return Math.abs(value);
     }
     if (node.op === "if") {
       const condition = read(node.condition);
       if (typeof condition !== "boolean") throw new Error("Expected a boolean condition");
       return read(condition ? node.yes : node.no);
+    }
+    if (node.op === "join" || node.op === "includes") {
+      const values = tags(node.left);
+      const text = read(node.right);
+      if (typeof text !== "string") throw new Error("Expected text");
+      return node.op === "join" ? values.join(text) : values.includes(text);
     }
     if (node.op === "and" || node.op === "or") {
       const left = read(node.left);
@@ -395,6 +456,15 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
     }
     const left = read(node.left);
     const right = read(node.right);
+    if (node.op === "contains") {
+      if (typeof left !== "string" || typeof right !== "string") throw new Error("Expected text");
+      return left.toLowerCase().includes(right.toLowerCase());
+    }
+    if (node.op === "leftText" || node.op === "rightText") {
+      if (typeof left !== "string" || typeof right !== "number") throw new Error("Expected text and length");
+      const length = Math.max(0, Math.floor(right));
+      return node.op === "leftText" ? left.slice(0, length) : length ? left.slice(-length) : "";
+    }
     if (node.op === "eq") return left === right;
     if (node.op === "neq") return left !== right;
     if (node.op === "concat") return (left === null ? "" : String(left)) + (right === null ? "" : String(right));
@@ -422,7 +492,17 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
     if (typeof left !== "number" || typeof right !== "number") throw new Error(`Expected numbers for ${node.op}`);
     let result: number;
     switch (node.op) {
+      case "sum":
       case "add": result = left + right; break;
+      case "avg": result = (left + right) / 2; break;
+      case "min": result = Math.min(left, right); break;
+      case "max": result = Math.max(left, right); break;
+      case "mod": result = right === 0 ? NaN : left % right; break;
+      case "round": {
+        const scale = 10 ** Math.min(10, Math.max(0, Math.floor(right)));
+        result = Math.round(left * scale) / scale;
+        break;
+      }
       case "subtract": result = left - right; break;
       case "multiply": result = left * right; break;
       case "divide": result = left / right; break;

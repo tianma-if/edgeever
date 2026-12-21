@@ -3,6 +3,7 @@ import CodeMirror from "@uiw/react-codemirror";
 import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import { useTranslation } from "react-i18next";
 import {
+  extraBinaryOps, extraUnaryOps, formulaOpName,
   formatTableFormula,
   historyFunctions,
   parseTableFormula,
@@ -29,11 +30,12 @@ const binaryOps = [
   "add", "subtract", "multiply", "divide", "minutesBetween", "daysBetween", "concat",
 ] as const;
 
+const extendedNames = new Set([...extraUnaryOps, ...extraBinaryOps].map(formulaOpName));
 const EXPRESSION_GROUPS = [
   { id: "references", keys: ["field", "previous", "triggerTime", "variable", "today"] as readonly string[] },
   { id: "logic", keys: ["eq", "neq", "in", "notIn", "lt", "lte", "gt", "gte", "empty", "and", "or", "not", "if"] as readonly string[] },
-  { id: "mathDate", keys: ["add", "subtract", "multiply", "divide", "abs", "minutesBetween", "daysBetween"] as readonly string[] },
-  { id: "textHistory", keys: ["concat", ...historyFunctions] as readonly string[] },
+  { id: "mathDate", keys: ["add", "subtract", "multiply", "divide", "abs", "minutesBetween", "daysBetween", "sum", "avg", "min", "max", "round", "mod", "floor", "ceil", "year", "month", "day"] as readonly string[] },
+  { id: "textHistory", keys: ["concat", "upper", "lower", "trim", "len", "contains", "leftText", "rightText", "count", "includes", "join", ...historyFunctions] as readonly string[] },
   { id: "literals", keys: ["string", "number", "boolean", "null"] as readonly string[] },
 ] as const;
 
@@ -94,6 +96,24 @@ function VisualExpression({ value, change, fields, variables, depth = 0, compact
       ...(["ENTER_COUNT", "LAST_ENTERED", "MINUTES_IN"].includes(name) ? { match: "" } : {}),
     };
   }
+  const tags = fields.find(field => field.type === "multiSelect");
+  for (const op of extraUnaryOps) {
+    if (op === "count") {
+      if (tags) choices[op] = { op, value: { field: tags.id } };
+      continue;
+    }
+    const value = op === "year" || op === "month" || op === "day" ? { today: true as const }
+      : op === "floor" || op === "ceil" ? 0 : "";
+    choices[op] = { op, value };
+  }
+  for (const op of extraBinaryOps) {
+    if (op === "join" || op === "includes") {
+      if (tags) choices[op] = { op, left: { field: tags.id }, right: op === "join" ? ", " : tags.options?.[0] ?? "" };
+      continue;
+    }
+    const text = op === "leftText" || op === "rightText" || op === "contains";
+    choices[op] = { op, left: text ? "" : 0, right: op === "contains" ? "" : op === "round" ? 2 : 1 };
+  }
   for (const op of binaryOps) {
     const def = op === "and" || op === "or"
       ? true
@@ -115,7 +135,7 @@ function VisualExpression({ value, change, fields, variables, depth = 0, compact
   ].filter(group => group.keys.length > 0);
 
   const optionLabel = (key: string) =>
-    key.startsWith("FN_")
+    extendedNames.has(formulaOpName(key)) ? t("structuredTable.formulaLabels." + formulaOpName(key)) : key.startsWith("FN_")
       ? key
       : key === "in" || key === "notIn"
         ? t(`structuredTable.operators.${key}`)
@@ -347,6 +367,7 @@ export function TableExpressionEditor(props: Omit<VisualExpressionProps, "depth"
       const word = context.matchBefore(/[A-Za-z_][A-Za-z_0-9]*/);
       if (!word && !context.explicit) return null;
       const select = props.fields.find(field => field.type === "select" && field.options?.length);
+      const tags = props.fields.find(field => field.type === "multiSelect");
       const functions = TABLE_FORMULA_FUNCTIONS.filter(item => props.variables !== undefined || !["PREVIOUS", "VARIABLE", "TRIGGER_TIME"].includes(item.name));
       return {
         from: word?.from ?? context.pos,
@@ -361,10 +382,10 @@ export function TableExpressionEditor(props: Omit<VisualExpressionProps, "depth"
             label: item.name,
             type: "function",
             detail: `(${item.arguments.map((arg, index) => arg + ": " + item.argumentTypes[index]).join(", ")}) → ${item.returns}`,
-            info: t("calculations.functionHelp." + item.name),
+            info: t((extendedNames.has(item.name) ? "structuredTable.formulaLabels." : "calculations.functionHelp.") + item.name),
             apply: select && (item.name === "IN" || item.name === "NOT_IN")
               ? formatTableFormula({ op: item.name === "IN" ? "in" : "notIn", value: { field: label(select.id) }, values: select.options!.slice(0, 2) })
-              : `${item.name}(${item.arguments.map(() => '""').join(", ")})`,
+              : `${item.name}(${item.argumentTypes.map(type => type === "multiSelect" && tags ? `FIELD(${JSON.stringify(label(tags.id))})` : type === "number" ? "0" : type === "date | datetime" ? "TODAY()" : '""').join(", ")})`,
           })),
           ...props.fields.map(field => ({ label: field.name, type: "variable", detail: field.type, apply: `FIELD(${JSON.stringify(label(field.id))})` })),
           ...(props.variables ?? []).map(name => ({ label: name, type: "variable", apply: `VARIABLE(${JSON.stringify(name)})` })),
