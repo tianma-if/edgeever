@@ -1,3 +1,4 @@
+import { canvasDriver } from "./canvas-driver";
 import { test, expect, type Page } from "@playwright/test";
 import { parseTableDocument, serializeTableDocument, type TableDocument } from "@edgeever/shared";
 
@@ -495,4 +496,25 @@ test("Canvas recalculates dependencies and rules, retaining multiselect across b
   } finally {
     await page.request.post("/api/v1/memos/batch/delete", { data: { memoIds: [memo.id] } });
   }
+});
+
+test("keyboard range deletion persists only selected cells after reload", async ({ page }) => {
+  await withGrid(page, async ({ names }) => {
+    const d = canvasDriver(page);
+    await d.ready();
+    await d.cell("name", "r0", "single");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Delete");
+    await names().toEqual(["", "", "丙"]);
+    await page.reload();
+    await d.ready();
+    await d.cell("name", "r0");
+    await expect(d.input).toHaveValue("");
+    await d.input.press("Escape");
+    await d.cell("name", "r1");
+    await expect(d.input).toHaveValue("");
+    await d.input.press("Escape");
+    await d.cell("name", "r2");
+    await expect(d.input).toHaveValue("丙");
+  });
 });

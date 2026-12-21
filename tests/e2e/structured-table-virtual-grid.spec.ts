@@ -1,3 +1,4 @@
+import { canvasDriver } from "./canvas-driver";
 import { expect, test } from "@playwright/test";
 import {
   getTableViews, markdownToDoc, parseTableDocument, saveTableViews, serializeTableDocument, tableFallbackMarkdown,
@@ -44,18 +45,23 @@ test("a long grid keeps the edited record mounted across scrolling and saves onl
     await page.getByRole("button", { name: "全部笔记", exact: true }).click();
     await page.getByPlaceholder("搜索笔记").fill(memo.title);
     await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();
-    const grid = page.locator(".edgeever-workspace-editor table");
-    const rows = grid.locator("tbody tr[data-record-id]");
-    const scroll = grid.locator("..");
-    await expect(grid.getByRole("button", { name: "Task 0", exact: true })).toBeVisible();
-    expect(await rows.count()).toBeLessThan(80);
-    await expect(grid.getByRole("button", { name: "Task 499", exact: true })).toHaveCount(0);
+    const d = canvasDriver(page);
+    await d.ready();
+    await expect(d.grid).toHaveAttribute("aria-rowcount", "500");
+    const viewport = (await d.canvas.boundingBox())!.height;
+    const scroll = async (end: boolean) => {
+      await d.move(100, 90);
+      await page.mouse.wheel(0, end ? 30000 : -30000);
+      await expect.poll(async () => (await d.bounds(0, end ? 499 : 0)).y).toBeGreaterThan(20);
+      await expect.poll(async () => (await d.bounds(0, end ? 499 : 0)).y).toBeLessThan(viewport - 30);
+    };
+    expect((await d.bounds(0, 499)).y).toBeGreaterThan(viewport);
     const writes: string[] = [];
     page.on("request", (request) => {
       if (request.method() === "PATCH" && new URL(request.url()).pathname === path) writes.push(request.url());
     });
     await page.getByRole("button", { name: "Short list", exact: true }).click();
-    await expect(rows).toHaveCount(1);
+    await expect(d.grid).toHaveAttribute("aria-rowcount", "1");
     await page.getByRole("button", { name: "All tasks", exact: true }).click();
     const countSerializations = () => page.evaluate(() => (window as typeof window & { tableSerializationCount: number }).tableSerializationCount);
     expect(await countSerializations()).toBe(0);
@@ -63,14 +69,12 @@ test("a long grid keeps the edited record mounted across scrolling and saves onl
     await expect.poll(countSerializations).toBe(1);
     await page.getByRole("button", { name: "收起助手" }).click();
     await expect(page.locator("[data-ai-assistant-launcher]")).toBeVisible();
-    await scroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-    const last = grid.getByRole("button", { name: "Task 499", exact: true });
-    await expect(last).toBeInViewport();
-    await last.click();
-    const editor = grid.getByRole("textbox", { name: "Task", exact: true });
+    await scroll(true);
+    await d.cell("task", 499);
+    const editor = d.input;
+    await expect(editor).toHaveValue("Task 499");
     await editor.fill("Edited distant task");
-    await scroll.evaluate((element) => { element.scrollTop = 0; });
-    await expect(grid.getByRole("button", { name: "Task 0", exact: true })).toBeInViewport();
+    await scroll(false);
     await expect(editor).toBeFocused();
     await expect(editor).toHaveValue("Edited distant task");
     expect(writes).toHaveLength(0);
@@ -78,6 +82,8 @@ test("a long grid keeps the edited record mounted across scrolling and saves onl
     const saved = page.waitForResponse((response) => response.request().method() === "PATCH"
       && new URL(response.url()).pathname === path);
     await editor.press("Enter");
+    await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed")));
     expect((await saved).status()).toBe(200);
     const result = await (await page.request.get(path)).json();
     const reopened = parseTableDocument(result.memo.contentMarkdown)!;
@@ -96,28 +102,38 @@ test("a long grid keeps the edited record mounted across scrolling and saves onl
       await uploadReleased;
       await route.continue();
     });
-    const firstFile = grid.locator('tr[data-record-id="record_0"] input[type=file]');
-    const nextEditor = grid.locator('tr[data-record-id="record_1"]').getByRole("textbox", { name: "Task", exact: true });
+    await page.reload();
+    await d.ready();
+    await scroll(true);
+    await d.cell("task", 499);
+    await expect(editor).toHaveValue("Edited distant task");
+    await editor.press("Escape");
+    await scroll(false);
+    const firstFile = page.getByRole("dialog", { name: "附件" }).locator("input[type=file]");
     try {
-      await scroll.evaluate((element) => { element.scrollTop = 0; });
+      await d.cell("file", 0);
       await firstFile.setInputFiles({ name: "sample.txt", mimeType: "text/plain", buffer: Buffer.from("table attachment") });
       await uploadStarted;
       await expect(firstFile).toBeDisabled();
-      await scroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-      await expect(firstFile).toHaveCount(0);
-      await scroll.evaluate((element) => { element.scrollTop = 0; });
+      await page.keyboard.press("Escape");
+      await scroll(true);
+      await scroll(false);
+      await d.cell("file", 0);
       await expect(firstFile).toBeDisabled();
-      await grid.getByRole("button", { name: "Task 1", exact: true }).click();
-      await nextEditor.fill("Still typing during upload");
+      await page.keyboard.press("Escape");
+      await d.cell("task", 1);
+      await editor.fill("Still typing during upload");
     } finally {
       releaseUpload();
     }
-    await expect(grid.getByText("sample.txt", { exact: true })).toBeVisible();
-    await expect(nextEditor).toBeFocused();
-    await expect(nextEditor).toHaveValue("Still typing during upload");
+    await expect.poll(async () => (await d.read(path)).records[0].cells.file).toMatchObject([{ filename: "sample.txt" }]);
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveValue("Still typing during upload");
     const attachmentSaved = page.waitForResponse((response) => response.request().method() === "PATCH"
       && new URL(response.url()).pathname === path);
-    await nextEditor.press("Enter");
+    await editor.press("Enter");
+    await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed")));
     expect((await attachmentSaved).status()).toBe(200);
     const withFile = parseTableDocument((await (await page.request.get(path)).json()).memo.contentMarkdown)!;
     expect(withFile.records[0]?.cells.file).toEqual([expect.objectContaining({ filename: "sample.txt" })]);

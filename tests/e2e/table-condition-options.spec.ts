@@ -1,5 +1,6 @@
+import { canvasDriver } from "./canvas-driver";
 import { expect, test } from "@playwright/test";
-import { getTableViews, parseTableDocument, markdownToDoc, serializeTableDocument, tableFallbackMarkdown, type TableDocument } from "@edgeever/shared";
+import { getTableViews, markdownToDoc, serializeTableDocument, tableFallbackMarkdown, type TableDocument } from "@edgeever/shared";
 
 test("filter single-select rows by multiple options and reopen saved choices", async ({ page }) => {
   test.setTimeout(95000);
@@ -21,6 +22,8 @@ test("filter single-select rows by multiple options and reopen saved choices", a
   try {
     await page.goto("/notes/" + memo.id);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const driver = canvasDriver(page);
+    await driver.ready();
     await button("筛选").click();
     await button("添加筛选").click();
     await expect(button("应用")).toBeDisabled();
@@ -28,13 +31,14 @@ test("filter single-select rows by multiple options and reopen saved choices", a
     for (const name of options.slice(0, 2)) await page.getByRole("checkbox", { name }).click();
     await page.keyboard.press("Escape");
     await button("应用").click();
-    await expect(page.locator("tr[data-record-id]")).toHaveCount(2);
+    await expect(driver.grid).toHaveAttribute("aria-rowcount", "2");
+    expect((await driver.bounds(0, 1)).record).toBe("row1");
     await expect.poll(async () => {
-      const result = await (await page.request.get(path)).json();
-      return getTableViews(parseTableDocument(result.memo.contentMarkdown)!)[0]?.filters;
+      return getTableViews(await driver.read(path))[0]?.filters;
     }, { timeout: 55000 }).toEqual([{ fieldId: "status", operator: "in", values: options.slice(0, 2) }]);
     await page.reload();
-    await expect(page.locator("tr[data-record-id]")).toHaveCount(2);
+    await expect(driver.grid).toHaveAttribute("aria-rowcount", "2");
+    expect((await driver.bounds(0, 1)).record).toBe("row1");
     await page.getByRole("button", { name: /^筛选/ }).click();
     await button("筛选值").focus();
     await expect(page.getByRole("tooltip")).toHaveText("Ready, Done");

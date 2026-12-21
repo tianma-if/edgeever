@@ -1,3 +1,4 @@
+import { canvasDriver } from "./canvas-driver";
 import { expect, test, type Page } from "@playwright/test";
 import { markdownToDoc, parseTableDocument, serializeTableDocument, tableFallbackMarkdown, type LegacyTableDocument } from "@edgeever/shared";
 
@@ -29,13 +30,7 @@ test("a shared table replays a lost row receipt and retains a conflicting offlin
   expect(memo.sharedTableRevision).toBe(1);
   const path = `/api/v1/memos/${memo.id}`;
   const recordsPath = `${path}/table/records`;
-  const edit = async (label: string, updated: string) => {
-    const grid = page.locator(".edgeever-workspace-editor table");
-    await grid.getByRole("button", { name: label, exact: true }).click();
-    const input = grid.getByRole("textbox", { name: "Task", exact: true });
-    await input.fill(updated);
-    await input.press("Enter");
-  };
+  const driver = canvasDriver(page);
 
   let confirmFirstCommit!: () => void;
   let dropFirstResponse!: () => void;
@@ -47,7 +42,7 @@ test("a shared table replays a lost row receipt and retains a conflicting offlin
     await page.getByRole("button", { name: "全部笔记", exact: true }).click();
     await page.getByPlaceholder("搜索笔记").fill(memo.title);
     await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();
-    await expect(page.locator(".edgeever-workspace-editor table").getByRole("button", { name: "Original first row" })).toBeVisible();
+    await driver.ready();
 
     const requests: any[] = [];
     await context.route(`**${recordsPath}`, async (route) => {
@@ -63,12 +58,12 @@ test("a shared table replays a lost row receipt and retains a conflicting offlin
       await route.fulfill({ response });
     });
     await context.setOffline(true);
-    await edit("Original first row", "Offline first row");
+    await driver.edit("task", "a", "Offline first row", "Original first row");
     await expect.poll(async () => (await recordQueue(page, memo.id))?.status).toBe("pending");
     expect(requests).toHaveLength(0);
     await context.setOffline(false);
     await firstCommit;
-    await edit("Original second row", "Edited while response was pending");
+    await driver.edit("task", "b", "Edited while response was pending", "Original second row");
     await expect.poll(async () => {
       const queued = await recordQueue(page, memo.id);
       return parseTableDocument(queued?.payload.contentMarkdown)?.records[1]?.cells.task;
@@ -96,10 +91,12 @@ test("a shared table replays a lost row receipt and retains a conflicting offlin
     await remoteSave("Pulled second row");
     await context.setOffline(false);
     await pulled;
-    await expect(page.locator(".edgeever-workspace-editor table").getByRole("button", { name: "Pulled second row" })).toBeVisible();
+    await driver.cell("task", "b");
+    await expect(driver.input).toHaveValue("Pulled second row");
+    await driver.input.press("Escape");
 
     await context.setOffline(true);
-    await edit("Pulled second row", "Conflicting local draft");
+    await driver.edit("task", "b", "Conflicting local draft", "Pulled second row");
     await expect.poll(async () => (await recordQueue(page, memo.id))?.status).toBe("pending");
     await remoteSave("Remote wins while offline");
     await context.setOffline(false);

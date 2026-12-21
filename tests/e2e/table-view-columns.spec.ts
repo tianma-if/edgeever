@@ -1,5 +1,6 @@
+import { canvasDriver } from "./canvas-driver";
 import { expect, test } from "@playwright/test";
-import { getTableViews, markdownToDoc, parseTableDocument, serializeTableDocument, tableFallbackMarkdown, type TableDocument } from "@edgeever/shared";
+import { getTableViews, markdownToDoc, serializeTableDocument, tableFallbackMarkdown, type TableDocument } from "@edgeever/shared";
 
 test("drag, resize and reorder properties independently in two table views", async ({ page }) => {
   test.setTimeout(100_000);
@@ -18,62 +19,37 @@ test("drag, resize and reorder properties independently in two table views", asy
   const path = '/api/v1/memos/' + memo.id;
   try {
     await page.goto('/notes/' + memo.id);
-    const headers = page.locator(".edgeever-workspace-editor thead th[data-field-id]");
-    const task = headers.filter({ hasText: "Task" });
-    const owner = headers.filter({ hasText: "Owner" });
-    await owner.getByRole("button").dragTo(task, { targetPosition: { x: 12, y: 12 } });
-    await expect(headers.first()).toHaveText("Owner");
-    await expect(page.locator('tr[data-record-id="row"] td.grid-data-cell').first()).toHaveText("Alex");
-    const edge = owner.getByRole("separator");
-    const box = (await edge.boundingBox())!;
-    const x = box.x + box.width / 2, y = box.y + box.height / 2;
-    const lineOpacity = () => edge.evaluate(el => getComputedStyle(el, "::after").opacity);
-    await owner.getByRole("button").hover();
-    await expect.poll(lineOpacity).toBe("0");
-    await owner.getByRole("button").focus();
-    await page.keyboard.press("Tab");
-    await expect(edge).toBeFocused();
-    await expect.poll(lineOpacity).toBe("1");
-    await page.keyboard.press("Tab");
-    expect(box.width).toBe(16);
-    for (const offset of [-7, 7]) {
-      const start = x + offset;
-      await page.mouse.move(start, y);
-      await expect.poll(lineOpacity).toBe("1");
-      await page.mouse.down();
-      await page.mouse.move(start + 4, y);
-      await expect(edge).toHaveAttribute("aria-valuenow", "164");
-      await page.mouse.move(start, y);
-      await page.mouse.up();
-    }
-    await page.mouse.move(x, y);
-    await expect.poll(lineOpacity).toBe("1");
-    await page.mouse.down();
-    await page.mouse.move(x + 80, y, { steps: 8 });
-    await page.mouse.move(x + 80, y + 60);
-    await expect.poll(lineOpacity).toBe("1");
-    await page.mouse.up();
-    await expect.poll(lineOpacity).toBe("0");
-    await expect(edge).toHaveAttribute("aria-valuenow", "240");
-    await page.getByRole("button", { name: "Delivery", exact: true }).click();
-    await expect(headers.first()).toHaveText("Task");
-    await expect(edge).toHaveAttribute("aria-valuenow", "160");
-    await page.getByRole("button", { name: "字段配置", exact: true }).click();
-    await page.getByRole("button", { name: "上移「Owner」" }).click();
+    const d = canvasDriver(page);
+    await d.ready();
+    const owner = await d.bounds("owner");
+    const task = await d.bounds("title");
+    await d.drag(owner.x + 60, 17, task.x + 12, 17);
+    await expect.poll(async () => (await d.measure())?.field).toBe("owner");
+    await d.cell(0, 0);
+    await expect(d.input).toHaveValue("Alex");
+    await d.input.press("Escape");
+    const edge = task.x + owner.width;
+    await d.drag(edge, 17, edge + 80, 17);
+    await expect.poll(async () => (await d.measure())?.width).toBe(owner.width + 80);
+    await d.button("Delivery").click();
+    await expect.poll(async () => (await d.measure())?.field).toBe("title");
+    expect((await d.bounds("owner")).width).toBe(owner.width);
+    await d.button("表格设置").click();
+    await d.button("字段配置").click();
+    await d.button("上移「Owner」").click();
     await page.keyboard.press("Escape");
-    await expect(headers.first()).toHaveText("Owner");
-    await expect.poll(async () => {
-      const result = await (await page.request.get(path)).json();
-      return getTableViews(parseTableDocument(result.memo.contentMarkdown)!).map(view => view.columns);
-    }, { timeout: 55_000 }).toEqual([
-      [{ fieldId: "owner", width: 240 }, { fieldId: "title" }],
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await d.measure())?.field).toBe("owner");
+    await expect.poll(async () => getTableViews(await d.read(path)).map(view => view.columns), { timeout: 30000 }).toEqual([
+      [{ fieldId: "owner", width: owner.width + 80 }, { fieldId: "title" }],
       [{ fieldId: "owner" }, { fieldId: "title" }],
     ]);
     await page.reload();
-    await expect(headers.first()).toHaveText("Owner");
-    await expect(edge).toHaveAttribute("aria-valuenow", "160");
-    await page.getByRole("button", { name: "Planning", exact: true }).click();
-    await expect(edge).toHaveAttribute("aria-valuenow", "240");
+    await d.ready();
+    expect((await d.bounds()).field).toBe("owner");
+    expect((await d.bounds()).width).toBe(owner.width);
+    await d.button("Planning").click();
+    await expect.poll(async () => (await d.measure())?.width).toBe(owner.width + 80);
   } finally {
     await page.request.delete(path);
     await page.request.delete(path + "?permanent=1");

@@ -1,3 +1,4 @@
+import { canvasDriver } from "./canvas-driver";
 import { expect, test } from "@playwright/test";
 import {
   markdownToDoc,
@@ -76,13 +77,12 @@ test("configure quick and advanced table automations and inspect record activity
     await expect(page.getByRole("button", { name: /^自动化\s*1$/ })).toBeVisible();
 
     // 5. Trigger automation by changing status to 已完成, then inspect TableHistoryDialog
-    const row1 = page.locator('tr[data-record-id="r1"]');
-    await row1.getByRole("button", { name: "状态" }).or(row1.getByRole("combobox", { name: "状态" })).click();
+    const driver = canvasDriver(page);
+    await driver.cell("status", "r1");
     await page.getByRole("option", { name: "已完成" }).click();
-    await expect(row1.getByRole("button", { name: "完成时间", exact: true })).toHaveAttribute("data-value", /T.*Z$/);
-
-    await row1.getByRole("button", { name: "更多行操作" }).click();
-    await page.getByRole("menuitem", { name: "活动" }).click();
+    await expect.poll(async () => (await driver.read(path)).records[0]?.cells.doneAt).toMatch(/T.*Z$/);
+    await driver.cell("task", "r1", "right");
+    await page.getByRole("dialog").getByRole("button", { name: "活动" }).click();
     await expect(dialog.getByRole("heading", { name: /活动/ })).toBeVisible();
     await expect(dialog.getByText("自动化", { exact: true })).toBeVisible();
     await expect(dialog.getByText("用户", { exact: true })).toBeVisible();

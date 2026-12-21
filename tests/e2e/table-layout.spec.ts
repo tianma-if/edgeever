@@ -1,3 +1,4 @@
+import { canvasDriver } from "./canvas-driver";
 import type { Locator } from "@playwright/test";
 
 async function choose(trigger: Locator, name: string) {
@@ -37,7 +38,7 @@ test("desktop board stays read-only until the conflict draft is resolved", async
           release();
           window.dispatchEvent(new CustomEvent("edgeever:sync-completed"));
         },
-        edgeeverDesktop: { isAvailable: true, onCommand: () => () => {}, onImportMarkdown: () => () => {},
+        edgeeverDesktop: { isAvailable: true, syncScheduledTasks: async () => {}, setAccountScope: async () => {}, onCommand: () => () => {}, onImportMarkdown: () => () => {},
           recordRendererError: async (error: { message: string }) => console.error(error.message),
           sidecarRequest: async (method: string) => {
           if (method !== "sync.outbox.list") throw new Error(method);
@@ -173,12 +174,15 @@ for (const { version, offlineUpgrade, name } of [
       await expect(item).toBeVisible();
       await item.click();
     };
+    await page.setViewportSize({ width: 1800, height: 900 });
     await openTable();
+    const d = canvasDriver(page);
+    await d.ready();
     await expect(page.getByRole("button", { name: "新建视图" })).toBeVisible();
     const dialog = page.getByRole("dialog");
     if (version === 3) {
       const dueButton = page.getByRole("button", { name: "截止日期", exact: true });
-      await dueButton.click();
+      await d.cell("due", 0);
       await expect(dialog.getByRole("grid")).toBeInViewport({ ratio: 1 });
       const light = await dialog.evaluate(node => getComputedStyle(node).backgroundColor);
       await page.evaluate(() => document.documentElement.classList.add("dark"));
@@ -186,21 +190,25 @@ for (const { version, offlineUpgrade, name } of [
       await expect(dialog.getByRole("grid")).toBeInViewport({ ratio: 1 });
       await page.evaluate(() => document.documentElement.classList.remove("dark"));
       await dialog.getByRole("button", { name: "明天" }).click();
+      await d.cell("due", 0);
       await expect(dueButton).toHaveAttribute("data-value", /^\d{4}-\d{2}-\d{2}$/);
-      await dueButton.click();
       await dialog.getByRole("button", { name: "清除" }).click();
+      await d.cell("due", 0);
       await expect(dueButton).toHaveAttribute("data-value", "");
       const stamp = page.getByRole("button", { name: "完成时间", exact: true });
-      await stamp.click();
+      await page.keyboard.press("Escape");
+      await d.cell("stamp", 0);
       await choose(dialog.getByLabel("小时"), "09");
       await choose(dialog.getByLabel("分钟"), "35");
       await dialog.getByRole("button", { name: "应用" }).click();
+      await d.cell("stamp", 0);
       await expect(stamp).toContainText("09:35");
-      await stamp.click();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
       await page.getByRole("button", { name: "撤销上次记录修改" }).click();
+      await d.cell("stamp", 0);
       await expect(stamp).toHaveAttribute("data-value", "");
+      await page.keyboard.press("Escape");
     }
     await page.getByRole("button", { name: /^自动化/ }).click();
     await dialog.getByRole("button", { name: "应用" }).click();
@@ -208,34 +216,35 @@ for (const { version, offlineUpgrade, name } of [
     const unchanged = await (await page.request.get(`/api/v1/memos/${memo.id}`)).json();
     expect(unchanged.memo.revision).toBe(memo.revision);
     expect(parseTableDocument(unchanged.memo.contentMarkdown)?.schemaVersion).toBe(version);
-    await page.getByRole("button", { name: "编辑字段 进度摘要" }).click();
-    await expect(dialog.getByLabel("字段类型")).toContainText("单选");
-    await expect(dialog.getByLabel("选项", { exact: true })).toBeVisible();
-    await choose(dialog.getByLabel("字段类型"), "公式");
-    await expect(dialog).toHaveCount(1);
-    await expect(dialog.getByLabel("字段名")).toHaveValue("进度摘要");
-    const formula = dialog.locator(".cm-content");
+    await d.header("summary", "编辑字段");
+    await expect(page.getByText("单选", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await d.button("更改类型").click();
+    await page.getByRole("option", { name: "公式", exact: true }).click();
+    await expect(page.getByLabel("字段名", { exact: true })).toHaveValue("进度摘要");
+    const formula = page.locator(".cm-content");
     await formula.fill('FIELD("状态")');
     if (version === 2 && !offlineUpgrade) {
       await expect(formula).toHaveText('FIELD("状态")');
       await formula.fill('globalThis.fetch("/")');
-      await expect(dialog.getByRole("alert")).toBeVisible();
-      await expect(dialog.getByRole("button", { name: "应用" })).toBeDisabled();
+      await expect(page.getByRole("alert")).toBeVisible();
+      await expect(page.getByRole("button", { name: "应用" })).toBeDisabled();
       await formula.fill('FIELD("状态")');
-      await expect(dialog.getByRole("alert")).toHaveCount(0);
+      await expect(page.getByRole("alert")).toHaveCount(0);
     }
     if (version === 2) {
       if (offlineUpgrade) {
         await page.context().setOffline(true);
-        await dialog.getByRole("button", { name: "应用" }).click();
-        await expect(dialog.getByRole("alert")).toContainText("连接实例");
+        await page.getByRole("button", { name: "应用" }).click();
+        await expect(page.getByRole("alert")).toContainText("连接实例");
         await page.context().setOffline(false);
       }
       const upload = page.waitForResponse(response => response.request().method() === "PATCH"
         && new URL(response.url()).pathname === `/api/v1/memos/${memo.id}`);
-      await dialog.getByRole("button", { name: "应用" }).click();
-      await expect(dialog).toBeHidden();
+      await page.getByRole("button", { name: "应用" }).click();
+      await expect(formula).toBeHidden();
       await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed")));
       expect((await upload).ok()).toBeTruthy();
       const saved = await (await page.request.get(`/api/v1/memos/${memo.id}`)).json();
       expect(parseTableDocument(saved.memo.contentMarkdown)).toMatchObject({
@@ -243,8 +252,8 @@ for (const { version, offlineUpgrade, name } of [
       });
       return;
     }
-    await dialog.getByRole("button", { name: "应用" }).click();
-    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "应用" }).click();
+    await expect(formula).toBeHidden();
     await page.getByRole("button", { name: /^自动化/ }).click();
     await dialog.getByRole("button", { name: "新增规则" }).click();
     await expect(dialog.getByLabel("触发条件")).toContainText("状态");
@@ -272,7 +281,9 @@ for (const { version, offlineUpgrade, name } of [
     await page.getByRole("button", { name: "撤销上次记录修改" }).click();
     await expect(card.getByRole("combobox")).toHaveText("待处理");
     await page.getByRole("button", { name: "任务清单", exact: true }).click();
-    await expect(page.getByRole("button", { name: "完成时间", exact: true })).toHaveAttribute("data-value", "");
+    await d.cell("stamp", 0);
+    await expect(d.button("完成时间")).toHaveAttribute("data-value", "");
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "交付看板", exact: true }).click();
     await card.getByText("确认交付", { exact: true }).dragTo(done);
     await expect(done.getByText("确认交付")).toBeVisible();
@@ -283,6 +294,7 @@ for (const { version, offlineUpgrade, name } of [
     await expect(page.getByRole("region", { name: "未排期" }).getByText("确认交付")).toBeVisible();
     const calendar = page.getByRole("region", { name: "日历", exact: true });
     const nextMonth = page.getByRole("button", { name: "下个月" });
+    await page.setViewportSize({ width: 1280, height: 800 });
     const initialPosition = await nextMonth.boundingBox();
     const horizontalOffset = await calendar.evaluate(grid => {
       grid.scrollLeft = grid.scrollWidth;
@@ -325,10 +337,13 @@ for (const { version, offlineUpgrade, name } of [
       await expect(status).toBeInViewport({ ratio: 1 });
       await expect(status).toHaveText("已完成");
       await switchView("任务清单");
-      const timestamp = page.getByRole("button", { name: "完成时间", exact: true });
+      await d.cell("name", 0, "right");
+      await d.button("查看/编辑记录详情").click();
+      const timestamp = dialog.getByRole("button", { name: "完成时间", exact: true });
       await timestamp.scrollIntoViewIfNeeded();
       await expect(timestamp).toBeInViewport({ ratio: 1 });
       await expect(timestamp).not.toHaveAttribute("data-value", "");
+      await dialog.getByRole("button", { name: "关闭", exact: true }).click();
       await expect(page.getByRole("button", { name: "更多表操作", exact: true })).toBeInViewport({ ratio: 1 });
       await switchView("交付看板");
     }
@@ -372,11 +387,15 @@ test("v4 persists tracked edits, formula column renames and cleanup after reload
       await expect(item).toBeVisible();
       await item.click();
     };
+    await page.setViewportSize({ width: 1800, height: 900 });
     await openTable();
+    const d = canvasDriver(page);
+    await d.ready();
     await expect(page.getByRole("button", { name: "新建视图" })).toBeVisible();
     const dialog = page.getByRole("dialog");
     const saved = async () => parseTableDocument((await (await page.request.get(`/api/v1/memos/${memo.id}`)).json()).memo.contentMarkdown);
     const history = page.getByRole("button", { name: "活动", exact: true });
+    await d.cell("name", 0, "right");
     await history.click();
     await expect(dialog.getByRole("checkbox")).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -386,50 +405,52 @@ test("v4 persists tracked edits, formula column renames and cleanup after reload
       await page.context().setOffline(true);
       await page.context().setOffline(false);
     };
-    await page.getByRole("button", { name: "截止日期", exact: true }).click();
+    await d.cell("due", 0);
     await dialog.getByRole("button", { name: "明天" }).click();
     await flush();
     await expect.poll(async () => (await saved())?.history?.events.length).toBe(1);
     await expect.poll(async () => (await saved())?.schemaVersion).toBe(4);
-    await page.getByRole("button", { name: "添加字段" }).click();
-    await choose(dialog.getByLabel("字段类型"), "公式");
-    await expect(dialog).toHaveCount(1);
-    await dialog.getByLabel("字段名").fill("取消后不创建");
+    const addFormula = async (name: string) => {
+      await d.header("summary", "向右插入列");
+      await d.button("文本").click();
+      await page.getByRole("option", { name: "公式", exact: true }).click();
+      await page.getByLabel("字段名", { exact: true }).fill(name);
+    };
+    await addFormula("取消后不创建");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "编辑字段 取消后不创建" })).toHaveCount(0);
-    await page.getByRole("button", { name: "添加字段" }).click();
-    await choose(dialog.getByLabel("字段类型"), "公式");
-    await expect(dialog).toHaveCount(1);
-    await dialog.getByLabel("字段名").fill("修改次数");
-    await expect(dialog.getByRole("button", { name: "可视化" })).toHaveCount(0);
-    await expect(dialog.getByText("自定义函数")).toHaveCount(0);
-    await dialog.locator(".cm-content").fill('CHANGE_COUNT("截止日期")');
-    await dialog.getByRole("button", { name: "应用" }).click();
+    await expect(d.grid).toHaveAttribute("aria-colcount", "5");
+    await addFormula("修改次数");
+    await expect(d.button("可视化")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("自定义函数")).toHaveCount(0);
+    await page.locator(".cm-content").fill('CHANGE_COUNT("截止日期")');
+    await page.getByRole("button", { name: "应用" }).click();
     await flush();
     await expect.poll(async () => (await saved())?.fields.at(-1)?.name).toBe("修改次数");
     await page.reload();
     await openTable();
-    await page.getByRole("button", { name: "编辑字段 修改次数" }).click();
-    await expect(dialog.getByLabel("字段类型")).toContainText("公式");
-    await expect(dialog.locator(".cm-content")).toHaveText('CHANGE_COUNT("截止日期")');
-    await dialog.getByLabel("字段名").fill("未应用");
-    await dialog.locator(".cm-content").fill("42");
+    await d.header(5, "编辑字段");
+    await expect(page.getByRole("button", { name: "公式", pressed: true })).toBeVisible();
+    await expect(page.locator(".cm-content")).toHaveText('CHANGE_COUNT("截止日期")');
+    await page.locator(".cm-content").fill("42");
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "编辑字段 修改次数" }).click();
-    await expect(dialog.getByLabel("字段类型")).toContainText("公式");
-    await expect(dialog.getByLabel("字段名")).toHaveValue("修改次数");
-    await expect(dialog.locator(".cm-content")).toHaveText('CHANGE_COUNT("截止日期")');
-    await dialog.getByLabel("字段名").fill("日期变更次数");
-    await dialog.getByRole("button", { name: "应用" }).click();
+    await page.keyboard.press("Escape");
+    await d.header(5, "编辑字段");
+    await expect(page.getByRole("button", { name: "公式", pressed: true })).toBeVisible();
+    await expect(page.getByLabel("字段名")).toHaveValue("修改次数");
+    await expect(page.locator(".cm-content")).toHaveText('CHANGE_COUNT("截止日期")');
+    await page.keyboard.press("Escape");
+    await page.getByLabel("字段名").fill("日期变更次数");
+    await page.getByLabel("字段名").press("Enter");
     await flush();
     await expect.poll(async () => (await saved())?.fields.at(-1)?.name).toBe("日期变更次数");
     const renamed = await saved();
     expect(renamed?.computed?.[renamed.fields.at(-1)!.id]).toEqual({ history: "CHANGE_COUNT", fieldId: "due" });
+    await d.cell("name", 0, "right");
     await history.click();
     await choose(dialog.getByLabel("字段", { exact: true }), "截止日期");
     await dialog.getByText("更多操作", { exact: true }).click();
     page.once("dialog", prompt => prompt.accept());
-    await dialog.getByRole("button", { name: /清理历史/ }).click();
+    await page.getByRole("menuitem", { name: /清理历史/ }).click();
     await expect(dialog.getByText("暂无变更记录")).toBeVisible();
     await flush();
     await expect.poll(async () => (await saved())?.history?.deleted.length).toBe(1);
