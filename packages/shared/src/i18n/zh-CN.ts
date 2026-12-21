@@ -1454,6 +1454,9 @@ export const zhCN = {
     noticeTitle: "插件",
     panel: "插件面板",
     panelDescription: "此界面由已启用的受信任插件提供。",
+    sidebarViewSwitcher: "侧边栏视图切换",
+    sidebarViewReturnToNotes: "返回笔记",
+    sidebarViewMountFailed: "插件侧边栏加载失败",
     sources: {
       official: "官方",
       verified: "已验证",

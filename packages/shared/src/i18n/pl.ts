@@ -1443,6 +1443,9 @@ export const pl = {
     noticeTitle: "Wtyczka",
     panel: "Panel wtyczki",
     panelDescription: "Ten interfejs zapewnia włączona zaufana wtyczka.",
+    sidebarViewSwitcher: "Przełącznik widoku paska bocznego",
+    sidebarViewReturnToNotes: "Wróć do notatek",
+    sidebarViewMountFailed: "Nie udało się załadować paska bocznego wtyczki",
     sources: {
       official: "Oficjalna",
       verified: "Zweryfikowana",

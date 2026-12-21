@@ -1454,6 +1454,9 @@ export const zhTW = {
     noticeTitle: "外掛",
     panel: "外掛面板",
     panelDescription: "此介面由已啟用的受信任外掛提供。",
+    sidebarViewSwitcher: "側邊欄檢視切換",
+    sidebarViewReturnToNotes: "返回筆記",
+    sidebarViewMountFailed: "外掛側邊欄載入失敗",
     sources: {
       official: "官方",
       verified: "已驗證",

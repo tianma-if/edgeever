@@ -327,6 +327,12 @@ export interface PluginEditorDocument {
 export interface PluginOpenNoteOptions {
   /** Opens in-note search and reveals the first exact text match. */
   search?: string;
+  /**
+   * When true, exits any active plugin sidebar view and returns to the
+   * built-in notebooks sidebar before opening the note.
+   * Defaults to false so notes open alongside the active plugin sidebar view.
+   */
+  exitSidebarView?: boolean;
 }
 
 export interface PluginEmbedInput {
@@ -388,6 +394,28 @@ export interface PluginSidebarItemUpdate {
 export interface PluginSidebarItemHandle {
   update(patch: PluginSidebarItemUpdate): void;
   dispose(): void;
+}
+
+export type PluginSidebarViewLayout = "two-column" | "three-column";
+
+export interface PluginSidebarViewMountContext {
+  /** Switches the sidebar back to EdgeEver's built-in notebooks view. */
+  close(): void;
+}
+
+export interface PluginSidebarView {
+  id: string;
+  title: string;
+  icon?: PluginSidebarIcon;
+  /**
+   * Layout used when an EdgeEver native note is open while this sidebar view is active.
+   * Defaults to "two-column" (hides the middle note list so the custom sidebar sits next to the full-width editor).
+   */
+  layout?: PluginSidebarViewLayout;
+  mount(
+    container: HTMLElement,
+    context: PluginSidebarViewMountContext,
+  ): void | (() => void) | Promise<void | (() => void)>;
 }
 
 export type PluginNotificationPermission = "granted" | "denied" | "default" | "unsupported";
@@ -564,6 +592,9 @@ export interface PluginContext {
     openTag(tag: string): Promise<void>;
     sidebar: {
       registerItem(item: PluginSidebarItemInput): PluginSidebarItemHandle;
+      registerView(view: PluginSidebarView): () => void;
+      openView(viewId: string): Promise<void>;
+      closeView(): Promise<void>;
     };
     notifications: {
       permission(): Promise<PluginNotificationPermission>;

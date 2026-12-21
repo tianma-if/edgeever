@@ -1596,6 +1596,9 @@ export const es = {
     "noticeTitle": "Plugin",
     "panel": "Panel del plugin",
     "panelDescription": "Esta interfaz la proporciona un plugin de confianza activado.",
+    "sidebarViewSwitcher": "Selector de vista lateral",
+    "sidebarViewReturnToNotes": "Volver a notas",
+    "sidebarViewMountFailed": "No se pudo cargar la barra lateral del plugin",
     "sources": {
       "official": "Oficial",
       "verified": "Verificado",

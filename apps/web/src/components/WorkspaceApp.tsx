@@ -28,6 +28,7 @@ import type {
   Pane,
 } from "@/lib/app-helpers";
 import {
+  formatShortcutBinding,
   getNotebookMoveOptions,
   readMemoSortPreference,
   resolveSelectionMoveTargetNotebookId,
@@ -53,6 +54,7 @@ import {
   initialWorkspaceSelection,
   recordProgrammaticWorkspaceUrl,
 } from "@/lib/workspace-url";
+import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
 import { useNoteProse } from "@/hooks/useNoteProse";
 import { useWorkspaceDesktopImports } from "@/hooks/useWorkspaceDesktopImports";
 import type { DesktopMarkdownOpenConflict } from "@/lib/desktop-markdown-open";
@@ -72,6 +74,10 @@ import { useWorkspaceSelection } from "@/hooks/useWorkspaceSelection";
 import { useWorkspaceSelectionActions } from "@/hooks/useWorkspaceSelectionActions";
 import { useWorkspaceShortcutsAndBack } from "@/hooks/useWorkspaceShortcutsAndBack";
 import { DesktopAttachmentWritebacks } from "./attachments/DesktopAttachmentWritebacks";
+import {
+  PLUGIN_ACTIVITY_BAR_WIDTH_PX,
+  PluginSidebarActivityBar,
+} from "./plugins/PluginSidebarActivityBar";
 import { WorkspaceDialogs } from "./WorkspaceDialogs";
 import { MobileBottomNav, MobileNotebookPicker } from "./WorkspaceMobileChrome";
 import { WorkspaceMotionProvider } from "./WorkspaceMotionProvider";
@@ -205,6 +211,8 @@ export const WorkspaceApp = ({
         ? "templates"
         : "home"
   );
+  const prefs = useWorkspacePreferences(preferenceScope);
+  const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
   const plugin = useWorkspacePluginHost({
     repository,
     localDataScope,
@@ -224,8 +232,14 @@ export const WorkspaceApp = ({
         setActivePane("memos");
       }
     },
+    onOpenPluginSidebarView: () => {
+      if (isDesktopViewport()) {
+        prefs.setNotebookSidebarCollapsed(false);
+      } else {
+        setActivePane("notebooks");
+      }
+    },
   });
-  const prefs = useWorkspacePreferences(preferenceScope);
   const { noteProse, updateNoteProse } = useNoteProse({ demoMode });
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [mobileNotebookPickerOpen, setMobileNotebookPickerOpen] = useState(false);
@@ -604,6 +618,8 @@ export const WorkspaceApp = ({
     setRequestedPluginPanel: plugin.setRequestedPluginPanel,
     setPluginNavigationRequest: plugin.setPluginNavigationRequest,
     setActivePluginNotification: plugin.setActivePluginNotification,
+    activeSidebarViewLayout: plugin.activeSidebarView?.layout ?? null,
+    closePluginSidebarView: plugin.closePluginSidebarView,
     setAppNoticeDialog,
     t,
   });
@@ -722,9 +738,24 @@ export const WorkspaceApp = ({
     t,
   });
 
+  const hasPluginSidebarViews = plugin.sidebarViews.length > 0;
+  const desktopActivityBarVisible = Boolean(runtime.isDesktop && hasPluginSidebarViews && !desktopFocusModeActive);
+  const hideSidebarPane = Boolean(desktopFocusModeActive || (desktopActivityBarVisible && desktopNotebookSidebarCollapsed));
+  const hideMemoListForPluginSidebar = Boolean(
+    runtime.isDesktop
+      && plugin.activeSidebarView
+      && plugin.activeSidebarView.layout !== "three-column"
+      && rightView === "editor"
+      && !desktopFocusModeActive
+  );
+  const hideMemoListPane = Boolean(desktopFocusModeActive || rightView !== "editor" || hideMemoListForPluginSidebar);
+  const workspaceGridLayoutClass = hideSidebarPane
+    ? (hideMemoListPane ? "edgeever-workspace-grid--focus" : "edgeever-workspace-grid--memo-and-editor")
+    : (hideMemoListPane ? "edgeever-workspace-grid--single-right" : "edgeever-workspace-grid--editor");
+
   const paneResize = useWorkspacePaneResize({
-    viewportWidth: runtime.viewportWidth,
-    rightView,
+    viewportWidth: Math.max(0, runtime.viewportWidth - (desktopActivityBarVisible ? PLUGIN_ACTIVITY_BAR_WIDTH_PX : 0)),
+    rightView: hideMemoListPane ? "plugin-panel" : rightView,
     desktopNotebookSidebarCollapsed,
     notebookSidebarWidth: prefs.notebookSidebarWidth,
     memoListWidth: prefs.memoListWidth,
@@ -739,7 +770,10 @@ export const WorkspaceApp = ({
 
   return (
     <WorkspaceMotionProvider>
-      <div className="edgeever-workspace-shell flex h-[100dvh] overflow-hidden text-slate-950">
+      <div
+        className="edgeever-workspace-shell flex h-[100dvh] overflow-hidden text-slate-950"
+        data-edgeever-plugin-sidebar-view={plugin.activeSidebarViewKey ?? undefined}
+      >
         <DesktopAttachmentWritebacks scope={localDataScope} />
         <WorkspaceStatusOverlays
           sharedFileImportsInProgress={sharedFileImportsInProgress}
@@ -753,6 +787,22 @@ export const WorkspaceApp = ({
           pullToRefreshReady={pullToRefresh.pullToRefreshReady}
           pullToRefreshLabel={pullToRefresh.pullToRefreshLabel}
         />
+        {hasPluginSidebarViews && !desktopFocusModeActive ? (
+          <PluginSidebarActivityBar
+            views={plugin.sidebarViews}
+            activeViewKey={plugin.activeSidebarViewKey}
+            sidebarCollapsed={desktopNotebookSidebarCollapsed}
+            collapseShortcutLabel={formatShortcutBinding(prefs.shortcutSettings.toggleSidebar)}
+            settingsNotice={deployedUpdateUnseen}
+            onSelectNotes={() => {
+              plugin.closePluginSidebarView();
+              prefs.setNotebookSidebarCollapsed(false);
+            }}
+            onSelectView={plugin.selectPluginSidebarView}
+            onOpenSettings={nav.handleOpenSettings}
+            onToggleCollapsed={() => prefs.setNotebookSidebarCollapsed(!prefs.notebookSidebarCollapsed)}
+          />
+        ) : null}
         <div className="flex min-w-0 flex-1 flex-col">
           {window.edgeeverDesktop?.claimWeChatShareSetup && (
             <Suspense fallback={null}>
@@ -762,16 +812,12 @@ export const WorkspaceApp = ({
           <main
             className={cn(
               "edgeever-workspace-grid grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)]",
-              desktopFocusModeActive
-                ? "edgeever-workspace-grid--focus"
-                : rightView === "editor"
-                  ? "edgeever-workspace-grid--editor"
-                  : "edgeever-workspace-grid--single-right",
-              !desktopFocusModeActive && desktopNotebookSidebarCollapsed && "edgeever-workspace-grid--sidebar-collapsed"
+              workspaceGridLayoutClass,
+              !hideSidebarPane && desktopNotebookSidebarCollapsed && "edgeever-workspace-grid--sidebar-collapsed"
             )}
             style={{
               "--memo-list-width": `${paneResize.editorPaneWidths.list}px`,
-              "--notebook-sidebar-expanded-width": `${runtime.isDesktop && rightView === "editor" ? paneResize.editorPaneWidths.sidebar : prefs.notebookSidebarWidth}px`,
+              "--notebook-sidebar-expanded-width": `${runtime.isDesktop && !hideMemoListPane ? paneResize.editorPaneWidths.sidebar : prefs.notebookSidebarWidth}px`,
             } as CSSProperties}
           >
             <WorkspaceSidebarAndList
@@ -806,6 +852,8 @@ export const WorkspaceApp = ({
               isOnline={isOnline}
               desktopFocusModeActive={desktopFocusModeActive}
               desktopNotebookSidebarCollapsed={desktopNotebookSidebarCollapsed}
+              hideSidebarPane={hideSidebarPane}
+              hideMemoListPane={hideMemoListPane}
               memoSelectionModeActive={memoSelectionModeActive}
               mobileSearchActive={mobileSearchActive}
               mobileSearchFocusToken={mobileSearchFocusToken}

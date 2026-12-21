@@ -1454,6 +1454,9 @@ export const ru = {
     noticeTitle: "Плагин",
     panel: "Панель плагина",
     panelDescription: "Этот интерфейс предоставлен включённым доверенным плагином.",
+    sidebarViewSwitcher: "Переключатель боковой панели",
+    sidebarViewReturnToNotes: "Вернуться к заметкам",
+    sidebarViewMountFailed: "Не удалось загрузить боковую панель плагина",
     sources: {
       official: "Официальный",
       verified: "Проверено",

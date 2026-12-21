@@ -36,6 +36,8 @@ import {
 import type { EdgeEverRepository } from "@/lib/repository";
 import { cn } from "@/lib/utils";
 import { NotebookPane } from "@/lib/workspace-panes";
+import { PluginSidebarMobileSwitcher } from "@/components/plugins/PluginSidebarMobileSwitcher";
+import { PluginSidebarViewPane } from "@/components/plugins/PluginSidebarViewPane";
 import { PaneLoadingFallback } from "./WorkspaceRightPane";
 
 type WorkspaceSidebarAndListProps = {
@@ -70,6 +72,8 @@ type WorkspaceSidebarAndListProps = {
   isOnline: boolean;
   desktopFocusModeActive: boolean;
   desktopNotebookSidebarCollapsed: boolean;
+  hideSidebarPane: boolean;
+  hideMemoListPane: boolean;
   memoSelectionModeActive: boolean;
   mobileSearchActive: boolean;
   mobileSearchFocusToken: number;
@@ -133,6 +137,8 @@ export const WorkspaceSidebarAndList = ({
   isOnline,
   desktopFocusModeActive,
   desktopNotebookSidebarCollapsed,
+  hideSidebarPane,
+  hideMemoListPane,
   memoSelectionModeActive,
   mobileSearchActive,
   mobileSearchFocusToken,
@@ -169,83 +175,105 @@ export const WorkspaceSidebarAndList = ({
     <>
       <aside
         id="edgeever-notebook-sidebar"
+        data-plugin-sidebar-view={plugin.activeSidebarViewKey ?? undefined}
         className={cn(
           "edgeever-workspace-sidebar relative min-h-0 overflow-hidden border-r",
-          desktopFocusModeActive
-            ? "hidden"
+          hideSidebarPane
+            ? (desktopFocusModeActive ? "hidden" : visibleActivePane === "notebooks" ? "block lg:hidden" : "hidden lg:hidden")
             : visibleActivePane === "notebooks"
               ? "block lg:block"
               : "hidden lg:block",
         )}
       >
         {(runtime.isDesktop || visibleActivePane === "notebooks") && (
-          <Suspense fallback={<PaneLoadingFallback label={t("workspace.loading.notebooks")} />}>
-            <NotebookPane
-              sidebar={prefs.sidebar}
-              notebooks={queries.notebooks}
-              isLoading={queries.notebooksQuery.isLoading}
-              authRequired={authRequired}
-              user={user}
-              selectedNotebookId={selection.selectedNotebookId}
-              view={memoView}
-              canCreateMemo={queries.canCreateMemo}
-              isCreatingMemo={mutations.createMemoMutation.isPending}
-              onSelect={nav.handleSelectNotebook}
-              onCreateMemo={mutations.handleCreateMemo}
-              onCreateNotebook={mutations.handleCreateNotebook}
-              onRenameNotebook={mutations.handleRenameNotebook}
-              onImportMarkdown={(notebookId) => runtime.noteImport.open("markdown", notebookId)}
-              onEditNotebookAppearance={setAppearanceNotebook}
-              onToggleAllNotes={mutations.handleToggleAllNotes}
-              onDeleteNotebook={mutations.handleDeleteNotebook}
-              onMoveNotebook={mutations.handleMoveNotebook}
-              onMoveMemos={selectionActions.handleMoveDraggedMemos}
-              onBackToList={nav.handleSelectAllMemos}
-              isPluginPanelActive={rightView === "plugin-panel"}
-              showSharedWithMe={queries.showSharedWithMeEntry}
-              onOpenSharedWithMe={nav.handleOpenSharedWithMe}
-              onLogout={onLogout}
-              isLoggingOut={isLoggingOut}
-              imageCompressionEnabled={prefs.imageCompressionEnabled}
-              onImageCompressionChange={prefs.setImageCompressionEnabled}
-              syncSummary={queuedSync.syncSummary}
-              isOnline={isOnline}
-              isSyncingQueuedChanges={queuedSync.isSyncingQueuedChanges}
-              onSyncQueuedChanges={() => void queuedSync.runQueuedSync()}
-              onDiscardConflicts={() => {
-                // Only a discard that ran changes what note windows show.
-                if (!isOnline) return;
-                void queuedSync.discardConflictsNow().then(
-                  () => noteWindows.forwardSyncToNoteWindows(null),
-                  (error) => console.error("Failed to discard sync conflicts", error),
-                );
-              }}
-              onOpenAssets={nav.handleOpenAssets}
-              onOpenTags={nav.handleOpenTags}
-              onOpenTemplates={nav.handleOpenTemplates}
-              onOpenImport={() => runtime.noteImport.open(undefined, queries.createMemoNotebookId ?? queries.defaultMemoNotebookId ?? "")}
-              pluginHost={plugin.pluginHost}
-              onOpenPluginManager={nav.handleOpenPluginManager}
-              onOpenSettings={nav.handleOpenSettings}
-              onOpenTrash={nav.handleOpenTrash}
-              onEmptyTrash={mutations.handleEmptyTrash}
-              demoMode={demoMode}
-              onResetDemo={onOpenResetDemo}
-              isResettingDemo={runtime.resetDemoMutation.isPending}
-              collapsed={desktopNotebookSidebarCollapsed}
-              onToggleCollapsed={() => prefs.setNotebookSidebarCollapsed(!prefs.notebookSidebarCollapsed)}
-              collapseShortcutLabel={formatShortcutBinding(prefs.shortcutSettings.toggleSidebar)}
-            />
-          </Suspense>
+          <div className="flex h-full min-h-0 flex-col overflow-hidden">
+            {plugin.sidebarViews.length > 0 ? (
+              <PluginSidebarMobileSwitcher
+                views={plugin.sidebarViews}
+                activeViewKey={plugin.activeSidebarViewKey}
+                onSelectNotes={plugin.closePluginSidebarView}
+                onSelectView={plugin.selectPluginSidebarView}
+              />
+            ) : null}
+            {plugin.activeSidebarView ? (
+              <PluginSidebarViewPane
+                key={plugin.activeSidebarViewKey ?? `${plugin.activeSidebarView.pluginId}:${plugin.activeSidebarView.id}`}
+                host={plugin.pluginHost}
+                view={plugin.activeSidebarView}
+                onClose={plugin.closePluginSidebarView}
+              />
+            ) : (
+              <div className="min-h-0 flex-1 overflow-hidden">
+                <Suspense fallback={<PaneLoadingFallback label={t("workspace.loading.notebooks")} />}>
+                  <NotebookPane
+                    sidebar={prefs.sidebar}
+                    notebooks={queries.notebooks}
+                    isLoading={queries.notebooksQuery.isLoading}
+                    authRequired={authRequired}
+                    user={user}
+                    selectedNotebookId={selection.selectedNotebookId}
+                    view={memoView}
+                    canCreateMemo={queries.canCreateMemo}
+                    isCreatingMemo={mutations.createMemoMutation.isPending}
+                    onSelect={nav.handleSelectNotebook}
+                    onCreateMemo={mutations.handleCreateMemo}
+                    onCreateNotebook={mutations.handleCreateNotebook}
+                    onRenameNotebook={mutations.handleRenameNotebook}
+                    onImportMarkdown={(notebookId) => runtime.noteImport.open("markdown", notebookId)}
+                    onEditNotebookAppearance={setAppearanceNotebook}
+                    onToggleAllNotes={mutations.handleToggleAllNotes}
+                    onDeleteNotebook={mutations.handleDeleteNotebook}
+                    onMoveNotebook={mutations.handleMoveNotebook}
+                    onMoveMemos={selectionActions.handleMoveDraggedMemos}
+                    onBackToList={nav.handleSelectAllMemos}
+                    isPluginPanelActive={rightView === "plugin-panel"}
+                    showSharedWithMe={queries.showSharedWithMeEntry}
+                    onOpenSharedWithMe={nav.handleOpenSharedWithMe}
+                    onLogout={onLogout}
+                    isLoggingOut={isLoggingOut}
+                    imageCompressionEnabled={prefs.imageCompressionEnabled}
+                    onImageCompressionChange={prefs.setImageCompressionEnabled}
+                    syncSummary={queuedSync.syncSummary}
+                    isOnline={isOnline}
+                    isSyncingQueuedChanges={queuedSync.isSyncingQueuedChanges}
+                    onSyncQueuedChanges={() => void queuedSync.runQueuedSync()}
+                    onDiscardConflicts={() => {
+                      // Only a discard that ran changes what note windows show.
+                      if (!isOnline) return;
+                      void queuedSync.discardConflictsNow().then(
+                        () => noteWindows.forwardSyncToNoteWindows(null),
+                        (error) => console.error("Failed to discard sync conflicts", error),
+                      );
+                    }}
+                    onOpenAssets={nav.handleOpenAssets}
+                    onOpenTags={nav.handleOpenTags}
+                    onOpenTemplates={nav.handleOpenTemplates}
+                    onOpenImport={() => runtime.noteImport.open(undefined, queries.createMemoNotebookId ?? queries.defaultMemoNotebookId ?? "")}
+                    pluginHost={plugin.pluginHost}
+                    onOpenPluginManager={nav.handleOpenPluginManager}
+                    onOpenSettings={nav.handleOpenSettings}
+                    onOpenTrash={nav.handleOpenTrash}
+                    onEmptyTrash={mutations.handleEmptyTrash}
+                    demoMode={demoMode}
+                    onResetDemo={onOpenResetDemo}
+                    isResettingDemo={runtime.resetDemoMutation.isPending}
+                    collapsed={desktopNotebookSidebarCollapsed}
+                    onToggleCollapsed={() => prefs.setNotebookSidebarCollapsed(!prefs.notebookSidebarCollapsed)}
+                    collapseShortcutLabel={formatShortcutBinding(prefs.shortcutSettings.toggleSidebar)}
+                  />
+                </Suspense>
+              </div>
+            )}
+          </div>
         )}
-        {!desktopNotebookSidebarCollapsed && (
+        {!hideSidebarPane && !desktopNotebookSidebarCollapsed && (
           <div
             className="absolute inset-y-0 right-0 z-20 hidden w-1.5 touch-none cursor-col-resize transition hover:bg-slate-300/70 focus-visible:bg-slate-400/80 focus-visible:outline-none lg:block"
             role="separator"
             aria-orientation="vertical"
             aria-valuemin={MIN_NOTEBOOK_SIDEBAR_WIDTH_PX}
-            aria-valuemax={rightView === "editor" ? getEditorPaneWidths(runtime.viewportWidth, MAX_NOTEBOOK_SIDEBAR_WIDTH_PX, prefs.memoListWidth).sidebar : MAX_NOTEBOOK_SIDEBAR_WIDTH_PX}
-            aria-valuenow={rightView === "editor" ? paneResize.editorPaneWidths.sidebar : prefs.notebookSidebarWidth}
+            aria-valuemax={!hideMemoListPane ? getEditorPaneWidths(runtime.viewportWidth, MAX_NOTEBOOK_SIDEBAR_WIDTH_PX, prefs.memoListWidth).sidebar : MAX_NOTEBOOK_SIDEBAR_WIDTH_PX}
+            aria-valuenow={!hideMemoListPane ? paneResize.editorPaneWidths.sidebar : prefs.notebookSidebarWidth}
             aria-label={t("workspaceDialogs.resizeNotebookSidebar")}
             tabIndex={0}
             onDoubleClick={prefs.resetNotebookSidebarWidth}
@@ -260,7 +288,7 @@ export const WorkspaceSidebarAndList = ({
           "edgeever-workspace-memo-list relative min-w-0 overflow-hidden border-r",
           desktopFocusModeActive
             ? "hidden"
-            : rightView === "editor"
+            : !hideMemoListPane
               ? (visibleActivePane === "memos" ? "block lg:block" : "hidden lg:block")
               : (visibleActivePane === "memos" ? "block lg:hidden" : "hidden lg:hidden"),
         )}

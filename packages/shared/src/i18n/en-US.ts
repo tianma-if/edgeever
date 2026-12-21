@@ -1429,6 +1429,9 @@ export const enUS = {
     noticeTitle: "Plugin",
     panel: "Plugin panel",
     panelDescription: "This interface is provided by an enabled trusted plugin.",
+    sidebarViewSwitcher: "Sidebar view switcher",
+    sidebarViewReturnToNotes: "Return to notes",
+    sidebarViewMountFailed: "Failed to load plugin sidebar",
     sources: {
       official: "Official",
       verified: "Verified",

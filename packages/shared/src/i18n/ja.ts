@@ -1443,6 +1443,9 @@ export const ja = {
     noticeTitle: "プラグイン",
     panel: "プラグインパネル",
     panelDescription: "この画面は、有効な信頼済みプラグインが提供します。",
+    sidebarViewSwitcher: "サイドバービュー切替",
+    sidebarViewReturnToNotes: "ノートに戻る",
+    sidebarViewMountFailed: "プラグインのサイドバー読み込みに失敗しました",
     sources: {
       official: "公式",
       verified: "検証済み",

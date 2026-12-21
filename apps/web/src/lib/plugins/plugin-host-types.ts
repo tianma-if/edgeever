@@ -18,6 +18,7 @@ import type {
   PluginScheduleInput,
   PluginSidebarBadgeTone,
   PluginSidebarIcon,
+  PluginSidebarViewLayout,
   PluginThemeState,
 } from "@edgeever/plugin-api";
 import type { EdgeEverRepository } from "@/lib/repository";
@@ -74,6 +75,19 @@ export interface RegisteredPluginSidebarItem {
   badge: number | null;
   badgeTone: PluginSidebarBadgeTone;
   active: boolean;
+}
+
+export interface RegisteredPluginSidebarView {
+  pluginId: string;
+  id: string;
+  title: string;
+  icon: PluginSidebarIcon;
+  layout: PluginSidebarViewLayout;
+}
+
+export interface PluginSidebarViewAdapter {
+  openSidebarView(pluginId: string, viewId: string): void | Promise<void>;
+  closeSidebarView(): void | Promise<void>;
 }
 
 export interface RegisteredPluginEditorAction {
@@ -134,6 +148,7 @@ export interface PluginHostSnapshot {
   panels: RegisteredPluginPanel[];
   embeds: RegisteredPluginEmbed[];
   sidebarItems: RegisteredPluginSidebarItem[];
+  sidebarViews: RegisteredPluginSidebarView[];
   editorActions: RegisteredPluginEditorAction[];
   inlineFieldActionKeys: string[];
   activeThemeId: string | null;

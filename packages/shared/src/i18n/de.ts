@@ -1596,6 +1596,9 @@ export const de = {
     "noticeTitle": "Plugin",
     "panel": "Plugin-Panel",
     "panelDescription": "Diese Oberfläche wird von einem aktivierten, vertrauenswürdigen Plugin bereitgestellt.",
+    "sidebarViewSwitcher": "Seitenleisten-Ansicht wechseln",
+    "sidebarViewReturnToNotes": "Zurück zu Notizen",
+    "sidebarViewMountFailed": "Plugin-Seitenleiste konnte nicht geladen werden",
     "sources": {
       "official": "Offiziell",
       "verified": "Verifiziert",

@@ -85,6 +85,8 @@ type UseWorkspaceNavigationParams = {
   setRequestedPluginPanel: ReturnType<typeof useWorkspacePluginHost>["setRequestedPluginPanel"];
   setPluginNavigationRequest: ReturnType<typeof useWorkspacePluginHost>["setPluginNavigationRequest"];
   setActivePluginNotification: ReturnType<typeof useWorkspacePluginHost>["setActivePluginNotification"];
+  activeSidebarViewLayout?: "two-column" | "three-column" | null;
+  closePluginSidebarView?: () => void;
   setAppNoticeDialog: Dispatch<SetStateAction<AppNoticeDialogState | null>>;
   t: TFunction;
 };
@@ -139,6 +141,8 @@ export function useWorkspaceNavigation({
   setRequestedPluginPanel,
   setPluginNavigationRequest,
   setActivePluginNotification,
+  activeSidebarViewLayout = null,
+  closePluginSidebarView,
   setAppNoticeDialog,
   t,
 }: UseWorkspaceNavigationParams) {
@@ -291,6 +295,7 @@ export function useWorkspaceNavigation({
   }, [
     clearMemoSelection,
     clearPendingCreatedMemo,
+    closePluginSidebarView,
     focusDetachedMemo,
     markUserUrlNavigation,
     pendingQuickSwitcherMemoIdRef,
@@ -307,7 +312,14 @@ export function useWorkspaceNavigation({
     setSelectedTag,
   ]);
 
-  const handleOpenPluginNote = useCallback((memoId: string, notebookId: string, options?: { search?: string; heading?: string | null }) => {
+  const handleOpenPluginNote = useCallback((
+    memoId: string,
+    notebookId: string,
+    options?: { search?: string; heading?: string | null; exitSidebarView?: boolean },
+  ) => {
+    if (options?.exitSidebarView === true) {
+      closePluginSidebarView?.();
+    }
     focusDetachedMemo(memoId);
     setRequestedPluginPanel(null);
     markUserUrlNavigation();
@@ -338,6 +350,7 @@ export function useWorkspaceNavigation({
   }, [
     clearMemoSelection,
     clearPendingCreatedMemo,
+    closePluginSidebarView,
     focusDetachedMemo,
     markUserUrlNavigation,
     pendingQuickSwitcherMemoIdRef,
@@ -383,14 +396,34 @@ export function useWorkspaceNavigation({
     };
   }, [handleOpenLinkedMemo, parentTableMemo, rowPage, t]);
 
-  const navigationHandlersRef = useRef({ handleSelectNotebook, handleSelectTag });
-  navigationHandlersRef.current = { handleSelectNotebook, handleSelectTag };
+  const navigationHandlersRef = useRef({
+    handleSelectNotebook,
+    handleSelectTag,
+    activeSidebarViewLayout,
+    closePluginSidebarView,
+  });
+  navigationHandlersRef.current = {
+    handleSelectNotebook,
+    handleSelectTag,
+    activeSidebarViewLayout,
+    closePluginSidebarView,
+  };
 
   useEffect(() => {
     return pluginHost.setNavigationAdapter({
       openNote: handleOpenPluginNote,
-      openNotebook: (notebookId) => navigationHandlersRef.current.handleSelectNotebook(notebookId),
-      openTag: (tag) => navigationHandlersRef.current.handleSelectTag(tag),
+      openNotebook: (notebookId) => {
+        if (navigationHandlersRef.current.activeSidebarViewLayout === "two-column") {
+          navigationHandlersRef.current.closePluginSidebarView?.();
+        }
+        navigationHandlersRef.current.handleSelectNotebook(notebookId);
+      },
+      openTag: (tag) => {
+        if (navigationHandlersRef.current.activeSidebarViewLayout === "two-column") {
+          navigationHandlersRef.current.closePluginSidebarView?.();
+        }
+        navigationHandlersRef.current.handleSelectTag(tag);
+      },
     });
   }, [handleOpenPluginNote, pluginHost]);
 
