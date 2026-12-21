@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import { useSmartNotes } from "@/hooks/useSmartNotes";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -78,6 +79,8 @@ import { WorkspaceMotionProvider } from "./WorkspaceMotionProvider";
 import { WorkspaceRightPane } from "./workspace/WorkspaceRightPane";
 import { WorkspaceSidebarAndList } from "./workspace/WorkspaceSidebarAndList";
 import { WorkspaceStatusOverlays } from "./workspace/WorkspaceStatusOverlays";
+
+const SmartNotesWorkspace = lazyWithRetry(() => import("./SmartNotesWorkspace"));
 
 const WeChatImportSetupNotice = lazyWithRetry(() =>
   import("./settings/WeChatImportSetup").then((module) => ({ default: module.WeChatImportSetupNotice }))
@@ -733,6 +736,9 @@ export const WorkspaceApp = ({
     resetMemoListWidth: prefs.resetMemoListWidth,
   });
 
+  const smart = useSmartNotes(preferenceScope, queries.selectedMemo?.id,
+    runtime.isDesktop && !desktopFocusModeActive && rightView === "editor" && memoView === "notebook"
+      && !selection.selectedNotebookId && !selectedTag && !memoSelectionModeActive && activePane === "memos");
   const shouldRenderRightPane = runtime.isDesktop || visibleActivePane === "editor";
   const showMobileSettingsNav = visibleActivePane === "editor" && rightView === "settings";
   const wechatImportOverlayActive = wechatImportsInProgress > 0 || pendingWeChatShareCount > 0;
@@ -761,10 +767,11 @@ export const WorkspaceApp = ({
           )}
           <main
             className={cn(
+              smart.visible && "[&>.edgeever-workspace-memo-list]:hidden",
               "edgeever-workspace-grid grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)]",
               desktopFocusModeActive
                 ? "edgeever-workspace-grid--focus"
-                : rightView === "editor"
+                : rightView === "editor" && !smart.visible
                   ? "edgeever-workspace-grid--editor"
                   : "edgeever-workspace-grid--single-right",
               !desktopFocusModeActive && desktopNotebookSidebarCollapsed && "edgeever-workspace-grid--sidebar-collapsed"
@@ -830,6 +837,14 @@ export const WorkspaceApp = ({
               setCreatedMemoEditId={setCreatedMemoEditId}
               setRightView={setRightView}
               setActivePane={setActivePane}
+              onShowAllNotes={() => {
+                nav.handleSelectAllMemos();
+                if (runtime.isDesktop) {
+                  setSearch("");
+                  setMemoFilterMode("all");
+                  smart.open();
+                }
+              }}
               onOpenResetDemo={() => setDemoResetConfirmationOpen(true)}
               enterMemoSelectionMode={enterMemoSelectionMode}
               clearPendingCreatedMemo={clearPendingCreatedMemo}
@@ -837,7 +852,12 @@ export const WorkspaceApp = ({
               onImportMarkdownFiles={handleImportMarkdownFiles}
             />
 
-            <WorkspaceRightPane
+            {smart.visible ? (
+              <Suspense fallback={null}>
+                <SmartNotesWorkspace state={smart} scope={localDataScope} queries={queries}
+                  onOpen={nav.handleOpenQuickSwitcherMemo} />
+              </Suspense>
+            ) : <WorkspaceRightPane
               runtime={runtime}
               prefs={prefs}
               queries={queries}
@@ -900,7 +920,7 @@ export const WorkspaceApp = ({
               clearPendingCreatedMemo={clearPendingCreatedMemo}
               onMobileDefaultEditConsumed={handleMobileDefaultEditConsumed}
               onRegisterPendingEditorSave={registerPendingEditorSave}
-            />
+            />}
           </main>
         </div>
 

@@ -70,6 +70,44 @@ afterEach(async () => {
 });
 
 describe("local mirror", () => {
+  test("home multi-sort runs before paging and overrides automatic pin priority", async () => {
+    const scope = "home-sort";
+    const seed = await createLocalMemo(scope, { notebookId: "first", title: "B" });
+    await localDb.memos.bulkPut([
+      { ...seed, scope, id: "pinned", isPinned: true, title: "Z", notebookId: "second" },
+      { ...seed, scope, id: "first-a", title: "A" },
+    ]);
+    const category = { rules: [], paths: { first: "A", second: "B" }, sorts: [
+      { fieldId: "notebook", direction: "asc" }, { fieldId: "title", direction: "desc" },
+    ] };
+    const result = await listLocalMemos(scope, { category, limit: 2 });
+    expect(result.memos.map(item => item.title)).toEqual(["B", "A"]);
+    const next = await listLocalMemos(scope, { category, offset: Number(result.nextCursor) });
+    expect(next.memos.map(item => item.id)).toEqual(["pinned"]);
+  });
+
+  test("smart rules and visits apply before paging, regardless of pin order", async () => {
+    const scope = "categories";
+    const seed = await createLocalMemo(scope, { notebookId: "work", title: "Draft" });
+    await localDb.memos.bulkPut([
+      { ...seed, scope, id: "first", isPinned: true, title: "Spec", tags: ["Project"] },
+      { ...seed, scope, id: "second", notebookId: "inbox", title: "Specs" },
+    ]);
+    const category = { inboxId: "inbox", rules: [
+      { field: "title", op: "contains", value: "SPEC" },
+      { field: "tag", op: "empty", value: "" },
+      { field: "notebook", op: "inbox", value: "" },
+    ] };
+    const result = await listLocalMemos(scope, { category, limit: 1 });
+    expect(result.totalCount).toBe(1);
+    expect(result.memos[0].id).toBe("second");
+    const any = await listLocalMemos(scope, { category: { ...category, any: true }, limit: 1 });
+    expect(any.totalCount).toBe(3);
+    const recent = await listLocalMemos(scope, { category: { rules: [], visited: { first: 1, second: 2 } }, limit: 1 });
+    expect(recent.totalCount).toBe(2);
+    expect(recent.memos[0].id).toBe("second");
+  });
+
   test("records a durable mapping when a new memo receives its remote id", async () => {
     const scope = createLocalDataScope("https://notes.example.org", "user-1");
     const localMemo = await createLocalMemo(scope, { notebookId: "inbox", title: "New note" });

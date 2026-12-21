@@ -1,3 +1,4 @@
+import { matchesCategory, sortCategory, type CategoryQuery } from "./web-categories";
 import { compareMemoTitleOrder } from "@edgeever/shared/memo-title";
 import { materializeTableChanges } from "@/lib/table-sync";
 import { clearAiBodyDraftScope } from "./ai-body-draft-store";
@@ -77,6 +78,7 @@ export {
 } from "@/lib/local-mirror-entities";
 
 export type LocalMemoListParams = {
+  category?: CategoryQuery;
   scope?: MemoListScope;
   notebookId?: string | null;
   hideRowPages?: boolean;
@@ -317,7 +319,7 @@ export const listLocalMemos = async (
 
   // Keep only the ordered IDs between pages. A first-page refresh always rebuilds the order.
   const orderKey = (listScope || hideRows)
-    && JSON.stringify([scope, listScope, notebookIds, params.sort, params.filter, hideRows, ...excluded]);
+    && JSON.stringify([scope, listScope, notebookIds, params.sort, params.filter, hideRows, params.category, ...excluded]);
   if (order && order.key === orderKey && offset > 0) {
     const keys = order.ids.slice(offset, offset + limit).map((id): [string, string] => [scope, id]);
     const page = await localDb.memos.bulkGet(keys);
@@ -358,6 +360,16 @@ export const listLocalMemos = async (
     ).items;
   } else {
     memos.sort(compareMemos);
+  }
+
+  const category = params.category;
+  if (category) {
+    // Structured note metadata is derived from the body. Read it only for type rules and sorting.
+    if (category.rules.some(rule => rule.field === "kind") || category.sorts?.some(rule => rule.fieldId === "kind")) {
+      memos = memos.map(memo => ({ ...memo, ...toSummary(memo) }));
+    }
+    memos = memos.filter(memo => matchesCategory(memo, category));
+    sortCategory(memos, category);
   }
 
   if (order && orderKey) {
