@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CanvasRecordMenu, type RecordMenuTarget } from "./CanvasRecordMenu";
 import { attachmentItems } from "./TableAttachmentCell";
 import { toDesktopResourceUrl } from "@/lib/desktop-resources";
@@ -50,21 +50,23 @@ const FIELD_SPRITE_ICONS: ISpriteMap = Object.fromEntries(
   ]),
 );
 
-const useDocumentDarkMode = (): boolean => {
-  const [dark, setDark] = useState(() =>
-    typeof window !== "undefined" && window.document.documentElement.classList.contains("dark"),
-  );
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const root = window.document.documentElement;
-    const sync = () => setDark(root.classList.contains("dark"));
+function useGridTheme() {
+  const [theme, setTheme] = useState<ReturnType<typeof buildTeableGridTheme>>();
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const sync = () => {
+      const next = buildTeableGridTheme(root.classList.contains("dark"), getComputedStyle(root));
+      setTheme(current => current && (Object.keys(next) as (keyof typeof next)[]).every(key => current[key] === next[key])
+        ? current : next);
+    };
     sync();
+    // Theme plugins can replace workspace tokens without changing light/dark mode.
     const observer = new MutationObserver(sync);
-    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    observer.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
     return () => observer.disconnect();
   }, []);
-  return dark;
-};
+  return theme;
+}
 
 const formatDateTimeDisplay = (value: string, withTime: boolean): string => {
   if (!value) return "";
@@ -175,8 +177,8 @@ export function TeableCanvasTableGrid(props: Props) {
   const { t } = useTranslation();
   const { document, rows, columns, gridFields: fields, activeView, readOnly, editRecord } = props;
   const grid = useRef<IGridRef>(null);
-  const dark = useDocumentDarkMode();
-  const theme = useMemo(() => buildTeableGridTheme(dark), [dark]);
+  const theme = useGridTheme();
+  const dark = theme?.themeKey === "dark";
   const container = useRef<HTMLDivElement>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const touch = useIsTouchDevice();
@@ -235,7 +237,7 @@ export function TeableCanvasTableGrid(props: Props) {
     };
   }), [fields, columns, activeView.sorts, computed, document.computed, readOnly, t]);
   const rowHeights = useMemo(() => {
-    if (activeView.rowHeight !== "auto") return;
+    if (!theme || activeView.rowHeight !== "auto") return;
     const ctx = window.document.createElement("canvas").getContext("2d");
     if (!ctx) return;
     ctx.font = "13px " + theme.fontFamily;
@@ -393,7 +395,7 @@ export function TeableCanvasTableGrid(props: Props) {
   };
 
   return <div ref={container} onPointerLeave={() => setDragHint(undefined)} onPointerDownCapture={e => { pointer.current = { x: e.clientX, y: e.clientY }; }}
-    className="relative h-full min-h-48 w-full overflow-hidden" data-testid="teable-canvas-grid-container">
+    className="relative h-full min-h-48 w-full overflow-hidden bg-workspace-editor" data-testid="teable-canvas-grid-container">
     <Grid ref={grid} isTouchDevice={touch} style={{ width: "100%", height: "100%" }} theme={theme}
       columns={gridColumns} rowCount={records.length} rowHeight={heights[activeView.rowHeight ?? "low"]} rowHeights={rowHeights}
       columnHeaderHeight={34} freezeColumnCount={frozen + 1} rowIndexVisible rowControls={readOnly ? rowControls : dragControls}

@@ -92,9 +92,40 @@ test("Teable Canvas Grid renders, and persists inline edits", async ({ page }) =
     expect(box!.width).toBeGreaterThan(300);
     expect(box!.height).toBeGreaterThan(150);
 
-    // Wait a tick for canvas sprites & fonts to settle, then capture Light Mode screenshot.
-    await page.waitForTimeout(350);
-    await page.screenshot({ path: "/tmp/edgeever-teable-grid-light.png" });
+    // Read the rendered cell padding so a stale Canvas bitmap cannot pass on CSS changes alone.
+    const background = (y: number) => canvas.evaluate((node: HTMLCanvasElement, y) => {
+      const scale = node.width / node.clientWidth;
+      const pixel = node.getContext("2d")!.getImageData(84 * scale, y * scale, 1, 1).data;
+      return "#" + Array.from(pixel.slice(0, 3), n => n.toString(16).padStart(2, "0")).join("");
+    }, y);
+    const cellBackground = () => background(40);
+    for (const dark of [false, true]) {
+      const editor = await page.evaluate(dark => {
+        const root = document.documentElement;
+        root.classList.toggle("dark", dark);
+        return getComputedStyle(root).getPropertyValue("--workspace-editor").trim();
+      }, dark);
+      await expect.poll(cellBackground).toBe(editor);
+      const footer = () => background(box!.height - 20);
+      const idle = await footer();
+      await page.mouse.move(box!.x + 136, box!.y + box!.height - 20);
+      const hover = await canvas.evaluate(node => {
+        const ctx = document.createElement("canvas").getContext("2d")!;
+        ctx.fillStyle = getComputedStyle(node).getPropertyValue("--workspace-hover");
+        ctx.fillRect(0, 0, 1, 1);
+        return "#" + Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3), n => n.toString(16).padStart(2, "0")).join("");
+      });
+      await expect.poll(footer).toBe(hover);
+      await page.screenshot({ animations: "disabled", path: dark ? "/tmp/edgeever-teable-grid-dark.png" : "/tmp/edgeever-teable-grid-light.png" });
+      await page.mouse.move(0, 0);
+      await expect.poll(footer).toBe(idle);
+    }
+    await page.evaluate(() => document.documentElement.style.setProperty("--workspace-editor", "#273341"));
+    await expect.poll(cellBackground).toBe("#273341");
+    await page.evaluate(() => {
+      document.documentElement.style.removeProperty("--workspace-editor");
+      document.documentElement.classList.remove("dark");
+    });
 
     // Double-click first data cell (column 0, row 0) to edit text via Teable inline editor.
     // Move pointer first so Teable's useMouse tracker registers the cell coordinates.

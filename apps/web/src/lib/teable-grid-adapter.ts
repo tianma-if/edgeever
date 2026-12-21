@@ -185,62 +185,54 @@ export function selectionIndices(selection: Pick<CombinedSelection, "type" | "ra
   return { cols: indices(width, 0), rows: indices(height, 1) };
 }
 
-export const buildTeableGridTheme = (isDark: boolean): Partial<IGridTheme> => {
-  if (!isDark) {
-    return {
-      themeKey: "light",
-      fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif",
-      fontSizeSM: 13,
-      fontSizeXS: 12,
-      cellBg: "#ffffff",
-      cellBgHovered: "#f8fafc",
-      cellBgSelected: "#eff6ff",
-      cellLineColor: "#e2e8f0",
-      cellLineColorActived: "#2563eb",
-      cellTextColor: "#0f172a",
-      cellOptionBg: "#f1f5f9",
-      cellOptionTextColor: "#1e293b",
-      columnHeaderBg: "#f8fafc",
-      columnHeaderBgHovered: "#f1f5f9",
-      columnHeaderBgSelected: "#e2e8f0",
-      columnHeaderNameColor: "#334155",
-      columnResizeHandlerBg: "#2563eb",
-      rowHeaderTextColor: "#64748b",
-      appendRowBg: "#f8fafc",
-      appendRowBgHovered: "#f1f5f9",
-      iconFgCommon: "#64748b",
-      scrollBarBg: "#cbd5e1",
-      interactionLineColorCommon: "#cbd5e1",
-      interactionLineColorHighlight: "#2563eb",
-    };
-  }
+export function buildTeableGridTheme(isDark: boolean, style: Pick<CSSStyleDeclaration, "getPropertyValue">) {
+  const token = (name: string) => style.getPropertyValue("--" + name).trim();
+  const editor = token("workspace-editor");
+  const selection = token("workspace-selection");
+  const hover = token("workspace-hover");
+  const divider = token("workspace-divider");
+  const text = `hsl(${token("foreground")})`;
+  const muted = `hsl(${token("muted-foreground")})`;
+  // Match the workspace's table and summary surfaces. Canvas needs resolved values, not var().
+  const header = `color-mix(in srgb, ${token("workspace-memo-list")} 72%, ${editor})`;
+  const selectedHeader = `color-mix(in srgb, ${selection} 65%, ${editor})`;
+  // Teable also uses this hex token to draw the translucent range and drag overlays.
+  const focus = token("brand-green-hover");
+
   return {
-    themeKey: "dark",
+    themeKey: isDark ? "dark" : "light",
     fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif",
     fontSizeSM: 13,
     fontSizeXS: 12,
-    cellBg: "#141416",
-    cellBgHovered: "#1f1f23",
-    cellBgSelected: "#1d2a44",
-    cellLineColor: "#27272a",
-    cellLineColorActived: "#3b82f6",
-    cellTextColor: "#f4f4f5",
-    cellOptionBg: "#27272a",
-    cellOptionTextColor: "#f4f4f5",
-    columnHeaderBg: "#18181b",
-    columnHeaderBgHovered: "#232327",
-    columnHeaderBgSelected: "#2e2e34",
-    columnHeaderNameColor: "#e4e4e7",
-    columnResizeHandlerBg: "#3b82f6",
-    rowHeaderTextColor: "#a1a1aa",
-    appendRowBg: "#18181b",
-    appendRowBgHovered: "#232327",
-    iconFgCommon: "#a1a1aa",
-    scrollBarBg: "#52525b",
-    interactionLineColorCommon: "#3f3f46",
-    interactionLineColorHighlight: "#3b82f6",
-    groupHeaderBgPrimary: "#18181b",
-    groupHeaderBgSecondary: "#1f1f23",
-    groupHeaderBgTertiary: "#27272a",
-  };
-};
+    cellBg: editor,
+    cellBgHovered: hover,
+    cellBgSelected: selection,
+    cellLineColor: divider,
+    cellLineColorActived: focus,
+    cellTextColor: text,
+    cellOptionBg: selection,
+    cellOptionTextColor: text,
+    columnHeaderBg: header,
+    columnHeaderBgHovered: hover,
+    columnHeaderBgSelected: selectedHeader,
+    columnHeaderNameColor: text,
+    columnResizeHandlerBg: focus,
+    rowHeaderTextColor: muted,
+    appendRowBg: header,
+    appendRowBgHovered: hover,
+    iconFgCommon: muted,
+    // Teable uses staticWhite for the checkmark on both row and boolean checkboxes.
+    staticWhite: `hsl(${token("primary-foreground")})`,
+    iconFgSelected: `hsl(${token("primary-foreground")})`,
+    iconBgSelected: `hsl(${token("primary")})`,
+    scrollBarBg: token("scrollbar-thumb"),
+    interactionLineColorCommon: token("workspace-memo-divider"),
+    interactionLineColorHighlight: focus,
+    groupHeaderBgPrimary: header,
+    groupHeaderBgSecondary: selectedHeader,
+    groupHeaderBgTertiary: selection,
+    columnStatisticBgHoveredPrimary: hover,
+    columnStatisticBgHoveredSecondary: selection,
+    columnStatisticBgHoveredTertiary: `color-mix(in srgb, ${selection} 90%, ${text})`,
+  } satisfies Partial<IGridTheme>;
+}
