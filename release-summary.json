@@ -1,5 +1,5 @@
 {
-  "version": "2.70.0",
+  "version": "2.71.0",
   "changes": {
     "en-US": [
       "Add default notebook setting for new structured table row notes so clicking a row title creates the linked note directly in the chosen notebook (requires database migration 0124). Thanks to @sivdead (#1167).",
