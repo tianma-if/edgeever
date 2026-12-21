@@ -1,10 +1,10 @@
 export const frSiteTagline =
-  "Application de prise de notes native IA & alternative à Evernote/Obsidian avec synchronisation instantanée & MCP natif. Gratuit sur Cloudflare ou auto-hébergé via Docker.";
+  "Application de prise de notes native IA & alternative à Notion/Obsidian/Evernote avec synchronisation instantanée & MCP natif. Gratuit sur Cloudflare ou auto-hébergé via Docker.";
 
 export const frSiteCopy = {
   layout: {
     defaultDescription:
-      "EdgeEver est un espace de travail de notes et une base de connaissances open source, auto-hébergé et natif pour l'IA. Profitez du workflow classique à trois volets (Arborescence · Liste de notes · Éditeur) sur macOS, Windows, Linux, iOS, Android et Web Clipper, avec synergie native d'agents locaux ACP, barre latérale compagnon et notes avec diagrammes. Fonctionne sur le forfait gratuit de Cloudflare ou sur Docker.",
+      "EdgeEver est un espace de travail de notes et une base de connaissances open source, auto-hébergé et natif pour l'IA, alternative à Notion, Obsidian et Evernote. Profitez du workflow classique à trois volets (Arborescence · Liste de notes · Éditeur) sur macOS, Windows, Linux, iOS, Android et Web Clipper, avec tableaux multidimensionnels, synergie native d'agents locaux ACP, barre latérale compagnon et notes avec diagrammes. Fonctionne sur le forfait gratuit de Cloudflare ou sur Docker.",
     defaultTitle: `EdgeEver - ${frSiteTagline}`,
     imageAlt: "Capture d'écran de l'application de notes EdgeEver",
     ogLocale: "fr_FR",

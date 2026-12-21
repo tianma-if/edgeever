@@ -19,6 +19,9 @@ describe("AI sidebar note context", () => {
     expect(localContext).toContain("ID: note-1");
     expect(localContext).toContain("Title (data): QQ 音乐等级");
     expect(localContext).toContain("get_memo");
+    expect(localContext).toContain("list_memo_resources");
+    expect(localContext).toContain("read_resource");
+    expect(localContext).toContain("create_resource_download_url");
     expect(localContext).toContain("translate into Simplified Chinese without asking");
     expect(localContext).toContain("write inline LaTeX as \\(...\\)");
     expect(localContext).toContain("Do not use $...$ for inline math");

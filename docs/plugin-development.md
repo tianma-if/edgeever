@@ -15,7 +15,7 @@ EdgeEver supports **client plugins (JavaScript)** and **code-free themes (declar
   - [1. Plugin Manifest (`manifest.json`) & Entry](#1-plugin-manifest-manifestjson--entry)
   - [2. Core API Reference (Notes, Editor, Storage, Network, Schedules, AI)](#2-core-api-reference-notes-editor-storage-network-schedules-ai)
   - [3. Host-Rendered Settings (`settings` Schema)](#3-host-rendered-settings-settings-schema)
-  - [4. Home Workbench Widgets (`ui.workbench`)](#4-home-workbench-widgets-uiworkbench)
+  - [4. Custom Workbenches & Dashboards (`ui.sidebar` + `ui.panels`)](#4-custom-workbenches--dashboards-uisidebar--uipanels)
   - [5. Desktop Window Materials (`ui.window`)](#5-desktop-window-materials-uiwindow)
   - [6. Structured Notes (Diagrams, Tables, Posters, Infographics)](#6-structured-notes-diagrams-tables-posters-infographics)
   - [7. Events (`PluginEventMap`)](#7-events-plugineventmap)
@@ -27,7 +27,7 @@ EdgeEver supports **client plugins (JavaScript)** and **code-free themes (declar
 
 ## Plugin Contract & API Reference
 
-Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-api/src/index.ts](../packages/plugin-api/src/index.ts), [structured-notes.ts](../packages/plugin-api/src/structured-notes.ts), [workbench.ts](../packages/plugin-api/src/workbench.ts)). Only project-specific contracts and boundaries are listed below.
+Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-api/src/index.ts](../packages/plugin-api/src/index.ts), [structured-notes.ts](../packages/plugin-api/src/structured-notes.ts)). Only project-specific contracts and boundaries are listed below.
 
 ### 1. Plugin Manifest (`manifest.json`) & Entry
 
@@ -48,7 +48,7 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 
 - **Required**: `type: "plugin"`, `id` (reverse-DNS), `name`, `version` (SemVer), `apiVersion: "2"`, `settingsUi: "host"`, `entry` (must be `./main.js` for GitHub distribution).
 - **Optional**: `description`, `author`, `locales` (BCP 47 overrides for `name`/`description`, max 50), `platforms` (`"web" | "desktop" | "android" | "ios"`), `permissions`, `networkHosts` (bare hostnames, no scheme/port/path; `*.example.com` supported), `settings` (host-rendered form Schema, max 50 fields).
-- **Permissions (disclosure only)**: `notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `ui:workbench` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`.
+- **Permissions (disclosure only)**: `notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`.
 - **Entry Lifecycle**: `main.js` default-exports `{ activate(context), deactivate?() }` (or `definePlugin(...)` in TS). `activate` may return a cleanup function; all registrations return disposers and are reclaimed automatically on deactivation.
 
 ### 2. Core API Reference (Notes, Editor, Storage, Network, Schedules, AI)
@@ -65,7 +65,7 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 | **`context.templates`** | `templates:read/write` | `list`, `create`, `update`, `delete`, `use` | `create` takes content or `noteId`; `use(templateId, notebookId)` creates a note |
 | **`context.resources`** | `resources:read/write` | `list`, `read`, `upload`, `update`, `rename`, `delete` | 100 MiB file limit; `update` requires `expectedContentHash` |
 | **`context.editor`** | `editor:read/write`, `ui:embeds` | `getSelection`, `replaceSelection`, `insertAtCursor`, `getDocument`, `editMarkdown`, `insertEmbed`, `embeds.register` | Live edits preserve unsaved drafts; `insertEmbed` **requires `resourceId`**, optional `previewResourceId`, `data` ≤ 64 KiB, serialized as `edgeever-plugin-embed` |
-| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels`, `ui:workbench` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}`, `workbench.{registerWidget,open}` | `openNote(id, { search? })` reveals matches; `openNotebook(id)` / `openTag(tag)` (strips `#`) jump to views; `theme.get()` is read-only (no permission); `panels` **require `purpose`** (`"workflow" \| "dashboard" \| "preview" \| "onboarding"`, custom settings pages forbidden), use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec; `workbench` see Section 4; `window` see Section 5 |
+| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `sidebar.{registerItem,registerView,openView,closeView}`, `notifications`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}` | `openNote(id, { search?, exitSidebarView? })` reveals matches (stays in any active plugin sidebar view by default; pass `exitSidebarView: true` to return to notebooks); `openNotebook(id)` / `openTag(tag)` (strips `#`) jump to views; combine `sidebar.registerItem` / `sidebar.registerView` + `panels` to build opt-in custom sidebars and workbenches/dashboards (see Section 4; `panels` **require `purpose`**: `"workflow" \| "dashboard" \| "preview" \| "onboarding"`, custom settings pages forbidden, `presentation`: `"dialog" \| "fullscreen" \| "workspace"`); use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec; `theme.get()` is read-only (no permission); `window` see Section 5 |
 | **`context.commands`** | `ui:commands` | `register` | `listed?: boolean` (marketplace card) and `menu?: boolean` (toolbar menu) default to `true` |
 | **`context.settings`** | *(None)* | `get`, `set`, `remove` | Current plugin's host-rendered settings; `get(key)` takes **no type parameter** and returns `Promise<string \| number \| boolean \| null>`; device-local (not synced) |
 | **`context.storage`** | `storage` | `get<T>`, `set`, `remove` | Device-local KV store isolated per workspace + plugin ID |
@@ -81,30 +81,75 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 - Any field supports `locales` (localized copy) and read-only `list: { title?, actionLabel?, items }` (1–100 items shown in a host popover).
 - Host owns layout and styling; custom HTML/CSS properties are stripped.
 
-### 4. Home Workbench Widgets (`ui.workbench`)
+### 4. Custom Workbenches & Dashboards (`ui.sidebar` + `ui.panels`)
 
-Register cards on `/workbench` with `context.ui.workbench.registerWidget(widget)` and navigate with `context.ui.workbench.open()`. EdgeEver owns grid ordering, visibility toggles, widths, error boundaries, and cleanup on deactivation.
+EdgeEver does not impose a built-in workbench. Plugins can provide opt-in custom workbenches, project portals, or dashboards by combining **`context.ui.sidebar.registerItem()`** (a lightweight entry in the built-in sidebar) or **`context.ui.sidebar.registerView()`** (a full custom sidebar view) with **`context.ui.panels.register({ purpose: "dashboard", presentation: "workspace" })`** (zero default UI footprint when uninstalled):
 
-- **Metadata**: `id` (`^[a-zA-Z][a-zA-Z0-9_-]{0,63}$`, unique per plugin), `title` (≤ 80 chars), `description` (≤ 200 chars), `icon` (host allowlist, defaults to `"layout-grid"`), `defaultSize` / `allowedSizes` (`"compact" | "wide" | "full"`, mapping to 4 / 8 / 12 columns), `chrome` (`"card"` default card frame; `"frameless"` direct canvas with host menu revealed top-right on hover/focus), `defaultEnabled` (default `true`).
-- **Declarative rendering (preferred, `render`)**: `render({ size, signal })` returns `PluginWorkbenchWidgetView` with host clamping: `summary` ≤ 320 chars, `stats` ≤ 6, `progress` ≤ 4 (`[0, max]`), `items` ≤ 20 (`noteId` opens note, or `actionId` invokes `onAction(actionId, itemId)`), `actions` ≤ 4, `empty`.
-- **Custom DOM mount (`mount`)**: `mount(container, { size, signal, setHeaderActions, requestRefresh })` may return a disposer; host aborts `signal` and cleans up on unmount, resize, refresh, or deactivation.
-- **Visibility-scoped refresh**: `refreshEvents` (e.g. `["note.created", "note.updated"]`) triggers debounced refreshes only while the workbench is open and the widget is visible.
+- **Embedded full-width canvas (`presentation: "workspace"`)**: keeps the left notebook sidebar visible, hides the middle note list, and hands the entire right workspace pane to `mount(container, ctx)`. When `shell.set()` is omitted on desktop, EdgeEver renders a **frameless transparent canvas** that pairs cleanly with `ui.window.setMaterial` vibrancy and custom card grids/charts (mobile keeps a host back header).
+- **Modal layering**: while a `workspace` panel is open, calling `panels.open()` for a `"dialog"` panel layers the dialog on top without unmounting the underlying workbench.
+- **Custom sidebar views (`sidebar.registerView`)**: each plugin may register at most 1 full custom sidebar view (`mount(container, { close })`, requires `ui:navigation`) for vertical workbenches with custom headers, search, grouped menus, badges, and dedicated color schemes:
+  - **Zero-footprint host switcher**: when no plugin registers a sidebar view, the UI stays unchanged; when at least one is registered, desktop shows a 48px left host activity bar (Notes, registered views, Settings, collapse toggle; mobile renders a compact top switcher inside the sidebar drawer). Users can always return to built-in notebooks in one click, and errors or plugin deactivation automatically fall back to notebooks.
+  - **Mix native editors with plugin panels**: while a custom sidebar view is active, the right pane can open `"workspace"` plugin panels via `panels.open()` or open native EdgeEver Markdown / table / diagram / whiteboard editors via `openNote(noteId)` **without leaving the custom sidebar**. `layout` defaults to `"two-column"` (hides the middle note list so the custom sidebar sits directly beside the full-width editor) or accepts `"three-column"` to keep the note list; pass `openNote(id, { exitSidebarView: true })` to return to the built-in notebooks sidebar.
+  - **Scoped styling hooks**: when active, the host sets `data-plugin-sidebar-view="<pluginId>:<viewId>"` on `<aside id="edgeever-notebook-sidebar">` and `data-edgeever-plugin-sidebar-view="<pluginId>:<viewId>"` on `.edgeever-workspace-shell`, letting plugin `styles.css` style its own sidebar theme cleanly without affecting the default notes sidebar.
+- **Sidebar entry & active highlight**: `sidebar.registerItem` supports icons including `"layout-grid"`, `badge`, and `active`. Set `active: true` inside `mount()` and reset `active: false` in the returned cleanup function—EdgeEver unmounts and invokes cleanup automatically when the user navigates to any notebook/note or deactivates the plugin.
+- **Data & navigation**: pull workspace or live external data via `notes.query` / `notebooks.list` / `tables.get` / `network.fetch`, and jump to items with `ui.openNote()`, `ui.openNotebook()`, and `ui.openTag()`.
 
 ```ts
-context.ui.workbench.registerWidget({
-  id: "ops-overview",
-  title: "Ops Overview",
-  defaultSize: "wide",
-  chrome: "card",
-  refreshEvents: ["note.updated"],
-  async render() {
-    const { notes } = await context.notes.query({ limit: 5, sort: "updated-desc" });
-    return {
-      stats: [{ label: "Recent", value: String(notes.length) }],
-      items: notes.map((n) => ({ id: n.id, title: n.title || "Untitled", noteId: n.id })),
-    };
+// Option 1: lightweight entry in the built-in sidebar + full-width right workspace panel
+const nav = context.ui.sidebar.registerItem({
+  id: "ops-dashboard",
+  label: "Dashboard",
+  icon: "layout-grid",
+  onClick: () => context.ui.panels.open("ops-portal"),
+});
+
+context.ui.panels.register({
+  id: "ops-portal",
+  title: "Ops Portal",
+  purpose: "dashboard",
+  presentation: "workspace",
+  async mount(container) {
+    nav.update({ active: true });
+    const { notes } = await context.notes.query({ limit: 8, sort: "updated-desc" });
+    container.innerHTML = `<div class="ops-grid"></div>`;
+    // Mount custom cards, charts, or live status; navigate via context.ui.openNote / openNotebook / openTag
+    return () => nav.update({ active: false });
   },
 });
+
+// Option 2: full custom sidebar view (mixes plugin panels and native EdgeEver notes/tables on the right)
+context.ui.sidebar.registerView({
+  id: "project-hub",
+  title: "Project Hub",
+  icon: "layout-grid",
+  layout: "two-column", // default; pass "three-column" to keep the middle note list
+  mount(container, { close }) {
+    container.innerHTML = `
+      <div class="hub-nav">
+        <button data-action="gantt">Gantt Chart</button>
+        <button data-action="table">Change Log Table</button>
+        <button data-action="exit">Back to Notes</button>
+      </div>
+    `;
+    const onClick = (event: Event) => {
+      const action = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-action]")?.dataset.action;
+      if (action === "gantt") void context.ui.panels.open("ops-portal");
+      if (action === "table") void context.ui.openNote(tableNoteId); // opens native table editor while keeping this sidebar
+      if (action === "exit") close(); // or context.ui.openNote(noteId, { exitSidebarView: true })
+    };
+    container.addEventListener("click", onClick);
+    return () => container.removeEventListener("click", onClick);
+  },
+});
+```
+
+```css
+/* styles.css: scoped to this plugin's active sidebar view without affecting the built-in notes sidebar */
+#edgeever-notebook-sidebar[data-plugin-sidebar-view="com.example.project-hub:project-hub"] {
+  --workspace-sidebar: #1d1a33;
+  --workspace-divider: rgba(255, 255, 255, 0.08);
+  color: #f4f2ff;
+}
 ```
 
 ### 5. Desktop Window Materials (`ui.window`)
@@ -181,7 +226,7 @@ Pure declarative `manifest.json` driving host semantic CSS variables across the 
 ```
 
 - **Manifest rules & mode matching**: Required `type: "theme"`, `id`, `name`, `version`, `themeApiVersion: "1"`, `modes` (`["light"]` / `["dark"]` / `["light", "dark"]`); `light` required when `"light"` is in `modes`, `dark` required when `"dark"` is in `modes` (unsupported mode falls back to default appearance); optional `common` (overridden by mode tokens), `platforms`, `locales`, `description`, `author`. Runtime `parseExtensionManifest` ignores unknown optional tokens by default; pass `{ strictThemeTokens: true }` for submission/CI checks. `@edgeever/plugin-api` exports `defineTheme`, `resolveThemeTokens(theme, appearance)`, and `getThemeContrastWarnings(tokens)`; standard `ThemeManifest` files can also be exported from **Settings → Custom Editor Themes**.
-- **Base & semantic colors** (`#RRGGBB` / `#RRGGBBAA`): `color.background`, `color.surface`, `color.surfaceMuted`, `color.text`, `color.textMuted`, `color.border`, `color.accent`, `color.accentForeground`, `color.success`, `color.warning`, `color.danger`
+- **Base & semantic colors** (`#RRGGBB` / `#RRGGBBAA`): `color.background`, `color.surface`, `color.surfaceMuted`, `color.text`, `color.textMuted`, `color.border`, `color.accent`, `color.accentForeground`, `color.createMemoButton`, `color.createMemoButtonForeground`, `color.success`, `color.warning`, `color.danger` (`color.createMemoButton*` defaults to `color.accent` / `color.accentForeground` when omitted, and overrides only the top-left New Note circular `+` button background & icon color)
 - **Granular workspace surfaces** (optional, fall back to `surface`/`surfaceMuted`): `color.sidebar`, `color.memoList`, `color.editorBackground`, `color.selection`, `color.hover`
 - **Reading & code blocks**: `color.link`, `color.codeBlockBackground`, `color.codeBlockText`, `color.codeBlockBorder`, `editor.codeBlockHighlight` (`"light" | "dark"`), `color.inlineCodeBackground`, `color.inlineCodeText`, `color.blockquoteBackground`, `color.blockquoteText`
 - **Typography & layout (safe bounds enforced)**:

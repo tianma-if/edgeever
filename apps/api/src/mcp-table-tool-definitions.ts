@@ -165,7 +165,7 @@ const tableViewSchema = {
 export const TABLE_MCP_TOOL_DEFINITIONS = [
   {
     name: "get_table_records",
-    description: "Read the schema (fields with readOnly/formula metadata, views, automation rules, and schemaVersion) and a page of records (with computed formula values) from one structured table memo. Optionally filter/sort by viewId or include property change activity with includeHistory=true. Use field IDs, view IDs, rule indexes, and revision for subsequent writes.",
+    description: "Read the schema (fields with readOnly/formula/page metadata, views, automation rules, and schemaVersion) and a page of records (with computed formula values and rowMemoId when an active linked row memo exists) from one structured table memo. Optionally filter/sort by viewId or include property change activity with includeHistory=true. Use field IDs, view IDs, rule indexes, and revision for subsequent writes.",
     inputSchema: {
       type: "object", required: ["memoId"], additionalProperties: false,
       properties: {
@@ -329,6 +329,20 @@ export const TABLE_MCP_TOOL_DEFINITIONS = [
             },
           },
         },
+      },
+    },
+  },
+  {
+    name: "open_table_row_memo",
+    description: "Open or create the linked row memo for one record in a structured table memo. Requires a text column enabled as the row-memo field (page=true; enable via update_table_schema with set_page_field if needed). Returns { memo, created }; if the row already has a linked memo, returns it without creating a duplicate. Use update_memo on the returned memo.id to write or edit the row memo body.",
+    inputSchema: {
+      type: "object",
+      required: ["memoId", "recordId"],
+      additionalProperties: false,
+      properties: {
+        memoId: { type: "string", minLength: 1, description: "Structured table memo ID." },
+        recordId: { type: "string", minLength: 1, description: "Target row record ID from get_table_records." },
+        format: { type: "string", enum: ["all"], description: 'Optional. Pass "all" to also include contentJson and contentText.' },
       },
     },
   },

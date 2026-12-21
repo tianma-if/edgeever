@@ -4,6 +4,7 @@ import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Hono } from "hono";
 import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
+import { registerSharedTableRoutes } from "./shared-table-routes.ts";
 import { registerCompanionRoutes } from "./companion-routes.ts";
 import { beginCompanionTurn, checkpointCompanionTurn, clearCompanionHistory, saveCompanionMemory } from "./companion-service.ts";
 import { createPosterDocument, serializePosterDocument, parsePosterDocument, createDefaultTableDocument, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeTableDocument } from "@edgeever/shared";
@@ -113,7 +114,7 @@ describe("shared companion MCP adapter", () => {
     expect(parsePosterDocument((await getMemoDetail(f.db, scope.workspaceId, created.id)).contentMarkdown).copy.title).toBe("Focus on what matters");
   });
   test("reuses the exact reviewed MCP definitions, with no administration or upload tools", () => {
-    expect(COMPANION_MCP_TOOLS).toHaveLength(66);
+    expect(COMPANION_MCP_TOOLS).toHaveLength(67);
     for (const definition of COMPANION_MCP_TOOLS) expect(MCP_TOOLS.includes(definition)).toBe(true);
     for (const name of ["upload_memo_image", "upload_memo_attachment", "create_resource_upload_url", "create_resource_download_url", "empty_trash", "share_memo"]) {
       expect(() => validateCompanionTool(name, {})).toThrow();
@@ -179,7 +180,7 @@ describe("shared companion MCP adapter", () => {
   test("read and dry-run tools reuse MCP without writing or requiring a proposal", async () => {
     const f = await setup();
     const tools = createCompanionTools({ ...f, scope, signal: new AbortController().signal, assertActive: async () => {}, sources: [] });
-    expect(Object.keys(tools)).toHaveLength(68);
+    expect(Object.keys(tools)).toHaveLength(70);
     expect(await tools.get_memo.execute({ memoId: f.notes[0].id })).toMatchObject({ content: "One original content" });
     expect(await tools.trash_memos.execute({ memoIds: [f.notes[0].id], dryRun: true })).toMatchObject({ dryRun: true });
     expect(await getMemoDetail(f.db, scope.workspaceId, f.notes[0].id)).not.toBeNull();
@@ -824,5 +825,105 @@ describe("shared companion MCP adapter", () => {
     const pdfResult = await tools.read_resource.execute({ resourceId: "res_pdf" });
     expect(pdfResult).toMatchObject({ available: false, mode: "unavailable", reason: "unsupported_media_type", canDownload: false });
     expect(pdfResult.message).not.toContain("create_resource_download_url");
+
+    // Audio in companion read_resource avoids reading bytes on Workers and delegates to client.
+    await addResource("res_audio", "attachment", "audio/mpeg", "meeting.mp3", new TextEncoder().encode("ID3audio"));
+    const audioReadResult = await tools.read_resource.execute({ resourceId: "res_audio" });
+    expect(audioReadResult).toMatchObject({ available: false, mode: "unavailable", reason: "unsupported_media_type", canDownload: false });
+
+    // transcribe_resource validates authorization & media type and delegates local transcription to the client.
+    const transcribeDef = companionToolDefinitions({ ...f.input, allowWrites: false }).find(item => item.name === "transcribe_resource");
+    expect(transcribeDef).toBeTruthy();
+    const delegated = await tools.transcribe_resource.execute({ resourceId: "res_audio" });
+    expect(delegated).toMatchObject({
+      delegateToClient: true,
+      resource: { id: "res_audio", memoId, filename: "meeting.mp3" },
+    });
+    expect(run.tools.at(-1)).toMatchObject({
+      name: "transcribe_resource",
+      status: "done",
+      effects: [{ kind: "read", memoId, title: "meeting.mp3" }],
+    });
+
+    const nonAudioTranscribe = await tools.transcribe_resource.execute({ resourceId: "res_pdf" });
+    expect(nonAudioTranscribe).toMatchObject({
+      available: false,
+      reason: "unsupported_media_type",
+      resource: { id: "res_pdf" },
+    });
+  });
+
+  test("opens or creates a table row memo, records receipt, and marks it inspected for update_memo", async () => {
+    const f = await setup();
+    const doc = createDefaultTableDocument();
+    doc.fields[0].page = true;
+    doc.records.push({ ...doc.records[0], id: "http_first" });
+    const table = await createMemoRecord(f.db, scope.workspaceId, {
+      notebookId: "ideas",
+      title: "Topics",
+      contentMarkdown: serializeTableDocument(doc),
+    }, actor, "owner");
+    const recordId = doc.records[0].id;
+    const app = new Hono();
+    app.use("*", async (c, next) => { c.set("auth", f.context.get("auth")); await next(); });
+    registerSharedTableRoutes(app);
+    const request = (suffix, method, body) => app.request(`/api/v1/memos/${table.id}/table/page${suffix}`, {
+      method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }, f.context.env);
+    const openHttp = recordId => request("", "POST", { recordId });
+    expect((await request("-notebook", "PUT", { notebookId: "target" })).status).toBe(200);
+    const first = await openHttp("http_first");
+    expect(first.status).toBe(201);
+    const sources = [];
+    const run = { tools: [], todos: [], questions: [] };
+    const tools = createCompanionTools({
+      ...f,
+      scope,
+      signal: new AbortController().signal,
+      assertActive: async () => {},
+      sources,
+      run,
+    });
+
+    const created = await tools.open_table_row_memo.execute({ memoId: table.id, recordId });
+    expect(created).toMatchObject({
+      applied: true,
+      created: true,
+      notebookId: "target",
+      rowPage: { tableId: table.id, recordId },
+      content: "",
+      truncated: false,
+    });
+    expect(sources.map(source => source.id)).toContain(created.id);
+    expect(run.tools.at(-1)?.effects).toMatchObject([{ kind: "created", memoId: created.id }]);
+
+    // Companion can immediately edit the opened row memo without hitting companion_action_unread.
+    const updated = await tools.update_memo.execute({
+      memoId: created.id,
+      contentMarkdown: "## Detail\n\nFilled by companion.",
+    });
+    expect(updated).toMatchObject({ applied: true, id: created.id });
+
+    // Reopening returns created=false with the updated body and a read receipt.
+    const reopened = await tools.open_table_row_memo.execute({ memoId: table.id, recordId });
+    expect(reopened).toMatchObject({
+      applied: true,
+      created: false,
+      id: created.id,
+      content: "## Detail\n\nFilled by companion.",
+      truncated: false,
+    });
+    expect(run.tools.at(-1)?.effects).toMatchObject([{ kind: "read", memoId: created.id }]);
+
+    // get_table_records exposes the linked rowMemoId.
+    const tableRead = await tools.get_table_records.execute({ memoId: table.id, recordId });
+    expect(tableRead.records[0].rowMemoId).toBe(created.id);
+
+    expect(await tools.open_table_row_memo.execute({ memoId: table.id, recordId: "http_first" })).toMatchObject({
+      created: false, id: (await first.json()).memo.id, notebookId: "target",
+    });
+    const response = await openHttp(recordId);
+    expect(response.status).toBe(200);
+    expect((await response.json()).memo).toMatchObject({ id: created.id, notebookId: "target" });
   });
 });

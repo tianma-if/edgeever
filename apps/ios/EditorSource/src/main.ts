@@ -62,6 +62,8 @@ import {
   installViewerTapToEdit,
 } from "./viewer-gestures";
 
+import { createToolbarButtonIcon } from "./toolbar-icons";
+
 export type { EdgeEverEditorAPI } from "./bridge-types";
 
 const galleryStyle = document.createElement("style");
@@ -102,24 +104,24 @@ const SUPPORTED_EDITOR_LOCALES = new Set<MobileEditorLocale>([
   "fr",
 ]);
 
-const MOBILE_EDITOR_TOOLBAR_ICONS: Record<MobileEditorToolbarActionId, { dataAction: string; label: string }> = {
-  undo: { dataAction: "undo", label: "↩" },
-  redo: { dataAction: "redo", label: "↪" },
-  image: { dataAction: "image", label: "▧+" },
-  bold: { dataAction: "bold", label: "B" },
-  heading1: { dataAction: "heading1", label: "H1" },
-  heading2: { dataAction: "heading2", label: "H2" },
-  heading3: { dataAction: "heading3", label: "H3" },
-  bulletList: { dataAction: "bullet", label: "•" },
-  orderedList: { dataAction: "orderedList", label: "1." },
-  taskList: { dataAction: "task", label: "☑" },
-  increaseListIndent: { dataAction: "indent", label: "⇥" },
-  decreaseListIndent: { dataAction: "outdent", label: "⇤" },
-  blockquote: { dataAction: "quote", label: "❝" },
-  codeBlock: { dataAction: "codeBlock", label: "</>" },
-  table: { dataAction: "table", label: "⊞" },
-  details: { dataAction: "details", label: "▸" },
-  horizontalRule: { dataAction: "hr", label: "—" },
+const MOBILE_EDITOR_TOOLBAR_ACTIONS_DATA: Record<MobileEditorToolbarActionId, string> = {
+  undo: "undo",
+  redo: "redo",
+  image: "image",
+  bold: "bold",
+  heading1: "heading1",
+  heading2: "heading2",
+  heading3: "heading3",
+  bulletList: "bullet",
+  orderedList: "orderedList",
+  taskList: "task",
+  increaseListIndent: "indent",
+  decreaseListIndent: "outdent",
+  blockquote: "quote",
+  codeBlock: "codeBlock",
+  table: "table",
+  details: "details",
+  horizontalRule: "hr",
 };
 
 let mode: "viewer" | "editor" = "viewer";
@@ -155,7 +157,7 @@ function refreshToolbarLabels() {
     const id = (btn.dataset.sharedAction ?? btn.dataset.action ?? "") as MobileEditorToolbarActionId;
     btn.setAttribute(
       "aria-label",
-      id in MOBILE_EDITOR_TOOLBAR_ICONS
+      id in MOBILE_EDITOR_TOOLBAR_ACTIONS_DATA
         ? getMobileEditorToolbarActionLabel(id, locale)
         : (TOOLBAR_LABELS[btn.dataset.action ?? ""]?.[locale] ?? id),
     );
@@ -390,11 +392,11 @@ function setToolbarVisible(visible: boolean) {
     else executeMobileBlockAction(editor, actionId);
   };
   for (const { id } of MOBILE_EDITOR_TOOLBAR_ACTIONS) {
-    const meta = MOBILE_EDITOR_TOOLBAR_ICONS[id];
+    const dataAction = MOBILE_EDITOR_TOOLBAR_ACTIONS_DATA[id];
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.textContent = meta.label;
-    btn.dataset.action = meta.dataAction;
+    btn.appendChild(createToolbarButtonIcon(id));
+    btn.dataset.action = dataAction;
     btn.dataset.sharedAction = id;
     btn.setAttribute("aria-label", getMobileEditorToolbarActionLabel(id, locale));
     btn.addEventListener("pointerdown", (e) => e.preventDefault());

@@ -1,175 +1,11 @@
-// src/workbench.ts
-var PLUGIN_WORKBENCH_WIDGET_SIZES = ["compact", "wide", "full"];
-var PLUGIN_WORKBENCH_WIDGET_CHROME_MODES = ["card", "frameless"];
-var PLUGIN_WORKBENCH_WIDGET_ICONS = [
-  "layout-grid",
-  "sparkles",
-  "list-todo",
-  "calendar",
-  "clock",
-  "bookmark",
-  "file-text",
-  "table",
-  "rss",
-  "compass",
-  "activity",
-  "inbox",
-  "puzzle"
-];
-var PLUGIN_WORKBENCH_WIDGET_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
-var ACTION_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
-var ACTION_VARIANTS = new Set(["default", "primary", "ghost"]);
-var WIDGET_SIZES = new Set(PLUGIN_WORKBENCH_WIDGET_SIZES);
-var WIDGET_ICONS = new Set(PLUGIN_WORKBENCH_WIDGET_ICONS);
-var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var clipText = (value, max = 200) => {
-  if (typeof value !== "string")
-    return "";
-  const trimmed = value.trim();
-  return trimmed.length > max ? trimmed.slice(0, max) : trimmed;
-};
-var isPluginWorkbenchWidgetSize = (value) => typeof value === "string" && WIDGET_SIZES.has(value);
-var normalizePluginWorkbenchWidgetChrome = (value) => value === "frameless" ? "frameless" : "card";
-var normalizePluginWorkbenchWidgetIcon = (value) => typeof value === "string" && WIDGET_ICONS.has(value) ? value : undefined;
-var normalizePluginWorkbenchWidgetSizes = (defaultSize, allowedSizes) => {
-  const validAllowed = Array.isArray(allowedSizes) ? [...new Set(allowedSizes.filter(isPluginWorkbenchWidgetSize))] : [];
-  const normalizedAllowed = validAllowed.length > 0 ? validAllowed : [...PLUGIN_WORKBENCH_WIDGET_SIZES];
-  const candidateDefault = isPluginWorkbenchWidgetSize(defaultSize) ? defaultSize : "compact";
-  const normalizedDefault = normalizedAllowed.includes(candidateDefault) ? candidateDefault : normalizedAllowed[0];
-  return {
-    defaultSize: normalizedDefault,
-    allowedSizes: normalizedAllowed
-  };
-};
-var normalizePluginWorkbenchWidgetAction = (value) => {
-  if (!isRecord(value) || typeof value.id !== "string" || !ACTION_ID_PATTERN.test(value.id))
-    return null;
-  const label = clipText(value.label, 80);
-  if (!label)
-    return null;
-  const variant = typeof value.variant === "string" && ACTION_VARIANTS.has(value.variant) ? value.variant : "default";
-  return {
-    id: value.id,
-    label,
-    variant,
-    ...value.disabled === true ? { disabled: true } : {}
-  };
-};
-var normalizePluginWorkbenchWidgetActions = (value, max = 4) => {
-  if (!Array.isArray(value))
-    return [];
-  const seen = new Set;
-  const actions = [];
-  for (const raw of value) {
-    const action = normalizePluginWorkbenchWidgetAction(raw);
-    if (!action || seen.has(action.id))
-      continue;
-    seen.add(action.id);
-    actions.push(action);
-    if (actions.length >= max)
-      break;
-  }
-  return actions;
-};
-var normalizePluginWorkbenchWidgetView = (value) => {
-  if (!isRecord(value))
-    return {};
-  const result = {};
-  const summary = clipText(value.summary, 320);
-  if (summary)
-    result.summary = summary;
-  if (Array.isArray(value.stats)) {
-    const stats = [];
-    for (const raw of value.stats) {
-      if (!isRecord(raw))
-        continue;
-      const label = clipText(raw.label, 60);
-      const statValue = clipText(raw.value, 60);
-      if (!label || !statValue)
-        continue;
-      const hint = clipText(raw.hint, 100);
-      stats.push({ label, value: statValue, ...hint ? { hint } : {} });
-      if (stats.length >= 6)
-        break;
-    }
-    if (stats.length > 0)
-      result.stats = stats;
-  }
-  if (Array.isArray(value.progress)) {
-    const progress = [];
-    for (const raw of value.progress) {
-      if (!isRecord(raw))
-        continue;
-      const label = clipText(raw.label, 80);
-      const numericValue = typeof raw.value === "number" && Number.isFinite(raw.value) ? raw.value : Number.NaN;
-      if (!label || Number.isNaN(numericValue))
-        continue;
-      const max = typeof raw.max === "number" && Number.isFinite(raw.max) && raw.max > 0 ? raw.max : 100;
-      const clampedValue = Math.max(0, Math.min(max, numericValue));
-      const hint = clipText(raw.hint, 80);
-      progress.push({ label, value: clampedValue, max, ...hint ? { hint } : {} });
-      if (progress.length >= 4)
-        break;
-    }
-    if (progress.length > 0)
-      result.progress = progress;
-  }
-  if (Array.isArray(value.items)) {
-    const seenIds = new Set;
-    const items = [];
-    for (const raw of value.items) {
-      if (!isRecord(raw))
-        continue;
-      const id = clipText(raw.id, 120);
-      const title = clipText(raw.title, 160);
-      if (!id || !title || seenIds.has(id))
-        continue;
-      seenIds.add(id);
-      const subtitle = clipText(raw.subtitle, 200);
-      const meta = clipText(raw.meta, 60);
-      const noteId = clipText(raw.noteId, 120);
-      const actionId = typeof raw.actionId === "string" && ACTION_ID_PATTERN.test(raw.actionId) ? raw.actionId : "";
-      items.push({
-        id,
-        title,
-        ...subtitle ? { subtitle } : {},
-        ...meta ? { meta } : {},
-        ...noteId ? { noteId } : {},
-        ...actionId ? { actionId } : {}
-      });
-      if (items.length >= 20)
-        break;
-    }
-    if (items.length > 0)
-      result.items = items;
-  }
-  const actions = normalizePluginWorkbenchWidgetActions(value.actions, 4);
-  if (actions.length > 0)
-    result.actions = actions;
-  if (value.empty === null) {
-    result.empty = null;
-  } else if (isRecord(value.empty)) {
-    const title = clipText(value.empty.title, 120);
-    if (title) {
-      const description = clipText(value.empty.description, 240);
-      const action = normalizePluginWorkbenchWidgetAction(value.empty.action);
-      result.empty = {
-        title,
-        ...description ? { description } : {},
-        ...action ? { action } : {}
-      };
-    }
-  }
-  return result;
-};
 // src/extension-common.ts
 var ID_PATTERN = /^[a-z0-9]+(?:[._-][a-z0-9]+)+$/;
 var VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var normalizeExtensionLocales = (value, label) => {
   if (value === undefined)
     return;
-  if (!isRecord2(value))
+  if (!isRecord(value))
     throw new Error(`${label} locales must be an object.`);
   const entries = Object.entries(value);
   if (entries.length > 50)
@@ -189,7 +25,7 @@ var normalizeExtensionLocales = (value, label) => {
     if (normalizedKeys.has(normalizedKey))
       throw new Error(`${label} contains a duplicate locale: ${locale}.`);
     normalizedKeys.add(normalizedKey);
-    if (!isRecord2(metadata))
+    if (!isRecord(metadata))
       throw new Error(`${label} locale ${locale} must be an object.`);
     if (metadata.name !== undefined && (typeof metadata.name !== "string" || !metadata.name.trim() || metadata.name.length > 200)) {
       throw new Error(`${label} locale ${locale} name must be between 1 and 200 characters.`);
@@ -224,6 +60,8 @@ var THEME_TOKEN_NAMES = [
   "color.border",
   "color.accent",
   "color.accentForeground",
+  "color.createMemoButton",
+  "color.createMemoButtonForeground",
   "color.success",
   "color.warning",
   "color.danger",
@@ -259,6 +97,8 @@ var COLOR_THEME_TOKENS = new Set([
   "color.border",
   "color.accent",
   "color.accentForeground",
+  "color.createMemoButton",
+  "color.createMemoButtonForeground",
   "color.success",
   "color.warning",
   "color.danger",
@@ -360,6 +200,7 @@ var getThemeContrastWarnings = (tokens) => {
     { pair: "text-on-surface", foregroundToken: "color.text", backgroundToken: "color.surface", minimum: 4.5 },
     { pair: "textMuted-on-surface", foregroundToken: "color.textMuted", backgroundToken: "color.surface", minimum: 4.5 },
     { pair: "accentForeground-on-accent", foregroundToken: "color.accentForeground", backgroundToken: "color.accent", minimum: 4.5 },
+    { pair: "createMemoButtonForeground-on-createMemoButton", foregroundToken: "color.createMemoButtonForeground", backgroundToken: "color.createMemoButton", minimum: 4.5 },
     { pair: "codeBlockText-on-codeBlockBackground", foregroundToken: "color.codeBlockText", backgroundToken: "color.codeBlockBackground", minimum: 4.5 },
     { pair: "inlineCodeText-on-inlineCodeBackground", foregroundToken: "color.inlineCodeText", backgroundToken: "color.inlineCodeBackground", minimum: 4.5 },
     { pair: "blockquoteText-on-blockquoteBackground", foregroundToken: "color.blockquoteText", backgroundToken: "color.blockquoteBackground", minimum: 4.5 },
@@ -385,7 +226,7 @@ var getThemeContrastWarnings = (tokens) => {
   return warnings;
 };
 var normalizeThemeTokens = (value, options) => {
-  if (!isRecord2(value))
+  if (!isRecord(value))
     throw new Error("Theme tokens must be an object.");
   const allowed = new Set(THEME_TOKEN_NAMES);
   const tokens = {};
@@ -429,8 +270,7 @@ var PLUGIN_PERMISSIONS = [
   "ui:navigation",
   "ui:notices",
   "ui:panels",
-  "ui:embeds",
-  "ui:workbench"
+  "ui:embeds"
 ];
 var assertCommonManifest = (value) => {
   if (typeof value.id !== "string" || !ID_PATTERN.test(value.id)) {
@@ -447,7 +287,7 @@ var SETTING_KEY_PATTERN = /^[a-z][a-z0-9._-]*$/;
 var normalizeSettingLocales = (value, key, type, optionValues) => {
   if (value === undefined)
     return;
-  if (!isRecord2(value) || Object.keys(value).length > 50)
+  if (!isRecord(value) || Object.keys(value).length > 50)
     throw new Error(`Plugin setting ${key} locales must be an object with at most 50 entries.`);
   const locales = {};
   for (const [rawLocale, copy] of Object.entries(value)) {
@@ -460,7 +300,7 @@ var normalizeSettingLocales = (value, key, type, optionValues) => {
     if (!locale || Object.keys(locales).some((existing) => existing.toLocaleLowerCase() === locale.toLocaleLowerCase())) {
       throw new Error(`Plugin setting ${key} has an invalid or duplicate locale: ${rawLocale}.`);
     }
-    if (!isRecord2(copy))
+    if (!isRecord(copy))
       throw new Error(`Plugin setting ${key} locale ${locale} must be an object.`);
     const localized = {};
     for (const property of ["label", "description", "placeholder"]) {
@@ -473,7 +313,7 @@ var normalizeSettingLocales = (value, key, type, optionValues) => {
       localized[property] = copy[property].trim();
     }
     if (copy.options !== undefined) {
-      if (type !== "select" || !isRecord2(copy.options) || Object.keys(copy.options).some((option) => !optionValues.includes(option))) {
+      if (type !== "select" || !isRecord(copy.options) || Object.keys(copy.options).some((option) => !optionValues.includes(option))) {
         throw new Error(`Plugin setting ${key} locale ${locale} has invalid options.`);
       }
       const translatedOptions = [];
@@ -493,7 +333,7 @@ var normalizeSettingLocales = (value, key, type, optionValues) => {
 var normalizeSettingList = (field, key) => {
   if (field.list === undefined)
     return;
-  if (!isRecord2(field.list) || !Array.isArray(field.list.items) || field.list.items.length === 0 || field.list.items.length > 100) {
+  if (!isRecord(field.list) || !Array.isArray(field.list.items) || field.list.items.length === 0 || field.list.items.length > 100) {
     throw new Error(`Plugin setting ${key} list requires between 1 and 100 items.`);
   }
   if (field.list.title !== undefined && (typeof field.list.title !== "string" || !field.list.title.trim() || field.list.title.length > 200)) {
@@ -503,7 +343,7 @@ var normalizeSettingList = (field, key) => {
     throw new Error(`Plugin setting ${key} list action label must be at most 40 characters.`);
   }
   const items = field.list.items.map((item, index) => {
-    if (!isRecord2(item) || typeof item.title !== "string" || !item.title.trim() || item.title.length > 200) {
+    if (!isRecord(item) || typeof item.title !== "string" || !item.title.trim() || item.title.length > 200) {
       throw new Error(`Plugin setting ${key} list item ${index + 1} requires a title of at most 200 characters.`);
     }
     if (item.description !== undefined && (typeof item.description !== "string" || item.description.length > 200)) {
@@ -521,13 +361,13 @@ var normalizeSettingList = (field, key) => {
   };
 };
 var normalizePluginSettings = (value) => {
-  if (!isRecord2(value) || !Array.isArray(value.fields))
+  if (!isRecord(value) || !Array.isArray(value.fields))
     throw new Error("Plugin settings must contain a fields array.");
   if (value.fields.length > 50)
     throw new Error("Plugin settings cannot contain more than 50 fields.");
   const keys = new Set;
   const fields = value.fields.map((field) => {
-    if (!isRecord2(field) || typeof field.key !== "string" || !SETTING_KEY_PATTERN.test(field.key)) {
+    if (!isRecord(field) || typeof field.key !== "string" || !SETTING_KEY_PATTERN.test(field.key)) {
       throw new Error("Plugin setting keys must start with a lowercase letter and contain only lowercase letters, numbers, dots, dashes, or underscores.");
     }
     if (keys.has(field.key))
@@ -538,7 +378,7 @@ var normalizePluginSettings = (value) => {
     if (typeof field.description === "string" && field.description.length > 1000)
       throw new Error(`Plugin setting ${field.key} description is too long.`);
     const list = normalizeSettingList(field, field.key);
-    const optionValues = field.type === "select" && Array.isArray(field.options) ? field.options.filter(isRecord2).map((option) => String(option.value)) : [];
+    const optionValues = field.type === "select" && Array.isArray(field.options) ? field.options.filter(isRecord).map((option) => String(option.value)) : [];
     const locales = normalizeSettingLocales(field.locales, field.key, String(field.type), optionValues);
     const common = {
       key: field.key,
@@ -587,7 +427,7 @@ var normalizePluginSettings = (value) => {
         throw new Error(`Plugin setting ${field.key} requires between 1 and 100 select options.`);
       const optionValues2 = new Set;
       const options = field.options.map((option) => {
-        if (!isRecord2(option) || typeof option.value !== "string" || !option.value || typeof option.label !== "string" || !option.label.trim()) {
+        if (!isRecord(option) || typeof option.value !== "string" || !option.value || typeof option.label !== "string" || !option.label.trim()) {
           throw new Error(`Plugin setting ${field.key} has an invalid select option.`);
         }
         if (optionValues2.has(option.value))
@@ -604,7 +444,7 @@ var normalizePluginSettings = (value) => {
   return { fields };
 };
 var parseExtensionManifest = (value, options) => {
-  if (!isRecord2(value))
+  if (!isRecord(value))
     throw new Error("Extension manifest must be an object.");
   assertCommonManifest(value);
   const locales = normalizeExtensionLocales(value.locales, `Extension ${String(value.id)}`);
@@ -702,7 +542,7 @@ var readOptionalToken = (value, pattern, label, normalize) => {
 var readAdmittedSnapshot = (value, id) => {
   if (value === undefined)
     return;
-  if (!isRecord2(value) || !Array.isArray(value.permissions) || !Array.isArray(value.networkHosts)) {
+  if (!isRecord(value) || !Array.isArray(value.permissions) || !Array.isArray(value.networkHosts)) {
     throw new Error(`Marketplace entry ${id} has an invalid admission snapshot.`);
   }
   const allowedPermissions = new Set(PLUGIN_PERMISSIONS);
@@ -723,7 +563,7 @@ var readRevocations = (value) => {
     throw new Error("Marketplace revocations must be an array.");
   const ids = new Set;
   return value.map((item) => {
-    if (!isRecord2(item) || typeof item.id !== "string" || !ID_PATTERN.test(item.id)) {
+    if (!isRecord(item) || typeof item.id !== "string" || !ID_PATTERN.test(item.id)) {
       throw new Error("Marketplace revocation id is invalid.");
     }
     if (ids.has(item.id))
@@ -748,7 +588,7 @@ var isInstallableCommunityEntry = (entry) => {
   return false;
 };
 var parseMarketplaceRegistry = (value) => {
-  if (!isRecord2(value) || value.registryVersion !== MARKETPLACE_REGISTRY_VERSION || !Array.isArray(value.entries)) {
+  if (!isRecord(value) || value.registryVersion !== MARKETPLACE_REGISTRY_VERSION || !Array.isArray(value.entries)) {
     throw new Error("Unsupported marketplace registry format.");
   }
   if (typeof value.updatedAt !== "string" || Number.isNaN(Date.parse(value.updatedAt))) {
@@ -756,7 +596,7 @@ var parseMarketplaceRegistry = (value) => {
   }
   const ids = new Set;
   const entries = value.entries.map((item) => {
-    if (!isRecord2(item) || typeof item.id !== "string" || !ID_PATTERN.test(item.id))
+    if (!isRecord(item) || typeof item.id !== "string" || !ID_PATTERN.test(item.id))
       throw new Error("Marketplace entry id is invalid.");
     if (ids.has(item.id))
       throw new Error(`Duplicate marketplace entry id: ${item.id}`);
@@ -776,7 +616,7 @@ var parseMarketplaceRegistry = (value) => {
     const repositoryUrl = item.repositoryUrl;
     if (!GITHUB_REPOSITORY_PATTERN.test(repositoryUrl))
       throw new Error(`Marketplace entry ${item.id} repositoryUrl must be a GitHub repository.`);
-    if (!isRecord2(item.distribution) || item.distribution.type !== "github" && item.distribution.type !== "manifest") {
+    if (!isRecord(item.distribution) || item.distribution.type !== "github" && item.distribution.type !== "manifest") {
       throw new Error(`Marketplace entry ${item.id} has an invalid distribution.`);
     }
     const distribution = item.distribution.type === "github" ? typeof item.distribution.repositoryUrl === "string" && GITHUB_REPOSITORY_PATTERN.test(item.distribution.repositoryUrl) ? { type: "github", repositoryUrl: item.distribution.repositoryUrl } : (() => {
@@ -784,10 +624,10 @@ var parseMarketplaceRegistry = (value) => {
     })() : typeof item.distribution.manifestUrl === "string" && (/^https:\/\//i.test(item.distribution.manifestUrl) || item.distribution.manifestUrl.startsWith("/")) ? { type: "manifest", manifestUrl: item.distribution.manifestUrl } : (() => {
       throw new Error(`Marketplace entry ${item.id} has an invalid manifest URL.`);
     })();
-    if (!isRecord2(item.verification) || typeof item.verification.version !== "string" || !VERSION_PATTERN.test(item.verification.version)) {
+    if (!isRecord(item.verification) || typeof item.verification.version !== "string" || !VERSION_PATTERN.test(item.verification.version)) {
       throw new Error(`Marketplace entry ${item.id} has an invalid verified version.`);
     }
-    const checksums = item.verification.checksums === undefined ? undefined : isRecord2(item.verification.checksums) ? Object.fromEntries(Object.entries(item.verification.checksums).map(([key, checksum]) => {
+    const checksums = item.verification.checksums === undefined ? undefined : isRecord(item.verification.checksums) ? Object.fromEntries(Object.entries(item.verification.checksums).map(([key, checksum]) => {
       if (!["manifestJson", "mainJs", "stylesCss"].includes(key))
         throw new Error(`Marketplace entry ${item.id} has an unsupported checksum.`);
       return [key, normalizeChecksum(checksum, `${item.id} ${key}`)];
@@ -866,7 +706,7 @@ var clipChromeText = (value, fallback = "", max = 200) => {
   return trimmed.length > max ? trimmed.slice(0, max) : trimmed;
 };
 var normalizePanelAction = (value) => {
-  if (!isRecord2(value) || typeof value.id !== "string" || !PANEL_CHROME_ID.test(value.id))
+  if (!isRecord(value) || typeof value.id !== "string" || !PANEL_CHROME_ID.test(value.id))
     return null;
   const label = clipChromeText(value.label);
   if (!label)
@@ -879,7 +719,7 @@ var normalizePanelOptions = (value) => {
     return [];
   const options = [];
   for (const item of value.slice(0, 24)) {
-    if (!isRecord2(item) || typeof item.value !== "string" || !item.value || item.value.length > 64)
+    if (!isRecord(item) || typeof item.value !== "string" || !item.value || item.value.length > 64)
       continue;
     const label = clipChromeText(item.label, item.value);
     options.push({ value: item.value, label });
@@ -887,7 +727,7 @@ var normalizePanelOptions = (value) => {
   return options;
 };
 var normalizeToolbarItem = (value) => {
-  if (!isRecord2(value) || typeof value.key !== "string" || !PANEL_CHROME_ID.test(value.key))
+  if (!isRecord(value) || typeof value.key !== "string" || !PANEL_CHROME_ID.test(value.key))
     return null;
   if (value.type === "search") {
     return {
@@ -919,10 +759,10 @@ var normalizeToolbarItem = (value) => {
   return null;
 };
 var normalizePluginPanelChrome = (value) => {
-  if (!isRecord2(value))
+  if (!isRecord(value))
     return {};
   const chrome = {};
-  if (isRecord2(value.header)) {
+  if (isRecord(value.header)) {
     const actions = Array.isArray(value.header.actions) ? value.header.actions.map(normalizePanelAction).filter((action) => Boolean(action)).slice(0, 8) : [];
     chrome.header = {
       ...typeof value.header.title === "string" ? { title: clipChromeText(value.header.title, "", 80) } : {},
@@ -935,7 +775,7 @@ var normalizePluginPanelChrome = (value) => {
   }
   if (value.empty === null)
     chrome.empty = null;
-  else if (isRecord2(value.empty)) {
+  else if (isRecord(value.empty)) {
     const title = clipChromeText(value.empty.title, "", 80);
     if (title) {
       chrome.empty = {
@@ -971,6 +811,7 @@ var PLUGIN_API_ERROR_CODES = [
   "HOST_UPGRADE_REQUIRED"
 ];
 var PLUGIN_SIDEBAR_ICONS = [
+  "layout-grid",
   "list-todo",
   "calendar",
   "bell",
@@ -995,25 +836,14 @@ export {
   rememberMarketplaceRevocations,
   parseMarketplaceRegistry,
   parseExtensionManifest,
-  normalizePluginWorkbenchWidgetView,
-  normalizePluginWorkbenchWidgetSizes,
-  normalizePluginWorkbenchWidgetIcon,
-  normalizePluginWorkbenchWidgetChrome,
-  normalizePluginWorkbenchWidgetActions,
-  normalizePluginWorkbenchWidgetAction,
   normalizePluginPanelChrome,
   mergeCommunityMarketplace,
   isReservedMarketplacePluginId,
-  isPluginWorkbenchWidgetSize,
   getThemeContrastWarnings,
   defineTheme,
   definePlugin,
   THEME_TOKEN_NAMES,
   THEME_API_VERSION,
-  PLUGIN_WORKBENCH_WIDGET_SIZES,
-  PLUGIN_WORKBENCH_WIDGET_ID_PATTERN,
-  PLUGIN_WORKBENCH_WIDGET_ICONS,
-  PLUGIN_WORKBENCH_WIDGET_CHROME_MODES,
   PLUGIN_WINDOW_MATERIALS,
   PLUGIN_SIDEBAR_ICONS,
   PLUGIN_PERMISSIONS,

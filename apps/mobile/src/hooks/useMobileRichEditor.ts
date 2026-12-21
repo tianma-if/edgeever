@@ -14,12 +14,10 @@ import {
 import { Alert } from "../components/LocalizedText";
 import type { LocalTiptapEditorRef } from "../components/local-tiptap/types";
 import {
-  applyMobileEditorUpload,
-  cancelMobileEditorUpload,
-  ensureUploadedResourcesInEditorContent,
   flushMobileEditor,
-  type UploadedEditorResource,
+  uploadAndPersistMobileEditorAssets,
 } from "../lib/mobile-editor-controller";
+import { getMobileAudioRecorderCopy } from "../lib/mobile-audio-recorder";
 import { clearMobileMemoDraft, writeMobileMemoDraft, type MobileMemoDraft } from "../lib/mobile-drafts";
 import { prepareUploadAsset } from "../lib/mobile-image-upload";
 import { localizeMissingNotebookName, useMobileLocale, getMobileCatalog, formatMobileCopy, type MobileLocale } from "../lib/mobile-locale";
@@ -35,6 +33,7 @@ import {
   MOBILE_EDITOR_AUTOSAVE_DELAY_MS,
   shouldScheduleMobileEditorAutosave,
 } from "./mobile-editor-save-chrome";
+import { useMobileAudioRecorder } from "./useMobileAudioRecorder";
 import { useMobileEditorResourceActions } from "./useMobileEditorResourceActions";
 import { useMobileEditorUploadAsset } from "./useMobileEditorUploadAsset";
 import { useMobileSelectionAi } from "./useMobileSelectionAi";
@@ -149,6 +148,7 @@ export const useMobileRichEditor = ({
   const [error, setError] = useState<string | null>(null);
   const [resourceTarget, setResourceTarget] = useState<MobileResourceTarget | null>(null);
   const { pickUploadAssets, uploadSourcePicker } = useMobileEditorUploadAsset();
+  const { recordAudioAsset, audioRecorderModal } = useMobileAudioRecorder();
   const notebookLabel = notebooks.find((notebook) => notebook.id === notebookId)?.name ?? localizeMissingNotebookName(resolvedLocale);
   const saveChrome = getMobileEditorSaveChrome({
     dirty,
@@ -385,6 +385,35 @@ export const useMobileRichEditor = ({
     return () => subscription.remove();
   }, [active, handleHardwareBack]);
 
+  const uploadEditorAssets = async (assets: Parameters<typeof prepareUploadAsset>[0][]) => {
+    const currentMemo = memoBaseRef.current;
+    if (!client || !currentMemo || uploadingRef.current || !assets.length) {
+      return;
+    }
+    await uploadAndPersistMobileEditorAssets({
+      assets,
+      attachmentPrefix: getMobileCatalog(resolvedLocale).mobile.common.attachmentPrefix,
+      contentJsonRef,
+      contentMarkdownRef,
+      contentSnapshotRef,
+      createImagePreviewDataUrl: createLocalImagePreviewDataUrl,
+      createUploadId: createMobileImageUploadId,
+      editorRef,
+      flushEditor,
+      markDirty: () => {
+        dirtyRef.current = true;
+        setDirty(true);
+        scheduleAutosave();
+      },
+      prepareAsset: (asset) => prepareUploadAsset(asset, imageCompressionEnabled),
+      save,
+      setError,
+      setUploading,
+      uploadResource: (uploadAsset) => uploadMobileResource(client, currentMemo.id, uploadAsset),
+      uploadingRef,
+    });
+  };
+
   const pickAndUploadImage = async () => {
     const currentMemo = memoBaseRef.current;
     if (!client || !currentMemo || uploadingRef.current) {
@@ -398,60 +427,24 @@ export const useMobileRichEditor = ({
     if (!assets.length) {
       return;
     }
+    await uploadEditorAssets(assets);
+  };
 
-    let uploadId: string | null = null;
-    const sources: string[] = [];
-    const uploadedEntries: Array<{ fallbackFilename: string; resource: UploadedEditorResource }> = [];
-    uploadingRef.current = true;
-    setUploading(true);
-    setError(null);
-    try {
-      for (const asset of assets) {
-        const isImage = asset.mimeType?.startsWith("image/") ?? false;
-        uploadId = isImage ? createMobileImageUploadId() : null;
-        if (isImage && uploadId) {
-          const previewDataUrl = await createLocalImagePreviewDataUrl(asset).catch(() => "");
-          safeDomCall(() => editorRef.current?.beginImageUpload(uploadId, previewDataUrl));
-        }
-        const uploadAsset = await prepareUploadAsset(asset, imageCompressionEnabled);
-        const { resource } = await uploadMobileResource(client, currentMemo.id, uploadAsset);
-        const fallbackFilename = uploadAsset.name || (resource.kind === "image" ? "图片" : "附件");
-        applyMobileEditorUpload(editorRef, resource, uploadId, fallbackFilename);
-        uploadedEntries.push({ fallbackFilename, resource });
-        if (resource.kind === "image") sources.push(resource.url);
-        uploadId = null;
-      }
-    } catch (uploadError) {
-      cancelMobileEditorUpload(editorRef, uploadId);
-      setError(uploadError instanceof Error ? uploadError.message : "附件上传失败");
-    } finally {
-      if (sources.length > 0) {
-        safeDomCall(() => editorRef.current?.finishImageBatch(sources));
-      }
-      if (uploadedEntries.length > 0) {
-        await flushEditor();
-        const ensured = ensureUploadedResourcesInEditorContent({
-          attachmentPrefix: getMobileCatalog(resolvedLocale).mobile.common.attachmentPrefix,
-          contentJson: contentJsonRef.current,
-          contentMarkdown: contentMarkdownRef.current,
-          resources: uploadedEntries,
-        });
-        if (ensured.changed) {
-          contentJsonRef.current = ensured.contentJson;
-          contentMarkdownRef.current = ensured.contentMarkdown;
-          contentSnapshotRef.current = JSON.stringify(ensured.contentJson);
-          safeDomCall(() => editorRef.current?.setContent(contentSnapshotRef.current));
-        }
-        dirtyRef.current = true;
-        setDirty(true);
-        scheduleAutosave();
-      }
-      uploadingRef.current = false;
-      setUploading(false);
-      if (uploadedEntries.length > 0) {
-        await save();
-      }
+  const recordAndUploadAudio = async () => {
+    const currentMemo = memoBaseRef.current;
+    if (!client || !currentMemo || uploadingRef.current) {
+      return;
     }
+    if (currentMemo.id.startsWith("local:")) {
+      const copy = getMobileAudioRecorderCopy(resolvedLocale);
+      Alert.alert(copy.syncingNoteTitle, copy.syncingNoteMessage);
+      return;
+    }
+    const asset = await recordAudioAsset();
+    if (!asset) {
+      return;
+    }
+    await uploadEditorAssets([asset]);
   };
 
   const canMutateEditorResource = useCallback(
@@ -569,6 +562,7 @@ export const useMobileRichEditor = ({
 
   return {
     aiPromptsJson,
+    audioRecorderModal,
     cancelSelectionAi,
     contentMarkdown: contentMarkdownRef.current,
     deleteResource,
@@ -584,6 +578,7 @@ export const useMobileRichEditor = ({
     openResourceWithApp,
     persistDraft,
     pickAndUploadImage,
+    recordAndUploadAudio,
     ready,
     renameResource,
     requestClose,

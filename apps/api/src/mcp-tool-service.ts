@@ -106,7 +106,9 @@ export type McpToolDependencies = {
     workspaceId: string,
     memoId: string,
   ) => Promise<MemoRevisionSourceRow | null>;
+  getSharedMemoWriteState: typeof import("./memo-service").getSharedMemoWriteState;
   getTableMemoSource: typeof import("./memo-service").getTableMemoSource;
+  readPageRow: typeof import("./memo-service").readPageRow;
   getMemosForBulkAction: (
     database: DatabaseAdapter,
     workspaceId: string,
@@ -201,6 +203,7 @@ export const callMcpTool = async (
   name: string,
   args: Record<string, unknown>,
   dependencies: McpToolDependencies,
+  options?: { includeAudio?: boolean },
 ) => {
   const {
     clampNumber,
@@ -255,6 +258,8 @@ export const callMcpTool = async (
     return callTableMcpTool(c, auth, name, args, {
       notebookAccess,
       assertMemoAccess,
+      includeAllMemoFormats,
+      projectMcpMemo,
       dependencies,
     });
   }
@@ -675,6 +680,7 @@ export const callMcpTool = async (
           maxBytes: args.maxBytes,
         },
         notebookAccess,
+        options,
       );
     }
     case "create_resource_download_url": {

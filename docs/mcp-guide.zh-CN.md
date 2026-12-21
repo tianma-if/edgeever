@@ -116,12 +116,14 @@ MCP 针对结构化多维表格提供与 Web 界面对等的语义化读写能�
 
 1. **建表与查看（`create_table_memo` / `get_table_records`）**：
    - `create_table_memo` 支持声明全部 8 种存储字段、单选列自定义 `optionColors` 及可选 `trackHistory: true`（自动升级 v4 并开启活动记录）。
-   - `get_table_records` 返回字段定义（公式列标注 `readOnly: true` 与文本公式 `formula`）、`schemaVersion`、命名 `views`、自动化 `rules` 以及实时计算后的记录值；支持传 `viewId` 按视图筛选排序，或传 `includeHistory: true`（可配 `recordId` / `historyFieldId` / `historyLimit`）按因果序查看属性变更活动。
+   - `get_table_records` 返回字段定义（公式列标注 `readOnly: true` 与文本公式 `formula`，行笔记列标注 `page: true`）、`schemaVersion`、命名 `views`、自动化 `rules` 以及实时计算后的记录值（已有可读行笔记的记录附带 `rowMemoId`）；支持传 `viewId` 按视图筛选排序，或传 `includeHistory: true`（可配 `recordId` / `historyFieldId` / `historyLimit`）按因果序查看属性变更活动。
 2. **结构、公式、规则、历史与视图变更（`update_table_schema`）**：
    - 支持 `add_field`、`update_field`（含单选 `optionColors`）、`remove_field`、`set_formula`（新建公式列或将已有非行笔记/非绑定列转为公式并自动推导结果类型，支持 `TODAY()`、`DAYS_BETWEEN`、`ABS`、`CONCAT`、比较/逻辑运算与历史函数）、`remove_formula`（移除公式并重置为空值）、`add_timestamp_rule`、`add_rule`、`update_rule`、`remove_rule`、`set_track_history`、`clear_history`、`set_page_field`、`upsert_view`、`remove_view`。
    - 涉及清空单元格、移除附件或清理历史的操作，可先传 `dryRun: true` 预览 `changedCellCount`、`removedAttachmentCount`、`clearedHistoryCount` 与 `affectedFormulaFields`，确认后传 `allowDataChanges: true` 执行。
 3. **单条与批量记录写入（`add_table_record` / `update_table_record` / `delete_table_record` / `batch_table_records`）**：
    - `batch_table_records` 可在单次提交内原子执行 1–50 条 `add_record` / `update_record` / `remove_record` 操作，按顺序触发自动化规则并记录属性历史。
+4. **打开/创建行笔记（`open_table_row_memo`）**：
+   - 幂等打开或创建指定表格行（`memoId` + `recordId`）绑定的行笔记，返回 `{ memo, created }`（需先通过 `update_table_schema` 的 `set_page_field` 为某个文本列开启行笔记入口）。拿到 `memo.id` 后可直接用 `get_memo` / `update_memo` 读写正文，标题与表格单元格自动双向同步。
 
 ## 6. 管理与使用外部连接器
 

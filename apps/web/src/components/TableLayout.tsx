@@ -1,3 +1,4 @@
+import { TableMatch } from "./TableMatch";
 import { TableSingleSelect } from "./TableOptionPicker";
 import { SelectOptionBadge } from "./SelectOptionBadge";
 import { RowNoteOpenButton, TableRecordCardFields } from "./TableRecordCardFields";
@@ -133,7 +134,7 @@ export function TableLayout({
           onClick={() => onOpenRecord?.(record.id)}
           className={`mb-1.5 grid gap-2 rounded-md border border-slate-200 bg-card p-2.5 text-card-foreground transition-colors hover:border-slate-300 ${onOpenRecord ? "cursor-pointer" : ""} ${readOnly ? "" : "active:cursor-grabbing"}`}>
           <div className="flex items-start justify-between gap-1">
-            <span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>
+            <span className="min-w-0 flex-1 break-words text-sm font-medium"><TableMatch text={name} /></span>
             <div className="flex shrink-0 items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
               {title?.page && onOpenPage && !readOnly && (
                 <RowNoteOpenButton

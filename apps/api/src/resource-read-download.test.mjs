@@ -274,6 +274,45 @@ describe("MCP read_resource and create_resource_download_url", () => {
       reason: "unsupported_media_type",
       canDownload: true,
     });
+
+    const audioBytes = Buffer.from("ID3audio-bytes");
+    const audioRes = await instance.insertMemoWithResource({
+      kind: "attachment",
+      mimeType: "audio/mpeg",
+      filename: "meeting.mp3",
+      bytes: audioBytes,
+    });
+    const audioResult = await instance.callTool("read_resource", { resourceId: audioRes.resourceId });
+    expect(audioResult.isError).toBe(false);
+    expect(audioResult.structuredContent).toMatchObject({
+      available: true,
+      mode: "audio",
+      resource: { id: audioRes.resourceId, filename: "meeting.mp3", mimeType: "audio/mpeg" },
+    });
+    expect(audioResult.structuredContent.audio).toBeUndefined();
+    expect(audioResult.content).toHaveLength(2);
+    expect(audioResult.content[0].text).not.toContain(audioBytes.toString("base64"));
+    expect(audioResult.content[1]).toEqual({
+      type: "audio",
+      data: audioBytes.toString("base64"),
+      mimeType: "audio/mpeg",
+    });
+
+    const hugeAudioRes = await instance.insertMemoWithResource({
+      kind: "attachment",
+      mimeType: "audio/wav",
+      filename: "huge.wav",
+      bytes: audioBytes,
+      declaredByteSize: MAX_INLINE_IMAGE_BYTES + 1,
+    });
+    const hugeAudioResult = await instance.callTool("read_resource", { resourceId: hugeAudioRes.resourceId });
+    expect(hugeAudioResult.structuredContent).toMatchObject({
+      available: false,
+      mode: "unavailable",
+      reason: "audio_too_large",
+      canDownload: true,
+      maxBytes: MAX_INLINE_IMAGE_BYTES,
+    });
   });
 
   test("enforces read:resources scope, workspace isolation, deleted state, and notebook whitelist", async () => {
@@ -400,5 +439,49 @@ describe("MCP read_resource and create_resource_download_url", () => {
 
     expect(COMPANION_MCP_TOOLS.some((tool) => tool.name === "read_resource")).toBe(true);
     expect(COMPANION_MCP_TOOLS.some((tool) => tool.name === "create_resource_download_url")).toBe(false);
+  });
+
+  test("upgrades http origin to https when behind an HTTPS reverse proxy without trusting forwarded hosts", async () => {
+    const instance = await createInstance();
+    const { resourceId } = await instance.insertMemoWithResource({
+      mimeType: "audio/webm",
+      filename: "meeting.webm",
+      bytes: Buffer.from("webm-bytes"),
+    });
+
+    const callAt = async (url, extraHeaders = {}) => {
+      const response = await instance.fetchApp(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${READ_TOKEN}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          ...extraHeaders,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 99,
+          method: "tools/call",
+          params: { name: "create_resource_download_url", arguments: { resourceId } },
+        }),
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()).result.structuredContent;
+    };
+
+    const viaXfp = await callAt("http://notes.example.com/mcp", { "X-Forwarded-Proto": "https, http" });
+    expect(viaXfp.downloadUrl).toBe("https://notes.example.com/api/public/resource-downloads");
+    expect(viaXfp.curl).toContain("'https://notes.example.com/api/public/resource-downloads'");
+
+    const viaForwarded = await callAt("http://notes.example.com/mcp", {
+      Forwarded: 'for=203.0.113.1;proto="https";host="evil.example.com"',
+    });
+    expect(viaForwarded.downloadUrl).toBe("https://notes.example.com/api/public/resource-downloads");
+
+    const plainHttp = await callAt("http://notes.example.com/mcp");
+    expect(plainHttp.downloadUrl).toBe("http://notes.example.com/api/public/resource-downloads");
+
+    const neverDowngrade = await callAt("https://notes.example.com/mcp", { "X-Forwarded-Proto": "http" });
+    expect(neverDowngrade.downloadUrl).toBe("https://notes.example.com/api/public/resource-downloads");
   });
 });

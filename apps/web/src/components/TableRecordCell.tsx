@@ -1,3 +1,4 @@
+import { TableMatch } from "./TableMatch";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLink, FileText, Pencil } from "lucide-react";
@@ -91,6 +92,7 @@ export const TableRecordCell = ({
   if (field.type === "datetime" || field.type === "date") {
     return (
       <DatePicker
+        renderValue={value => <TableMatch text={value} />}
         quietEmpty
         className="grid-hit h-8 w-full border-transparent bg-transparent text-[13px] text-slate-700 shadow-none hover:bg-transparent"
         label={field.name}
@@ -168,7 +170,7 @@ export const TableRecordCell = ({
           aria-hidden="true"
           className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md bg-slate-50/80 px-2 text-[13px] text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-200/35"
         >
-          <span className="grid-cell-text truncate">{text}</span>
+          <span className="grid-cell-text truncate"><TableMatch text={text} /></span>
         </div>
       </TableCellPopover>
     );
@@ -187,7 +189,7 @@ export const TableRecordCell = ({
                 className="relative z-[1] inline-flex min-w-0 items-center gap-1 rounded-sm text-[13px] text-foreground underline decoration-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
                 aria-label={t("structuredTable.openUrl", { url: safeUrl })}
               >
-                <span className="grid-cell-text truncate">{text}</span>
+                <span className="grid-cell-text truncate"><TableMatch text={text} /></span>
                 <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
               </a>
             </TooltipTrigger>
@@ -229,7 +231,7 @@ export const TableRecordCell = ({
           onEdit({ recordId: record.id, fieldId: field.id });
         }}
       >
-        <span className="grid-cell-text">{text || <span className="text-slate-300 dark:text-slate-400/40">—</span>}</span>
+        <span className="grid-cell-text">{text ? <TableMatch text={text} /> : <span className="text-slate-300 dark:text-slate-400/40">—</span>}</span>
       </Button>
     );
   }
@@ -251,7 +253,7 @@ export const TableRecordCell = ({
           aria-hidden="true"
           className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md bg-slate-50/80 px-2 text-[13px] text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-200/35"
         >
-          <span className="grid-cell-text truncate">{text || "—"}</span>
+          <span className="grid-cell-text truncate">{text ? <TableMatch text={text} /> : "—"}</span>
         </div>
       </TableCellPopover>
     );
@@ -308,7 +310,7 @@ export function TablePageTitleCell({
       >
         <FileText aria-hidden="true" className="size-3.5 shrink-0 text-slate-300 transition-colors group-hover/page:text-slate-600 dark:text-slate-400/45 dark:group-hover/page:text-slate-700" />
         <span className="grid-cell-text truncate font-medium decoration-slate-300 underline-offset-4 group-hover/page:underline">
-          {opening === record.id ? "…" : label.trim() || t("common.untitledMemo")}
+          {opening === record.id ? "…" : label.trim() ? <TableMatch text={label.trim()} /> : t("common.untitledMemo")}
         </span>
       </button>
       <IconTooltip label={t("structuredTable.editPageTitle")}>

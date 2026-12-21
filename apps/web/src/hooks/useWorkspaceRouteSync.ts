@@ -14,7 +14,7 @@ import {
 
 export type WorkspaceRightView =
   | "editor"
-  | "workbench"
+  | "plugin-panel"
   | "settings"
   | "plugins"
   | "assets"
@@ -145,13 +145,6 @@ export function useWorkspaceRouteSync({
 
     if (route.isTags) {
       setRightView("tags");
-      setMobileBottomNavActive("home");
-      setActivePane("editor");
-      return;
-    }
-
-    if (route.isWorkbench) {
-      setRightView("workbench");
       setMobileBottomNavActive("home");
       setActivePane("editor");
       return;

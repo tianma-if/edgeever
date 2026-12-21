@@ -41,6 +41,7 @@ import { useMobileTheme } from "../lib/mobile-theme";
 import { createMemoSeedHasContent, type MobileCreateMemoSeed } from "../lib/mobile-templates";
 import { createMobileDraftWriteBarrier } from "../lib/mobile-draft-write-barrier";
 import { collectClipRehostImageUrls } from "../lib/mobile-wechat-clip-images";
+import { useMobileAudioRecorder } from "../hooks/useMobileAudioRecorder";
 import { useMobileEditorResourceActions } from "../hooks/useMobileEditorResourceActions";
 import { useMobileEditorUploadAsset } from "../hooks/useMobileEditorUploadAsset";
 import { useMobileSelectionAi } from "../hooks/useMobileSelectionAi";
@@ -142,11 +143,14 @@ export const CreateMemoModal = ({
   const [videoTarget, setVideoTarget] = useState<MobileResourceTarget | null>(null);
   const editorStartup = useMobileEditorStartupGuard({ active: draftLoaded && Boolean(baseUrl), ready: editorReady });
   const { pickUploadAssets, uploadSourcePicker } = useMobileEditorUploadAsset();
+  const { recordAudioAsset, audioRecorderModal } = useMobileAudioRecorder();
   const targetNotebookId = notebookId || fallbackNotebookId;
   const selectedNotebookName = notebooks.find((notebook) => notebook.id === targetNotebookId)?.name ?? "选择笔记本";
   const titleRef = useRef(title);
   const tagsTextRef = useRef(tagsText);
   const targetNotebookIdRef = useRef(targetNotebookId);
+  const onQueuedRef = useRef(onQueued);
+  const updateMutationRef = useRef(updateMutation);
   const onDismissRef = useRef(onDismiss);
   const importingSharedImagesRef = useRef(importingSharedImages);
   const userEditedSinceOpenRef = useRef(false);
@@ -156,8 +160,11 @@ export const CreateMemoModal = ({
   tagsTextRef.current = tagsText;
   targetNotebookIdRef.current = targetNotebookId;
   imageOperationRef.current = imageOperation;
+  onQueuedRef.current = onQueued;
+  updateMutationRef.current = updateMutation;
   onDismissRef.current = onDismiss;
   importingSharedImagesRef.current = importingSharedImages;
+  const stableOnQueued = useCallback(() => onQueuedRef.current(), []);
 
   const { aiPromptsJson, cancelSelectionAi, requestSelectionAi } = useMobileSelectionAi({
     client,
@@ -312,7 +319,7 @@ export const CreateMemoModal = ({
     isWebClipDraft,
     materializedMemoRef,
     materializedSavePromiseRef,
-    onQueued,
+    onQueued: stableOnQueued,
     queryClient,
     savingMaterializedRef,
     setAutosaveGeneration,
@@ -325,8 +332,8 @@ export const CreateMemoModal = ({
     tagsTextRef,
     targetNotebookIdRef,
     titleRef,
-    updateMutation,
-  }, options), [dataScope, draftWriteBarrier, isWebClipDraft, onQueued, queryClient, syncQueueScope, updateMutation]);
+    updateMutation: updateMutationRef.current,
+  }, options), [dataScope, draftWriteBarrier, isWebClipDraft, queryClient, stableOnQueued, syncQueueScope]);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -372,7 +379,7 @@ export const CreateMemoModal = ({
       dirtyRef.current = false;
       setDirty(false);
       setMaterializedSaveError(null);
-      void onQueued();
+      void stableOnQueued();
       onCreated(memo);
     },
     onError: () => {
@@ -415,7 +422,7 @@ export const CreateMemoModal = ({
       // Flush any latest edits into the pending local memo and try syncing it
       // through the single outbox loop first so we never create a server duplicate.
       await saveMaterializedMemo({ localOnly: true });
-      await onQueued();
+      await stableOnQueued();
       const afterSync = await resolveLocalMemo(dataScope, existing.id);
       if (afterSync && !afterSync.id.startsWith("local:")) {
         materializedMemoRef.current = afterSync;
@@ -461,7 +468,7 @@ export const CreateMemoModal = ({
       queryClient.invalidateQueries({ queryKey: ["mobile", "memos"] }),
     ]);
     return response.memo;
-  }, [client, dataScope, flushEditor, isWebClipDraft, onQueued, queryClient, saveMaterializedMemo, syncQueueScope]);
+  }, [client, dataScope, flushEditor, isWebClipDraft, queryClient, saveMaterializedMemo, stableOnQueued, syncQueueScope]);
 
   const persistUploadedResources = async (
     entries: Array<{ fallbackFilename: string; resource: UploadedEditorResource }>,
@@ -563,6 +570,12 @@ export const CreateMemoModal = ({
     } finally {
       setImageOperation("idle");
     }
+  };
+
+  const recordAndUploadAudio = async () => {
+    const asset = await recordAudioAsset();
+    if (!asset) return;
+    await uploadImageAsset(asset);
   };
 
   useEffect(() => {
@@ -849,6 +862,7 @@ export const CreateMemoModal = ({
       onResourcePress={selectResource}
       onLoadResource={loadEditorResource}
       onPickImage={pickAndUploadImage}
+      onRecordAudio={recordAndUploadAudio}
       onReady={async (elapsedMs) => {
         setEditorReady(true);
         recordEditorStartup(elapsedMs);
@@ -931,7 +945,12 @@ export const CreateMemoModal = ({
         templatePickerOpen={templatePickerOpen}
         title={title}
         token={session?.token}
-        uploadSourcePicker={uploadSourcePicker}
+        uploadSourcePicker={
+          <>
+            {uploadSourcePicker}
+            {audioRecorderModal}
+          </>
+        }
         videoTarget={videoTarget}
       />
     </SafeAreaView>

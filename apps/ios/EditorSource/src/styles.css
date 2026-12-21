@@ -202,6 +202,19 @@ html[data-theme="dark"] body {
   color: var(--toolbar-fg);
 }
 
+#toolbar button svg {
+  display: block;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+
+#toolbar button .toolbar-text-icon {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
 #toolbar button:active,
 #toolbar button.is-active {
   border-color: var(--toolbar-active-border);

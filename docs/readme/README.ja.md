@@ -3,7 +3,7 @@
     <img src="../../assets/brand/edgeever-icon.svg" alt="EdgeEver のロゴ" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>AI ネイティブノートアプリ＆ Evernote / Obsidian 代替ツール。全プラットフォーム瞬時同期、多彩なノート形式（テーブル、ホワイトボード、マインドマップ、図表、ポスター）、外部コネクタ、Web クリッパー、MCP に対応。Cloudflare で 100% 無料運用または Docker 自前運用。</b>
+    <b>AI ネイティブノートアプリ＆ Notion / Obsidian / Evernote 代替ツール。全プラットフォーム瞬時同期、多彩なノート形式（テーブル、ホワイトボード、マインドマップ、図表、ポスター）、外部コネクタ、Web クリッパー、MCP に対応。Cloudflare で 100% 無料運用または Docker 自前運用。</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -46,6 +46,7 @@ EdgeEver は、オープンソースのノートと知識ベースの作業領�
 
 * **Evernote**：最もストレスがなく、滑らかなマルチデバイス即時クラウド同期を備えています。しかし多機能な商業向けスイートへと進化するにつれ、広告や追加機能が増えてシステム負荷が高まりました。さらに無料枠の制限が厳格化され、高度な AI サブスクリプションも高額で、現代のセルフホストやプライベートな AI ワークフローとの柔軟な連携も難しくなっています。
 * **Obsidian**：Markdown ファイルは開かれていますが、コアはクローズドソースです。公式同期は容量や保管庫数に応じた継続課金が必要で、サードパーティ同期（iCloud / WebDAV / Git など）は煩雑で競合も起きやすく、ローカルディレクトリ同期の仕組みやモバイルのバックグラウンド制限によりクラウドネイティブなノートのような意識させないシームレスな同期が難しく（完全な Web ワークスペースもありません）、ローカル走査に依存するためノートが数千件を超えたりプラグインが増えるとコールドスタートや検索が重くなります。添付ファイルの混在による肥大化・モバイル同期の遅延・削除後の孤立ファイル問題に加え、クロスデバイスの AI Agent がいつでも直接読み書きできる、クラウド上ですぐ使える Remote MCP も欠けています。さらに IDE のような操作感やプラグイン調整による学習コストも高く、従来のクラウドノートのように「開いてすぐ・いつでも気軽にメモしたい」用途には重すぎます。
+* **Notion**：ドキュメント、データベース、チームコラボレーションを一つに統合していますが、完全にクローズドソースで公式クラウドに強く依存しており、セルフホストはできません。クラウド前提のブロック構造によりオフライン対応が弱く、長文ページや大規模データベースでは読み込みが重くなりがちで、有料プランや AI アドオンのコストもかさみます。速度・オフラインの信頼性・データ所有権を重視する個人知識ベースには重厚すぎます（重厚なリアルタイムチーム Wiki ではなく、EdgeEver はネイティブな多次元テーブルとリッチノートを備えた軽快な個人知識ワークフローに特化しています）。
 * **Joplin**：定番のオープンソース三ペイン型ノートですが、UI の見た目や編集の操作感は十数年前のソフトウェアのまま止まっているような印象があり、現代的な洗練さや滑らかさに欠けます。公式の高速同期（Joplin Cloud）は有料サブスクリプションが必要で、WebDAV やクラウドストレージを使った無料同期はファイル単位のポーリングに依存するため、ノートや添付が増えると（特にモバイルで）同期が遅くなります。また Joplin Server のセルフホストには自前サーバーの保守が必要で、費用ゼロの Serverless 構成がありません。さらにブラウザですぐ使える完全な Web ワークスペースがなく、ネイティブな AI Agent 連携（MCP/ACP）やマルチモーダルな知識表現も備えていません。
 * **Memos などのタイムライン型**：簡潔ですが、三ペインの整理作業とはレイアウトが違います。
 * **思源ノート（SiYuan）**：高機能でオープンソースのセルフホストに対応していますが、UI や操作感は従来の商用クラウドノートの直感的な三ペイン体験よりも Obsidian のような重厚な知識ベースに近く、徹底した「ブロック（Block）」構造も日常的な気軽なメモや流れるような文章作成には心理的負荷がやや高くなります。また、サーバー費用ゼロの Serverless 運用形態がなく、マルチデバイス同期は公式の有料サブスクリプション、または S3/WebDAV 同期機能を有料でアンロックして自前ストレージを用意する必要があります。
@@ -368,10 +369,10 @@ EdgeEver はセルフホスト型ソフトウェアです。公式デモを除�
   <a href="https://github.com/jayhemnani9910"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/193022578?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@jayhemnani9910" /></a>
   <a href="https://github.com/JeffordCong"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/223650196?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@JeffordCong" /></a>
   <a href="https://github.com/springeye"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/1314740?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@springeye" /></a>
+  <a href="https://github.com/he-can"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/59432526?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@he-can" /></a>
   <a href="https://github.com/arsaboo"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/18319734?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@arsaboo" /></a>
   <a href="https://github.com/lacioris"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/115477797?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@lacioris" /></a>
   <a href="https://github.com/yu7777777777"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/191663242?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@yu7777777777" /></a>
-  <a href="https://github.com/he-can"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/59432526?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@he-can" /></a>
   <a href="https://github.com/tankle0"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/63094764?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@tankle0" /></a>
   <a href="https://github.com/renduoduo0725"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/154854619?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@renduoduo0725" /></a>
   <a href="https://github.com/MadlyFX"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/4896705?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@MadlyFX" /></a>

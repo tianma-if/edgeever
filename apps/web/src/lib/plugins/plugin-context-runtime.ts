@@ -9,9 +9,13 @@ import {
   type PluginInlineFieldAction,
   type PluginInlineFieldClickInfo,
   type PluginManifest,
+  type PluginOpenNoteOptions,
   type PluginPanel,
   type PluginSettingValue,
+  type PluginSidebarIcon,
   type PluginSidebarItemInput,
+  type PluginSidebarView,
+  type PluginSidebarViewLayout,
   type PluginThemeState,
 } from "@edgeever/plugin-api";
 import { createClientUuid } from "@/lib/client-id";
@@ -20,26 +24,26 @@ import type { PluginSecretStorage } from "@/lib/plugins/plugin-secret-store";
 import { assertPluginMarkdownNote, structuredApiError } from "./structured-note-api";
 import type { PluginWindowMaterialRegistry } from "./plugin-window-material-adapter";
 import {
-  normalizePluginOpenTag,
-  resolvePluginOpenNotebookId,
-  type PluginWorkbenchAdapter,
-  type WorkbenchWidgetRegistry,
-} from "./workbench-widgets";
-import {
   EVENT_PERMISSIONS,
   MAX_EDITOR_ACTIONS_PER_PLUGIN,
   MAX_SIDEBAR_ITEMS_PER_PLUGIN,
+  MAX_SIDEBAR_VIEWS_PER_PLUGIN,
   STORAGE_PREFIX,
   applyPluginMarkdownEdits,
   assertPermission,
   normalizeEditorActionIcon,
+  normalizePanelPresentation,
   normalizePanelState,
+  normalizePluginOpenTag,
   normalizeSidebarBadge,
   normalizeSidebarBadgeTone,
   normalizeSidebarIcon,
   normalizeSidebarLabel,
+  normalizeSidebarViewLayout,
+  normalizeSidebarViewTitle,
   readStorageItem,
   removeStorageItem,
+  resolvePluginOpenNotebookId,
   writeStorageItem,
 } from "./plugin-host-helpers";
 import type {
@@ -49,6 +53,7 @@ import type {
   PluginNotificationAdapter,
   PluginPanelAdapter,
   PluginScheduleAdapter,
+  PluginSidebarViewAdapter,
   RegisteredPluginEditorAction,
   RegisteredPluginSidebarItem,
 } from "./plugin-host-types";
@@ -66,7 +71,7 @@ export interface PluginRuntimeContextDeps {
   getEditorAdapter: () => PluginEditorAdapter | null;
   getNavigationAdapter: () => PluginNavigationAdapter | null;
   getPanelAdapter: () => PluginPanelAdapter | null;
-  getWorkbenchAdapter: () => PluginWorkbenchAdapter | null;
+  getSidebarViewAdapter: () => PluginSidebarViewAdapter | null;
   getNotificationAdapter: () => PluginNotificationAdapter | null;
   getThemeState: () => PluginThemeState;
   getSettingValue: (extensionId: string, key: string, revealSecret: boolean) => Promise<PluginSettingValue | null>;
@@ -77,9 +82,10 @@ export interface PluginRuntimeContextDeps {
   embeds: Map<string, PluginEmbedRenderer & { pluginId: string }>;
   mountedEmbeds: Map<string, Set<() => void>>;
   sidebarItems: Map<string, RegisteredPluginSidebarItem & { onClick: () => void | Promise<void> }>;
+  sidebarViews: Map<string, PluginSidebarView & { pluginId: string; icon: PluginSidebarIcon; layout: PluginSidebarViewLayout }>;
+  mountedSidebarViews: Map<string, Set<() => void>>;
   editorActions: Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>;
   inlineFieldActions: Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>;
-  workbenchWidgets: WorkbenchWidgetRegistry;
   windowMaterialRegistry: PluginWindowMaterialRegistry;
   eventListeners: Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>;
   refreshSnapshot: () => void;
@@ -104,7 +110,7 @@ export const createPluginRuntimeContext = (
     getEditorAdapter,
     getNavigationAdapter,
     getPanelAdapter,
-    getWorkbenchAdapter,
+    getSidebarViewAdapter,
     getNotificationAdapter,
     getThemeState,
     getSettingValue,
@@ -115,9 +121,10 @@ export const createPluginRuntimeContext = (
     embeds,
     mountedEmbeds,
     sidebarItems,
+    sidebarViews,
+    mountedSidebarViews,
     editorActions,
     inlineFieldActions,
-    workbenchWidgets,
     windowMaterialRegistry,
     eventListeners,
     refreshSnapshot,
@@ -457,7 +464,13 @@ export const createPluginRuntimeContext = (
         }
         const note = (await repository.getMemo(noteId)).memo;
         if (note.isDeleted) throw new Error("Deleted notes cannot be opened from a plugin.");
-        await navigationAdapter.openNote(note.id, note.notebookId, options?.search ? { search: options.search } : undefined);
+        const openOptions: PluginOpenNoteOptions | undefined = options?.search || options?.exitSidebarView === true
+          ? {
+            ...(options.search ? { search: options.search } : {}),
+            ...(options.exitSidebarView === true ? { exitSidebarView: true } : {}),
+          }
+          : undefined;
+        await navigationAdapter.openNote(note.id, note.notebookId, openOptions);
       },
       openNotebook: async (notebookId) => {
         assertPermission(manifest, "ui:navigation");
@@ -492,6 +505,7 @@ export const createPluginRuntimeContext = (
             icon: normalizeSidebarIcon(item.icon),
             badge: normalizeSidebarBadge(item.badge),
             badgeTone: normalizeSidebarBadgeTone(item.badgeTone),
+            active: item.active === true,
             onClick: item.onClick,
           };
           sidebarItems.set(key, entry);
@@ -538,10 +552,66 @@ export const createPluginRuntimeContext = (
                   changed = true;
                 }
               }
+              if (patch.active !== undefined) {
+                const nextActive = patch.active === true;
+                if (nextActive !== current.active) {
+                  current.active = nextActive;
+                  changed = true;
+                }
+              }
               if (changed) refreshSnapshot();
             },
             dispose,
           };
+        },
+        registerView: (view: PluginSidebarView) => {
+          assertPermission(manifest, "ui:navigation");
+          if (!/^[a-z0-9][a-z0-9._-]*$/i.test(view.id)) throw new Error("Plugin sidebar view id is invalid.");
+          if (typeof view.mount !== "function") throw new Error("Plugin sidebar view requires a mount function.");
+          const key = `${manifest.id}:${view.id}`;
+          if (sidebarViews.has(key)) throw new Error(`Plugin sidebar view already exists: ${view.id}`);
+          let pluginCount = 0;
+          for (const existing of sidebarViews.values()) {
+            if (existing.pluginId === manifest.id) pluginCount += 1;
+          }
+          if (pluginCount >= MAX_SIDEBAR_VIEWS_PER_PLUGIN) {
+            throw new Error(`Plugins can register at most ${MAX_SIDEBAR_VIEWS_PER_PLUGIN} sidebar view.`);
+          }
+          sidebarViews.set(key, {
+            ...view,
+            pluginId: manifest.id,
+            title: normalizeSidebarViewTitle(view.title),
+            icon: normalizeSidebarIcon(view.icon),
+            layout: normalizeSidebarViewLayout(view.layout),
+          });
+          refreshSnapshot();
+          let disposed = false;
+          const dispose = () => {
+            if (disposed) return;
+            disposed = true;
+            const deleted = sidebarViews.delete(key);
+            for (const cleanup of Array.from(mountedSidebarViews.get(key) ?? [])) {
+              try { cleanup(); } catch { /* Cleanup must not strand the host. */ }
+            }
+            if (deleted) refreshSnapshot();
+          };
+          disposers.push(dispose);
+          return dispose;
+        },
+        openView: async (viewId: string) => {
+          assertPermission(manifest, "ui:navigation");
+          if (!sidebarViews.has(`${manifest.id}:${viewId}`)) {
+            throw new Error(`Plugin sidebar view is not registered: ${viewId}`);
+          }
+          const adapter = getSidebarViewAdapter();
+          if (!adapter) throw new Error("Plugin sidebar views are unavailable in this host.");
+          await adapter.openSidebarView(manifest.id, viewId);
+        },
+        closeView: async () => {
+          assertPermission(manifest, "ui:navigation");
+          const adapter = getSidebarViewAdapter();
+          if (!adapter) throw new Error("Plugin sidebar views are unavailable in this host.");
+          await adapter.closeSidebarView();
         },
       },
       notifications: {
@@ -612,7 +682,7 @@ export const createPluginRuntimeContext = (
           if (panels.has(key)) throw new Error(`Plugin panel already exists: ${panel.id}`);
           panels.set(key, {
             ...panel,
-            presentation: panel.presentation === "fullscreen" ? "fullscreen" : "dialog",
+            presentation: normalizePanelPresentation(panel.presentation),
             pluginId: manifest.id,
           });
           refreshSnapshot();
@@ -631,20 +701,6 @@ export const createPluginRuntimeContext = (
           await panelAdapter.openPanel(manifest.id, panelId, {
             state: normalizePanelState(options?.state),
           });
-        },
-      },
-      workbench: {
-        registerWidget: (widget) => {
-          assertPermission(manifest, "ui:workbench");
-          const dispose = workbenchWidgets.register(manifest.id, widget, refreshSnapshot);
-          disposers.push(dispose);
-          return dispose;
-        },
-        open: async () => {
-          assertPermission(manifest, "ui:workbench");
-          const workbenchAdapter = getWorkbenchAdapter();
-          if (!workbenchAdapter) throw new Error("Workbench presentation is unavailable in this host.");
-          await workbenchAdapter.openWorkbench();
         },
       },
     },

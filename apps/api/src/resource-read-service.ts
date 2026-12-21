@@ -1,4 +1,4 @@
-import { resolveResourceUploadMimeType, type Resource } from "@edgeever/shared";
+import { resolveAudioMimeType, resolveResourceUploadMimeType, type Resource } from "@edgeever/shared";
 import type { AppContext, AuthContext } from "./api-context";
 import { AppError } from "./app-error";
 import { encodeBase64Data } from "./mcp-json-rpc";
@@ -7,6 +7,7 @@ import { getResourceRow, mapResource } from "./resource-service";
 import { assertNotebookAccess, type NotebookAccess } from "./token-notebook-access";
 
 export const MAX_INLINE_IMAGE_BYTES = 4 * 1024 * 1024;
+export const MAX_INLINE_AUDIO_BYTES = 4 * 1024 * 1024;
 export const DEFAULT_TEXT_READ_BYTES = 64 * 1024;
 export const MAX_TEXT_READ_BYTES = 256 * 1024;
 
@@ -15,6 +16,23 @@ const INLINE_IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
   "image/webp",
   "image/gif",
+]);
+
+const INLINE_AUDIO_MIME_TYPES = new Set([
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/m4a",
+  "audio/x-m4a",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/wave",
+  "audio/ogg",
+  "audio/opus",
+  "audio/webm",
+  "audio/aac",
+  "audio/flac",
+  "audio/x-flac",
 ]);
 
 const INLINE_TEXT_MIME_TYPES = new Set([
@@ -68,6 +86,15 @@ export type ReadResourceResult =
   }
   | {
     available: true;
+    mode: "audio";
+    resource: Resource;
+    audio: {
+      data: string;
+      mimeType: string;
+    };
+  }
+  | {
+    available: true;
     mode: "text";
     resource: Resource;
     mimeType: string;
@@ -85,6 +112,7 @@ export type ReadResourceResult =
     mode: "unavailable";
     reason:
       | "image_too_large"
+      | "audio_too_large"
       | "unsupported_media_type"
       | "binary_content"
       | "non_utf8_content"
@@ -233,6 +261,7 @@ export const readWorkspaceResource = async (
     maxBytes?: unknown;
   },
   notebookAccess: NotebookAccess,
+  options?: { includeAudio?: boolean },
 ): Promise<ReadResourceResult> => {
   const offset = parsePaginationInt(input.offset, "offset", 0, 0, Number.MAX_SAFE_INTEGER);
   const maxBytes = parsePaginationInt(input.maxBytes, "maxBytes", DEFAULT_TEXT_READ_BYTES, 1, MAX_TEXT_READ_BYTES);
@@ -325,6 +354,88 @@ export const readWorkspaceResource = async (
       image: {
         data: encodeBase64Data(bytes),
         mimeType: mimeType as "image/png" | "image/jpeg" | "image/webp" | "image/gif",
+      },
+    };
+  }
+
+  const audioMimeType = options?.includeAudio === false
+    ? null
+    : INLINE_AUDIO_MIME_TYPES.has(mimeType)
+      ? mimeType
+      : mimeType === "application/octet-stream"
+        ? resolveAudioMimeType(mimeType, row.filename)
+        : null;
+  if (audioMimeType && INLINE_AUDIO_MIME_TYPES.has(audioMimeType)) {
+    if (row.byte_size <= 0) {
+      return {
+        available: false,
+        mode: "unavailable",
+        reason: "empty_resource",
+        message: "This audio resource is empty.",
+        resource,
+        canDownload: false,
+      };
+    }
+    if (row.byte_size > MAX_INLINE_AUDIO_BYTES) {
+      return {
+        available: false,
+        mode: "unavailable",
+        reason: "audio_too_large",
+        message: `Audio exceeds the 4 MiB inline limit (${row.byte_size} bytes). Call create_resource_download_url to download it locally.`,
+        resource,
+        canDownload: true,
+        maxBytes: MAX_INLINE_AUDIO_BYTES,
+      };
+    }
+
+    const storage = await resolveObjectStorage(context.env, row.storage_config_id);
+    const object = await storage.store.get(row.object_key);
+    if (!object) {
+      throw new AppError("not_found", "Resource object not found", 404);
+    }
+    if (object.size > MAX_INLINE_AUDIO_BYTES) {
+      await object.body.cancel().catch(() => undefined);
+      return {
+        available: false,
+        mode: "unavailable",
+        reason: "audio_too_large",
+        message: `Audio exceeds the 4 MiB inline limit (${object.size} bytes). Call create_resource_download_url to download it locally.`,
+        resource,
+        canDownload: true,
+        maxBytes: MAX_INLINE_AUDIO_BYTES,
+      };
+    }
+
+    const { bytes, overflowed } = await readBoundedStream(object.body, MAX_INLINE_AUDIO_BYTES, true);
+    if (overflowed) {
+      return {
+        available: false,
+        mode: "unavailable",
+        reason: "audio_too_large",
+        message: "Audio exceeds the 4 MiB inline limit. Call create_resource_download_url to download it locally.",
+        resource,
+        canDownload: true,
+        maxBytes: MAX_INLINE_AUDIO_BYTES,
+      };
+    }
+    if (bytes.byteLength === 0) {
+      return {
+        available: false,
+        mode: "unavailable",
+        reason: "empty_resource",
+        message: "This audio resource is empty.",
+        resource,
+        canDownload: false,
+      };
+    }
+
+    return {
+      available: true,
+      mode: "audio",
+      resource,
+      audio: {
+        data: encodeBase64Data(bytes),
+        mimeType: audioMimeType,
       },
     };
   }

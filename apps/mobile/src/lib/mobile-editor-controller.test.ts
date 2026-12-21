@@ -7,6 +7,7 @@ import {
   editorContentContainsResource,
   ensureUploadedResourcesInEditorContent,
   flushMobileEditor,
+  uploadAndPersistMobileEditorAssets,
 } from "./mobile-editor-controller";
 
 const ref = <T>(current: T) => ({ current });
@@ -170,5 +171,86 @@ describe("mobile editor controller", () => {
 
     // WebView flushes pending debounced edits on blur in addition to pagehide / visibilitychange.
     expect(tiptapSource).toContain("window.addEventListener(\"blur\", handleBlur)");
+  });
+
+  test("uploads recorded audio attachments without image placeholders and wires all three editors", async () => {
+    const calls: string[] = [];
+    const initialDoc = markdownToDoc("会议纪要");
+    const contentJsonRef = ref(initialDoc);
+    const contentMarkdownRef = ref("会议纪要");
+    const contentSnapshotRef = ref(JSON.stringify(initialDoc));
+    const uploadingRef = ref(false);
+    const editorRef = ref({
+      beginImageUpload: () => calls.push("beginImageUpload"),
+      finishImageBatch: () => calls.push("finishImageBatch"),
+      appendAttachment: (url: string, filename: string, mimeType: string) => {
+        calls.push(`appendAttachment:${url}:${filename}:${mimeType}`);
+      },
+      setContent: (serialized: string) => {
+        calls.push(`setContent:${serialized.includes("recording-1.m4a")}`);
+      },
+    } as never);
+
+    await uploadAndPersistMobileEditorAssets({
+      assets: [{ uri: "file:///cache/rec.m4a", name: "recording-1.m4a", mimeType: "audio/mp4" }],
+      attachmentPrefix: "附件：",
+      contentJsonRef,
+      contentMarkdownRef,
+      contentSnapshotRef,
+      createImagePreviewDataUrl: async () => "data:image/png;base64,",
+      createUploadId: () => "upload-1",
+      editorRef,
+      flushEditor: async () => {
+        calls.push("flush");
+      },
+      markDirty: () => {
+        calls.push("markDirty");
+      },
+      prepareAsset: async (asset) => ({
+        uri: asset.uri,
+        name: asset.name ?? "recording.m4a",
+        type: asset.mimeType ?? "audio/mp4",
+      }),
+      save: async () => {
+        calls.push("save");
+      },
+      setError: (msg) => {
+        if (msg) calls.push(`error:${msg}`);
+      },
+      setUploading: (flag) => {
+        calls.push(`uploading:${flag}`);
+      },
+      uploadResource: async () => ({
+        resource: {
+          id: "res-audio-1",
+          kind: "file",
+          url: "/api/v1/resources/res-audio-1/file",
+          filename: "recording-1.m4a",
+          mimeType: "audio/mp4",
+          byteSize: 4096,
+        },
+      }),
+      uploadingRef,
+    });
+
+    expect(calls).toEqual([
+      "uploading:true",
+      "appendAttachment:/api/v1/resources/res-audio-1/file:recording-1.m4a:audio/mp4",
+      "flush",
+      "setContent:true",
+      "markDirty",
+      "uploading:false",
+      "save",
+    ]);
+    expect(contentMarkdownRef.current).toContain("[附件：recording-1.m4a](/api/v1/resources/res-audio-1/file)");
+
+    const createMemoSource = readFileSync(new URL("../screens/WorkspaceEditors.tsx", import.meta.url), "utf8");
+    const richEditorModalSource = readFileSync(new URL("../screens/workspace/RichEditorModal.tsx", import.meta.url), "utf8");
+    const richEditorHookSource = readFileSync(new URL("../hooks/useMobileRichEditor.ts", import.meta.url), "utf8");
+    const detailSource = readFileSync(new URL("../screens/WorkspaceMemoDetail.tsx", import.meta.url), "utf8");
+    expect(createMemoSource).toContain("onRecordAudio={recordAndUploadAudio}");
+    expect(richEditorModalSource).toContain("onRecordAudio={recordAndUploadAudio}");
+    expect(richEditorHookSource).toContain("recordAndUploadAudio");
+    expect(detailSource).toContain("onRecordAudio={isEditing ? editor.recordAndUploadAudio : undefined}");
   });
 });

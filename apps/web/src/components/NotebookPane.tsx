@@ -1,3 +1,4 @@
+import { orderEntries, pluginEntryId, type SidebarPreference } from "@/lib/sidebar-preference";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -85,14 +86,14 @@ export const NotebookPane = ({
   onMoveNotebook,
   onMoveMemos,
   onBackToList,
-  isWorkbenchActive = false,
-  onOpenWorkbench,
+  isPluginPanelActive = false,
   onOpenSharedWithMe,
   showSharedWithMe = false,
   onOpenTags,
   onOpenAssets,
   onOpenTemplates,
   onOpenImport,
+  sidebar,
   pluginHost,
   onOpenPluginManager,
   onOpenTrash,
@@ -128,14 +129,14 @@ export const NotebookPane = ({
   onMoveNotebook: (notebookId: string, targetNotebookId: string, position: NotebookDropPosition) => void;
   onMoveMemos: (memoIds: string[], targetNotebookId: string) => void;
   onBackToList: () => void;
-  isWorkbenchActive?: boolean;
-  onOpenWorkbench?: () => void;
+  isPluginPanelActive?: boolean;
   onOpenSharedWithMe?: () => void;
   showSharedWithMe?: boolean;
   onOpenTags: () => void;
   onOpenAssets: () => void;
   onOpenTemplates: () => void;
   onOpenImport?: () => void;
+  sidebar: SidebarPreference;
   pluginHost: EdgeEverPluginHost;
   onOpenPluginManager: () => void;
   onOpenTrash: () => void;
@@ -310,6 +311,73 @@ export const NotebookPane = ({
     }, 0);
   }, [selectedNotebookId, tree]);
 
+  const visible = ({ id }: { id: string }) => !sidebar.hidden.includes(id);
+  const navigation = orderEntries([
+    {
+      id: "all",
+      active: !isPluginPanelActive && view === "notebook" && selectedNotebookId === null,
+      icon: <LayoutList className="h-4 w-4" />,
+      label: t("notebookPane.allMemos"),
+      onClick: onBackToList,
+    },
+    ...pluginSnapshot.sidebarItems.map(item => ({
+      id: pluginEntryId(item),
+      active: item.active,
+      icon: renderPluginSidebarIcon(item.icon),
+      label: item.label,
+      badge: item.badge ?? undefined,
+      badgeTone: item.badgeTone,
+      notice: item.badgeTone === "danger" && (item.badge ?? 0) > 0,
+      onClick: () => {
+        void pluginHost.runSidebarItem(item.pluginId, item.id).catch((error) => {
+          console.error("Plugin sidebar item failed", error);
+        });
+      },
+    })),
+    ...(showSharedWithMe && onOpenSharedWithMe ? [{
+      id: "shared",
+      active: !isPluginPanelActive && view === "shared",
+      icon: <Users className="h-4 w-4" />,
+      label: t("notebookPane.sharedWithMe"),
+      onClick: onOpenSharedWithMe,
+    }] : []),
+  ], sidebar.navigation).filter(visible);
+
+  const shortcuts = orderEntries([
+    { id: "tags", icon: <Tag className="h-4 w-4" />, label: t("mobileSheets.tags"), onClick: onOpenTags },
+    { id: "assets", icon: <Paperclip className="h-4 w-4" />, label: t("mobileSheets.assets"), onClick: onOpenAssets },
+    { id: "templates", icon: <LayoutTemplate className="h-4 w-4" />, label: t("nav.templates"), onClick: onOpenTemplates },
+    { id: "plugins" },
+    { id: "trash", icon: <Trash2 className="h-4 w-4" />, label: t("notebookPane.trash"), onClick: onOpenTrash },
+  ] as const, sidebar.shortcuts).filter(visible);
+
+  const renderShortcuts = (rail: boolean) => shortcuts.map(entry => {
+    if (entry.id === "plugins") {
+      return (
+        <PluginToolbarMenu
+          key={entry.id}
+          host={pluginHost}
+          onManage={onOpenPluginManager}
+          align="start"
+          side={rail ? "right" : undefined}
+          tooltipSide={rail ? "right" : undefined}
+          className={rail ? "h-9 w-9 text-slate-600" : "h-8 w-full rounded-md px-0 text-slate-600 hover:bg-slate-50 hover:text-slate-950"}
+        />
+      );
+    }
+    if (rail) return <SidebarRailButton key={entry.id} active={entry.id === "trash" && view === "trash"} icon={entry.icon} label={entry.label} onClick={entry.onClick} />;
+    if (entry.id === "trash") return <SidebarTrashShortcut key={entry.id} active={view === "trash"} onOpenTrash={onOpenTrash} onEmptyTrash={onEmptyTrash} />;
+    return <SidebarShortcutButton key={entry.id} icon={entry.icon} label={entry.label} onClick={entry.onClick} />;
+  });
+
+  const secondaryEntries = shortcuts.length > 0 && (
+    <TooltipProvider delayDuration={0} skipDelayDuration={0}>
+      <nav className="grid shrink-0 grid-cols-2 gap-0.5 border-b border-slate-100 px-2 py-1 sm:grid-cols-3 lg:grid-cols-5" aria-label={t("notebookPane.secondaryEntries")}>
+        {renderShortcuts(false)}
+      </nav>
+    </TooltipProvider>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden" data-notebook-sidebar-collapsed={collapsed ? "true" : "false"}>
       <div className={cn("flex min-h-0 flex-1 flex-col", collapsed && "hidden")}>
@@ -328,20 +396,7 @@ export const NotebookPane = ({
         </div>
       </header>
 
-      <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-        <nav className="grid shrink-0 grid-cols-2 gap-0.5 border-b border-slate-100 px-2 py-1 sm:grid-cols-3 lg:grid-cols-5" aria-label={t("notebookPane.secondaryEntries")}>
-          <SidebarShortcutButton icon={<Tag className="h-4 w-4" />} label={t("mobileSheets.tags")} onClick={onOpenTags} />
-          <SidebarShortcutButton icon={<Paperclip className="h-4 w-4" />} label={t("mobileSheets.assets")} onClick={onOpenAssets} />
-          {showTemplateEntry && <SidebarShortcutButton icon={<LayoutTemplate className="h-4 w-4" />} label={t("nav.templates")} onClick={onOpenTemplates} />}
-          <PluginToolbarMenu
-            host={pluginHost}
-            onManage={onOpenPluginManager}
-            align="start"
-            className="h-8 w-full rounded-md px-0 text-slate-600 hover:bg-slate-50 hover:text-slate-950"
-          />
-          <SidebarTrashShortcut active={view === "trash"} onOpenTrash={onOpenTrash} onEmptyTrash={onEmptyTrash} />
-        </nav>
-      </TooltipProvider>
+      {secondaryEntries}
 
       {window.edgeeverDesktop?.isAvailable && (
         <div className="px-3 pt-1">
@@ -365,7 +420,7 @@ export const NotebookPane = ({
             onClick={() => onCreateMemo()}
             disabled={!canCreateMemo || isCreatingMemo}
           >
-            <span className="edgeever-create-memo-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white shadow-[0_4px_10px_rgb(var(--brand-green-rgb)/0.22)] transition-transform duration-150 group-hover:scale-[1.03] group-focus-visible:ring-2 group-focus-visible:ring-slate-900/20 group-focus-visible:ring-offset-2">
+            <span className="edgeever-create-memo-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-full shadow-[0_4px_10px_rgb(var(--edgeever-theme-create-memo-button-rgb,var(--brand-green-rgb))/0.22)] transition-transform duration-150 group-hover:scale-[1.03] group-focus-visible:ring-2 group-focus-visible:ring-slate-900/20 group-focus-visible:ring-offset-2">
               <Plus className="h-4 w-4" />
             </span>
             <span className="whitespace-nowrap text-xs font-semibold text-slate-950">{t("notebookPane.newMemo")}</span>
@@ -406,42 +461,7 @@ export const NotebookPane = ({
         onDrop={stopNotebookDragAutoScroll}
       >
         <nav className="mb-1 space-y-1" aria-label={t("notebookPane.entries")}>
-          {onOpenWorkbench ? (
-            <SidebarNavButton
-              active={isWorkbenchActive}
-              icon={<LayoutGrid className="h-4 w-4" />}
-              label={t("workbench.navTitle")}
-              onClick={onOpenWorkbench}
-            />
-          ) : null}
-          <SidebarNavButton
-            active={!isWorkbenchActive && view === "notebook" && selectedNotebookId === null}
-            icon={<LayoutList className="h-4 w-4" />}
-            label={t("notebookPane.allMemos")}
-            onClick={onBackToList}
-          />
-          {pluginSnapshot.sidebarItems.map((item) => (
-            <SidebarNavButton
-              key={`${item.pluginId}:${item.id}`}
-              icon={renderPluginSidebarIcon(item.icon)}
-              label={item.label}
-              badge={item.badge ?? undefined}
-              badgeTone={item.badgeTone}
-              onClick={() => {
-                void pluginHost.runSidebarItem(item.pluginId, item.id).catch((error) => {
-                  console.error("Plugin sidebar item failed", error);
-                });
-              }}
-            />
-          ))}
-          {showSharedWithMe && onOpenSharedWithMe ? (
-            <SidebarNavButton
-              active={view === "shared"}
-              icon={<Users className="h-4 w-4" />}
-              label={t("notebookPane.sharedWithMe")}
-              onClick={onOpenSharedWithMe}
-            />
-          ) : null}
+          {navigation.map(({ id, ...props }) => <SidebarNavButton key={id} {...props} />)}
           {(demoMode || (import.meta.env.DEV && typeof __EDGEEVER_DEVELOPMENT_PROFILE__ !== "undefined" && __EDGEEVER_DEVELOPMENT_PROFILE__ === "local")) && onResetDemo && (
             <SidebarNavButton
               tone="warning"
@@ -514,7 +534,7 @@ export const NotebookPane = ({
                 key={node.id}
                 node={node}
                 depth={0}
-                selectedNotebookId={selectedNotebookId}
+                selectedNotebookId={isPluginPanelActive ? null : selectedNotebookId}
                 onSelect={onSelect}
                 onCreateNotebook={onCreateNotebook}
                 onCopyNotebookId={handleCopyNotebookId}
@@ -548,7 +568,7 @@ export const NotebookPane = ({
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className="edgeever-create-memo-icon flex h-8 w-8 items-center justify-center rounded-full text-white shadow-[0_3px_8px_rgb(var(--brand-green-rgb)/0.24)] transition-transform duration-150 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="edgeever-create-memo-icon flex h-8 w-8 items-center justify-center rounded-full shadow-[0_3px_8px_rgb(var(--edgeever-theme-create-memo-button-rgb,var(--brand-green-rgb))/0.24)] transition-transform duration-150 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     aria-label={t("notebookPane.newMemo")}
                     onClick={() => onCreateMemo()}
                     disabled={!canCreateMemo || isCreatingMemo}
@@ -585,67 +605,15 @@ export const NotebookPane = ({
             </div>
 
             <nav className="mt-3 flex min-h-0 flex-1 flex-col items-center gap-1" aria-label={t("notebookPane.entries")}>
-              {onOpenWorkbench ? (
-                <SidebarRailButton
-                  active={isWorkbenchActive}
-                  icon={<LayoutGrid className="h-4 w-4" />}
-                  label={t("workbench.navTitle")}
-                  onClick={onOpenWorkbench}
-                />
-              ) : null}
+              {navigation.map(({ id, ...props }) => <SidebarRailButton key={id} {...props} />)}
               <SidebarRailButton
-                active={!isWorkbenchActive && view === "notebook" && selectedNotebookId === null}
-                icon={<LayoutList className="h-4 w-4" />}
-                label={t("notebookPane.allMemos")}
-                onClick={onBackToList}
-              />
-              {pluginSnapshot.sidebarItems.map((item) => (
-                <SidebarRailButton
-                  key={`${item.pluginId}:${item.id}`}
-                  icon={renderPluginSidebarIcon(item.icon)}
-                  label={item.label}
-                  notice={item.badgeTone === "danger" && (item.badge ?? 0) > 0}
-                  onClick={() => {
-                    void pluginHost.runSidebarItem(item.pluginId, item.id).catch((error) => {
-                      console.error("Plugin sidebar item failed", error);
-                    });
-                  }}
-                />
-              ))}
-              {showSharedWithMe && onOpenSharedWithMe ? (
-                <SidebarRailButton
-                  active={view === "shared"}
-                  icon={<Users className="h-4 w-4" />}
-                  label={t("notebookPane.sharedWithMe")}
-                  onClick={onOpenSharedWithMe}
-                />
-              ) : null}
-              <SidebarRailButton
-                active={view === "notebook" && selectedNotebookId !== null}
+                active={!isPluginPanelActive && view === "notebook" && selectedNotebookId !== null}
                 icon={<NotebookIcon className="h-4 w-4" />}
                 label={t("notebookPane.notebooks")}
                 onClick={onToggleCollapsed}
               />
-              <SidebarRailButton icon={<Tag className="h-4 w-4" />} label={t("mobileSheets.tags")} onClick={onOpenTags} />
-              <SidebarRailButton icon={<Paperclip className="h-4 w-4" />} label={t("mobileSheets.assets")} onClick={onOpenAssets} />
-              {showTemplateEntry ? (
-                <SidebarRailButton icon={<LayoutTemplate className="h-4 w-4" />} label={t("nav.templates")} onClick={onOpenTemplates} />
-              ) : null}
-              <PluginToolbarMenu
-                host={pluginHost}
-                onManage={onOpenPluginManager}
-                align="start"
-                side="right"
-                tooltipSide="right"
-                className="h-9 w-9 text-slate-600"
-              />
+              {renderShortcuts(true)}
               <div className="mt-auto flex flex-col items-center gap-1 border-t border-slate-200/80 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
-                <SidebarRailButton
-                  active={view === "trash"}
-                  icon={<Trash2 className="h-4 w-4" />}
-                  label={t("notebookPane.trash")}
-                  onClick={onOpenTrash}
-                />
                 <SidebarRailButton
                   icon={<CircleUserRound className="h-4 w-4" />}
                   label={t("notebookPane.profile")}

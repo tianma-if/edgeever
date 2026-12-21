@@ -1,0 +1,715 @@
+---
+import { Icon } from "astro-icon/components";
+import Container from "@/components/container.astro";
+import { getCanonicalContentPath, OFFICIAL_LINKS } from "@/data/seo";
+import { getLocalizedPath, type SiteLocale } from "@/i18n";
+
+interface Props {
+  locale: "zh-CN" | "en-US";
+}
+
+const { locale } = Astro.props;
+const isZh = locale === "zh-CN";
+const siteLocale: SiteLocale = locale;
+
+const deployHref = getLocalizedPath(siteLocale, "/blog/ai-agent-deploy-cloudflare");
+const dockerHref = getLocalizedPath(siteLocale, "/docker-deploy");
+const termsHref = getCanonicalContentPath(siteLocale, "/terms");
+const privacyHref = getLocalizedPath(siteLocale, "/privacy");
+const refundHref = getCanonicalContentPath(siteLocale, "/refund");
+const contactHref = getLocalizedPath(siteLocale, "/contact");
+
+const copy = isZh
+  ? {
+      badge: "EdgeEver Cloud · 早鸟分批放号中",
+      title: "简单透明的定价，开源永不阉割",
+      subtitle:
+        "不想折腾 Cloudflare / Docker 部署与运维？选择官方托管云——独立实例、全端不限设备同步、三网优化直连与实时灾备。任何时候都可导出原生 ZIP 无损迁回 100% 免费自托管。",
+      billingAnnual: "年付",
+      billingAnnualBadge: "立省 44%+",
+      billingMonthly: "月付",
+      demoCta: "先体验在线 Live Demo",
+      popularBadge: "推荐主力",
+      earlyBirdNote: "首批 100 名早鸟锁价",
+      plans: [
+        {
+          id: "self-hosted",
+          name: "开源自托管",
+          tagline: "100% 开源免费（AGPL-3.0），部署在你自己的 Cloudflare 或 Docker / NAS。",
+          annualPrice: "¥0",
+          annualUnit: "/ 永久免费",
+          annualSub: "与官方云核心功能完全一致，自带 BYOK 与全端同步",
+          monthlyPrice: "¥0",
+          monthlyUnit: "/ 永久免费",
+          monthlySub: "支持一键部署 Cloudflare 免费配额或 Docker 自托管",
+          cta: "免费自托管部署",
+          ctaHref: deployHref,
+          highlighted: false,
+          features: [
+            "完整 AGPL-3.0 开源应用，绝不阉割功能",
+            "全平台客户端（Web / 桌面 / iOS / Android / 扩展）",
+            "不限笔记数、不限设备同步数量",
+            "内置 Remote MCP、桌面 ACP 与 AI BYOK",
+            "随时原生 ZIP 完整导出与双向迁移",
+            "自行管理服务器、存储配额与数据备份",
+          ],
+        },
+        {
+          id: "personal",
+          name: "Personal 个人版",
+          tagline: "免部署开箱即用，含美西三网优化直连与 14 天时间点灾备，适合个人主力知识库。",
+          annualPrice: "¥128",
+          annualUnit: "/ 年",
+          annualSub: "折 ¥10.7/月 · 首批 100 名早鸟锁价 ¥98/年（¥8.2/月）",
+          monthlyPrice: "¥19",
+          monthlyUnit: "/ 月",
+          monthlySub: "按月灵活订阅，随时可切年付或取消",
+          cta: "申请早鸟名额",
+          ctaPlanValue: "personal",
+          highlighted: true,
+          features: [
+            "独立托管实例与物理隔离 SQLite 分库（*.edgeever.app）",
+            "不限设备同步数量、不限笔记数与稳定 Remote MCP",
+            "10 GB 附件总存储，单文件上传上限 100 MiB",
+            "1 个成员账号（单人多设备全端同步）",
+            "公开分享 / 知识库站点 / 表单（*.edgeever.link）",
+            "实时 WAL 异地备份 + 14 天时间点恢复（PITR）",
+            "14 天无理由全额退款 · 随时无损 ZIP 迁回自托管",
+          ],
+        },
+        {
+          id: "pro",
+          name: "Pro 进阶版",
+          tagline: "5 倍附件空间、自定义域名与最多 5 人协作，面向重度知识工作者与小团队。",
+          annualPrice: "¥258",
+          annualUnit: "/ 年",
+          annualSub: "折 ¥21.5/月 · 首批 100 名早鸟锁价 ¥198/年（¥16.5/月）",
+          monthlyPrice: "¥39",
+          monthlyUnit: "/ 月",
+          monthlySub: "按月灵活订阅，支持随时升级或取消",
+          cta: "申请早鸟名额",
+          ctaPlanValue: "pro",
+          highlighted: false,
+          features: [
+            "包含 Personal 全部托管、加速与不限设备权益",
+            "50 GB 附件总存储，单文件上传上限 500 MiB",
+            "最多 5 个实例内成员账号与内部共享",
+            "支持绑定自定义同步域名与自定义公开分享域名",
+            "实时 WAL 异地备份 + 30 天时间点恢复（PITR）",
+            "可选挂载外部 S3 / R2 / OSS 对象存储",
+            "14 天无理由全额退款 · 优先支持通道",
+          ],
+        },
+      ],
+      promisesTitle: "我们的三条开源与数据承诺",
+      promises: [
+        {
+          title: "100% 功能开源同步",
+          desc: "官方云与社区版运行同一套 AGPL-3.0 核心，绝不通过阉割自托管功能来逼迫付费。",
+        },
+        {
+          title: "数据零锁定 · 绝不训练 AI",
+          desc: "随时一键导出原生 ZIP（Markdown + 附件 + 结构化元数据）；绝不使用用户笔记训练任何 AI 模型。",
+        },
+        {
+          title: "14 天无理由全额退款",
+          desc: "订阅或续费后 14 天内不满意可申请全额退款，零套路、零隐性门槛。",
+        },
+      ],
+      formBadge: "Early Access · 首批早鸟预约",
+      formTitle: "申请 EdgeEver Cloud 早鸟开通名额",
+      formSubtitle:
+        "我们正在分批邀请首批早鸟用户开通 EdgeEver Cloud，填写以下 5 项简短信息即可排队锁定首批早鸟价（Personal ¥98/年 · Pro ¥198/年），名额就绪后将通过邮件通知。",
+      emailLabel: "接收开通通知的邮箱",
+      emailPlaceholder: "you@example.com",
+      planLabel: "意向套餐",
+      planOptions: [
+        { value: "personal", label: "Personal 个人版（常规 ¥128/年 · 早鸟 ¥98/年）" },
+        { value: "pro", label: "Pro 进阶版（常规 ¥258/年 · 早鸟 ¥198/年）" },
+        { value: "undecided", label: "暂未确定，先占早鸟名额" },
+      ],
+      painLabel: "你最看重官方云的哪一点？",
+      painOptions: [
+        { value: "no-ops", label: "省心免部署、自动升级与异地灾备" },
+        { value: "cn-speed", label: "大陆免代理优化直连、同步稳定低延迟" },
+        { value: "no-card", label: "没有外币卡开 Cloudflare R2 / 海外 VPS" },
+        { value: "mcp", label: "需要 7×24 稳定的 Remote MCP 接入 AI Agent" },
+        { value: "custom-domain", label: "需要大空间、自定义域名或多人协作" },
+      ],
+      regionLabel: "期望的访问与网络环境",
+      regionOptions: [
+        { value: "cn-optimized", label: "中国大陆直连（需要三网优化加速）" },
+        { value: "global", label: "海外直连（美西 / 全球节点）" },
+        { value: "both", label: "国内外跨区出差/办公均需稳定访问" },
+      ],
+      storageLabel: "预计附件空间需求（图片 / PDF / 文档）",
+      storageOptions: [
+        { value: "under-5gb", label: "5 GB 以内" },
+        { value: "5-20gb", label: "5 GB ~ 20 GB" },
+        { value: "over-20gb", label: "20 GB 以上" },
+      ],
+      submitButton: "提交早鸟预约",
+      submittingButton: "正在提交...",
+      successMessage: "预约已收到！我们会在本批早鸟名额开放时发送邮件通知至你的邮箱。",
+      errorMessage: "提交暂未成功，请稍后重试，或直接发邮件至 support@edgeever.org。",
+      invalidEmailMessage: "请输入有效的邮箱地址。",
+      legalPrefix: "EdgeEver Cloud 托管服务由 Zhengzhou Binggui Network Technology Co., Ltd. 运营，国际在线收款由 Paddle.com 作为 Merchant of Record 处理。查看：",
+      termsLink: "服务条款",
+      privacyLink: "隐私政策",
+      refundLink: "14 天退款政策",
+      contactLink: "联系我们",
+      dockerAlt: "或查看 Docker 自托管指南",
+    }
+  : {
+      badge: "EdgeEver Cloud · Early Access Onboarding",
+      title: "Simple, transparent pricing. Open source stays 100% free.",
+      subtitle:
+        "Skip server setup, SSL, and backup maintenance with our official managed cloud—isolated instances, unlimited device sync, real-time off-site backups, and always-on Remote MCP. Export a lossless native ZIP anytime.",
+      billingAnnual: "Annual",
+      billingAnnualBadge: "Save 33%",
+      billingMonthly: "Monthly",
+      demoCta: "Try Live Demo first",
+      popularBadge: "Most Popular",
+      earlyBirdNote: "14-day full refund guarantee",
+      plans: [
+        {
+          id: "self-hosted",
+          name: "Self-Hosted",
+          tagline: "100% free and open source (AGPL-3.0). Run on your own Cloudflare account or Docker / NAS.",
+          annualPrice: "$0",
+          annualUnit: "/ forever",
+          annualSub: "Full feature parity with EdgeEver Cloud—bring your own infrastructure",
+          monthlyPrice: "$0",
+          monthlyUnit: "/ forever",
+          monthlySub: "Deploy free on Cloudflare or self-host via Docker",
+          cta: "Deploy Free",
+          ctaHref: deployHref,
+          highlighted: false,
+          features: [
+            "Complete AGPL-3.0 open-source core with zero gated features",
+            "All apps included (Web, macOS, Windows, Linux, iOS, Android, Clipper)",
+            "Unlimited notes and unlimited synced devices",
+            "Built-in Remote MCP, desktop ACP, and AI BYOK",
+            "Lossless native ZIP export and import anytime",
+            "Self-managed hosting, quotas, and backups",
+          ],
+        },
+        {
+          id: "personal",
+          name: "Personal",
+          tagline: "Managed private workspace with instant setup, automatic updates, and 14-day point-in-time recovery.",
+          annualPrice: "$4",
+          annualUnit: "/ mo",
+          annualSub: "Billed annually at $48/year (Save 33%)",
+          monthlyPrice: "$6",
+          monthlyUnit: "/ mo",
+          monthlySub: "Billed monthly · Cancel anytime",
+          cta: "Join Early Access",
+          ctaPlanValue: "personal",
+          highlighted: true,
+          features: [
+            "Dedicated isolated tenant database (*.edgeever.app)",
+            "Unlimited synced devices, unlimited notes, and 24/7 Remote MCP",
+            "10 GB attachment storage (100 MiB max per file)",
+            "1 member account across all your devices",
+            "Public sharing, sites, and forms (*.edgeever.link)",
+            "Real-time WAL off-site backups + 14-day point-in-time recovery",
+            "14-day no-questions-asked full refund · Lossless ZIP export anytime",
+          ],
+        },
+        {
+          id: "pro",
+          name: "Pro",
+          tagline: "5x storage, custom domains, and up to 5 members for power users and small teams.",
+          annualPrice: "$8",
+          annualUnit: "/ mo",
+          annualSub: "Billed annually at $96/year (Save 33%)",
+          monthlyPrice: "$12",
+          monthlyUnit: "/ mo",
+          monthlySub: "Billed monthly · Cancel anytime",
+          cta: "Join Early Access",
+          ctaPlanValue: "pro",
+          highlighted: false,
+          features: [
+            "Everything in Personal with unlimited devices & MCP",
+            "50 GB attachment storage (500 MiB max per file)",
+            "Up to 5 member accounts with shared workspace notebooks",
+            "Custom domain support for private sync and public sharing",
+            "Real-time WAL off-site backups + 30-day point-in-time recovery",
+            "Optional external S3 / Cloudflare R2 storage mount",
+            "14-day no-questions-asked full refund · Priority email support",
+          ],
+        },
+      ],
+      promisesTitle: "Built on three open-source commitments",
+      promises: [
+        {
+          title: "100% Open-Source Feature Parity",
+          desc: "EdgeEver Cloud runs the exact same AGPL-3.0 core as the self-hosted edition—we never cripple self-hosting to push upgrades.",
+        },
+        {
+          title: "Zero Lock-In · Never Trained on Your Notes",
+          desc: "Export a full lossless ZIP (Markdown, attachments, structured tables) anytime. Your notes are never used to train AI models.",
+        },
+        {
+          title: "14-Day Full Refund Guarantee",
+          desc: "Request a full refund within 14 calendar days of any initial subscription or renewal—clear, transparent, and hassle-free.",
+        },
+      ],
+      formBadge: "Early Access · Initial Cohort Onboarding",
+      formTitle: "Request Early Access to EdgeEver Cloud",
+      formSubtitle:
+        "We are onboarding our initial cohorts to ensure rock-solid sync and backups. Share your email and preferences below and we will invite you as slots open.",
+      emailLabel: "Work or personal email",
+      emailPlaceholder: "you@example.com",
+      planLabel: "Preferred plan",
+      planOptions: [
+        { value: "personal", label: "Personal ($48/year or $6/month)" },
+        { value: "pro", label: "Pro ($96/year or $12/month)" },
+        { value: "undecided", label: "Not sure yet" },
+      ],
+      painLabel: "What matters most to you in managed hosting?",
+      painOptions: [
+        { value: "no-ops", label: "Zero setup, automatic upgrades & managed backups" },
+        { value: "mcp", label: "Always-on Remote MCP endpoint for AI agents" },
+        { value: "global-sync", label: "Fast, reliable sync across desktop, mobile & web" },
+        { value: "custom-domain", label: "Higher storage quota, custom domain, or small-team seats" },
+      ],
+      regionLabel: "Preferred region",
+      regionOptions: [
+        { value: "global", label: "US West / Global direct" },
+        { value: "asia-pacific", label: "Asia-Pacific low latency" },
+        { value: "eu", label: "Europe" },
+      ],
+      storageLabel: "Estimated attachment storage",
+      storageOptions: [
+        { value: "under-5gb", label: "Under 5 GB" },
+        { value: "5-20gb", label: "5 GB – 20 GB" },
+        { value: "over-20gb", label: "Over 20 GB" },
+      ],
+      submitButton: "Request Early Access",
+      submittingButton: "Submitting...",
+      successMessage: "You're on the Early Access list! We will email you as soon as your onboarding slot opens.",
+      errorMessage: "Could not submit right now. Please try again or email support@edgeever.org directly.",
+      invalidEmailMessage: "Please enter a valid email address.",
+      legalPrefix: "EdgeEver Cloud is operated by Zhengzhou Binggui Network Technology Co., Ltd. Online order processing, tax handling, and invoicing are handled by Paddle.com as Merchant of Record. Review our:",
+      termsLink: "Terms of Service",
+      privacyLink: "Privacy Policy",
+      refundLink: "14-Day Refund Policy",
+      contactLink: "Contact",
+      dockerAlt: "or view Docker self-hosting guide",
+    };
+---
+
+<Container>
+  <main class="mx-auto max-w-[1120px] py-14 md:py-20 text-ink-body">
+    <!-- Hero -->
+    <header class="mx-auto max-w-3xl text-center">
+      <div class="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1.5 text-xs font-semibold text-brand-text ring-1 ring-brand-border/70">
+        <span class="h-2 w-2 rounded-full bg-brand"></span>
+        <span>{copy.badge}</span>
+      </div>
+      <h1 class="mt-5 font-display text-3xl sm:text-4xl md:text-[46px] font-bold tracking-tight leading-[1.12] text-ink">
+        {copy.title}
+      </h1>
+      <p class="mt-4 text-base sm:text-lg leading-relaxed text-ink-muted">
+        {copy.subtitle}
+      </p>
+
+      <!-- Billing Toggle + Demo Link -->
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <div
+          class="inline-flex items-center rounded-full bg-surface p-1 ring-1 ring-black/[0.06]"
+          role="group"
+          aria-label={isZh ? "切换计费周期" : "Toggle billing cycle"}
+        >
+          <button
+            type="button"
+            data-billing-toggle="annual"
+            aria-pressed="true"
+            class="billing-toggle-btn inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white transition-colors cursor-pointer"
+          >
+            <span>{copy.billingAnnual}</span>
+            <span class="rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white">
+              {copy.billingAnnualBadge}
+            </span>
+          </button>
+          <button
+            type="button"
+            data-billing-toggle="monthly"
+            aria-pressed="false"
+            class="billing-toggle-btn rounded-full px-4 py-2 text-sm font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer"
+          >
+            {copy.billingMonthly}
+          </button>
+        </div>
+
+        <a
+          href={OFFICIAL_LINKS.demo}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-text hover:text-brand transition-colors"
+        >
+          <Icon class="h-4 w-4" name="bx:bx-show" aria-hidden="true" />
+          <span>{copy.demoCta}</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- 3-Column Pricing Grid -->
+    <section class="mt-12 grid gap-6 lg:grid-cols-3 lg:items-stretch" aria-label={isZh ? "套餐定价" : "Pricing plans"}>
+      {
+        copy.plans.map((plan) => (
+          <div
+            class:list={[
+              "relative flex flex-col rounded-[28px] p-7 sm:p-8 transition-all",
+              plan.highlighted
+                ? "bg-white shadow-[0_20px_50px_rgba(35,122,115,0.12)] ring-2 ring-brand"
+                : "bg-white shadow-[0_8px_28px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06]",
+            ]}
+          >
+            {plan.highlighted && (
+              <div class="absolute -top-3.5 left-7 inline-flex items-center rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white shadow-sm">
+                {copy.popularBadge}
+              </div>
+            )}
+
+            <div>
+              <h2 class="font-display text-xl font-bold text-ink">{plan.name}</h2>
+              <p class="mt-2 min-h-[48px] text-sm leading-6 text-ink-muted">{plan.tagline}</p>
+
+              <div class="mt-6 flex items-baseline gap-1.5">
+                <span
+                  class="plan-price font-display text-4xl font-bold tracking-tight text-ink"
+                  data-annual={plan.annualPrice}
+                  data-monthly={plan.monthlyPrice}
+                >
+                  {plan.annualPrice}
+                </span>
+                <span
+                  class="plan-unit text-sm font-medium text-ink-muted"
+                  data-annual={plan.annualUnit}
+                  data-monthly={plan.monthlyUnit}
+                >
+                  {plan.annualUnit}
+                </span>
+              </div>
+              <p
+                class="plan-sub mt-2 min-h-[40px] text-xs leading-5 font-medium text-brand-text"
+                data-annual={plan.annualSub}
+                data-monthly={plan.monthlySub}
+              >
+                {plan.annualSub}
+              </p>
+            </div>
+
+            <div class="mt-6 min-h-[68px]">
+              {plan.ctaHref ? (
+                <a
+                  href={plan.ctaHref}
+                  class="inline-flex w-full items-center justify-center rounded-full bg-surface px-5 py-3 text-sm font-semibold text-ink hover:bg-surface-strong transition-colors"
+                >
+                  {plan.cta}
+                </a>
+              ) : (
+                <a
+                  href="#early-access"
+                  data-select-plan={plan.ctaPlanValue}
+                  class:list={[
+                    "plan-cta-link inline-flex w-full items-center justify-center rounded-full px-5 py-3 text-sm font-semibold transition-colors",
+                    plan.highlighted
+                      ? "bg-brand text-white hover:bg-brand-hover"
+                      : "bg-ink text-white hover:bg-brand-hover",
+                  ]}
+                >
+                  {plan.cta}
+                </a>
+              )}
+              {plan.ctaHref && (
+                <p class="mt-2 text-center text-xs text-ink-muted">
+                  <a href={dockerHref} class="underline hover:text-brand-text transition-colors">
+                    {copy.dockerAlt}
+                  </a>
+                </p>
+              )}
+            </div>
+
+            <ul class="mt-7 flex-1 space-y-3 border-t border-black/[0.06] pt-6 text-sm leading-6 text-ink-body">
+              {plan.features.map((feature) => (
+                <li class="flex items-start gap-2.5">
+                  <Icon class="mt-0.5 h-5 w-5 shrink-0 text-brand" name="bx:bx-check" aria-hidden="true" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </section>
+
+    <!-- Open Source & Refund Commitments -->
+    <section class="mt-14 rounded-[32px] bg-surface p-7 sm:p-10">
+      <h2 class="font-display text-xl sm:text-2xl font-bold text-ink text-center">{copy.promisesTitle}</h2>
+      <div class="mt-7 grid gap-5 md:grid-cols-3">
+        {
+          copy.promises.map((item) => (
+            <div class="rounded-2xl bg-white p-6 ring-1 ring-black/[0.04]">
+              <h3 class="font-display text-base font-bold text-ink">{item.title}</h3>
+              <p class="mt-2 text-sm leading-6 text-ink-muted">{item.desc}</p>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- Early Access Request Form -->
+    <section
+      id="early-access"
+      class="mt-16 scroll-mt-24 rounded-[32px] bg-white p-7 sm:p-10 shadow-[0_14px_40px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.06]"
+    >
+      <div class="mx-auto max-w-2xl">
+        <div class="text-center">
+          <span class="inline-flex items-center rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-text">
+            {copy.formBadge}
+          </span>
+          <h2 class="mt-3 font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+            {copy.formTitle}
+          </h2>
+          <p class="mt-3 text-sm sm:text-base leading-relaxed text-ink-muted">
+            {copy.formSubtitle}
+          </p>
+        </div>
+
+        <form
+          id="early-access-form"
+          class="mt-8 space-y-5"
+          data-locale={locale}
+          data-submitting={copy.submittingButton}
+          data-submit={copy.submitButton}
+          data-success={copy.successMessage}
+          data-error={copy.errorMessage}
+          data-invalid-email={copy.invalidEmailMessage}
+          novalidate
+        >
+          <!-- Honeypot field for basic anti-spam -->
+          <div class="hidden" aria-hidden="true">
+            <label for="ea-company">Website</label>
+            <input id="ea-company" name="website" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label for="ea-email" class="block text-sm font-semibold text-ink">
+                {copy.emailLabel} <span class="text-red-600">*</span>
+              </label>
+              <input
+                id="ea-email"
+                name="email"
+                type="email"
+                required
+                autocomplete="email"
+                placeholder={copy.emailPlaceholder}
+                class="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+              />
+            </div>
+
+            <div>
+              <label for="ea-plan" class="block text-sm font-semibold text-ink">
+                {copy.planLabel}
+              </label>
+              <select
+                id="ea-plan"
+                name="plan"
+                class="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+              >
+                {copy.planOptions.map((opt) => <option value={opt.value}>{opt.label}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="ea-pain" class="block text-sm font-semibold text-ink">
+              {copy.painLabel}
+            </label>
+            <select
+              id="ea-pain"
+              name="primaryNeed"
+              class="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+            >
+              {copy.painOptions.map((opt) => <option value={opt.value}>{opt.label}</option>)}
+            </select>
+          </div>
+
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label for="ea-region" class="block text-sm font-semibold text-ink">
+                {copy.regionLabel}
+              </label>
+              <select
+                id="ea-region"
+                name="region"
+                class="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+              >
+                {copy.regionOptions.map((opt) => <option value={opt.value}>{opt.label}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label for="ea-storage" class="block text-sm font-semibold text-ink">
+                {copy.storageLabel}
+              </label>
+              <select
+                id="ea-storage"
+                name="storageEstimate"
+                class="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+              >
+                {copy.storageOptions.map((opt) => <option value={opt.value}>{opt.label}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <button
+              id="ea-submit"
+              type="submit"
+              class="inline-flex w-full items-center justify-center rounded-full bg-brand px-6 py-3 text-sm font-semibold text-white hover:bg-brand-hover transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {copy.submitButton}
+            </button>
+          </div>
+
+          <p id="ea-status" class="hidden rounded-xl px-4 py-3 text-center text-sm font-medium" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Billing & Legal Transparency Footer Note -->
+    <section class="mt-10 text-center text-xs leading-6 text-ink-muted">
+      <p>
+        {copy.legalPrefix}
+        {" "}
+        <a href={termsHref} class="underline hover:text-brand-text">{copy.termsLink}</a>
+        {" · "}
+        <a href={privacyHref} class="underline hover:text-brand-text">{copy.privacyLink}</a>
+        {" · "}
+        <a href={refundHref} class="underline hover:text-brand-text">{copy.refundLink}</a>
+        {" · "}
+        <a href={contactHref} class="underline hover:text-brand-text">{copy.contactLink}</a>
+      </p>
+    </section>
+  </main>
+</Container>
+
+<script is:inline>
+  (function () {
+    const toggleButtons = document.querySelectorAll("[data-billing-toggle]");
+    const priceEls = document.querySelectorAll(".plan-price");
+    const unitEls = document.querySelectorAll(".plan-unit");
+    const subEls = document.querySelectorAll(".plan-sub");
+    let currentCycle = "annual";
+
+    function applyBillingCycle(cycle) {
+      currentCycle = cycle;
+      toggleButtons.forEach(function (btn) {
+        const active = btn.getAttribute("data-billing-toggle") === cycle;
+        btn.setAttribute("aria-pressed", String(active));
+        btn.classList.toggle("bg-ink", active);
+        btn.classList.toggle("text-white", active);
+        btn.classList.toggle("text-ink-muted", !active);
+      });
+
+      priceEls.forEach(function (el) {
+        const value = el.getAttribute("data-" + cycle);
+        if (value) el.textContent = value;
+      });
+      unitEls.forEach(function (el) {
+        const value = el.getAttribute("data-" + cycle);
+        if (value) el.textContent = value;
+      });
+      subEls.forEach(function (el) {
+        const value = el.getAttribute("data-" + cycle);
+        if (value) el.textContent = value;
+      });
+    }
+
+    toggleButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const cycle = btn.getAttribute("data-billing-toggle");
+        if (cycle === "annual" || cycle === "monthly") {
+          applyBillingCycle(cycle);
+        }
+      });
+    });
+
+    const planSelect = document.getElementById("ea-plan");
+    document.querySelectorAll("[data-select-plan]").forEach(function (link) {
+      link.addEventListener("click", function () {
+        const plan = link.getAttribute("data-select-plan");
+        if (planSelect && plan) {
+          planSelect.value = plan;
+        }
+      });
+    });
+
+    const form = document.getElementById("early-access-form");
+    const statusEl = document.getElementById("ea-status");
+    const submitBtn = document.getElementById("ea-submit");
+    if (!form || !statusEl || !submitBtn) return;
+
+    function showStatus(message, isError) {
+      statusEl.textContent = message;
+      statusEl.classList.remove("hidden", "bg-brand-soft", "text-brand-text", "bg-red-50", "text-red-700");
+      if (isError) {
+        statusEl.classList.add("bg-red-50", "text-red-700");
+      } else {
+        statusEl.classList.add("bg-brand-soft", "text-brand-text");
+      }
+    }
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const emailInput = document.getElementById("ea-email");
+      const email = emailInput ? emailInput.value.trim() : "";
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showStatus(form.getAttribute("data-invalid-email") || "Invalid email", true);
+        if (emailInput) emailInput.focus();
+        return;
+      }
+
+      const payload = {
+        email: email,
+        plan: document.getElementById("ea-plan")?.value || "personal",
+        billingCycle: currentCycle,
+        primaryNeed: document.getElementById("ea-pain")?.value || "",
+        region: document.getElementById("ea-region")?.value || "",
+        storageEstimate: document.getElementById("ea-storage")?.value || "",
+        locale: form.getAttribute("data-locale") || "en-US",
+        website: document.getElementById("ea-company")?.value || "",
+      };
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = form.getAttribute("data-submitting") || "Submitting...";
+
+      try {
+        const res = await fetch("/api/early-access", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(function () {
+          return {};
+        });
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "request_failed");
+        }
+        showStatus(form.getAttribute("data-success") || "Submitted", false);
+        form.reset();
+      } catch (_err) {
+        showStatus(form.getAttribute("data-error") || "Submission failed", true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = form.getAttribute("data-submit") || "Submit";
+      }
+    });
+  })();
+</script>

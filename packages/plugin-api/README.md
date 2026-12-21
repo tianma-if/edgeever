@@ -52,22 +52,41 @@ Speech plugins can transcribe a note attachment with `context.ai.transcribeResou
 
 Dashboard and workflow panels can ask EdgeEver to render system chrome (header actions, search, tabs, selects, empty states) through `mount` context `shell.set()`, while the plugin keeps owning the body DOM.
 
-Plugins declaring `ui:workbench` can register Home Workbench widgets via `context.ui.workbench.registerWidget()` and navigate to the workbench with `context.ui.workbench.open()`. Prefer declarative `render()` views so EdgeEver renders consistent host-styled cards (`summary`, `stats`, `progress`, `items`, `actions`, `empty`); use `mount(container, ctx)` (optionally with `defaultSize: "full"` and `chrome: "frameless"`) for custom interactive visualizations or portal canvases:
+### Custom Workbenches, Dashboards & Sidebar Views
+
+Combine `context.ui.sidebar.registerItem()` (lightweight entry in the built-in sidebar) or `context.ui.sidebar.registerView()` (a full custom sidebar view, up to 1 per plugin, with an automatic host activity bar on desktop and drawer switcher on mobile) with `purpose: "dashboard"`, `presentation: "workspace"` panels and `openNote` / `openNotebook` / `openTag`—with zero default UI footprint when uninstalled.
+
+While a custom sidebar view is active, `openNote(noteId)` opens native EdgeEver Markdown, table, diagram, or whiteboard editors on the right without leaving the custom sidebar (`layout` defaults to `"two-column"` to hide the middle note list, or accepts `"three-column"`; pass `{ exitSidebarView: true }` to return to notebooks). Scoped CSS hooks `data-plugin-sidebar-view="<pluginId>:<viewId>"` and `data-edgeever-plugin-sidebar-view="<pluginId>:<viewId>"` let `styles.css` theme only the active sidebar view:
 
 ```ts
-context.ui.workbench.registerWidget({
-  id: "today-focus",
-  title: "Today Focus",
-  icon: "list-todo",
-  defaultSize: "compact", // "compact" | "wide" | "full"
-  chrome: "card", // "card" | "frameless"
-  refreshEvents: ["note.created", "note.updated"],
-  async render() {
-    const { notes } = await context.notes.query({ limit: 5, sort: "updated-desc" });
-    return {
-      stats: [{ label: "Recent", value: String(notes.length) }],
-      items: notes.map((note) => ({ id: note.id, title: note.title || "Untitled", noteId: note.id })),
-    };
+const nav = context.ui.sidebar.registerItem({
+  id: "ops-dashboard",
+  label: "Dashboard",
+  icon: "layout-grid",
+  onClick: () => context.ui.panels.open("ops-portal"),
+});
+
+context.ui.panels.register({
+  id: "ops-portal",
+  title: "Ops Portal",
+  purpose: "dashboard",
+  presentation: "workspace",
+  mount(container) {
+    nav.update({ active: true });
+    container.innerHTML = `<div class="ops-portal">...</div>`;
+    return () => nav.update({ active: false });
+  },
+});
+
+context.ui.sidebar.registerView({
+  id: "project-hub",
+  title: "Project Hub",
+  icon: "layout-grid",
+  layout: "two-column",
+  mount(container, { close }) {
+    container.innerHTML = `<div class="project-hub-sidebar">...</div>`;
+    // Call context.ui.panels.open(...) for custom views, context.ui.openNote(id) for native editors, or close() to return to notebooks
+    return () => {};
   },
 });
 ```

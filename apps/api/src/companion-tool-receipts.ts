@@ -36,7 +36,7 @@ export function describeCompanionTool(
   if (name === "get_memo" || name === "get_diagram" || name === "get_poster" || name === "get_table_records") {
     return [effect("read", memo ?? { id: String(args.memoId ?? record?.memoId ?? record?.id ?? "") })];
   }
-  if (name === "read_resource") {
+  if (name === "read_resource" || name === "transcribe_resource") {
     const resource = asRecord(record?.resource);
     const memoId = typeof resource?.memoId === "string" ? resource.memoId : "";
     const filename = typeof resource?.filename === "string" ? resource.filename : undefined;
@@ -44,6 +44,9 @@ export function describeCompanionTool(
   }
   if (name === "create_memo" || name === "create_table_memo" || name === "create_diagram_memo" || name === "create_infographic_memo" || name === "create_poster_memo" || name === "use_note_template") {
     return [effect("created", memo)];
+  }
+  if (name === "open_table_row_memo") {
+    return [effect(record?.created === true ? "created" : "read", memo)];
   }
   if (name === "update_memo" || name === "update_diagram" || name === "update_poster" || name === "restore_memo_revision") {
     const id = memo?.id ?? String(args.memoId ?? "");

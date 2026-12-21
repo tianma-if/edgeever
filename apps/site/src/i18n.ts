@@ -49,9 +49,9 @@ export const siteLocaleLabels: Record<SiteLocale, string> = {
 };
 
 export const siteTaglines = {
-  "zh-CN": "AI 原生笔记应用与印象笔记 / Obsidian 替代方案，支持多端瞬时同步与原生 MCP。Cloudflare 免费托管或 Docker 自托管",
+  "zh-CN": "AI 原生笔记应用与 Notion / Obsidian / 印象笔记替代方案，支持多端瞬时同步与原生 MCP。Cloudflare 免费托管或 Docker 自托管",
   "zh-TW": zhTwSiteTagline,
-  "en-US": "AI-native note-taking app & Evernote/Obsidian alternative with instant sync & native MCP. Free on Cloudflare or self-hosted via Docker.",
+  "en-US": "AI-native note-taking app & Notion/Obsidian/Evernote alternative with instant sync & native MCP. Free on Cloudflare or self-hosted via Docker.",
   es: esSiteTagline,
   de: deSiteTagline,
   fr: frSiteTagline,
@@ -198,7 +198,7 @@ export const siteCopy = {
   "zh-CN": {
     layout: {
       defaultDescription:
-        "EdgeEver 是 AI 原生开源笔记软件，可作为印象笔记或 Obsidian 的替代方案。支持原生 MCP、桌面端 ACP、多端瞬时同步和网页剪藏，可在 Cloudflare 免费额度内运行或用 Docker 自托管。",
+        "EdgeEver 是 AI 原生开源笔记软件，可作为 Notion、Obsidian 或印象笔记的替代方案。支持多维表格、原生 MCP、桌面端 ACP、多端瞬时同步和网页剪藏，可在 Cloudflare 免费额度内运行或用 Docker 自托管。",
       defaultTitle: "EdgeEver｜AI 原生开源笔记软件",
       imageAlt: "EdgeEver 笔记应用截图",
       ogLocale: "zh_CN",
@@ -234,7 +234,7 @@ export const siteCopy = {
       openSource: "开源",
     },
     hero: {
-      slogan: "开源的印象笔记 / Obsidian 替代方案，保留经典三栏，支持多端瞬时同步。可在 Cloudflare 免费额度内部署，或用 Docker 自托管。",
+      slogan: "开源的 Notion / Obsidian / 印象笔记替代方案，保留经典三栏，支持多端瞬时同步。可在 Cloudflare 免费额度内部署，或用 Docker 自托管。",
       popHighlight: "AI 原生 · MCP / ACP",
       demo: "在线演示",
       agentInstall: "一键 AI 部署",
@@ -485,7 +485,7 @@ export const siteCopy = {
   "en-US": {
     layout: {
       defaultDescription:
-        "EdgeEver is an AI-native, open-source alternative to Evernote and Obsidian, with built-in MCP, desktop ACP, instant sync, and a web clipper. Deploy on Cloudflare’s free tier or self-host with Docker.",
+        "EdgeEver is an AI-native, open-source alternative to Notion, Obsidian, and Evernote, with multi-dimensional tables, built-in MCP, desktop ACP, instant sync, and a web clipper. Deploy on Cloudflare’s free tier or self-host with Docker.",
       defaultTitle: "EdgeEver | AI-native open-source notes app",
       imageAlt: "EdgeEver notes app screenshot",
       ogLocale: "en_US",
@@ -521,7 +521,7 @@ export const siteCopy = {
       openSource: "Open Source",
     },
     hero: {
-      slogan: "An open-source alternative to Evernote and Obsidian with classic three-pane notebooks and instant sync. Deploy on Cloudflare’s free tier or self-host with Docker.",
+      slogan: "An open-source alternative to Notion, Obsidian, and Evernote with classic three-pane notebooks and instant sync. Deploy on Cloudflare’s free tier or self-host with Docker.",
       popHighlight: "AI-native · MCP / ACP",
       demo: "Live demo",
       agentInstall: "Deploy with AI",

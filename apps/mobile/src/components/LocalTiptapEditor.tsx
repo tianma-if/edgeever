@@ -36,8 +36,9 @@ import {
 } from "@edgeever/shared/mobile-editor";
 import { useDOMImperativeHandle } from "expo/dom";
 import { createNativeImageGalleryView } from "@edgeever/shared/native-image-gallery";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveMobileAttachmentContent } from "../lib/mobile-attachment-content";
+import { getMobileAudioRecorderActionLabel } from "../lib/mobile-audio-recorder";
 import { createMobileNoteSearchHighlightPlugin } from "../lib/mobile-note-search";
 import { createMobileDiagramImageBridge } from "../lib/mobile-diagram-images";
 import { getEditorChromeStyles } from "./local-tiptap/editor-chrome-styles";
@@ -53,7 +54,7 @@ import {
   resolveImageSources,
 } from "./local-tiptap/resource-helpers";
 import { MobileSelectionAiPanel } from "./local-tiptap/selection-ai-panel";
-import { MOBILE_TOOLBAR_ICONS, SparklesIcon, ToolbarButton } from "./local-tiptap/toolbar-icons";
+import { MOBILE_TOOLBAR_ICONS, MicIcon, SparklesIcon, ToolbarButton } from "./local-tiptap/toolbar-icons";
 import {
   CHANGE_IDLE_MS,
   TRANSIENT_IMAGE_UPLOAD_META,
@@ -111,6 +112,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   const onTapPressRef = useRef(props.mode === "viewer" ? props.onTapPress : undefined);
   const tapToEditRef = useRef(props.mode === "viewer" && Boolean(props.tapToEdit));
   const onPickImageRef = useRef(props.mode === "viewer" ? undefined : props.onPickImage);
+  const onRecordAudioRef = useRef(props.mode === "viewer" ? undefined : props.onRecordAudio);
   const onAiRequestRef = useRef(props.mode === "viewer" ? undefined : props.onAiRequest);
   const onAiCancelRef = useRef(props.mode === "viewer" ? undefined : props.onAiCancel);
   const onReadyRef = useRef(props.onReady ?? (async () => undefined));
@@ -130,6 +132,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   onTapPressRef.current = props.mode === "viewer" ? props.onTapPress : undefined;
   tapToEditRef.current = props.mode === "viewer" && Boolean(props.tapToEdit);
   onPickImageRef.current = props.mode === "viewer" ? undefined : props.onPickImage;
+  onRecordAudioRef.current = props.mode === "viewer" ? undefined : props.onRecordAudio;
   onAiRequestRef.current = props.mode === "viewer" ? undefined : props.onAiRequest;
   onAiCancelRef.current = props.mode === "viewer" ? undefined : props.onAiCancel;
   onReadyRef.current = props.onReady ?? (async () => undefined);
@@ -502,6 +505,19 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     }
   }, [editor, isViewer]);
 
+  const triggerRecordAudio = useCallback(async () => {
+    if (isViewer || !editor || imageUploadInFlightRef.current || !onRecordAudioRef.current) {
+      return;
+    }
+
+    imageUploadInFlightRef.current = true;
+    try {
+      await onRecordAudioRef.current();
+    } finally {
+      imageUploadInFlightRef.current = false;
+    }
+  }, [editor, isViewer]);
+
   const { slashMenu, slashItems, slashSelectedIndex, runSlashCommand } = useLocalTiptapSlashMenu({
     editor,
     insertImage,
@@ -543,19 +559,27 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       {!isViewer ? (
         <div aria-label={getMobileEditorToolbarLabel(props.locale)} className="edgeever-editor-toolbar" role="toolbar">
           {MOBILE_EDITOR_TOOLBAR_ACTIONS.map((action) => (
-            <ToolbarButton
-              key={action.id}
-              active={action.activeFlag > 0 && Boolean(toolbarState & action.activeFlag)}
-              disabled={(action.id === "undo" && ((historyState ?? 0) & 1) === 0)
-                || (action.id === "redo" && ((historyState ?? 0) & 2) === 0)
-                || (action.id === "increaseListIndent"
-                  && !editor?.can().chain().focus().sinkListItem(activeListItemType).run())
-                || (action.id === "decreaseListIndent"
-                  && !editor?.can().chain().focus().liftListItem(activeListItemType).run())}
-              icon={MOBILE_TOOLBAR_ICONS[action.id]}
-              label={getMobileEditorToolbarActionLabel(action.id, props.locale)}
-              onRun={toolbarHandlers[action.id]}
-            />
+            <Fragment key={action.id}>
+              <ToolbarButton
+                active={action.activeFlag > 0 && Boolean(toolbarState & action.activeFlag)}
+                disabled={(action.id === "undo" && ((historyState ?? 0) & 1) === 0)
+                  || (action.id === "redo" && ((historyState ?? 0) & 2) === 0)
+                  || (action.id === "increaseListIndent"
+                    && !editor?.can().chain().focus().sinkListItem(activeListItemType).run())
+                  || (action.id === "decreaseListIndent"
+                    && !editor?.can().chain().focus().liftListItem(activeListItemType).run())}
+                icon={MOBILE_TOOLBAR_ICONS[action.id]}
+                label={getMobileEditorToolbarActionLabel(action.id, props.locale)}
+                onRun={toolbarHandlers[action.id]}
+              />
+              {action.id === "image" && props.onRecordAudio ? (
+                <ToolbarButton
+                  icon={<MicIcon />}
+                  label={getMobileAudioRecorderActionLabel(props.locale)}
+                  onRun={() => void triggerRecordAudio()}
+                />
+              ) : null}
+            </Fragment>
           ))}
           {onAiRequestRef.current ? (
             <button

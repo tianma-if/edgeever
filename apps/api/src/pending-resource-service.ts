@@ -8,6 +8,7 @@ import { createId, isoNow } from "./entity-utils";
 import { sha256, sha256Bytes } from "./hash-utils";
 import { escapeMarkdownImageAlt, escapeMarkdownLinkLabel } from "./mcp-json-rpc";
 import { resolveObjectStorage } from "./object-storage";
+import { resolvePublicRequestOrigin } from "./request-origin";
 import {
   inferImageExtension,
   normalizeFilename,
@@ -224,7 +225,7 @@ export const createPendingResourceUpload = async (
     expiresAt: uploadExpiresAt,
   });
 
-  const uploadUrl = `${new URL(context.req.url).origin}${PENDING_RESOURCE_UPLOAD_PATH}`;
+  const uploadUrl = `${resolvePublicRequestOrigin(context)}${PENDING_RESOURCE_UPLOAD_PATH}`;
   return {
     uploadUrl,
     method: "PUT" as const,

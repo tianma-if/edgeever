@@ -1,10 +1,8 @@
 import type { PluginNoteKind, PluginContentDocument, PluginDiagramGraph, PluginDiagramEditInput, PluginTableDocument, PluginTableEditInput, PluginPosterDocument, PluginPosterEditInput, PluginInfographicDocument, PluginInfographicEditInput } from "./structured-notes";
-import type { PluginWorkbenchWidget } from "./workbench";
 import type { PluginSettingValue } from "./manifest";
 import type { PluginThemeState } from "./theme";
 import type { PluginJsonValue, PluginPanel, PluginPanelActionVariant, PluginPanelOpenOptions } from "./panel-chrome";
 export * from "./structured-notes";
-export * from "./workbench";
 export type { ExtensionPlatform, LocalizedExtensionMetadata, ExtensionLocales, } from "./extension-common";
 export { PLUGIN_API_VERSION, PLUGIN_PERMISSIONS, parseExtensionManifest, type PluginPermission, type PluginManifest, type PluginSettingListItem, type PluginSettingList, type PluginSettingField, type PluginSettingsSchema, type PluginSettingValue, type ExtensionManifest, } from "./manifest";
 export { THEME_API_VERSION, THEME_TOKEN_NAMES, defineTheme, resolveThemeTokens, getThemeContrastWarnings, type ThemeTokenName, type ThemeTokens, type ThemeManifest, type PluginThemeState, type ThemeContrastWarning, type ParseExtensionManifestOptions, } from "./theme";
@@ -247,6 +245,12 @@ export interface PluginEditorDocument {
 export interface PluginOpenNoteOptions {
     /** Opens in-note search and reveals the first exact text match. */
     search?: string;
+    /**
+     * When true, exits any active plugin sidebar view and returns to the
+     * built-in notebooks sidebar before opening the note.
+     * Defaults to false so notes open alongside the active plugin sidebar view.
+     */
+    exitSidebarView?: boolean;
 }
 export interface PluginEmbedInput {
     type: string;
@@ -266,7 +270,7 @@ export interface PluginEmbedRenderer {
     type: string;
     mount(container: HTMLElement, embed: PluginEmbedInstance): void | (() => void) | Promise<void | (() => void)>;
 }
-export declare const PLUGIN_SIDEBAR_ICONS: readonly ["list-todo", "calendar", "bell", "inbox", "sparkles", "bookmark", "compass", "puzzle", "rss", "network"];
+export declare const PLUGIN_SIDEBAR_ICONS: readonly ["layout-grid", "list-todo", "calendar", "bell", "inbox", "sparkles", "bookmark", "compass", "puzzle", "rss", "network"];
 export type PluginSidebarIcon = (typeof PLUGIN_SIDEBAR_ICONS)[number];
 export type PluginSidebarBadgeTone = "default" | "danger";
 export interface PluginSidebarItemInput {
@@ -275,6 +279,7 @@ export interface PluginSidebarItemInput {
     icon?: PluginSidebarIcon;
     badge?: number | null;
     badgeTone?: PluginSidebarBadgeTone;
+    active?: boolean;
     onClick: () => void | Promise<void>;
 }
 export interface PluginSidebarItemUpdate {
@@ -282,10 +287,27 @@ export interface PluginSidebarItemUpdate {
     icon?: PluginSidebarIcon;
     badge?: number | null;
     badgeTone?: PluginSidebarBadgeTone;
+    active?: boolean;
 }
 export interface PluginSidebarItemHandle {
     update(patch: PluginSidebarItemUpdate): void;
     dispose(): void;
+}
+export type PluginSidebarViewLayout = "two-column" | "three-column";
+export interface PluginSidebarViewMountContext {
+    /** Switches the sidebar back to EdgeEver's built-in notebooks view. */
+    close(): void;
+}
+export interface PluginSidebarView {
+    id: string;
+    title: string;
+    icon?: PluginSidebarIcon;
+    /**
+     * Layout used when an EdgeEver native note is open while this sidebar view is active.
+     * Defaults to "two-column" (hides the middle note list so the custom sidebar sits next to the full-width editor).
+     */
+    layout?: PluginSidebarViewLayout;
+    mount(container: HTMLElement, context: PluginSidebarViewMountContext): void | (() => void) | Promise<void | (() => void)>;
 }
 export type PluginNotificationPermission = "granted" | "denied" | "default" | "unsupported";
 export interface PluginNotificationAction {
@@ -555,6 +577,9 @@ export interface PluginContext {
         openTag(tag: string): Promise<void>;
         sidebar: {
             registerItem(item: PluginSidebarItemInput): PluginSidebarItemHandle;
+            registerView(view: PluginSidebarView): () => void;
+            openView(viewId: string): Promise<void>;
+            closeView(): Promise<void>;
         };
         notifications: {
             permission(): Promise<PluginNotificationPermission>;
@@ -571,10 +596,6 @@ export interface PluginContext {
         panels: {
             register(panel: PluginPanel): () => void;
             open(panelId: string, options?: PluginPanelOpenOptions): Promise<void>;
-        };
-        workbench: {
-            registerWidget(widget: PluginWorkbenchWidget): () => void;
-            open(): Promise<void>;
         };
     };
 }

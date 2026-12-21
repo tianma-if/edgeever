@@ -16,10 +16,23 @@ export const importTime = (value: unknown): string | undefined => {
   if (Number.isNaN(date.getTime())) return;
   return date.toISOString();
 };
-export const readMarkdownMetadata = async (markdown: string, title: string, index: ImportIndex, path: string, format: ImportFormat) => {
+export const readMarkdownMetadata = async (
+  markdown: string,
+  title: string,
+  index: ImportIndex,
+  path: string,
+  format: ImportFormat,
+  options?: { skipInvalidProperties?: boolean },
+) => {
   // The editor's interactive parsing budget is not an import/storage limit.
   const header = splitMarkdownFrontMatter(markdown, { maxSourceLength: Infinity });
-  if (header?.error) await addIssue(index, "invalidProperties", path, "error", header.error);
+  if (header?.error) {
+    if (options?.skipInvalidProperties) {
+      await addIssue(index, "skippedInvalidProperties", path, "warning", header.error);
+      return { skipped: true as const };
+    }
+    await addIssue(index, "invalidProperties", path, "error", header.error);
+  }
   const values = header?.values ?? {};
   const mapped = getMappedNoteProperties(values);
   // Do not let the ordinary single-file import's title fallback hide a limit violation.

@@ -65,6 +65,7 @@ export const noteImportEnUS = {
     "duplicatePath": "The archive contains duplicate paths.",
     "symlink": "Symbolic links and special files cannot be imported.",
     "invalidProperties": "The note properties cannot be parsed.",
+    "skippedInvalidProperties": "This file was skipped because its YAML frontmatter could not be parsed.",
     "conflictingTimes": "Two properties specify different times.",
     "invalidTime": "The original time is invalid or has no timezone; it is preserved as source text.",
     "missingTimes": "Original timestamps are missing; import time will be used for missing fields.",

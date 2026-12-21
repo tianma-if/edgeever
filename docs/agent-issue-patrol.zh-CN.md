@@ -4,12 +4,14 @@
 
 ## 授权与范围
 
-- **默认授权**：发表 Issue 评论、拆分子 Issue（含挂载 Sub-issues 与分类标签）、维护 `awaiting-implementation` / `awaiting-plan-confirmation` 标签、在写入专用 worktree 完成低风险缺陷修复或已批准实现并验证后非强制直推 `origin/main`（`HEAD:refs/heads/main`）。
-- **巡检范围**：首次扫最近 24 小时，之后续扫并复查未结项，同时每轮列出所有打开且带 `awaiting-implementation` / `awaiting-plan-confirmation` 的 Issue；有可执行下一步即当轮推进。已有 PR 覆盖的问题交由 [PR 巡检](agent-pr-review.zh-CN.md)，整条带上述巡检标签的 Issue 均被 PR 覆盖时移除标签，同单其他问题继续跟进。
+- **默认授权**：发表 Issue 评论、拆分子 Issue（含挂载 Sub-issues 与分类标签）、维护 `awaiting-implementation` / `awaiting-plan-confirmation` / `awaiting-release` 标签、在写入专用 worktree 完成低风险缺陷修复或已批准实现并验证后非强制直推 `origin/main`（`HEAD:refs/heads/main`）。
+- **巡检范围**：首次扫最近 24 小时，之后续扫并复查未结项，同时每轮列出所有打开且带 `awaiting-implementation` / `awaiting-plan-confirmation` 的 Issue；有可执行下一步即当轮推进。已贴 `awaiting-release` 的 Issue 日常跳过重复实现，仅在出现新评论/回归反馈、提交被 revert 或正式 Release 后仍未关闭/去标签时复查。已有开放 PR 覆盖的问题交由 [PR 巡检](agent-pr-review.zh-CN.md)，整条带 `awaiting-implementation` / `awaiting-plan-confirmation` 的 Issue 均被 PR 覆盖时移除对应标签，同单其他问题继续跟进；若 PR 已合并进 `main` 且完整解决整条未关 Issue，补贴 `awaiting-release`。
 
 ## 分类、拆分与标签流转
 
+- **三态标签互斥**：Issue 上 `awaiting-plan-confirmation` / `awaiting-implementation` / `awaiting-release` 严格互斥；其中 `awaiting-release` 严格代表“整条 Issue 全部诉求已合入 `main`，下次正式 Release 可直接关闭”，发版前若出现回归、遗漏或提交被 revert，移除 `awaiting-release` 并按实际情况回流。
 - **多问题拆分**：打开的 Issue 含 2–6 项彼此独立问题或需求时自动拆分为子 Issue（超过 6 项不自动建单，评论请维护者确认；纯咨询及与现有 Issue/PR 重复项不拆）。子 Issue 查重后创建，注明来源与 `@原作者` 并尝试挂载 Sub-issues，不自动添加或继承巡检标签；原单发汇总评论（若带巡检标签则移除并请按子单重贴），已拆项转子单跟进。
+- **多阶段开发**：严禁仅完成部分阶段就贴 `awaiting-release`。各阶段可独立交付、独立发版时拆为 Sub-issues（子单完成后各自贴 `awaiting-release` 并随对应 Release 关闭，父单待最后阶段全部完成后再贴 `awaiting-release`）；留在同一 Issue 内分步推进时，后续已批准继续做则保留 `awaiting-implementation`，后续需确认方案/方向则转贴 `awaiting-plan-confirmation` 并在评论注明已完成阶段与剩余范围，直至全部阶段合入 `main` 后再贴 `awaiting-release`。
 - **低风险缺陷**：已确认则当轮自动修复，无需确认。
 - **高风险缺陷 / 无法充分验证**：给待确认方案并贴 `awaiting-plan-confirmation`；获确认进入修复或明确暂缓/拒绝后移除该标签。
 - **功能建议**：值得做的给方案，常规功能与日常低风险 Issue **不贴** `awaiting-plan-confirmation`；维护者贴 `awaiting-implementation` 后纳入自动实现。
@@ -17,8 +19,8 @@
 
 ## 实现、队列与提交
 
-- **写入与提交**：在写入专用 worktree 基于 `origin/main` 分离头指针修改；改代码前先在 `issues.json` 登记本次归属（Issue、基线 SHA、计划文件）供中断续做识别。提交说明写 `Refs #<编号>`（**避开自动关闭关键词**），验证通过直推 `origin/main` 后回复提交链接、验证结果与发布状态，并移除 `awaiting-implementation`。不主动同步主工作区。
-- **队列连续推进**：多个 `awaiting-implementation` 排队时**当轮连续逐个推进**——每完成 1 个（提交、推送、回复、去标签）即继续下一个，禁止做完 1 个就提前收尾；遇阻塞项转 `awaiting-plan-confirmation` 后继续下一项。仅在上下文将满、临近下轮排程或队列清空时收尾，未轮到的保留标签并在汇报中说明停止原因。
+- **写入与提交**：在写入专用 worktree 基于 `origin/main` 分离头指针修改；改代码前先在 `issues.json` 登记本次归属（Issue、基线 SHA、计划文件）供中断续做识别。提交说明写 `Refs #<编号>`（**避开自动关闭关键词**），验证通过直推 `origin/main` 后回复提交链接、验证结果与发布状态；整条 Issue 全部完成时移除 `awaiting-implementation`（及 `awaiting-plan-confirmation`，如有）并贴 `awaiting-release`（仅完成部分阶段时按多阶段开发规则流转，不贴 `awaiting-release`）。不主动同步主工作区。
+- **队列连续推进**：多个 `awaiting-implementation` 排队时**当轮连续逐个推进**——每完成 1 个（提交、推送、回复、流转标签）即继续下一个，禁止做完 1 个就提前收尾；遇阻塞项转 `awaiting-plan-confirmation` 后继续下一项。仅在上下文将满、临近下轮排程或队列清空时收尾，未轮到的保留标签并在汇报中说明停止原因。
 - **收尾与中断**：推送完成，或仅作诊断/因阻塞中止时，须还原本次未提交改动与构建副产物，保持写入 worktree 干净；未完成的写入、推送、标签或回复记入状态，下轮核对 worktree 与远端后续做。标签变更、建子单/发评论（须校验远端返回 `body` 非空且非 `@-` 等字面占位符）与推送须核对远端结果后再记完成。
 
 ## 状态记录

@@ -19,6 +19,8 @@ export const THEME_TOKEN_CSS_VARIABLES: Record<Exclude<ThemeTokenName, "editor.c
   "color.border": "--edgeever-theme-border",
   "color.accent": "--edgeever-theme-accent",
   "color.accentForeground": "--edgeever-theme-accent-foreground",
+  "color.createMemoButton": "--edgeever-theme-create-memo-button",
+  "color.createMemoButtonForeground": "--edgeever-theme-create-memo-button-foreground",
   "color.success": "--edgeever-theme-success",
   "color.warning": "--edgeever-theme-warning",
   "color.danger": "--edgeever-theme-danger",
@@ -109,6 +111,9 @@ const HOST_SEMANTIC_THEME_VARIABLES = [
   "--edgeever-theme-success-rgb",
   "--edgeever-theme-warning-rgb",
   "--edgeever-theme-danger-rgb",
+  "--edgeever-theme-create-memo-button-start",
+  "--edgeever-theme-create-memo-button-end",
+  "--edgeever-theme-create-memo-button-rgb",
 ] as const;
 
 type Rgb = { r: number; g: number; b: number };
@@ -222,6 +227,7 @@ export const applyExtensionThemeToRoot = (
   const textMutedRgb = parseHexRgb(resolvedTokens["color.textMuted"]);
   const borderRgb = parseHexRgb(resolvedTokens["color.border"]);
   const accentRgb = parseHexRgb(resolvedTokens["color.accent"]);
+  const createMemoButtonRgb = parseHexRgb(resolvedTokens["color.createMemoButton"]);
   const successRgb = parseHexRgb(resolvedTokens["color.success"]);
   const warningRgb = parseHexRgb(resolvedTokens["color.warning"]);
   const dangerRgb = parseHexRgb(resolvedTokens["color.danger"]);
@@ -321,6 +327,21 @@ export const applyExtensionThemeToRoot = (
     set("--brand-green-600-rgb", rgbTriplet(hoverRgb));
     set("--brand-green-700-rgb", rgbTriplet(textAccentRgb));
     set("--ring", rgbToHslTriplet(accentRgb));
+    if (!createMemoButtonRgb) {
+      set("--edgeever-theme-create-memo-button-start", resolvedTokens["color.accent"]);
+      set("--edgeever-theme-create-memo-button-end", rgbToHex(hoverRgb));
+      set("--edgeever-theme-create-memo-button-rgb", rgbTriplet(accentRgb));
+      if (!resolvedTokens["color.createMemoButtonForeground"] && resolvedTokens["color.accentForeground"]) {
+        set("--edgeever-theme-create-memo-button-foreground", resolvedTokens["color.accentForeground"]);
+      }
+    }
+  }
+
+  if (resolvedTokens["color.createMemoButton"] && createMemoButtonRgb) {
+    const buttonHoverRgb = mixRgb(createMemoButtonRgb, contrastEdge, appearance === "dark" ? 0.86 : 0.84);
+    set("--edgeever-theme-create-memo-button-start", resolvedTokens["color.createMemoButton"]);
+    set("--edgeever-theme-create-memo-button-end", rgbToHex(buttonHoverRgb));
+    set("--edgeever-theme-create-memo-button-rgb", rgbTriplet(createMemoButtonRgb));
   }
 
   if (successRgb) {

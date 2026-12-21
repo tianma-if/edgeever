@@ -13,10 +13,12 @@ import type {
   PluginOpenNoteOptions,
   PluginPanelChrome,
   PluginPanelOpenOptions,
+  PluginPanelPresentation,
   PluginSchedule,
   PluginScheduleInput,
   PluginSidebarBadgeTone,
   PluginSidebarIcon,
+  PluginSidebarViewLayout,
   PluginThemeState,
 } from "@edgeever/plugin-api";
 import type { EdgeEverRepository } from "@/lib/repository";
@@ -25,7 +27,6 @@ import type { PluginPackageStorage } from "@/lib/plugins/plugin-package-store";
 import type { CommunityRegistryStorage } from "@/lib/plugins/community-registry-store";
 import type { PluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
 import type { PluginWindowMaterialAdapter } from "./plugin-window-material-adapter";
-import type { RegisteredPluginWorkbenchWidget } from "./workbench-widgets";
 
 export interface InstalledExtension {
   manifestUrl: string;
@@ -58,7 +59,7 @@ export interface RegisteredPluginPanel {
   id: string;
   title: string;
   purpose?: "workflow" | "dashboard" | "preview" | "onboarding";
-  presentation: "dialog" | "fullscreen";
+  presentation: PluginPanelPresentation;
 }
 
 export interface RegisteredPluginEmbed {
@@ -73,6 +74,20 @@ export interface RegisteredPluginSidebarItem {
   icon: PluginSidebarIcon;
   badge: number | null;
   badgeTone: PluginSidebarBadgeTone;
+  active: boolean;
+}
+
+export interface RegisteredPluginSidebarView {
+  pluginId: string;
+  id: string;
+  title: string;
+  icon: PluginSidebarIcon;
+  layout: PluginSidebarViewLayout;
+}
+
+export interface PluginSidebarViewAdapter {
+  openSidebarView(pluginId: string, viewId: string): void | Promise<void>;
+  closeSidebarView(): void | Promise<void>;
 }
 
 export interface RegisteredPluginEditorAction {
@@ -133,9 +148,9 @@ export interface PluginHostSnapshot {
   panels: RegisteredPluginPanel[];
   embeds: RegisteredPluginEmbed[];
   sidebarItems: RegisteredPluginSidebarItem[];
+  sidebarViews: RegisteredPluginSidebarView[];
   editorActions: RegisteredPluginEditorAction[];
   inlineFieldActionKeys: string[];
-  workbenchWidgets: RegisteredPluginWorkbenchWidget[];
   activeThemeId: string | null;
   themeState: PluginThemeState;
 }

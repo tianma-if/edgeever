@@ -1,7 +1,7 @@
 import { TableSelect, TableOption } from "./TableSelect";
 import { TableConditionOptions } from "./TableConditionOptions";
 import { DatePicker } from "./ui/date-picker";
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowDownUp,
@@ -69,6 +69,7 @@ type Props = {
   onGroupBy?: (groupBy: TableViewGroup | undefined) => void;
   onAddRecord?: () => void;
   recordLimitReached?: boolean;
+  searchFocusToken?: number;
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
   fields: TableViewFieldCandidate[];
@@ -581,6 +582,18 @@ export function TableViewControls(props: Props) {
   const [menuTooltipOpen, setMenuTooltipOpen] = useState(false);
   const [searchExpanded, setSearchExpanded] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastFocus = useRef(props.searchFocusToken);
+  const [composition, setComposition] = useState<string | null>(null);
+  useEffect(() => {
+    setSearchExpanded(false);
+    setComposition(null);
+  }, [active.id]);
+  useEffect(() => {
+    if (lastFocus.current === props.searchFocusToken) return;
+    lastFocus.current = props.searchFocusToken;
+    setSearchExpanded(true);
+    searchInputRef.current?.select();
+  }, [props.searchFocusToken]);
   const searchOpen = searchExpanded || Boolean(props.searchQuery);
   const mode = props.filterField ? "filter" : dialogMode;
   const close = () => { setMode(null); props.clearFilterField(); };
@@ -844,18 +857,26 @@ export function TableViewControls(props: Props) {
                   <Search className="pointer-events-none absolute left-2 size-3.5 text-slate-400" aria-hidden="true" />
                   <Input
                     ref={searchInputRef}
-                    value={props.searchQuery ?? ""}
-                    onChange={(event) => props.onSearchQueryChange?.(event.target.value)}
+                    autoFocus
+                    data-table-workspace=""
+                    value={composition ?? props.searchQuery ?? ""}
+                    onCompositionStart={event => setComposition(event.currentTarget.value)}
+                    onCompositionEnd={event => {
+                      setComposition(null);
+                      props.onSearchQueryChange?.(event.currentTarget.value);
+                    }}
+                    onChange={event => {
+                      if (composition !== null) setComposition(event.target.value);
+                      else props.onSearchQueryChange?.(event.target.value);
+                    }}
                     onBlur={() => {
                       if (!props.searchQuery) setSearchExpanded(false);
                     }}
                     onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        if (props.searchQuery) props.onSearchQueryChange?.("");
-                        else {
-                          setSearchExpanded(false);
-                          event.currentTarget.blur();
-                        }
+                      if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                        props.onSearchQueryChange?.("");
+                        setSearchExpanded(false);
+                        event.currentTarget.blur();
                       }
                     }}
                     placeholder={t("structuredTable.searchPlaceholder")}
@@ -888,7 +909,6 @@ export function TableViewControls(props: Props) {
                       className="size-7 text-slate-500 hover:bg-workspace-selection/55 hover:text-slate-900"
                       onClick={() => {
                         setSearchExpanded(true);
-                        window.requestAnimationFrame(() => searchInputRef.current?.focus());
                       }}
                     >
                       <Search className="size-3.5" />

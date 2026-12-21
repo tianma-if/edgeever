@@ -3,6 +3,7 @@ import { globSync, readFileSync } from "node:fs";
 import { Database } from "bun:sqlite";
 import { Hono } from "hono";
 import { callMcpTool } from "./index.ts";
+import { registerSharedTableRoutes } from "./shared-table-routes.ts";
 import { registerMemoRoutes } from "./memo-routes.ts";
 
 class SqliteD1PreparedStatement {
@@ -603,5 +604,86 @@ describe("table tools honor the notebook whitelist", () => {
     await expect(call(reader, "add_table_record", {
       memoId: created.memo.id, expectedRevision: created.memo.revision, cells: { [created.fields[0].id]: "X" },
     })).rejects.toMatchObject({ code: "notebook_access_denied", status: 403 });
+  });
+
+  test("row memo discovery and open_table_row_memo respect notebook whitelists", async () => {
+    const { context, makeAuth, sqlite } = createFixture();
+    const admin = makeAuth(null);
+    const call = (auth, tool, args) => callMcpTool(context, auth, tool, args);
+
+    const created = await call(admin, "create_table_memo", {
+      notebookId: "nb_allowed",
+      title: "Allowed Row Pages",
+      fields: [{ name: "Title", type: "text" }],
+    });
+    const fieldId = created.fields[0].id;
+    const enabled = await call(admin, "update_table_schema", {
+      memoId: created.memo.id,
+      expectedRevision: created.revision,
+      operations: [{ op: "set_page_field", fieldId }],
+    });
+    const row = await call(admin, "add_table_record", {
+      memoId: created.memo.id,
+      expectedRevision: enabled.revision,
+      cells: { [fieldId]: "Linked item" },
+    });
+
+    const reader = makeAuth([{ notebookId: "nb_allowed", read: true, write: false }], "read");
+    const writer = makeAuth([{ notebookId: "nb_allowed", read: true, write: true }], "write");
+    const otherWriter = makeAuth([{ notebookId: "nb_secret", read: true, write: true }], "write");
+
+    // Read-only and out-of-scope tokens cannot open/create row memos.
+    await expect(call(reader, "open_table_row_memo", { memoId: created.memo.id, recordId: row.recordId }))
+      .rejects.toMatchObject({ code: "notebook_access_denied", status: 403 });
+    await expect(call(otherWriter, "open_table_row_memo", { memoId: created.memo.id, recordId: row.recordId }))
+      .rejects.toMatchObject({ code: "notebook_access_denied", status: 403 });
+
+    const app = new Hono();
+    app.use("*", async (c, next) => { c.set("auth", admin); await next(); });
+    registerSharedTableRoutes(app);
+    const request = (suffix, method, body) => app.request(`/api/v1/memos/${created.memo.id}/table/page${suffix}`, {
+      method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }, context.env);
+    const setDefault = async notebookId => expect((await request("-notebook", "PUT", { notebookId })).status).toBe(200);
+    const open = recordId => call(admin, "open_table_row_memo", { memoId: created.memo.id, recordId });
+    await setDefault("nb_secret");
+    await expect(call(writer, "open_table_row_memo", { memoId: created.memo.id, recordId: row.recordId }))
+      .rejects.toMatchObject({ code: "row_page_notebook_unavailable" });
+    sqlite.exec("UPDATE notebooks SET is_deleted = 1 WHERE id = 'nb_secret'");
+    await expect(open(row.recordId)).rejects.toMatchObject({ code: "row_page_notebook_unavailable" });
+    await setDefault("nb_allowed_child");
+    sqlite.exec("UPDATE notebooks SET is_deleted = 0 WHERE id = 'nb_secret'");
+
+    // Authorized writer opens/creates the row memo and sees rowMemoId in get_table_records.
+    const opened = await call(writer, "open_table_row_memo", { memoId: created.memo.id, recordId: row.recordId });
+    expect(opened.created).toBe(true);
+    expect(opened.memo.notebookId).toBe("nb_allowed_child");
+    await setDefault("nb_secret");
+    const existing = await request("", "POST", { recordId: row.recordId });
+    expect(existing.status).toBe(200);
+    expect((await existing.json()).memo).toMatchObject({ id: opened.memo.id, notebookId: "nb_allowed_child" });
+    const next = await call(admin, "add_table_record", {
+      memoId: created.memo.id, expectedRevision: row.revision, cells: { [fieldId]: "Concurrent" },
+    });
+    const [http, mcp] = await Promise.all([request("", "POST", { recordId: next.recordId }), open(next.recordId)]);
+    expect([http.status === 201, mcp.created].filter(Boolean)).toHaveLength(1);
+    expect((await http.json()).memo).toMatchObject({ id: mcp.memo.id, notebookId: "nb_secret" });
+    const last = await call(admin, "add_table_record", {
+      memoId: created.memo.id, expectedRevision: next.revision, cells: { [fieldId]: "HTTP first" },
+    });
+    const fromHttp = await request("", "POST", { recordId: last.recordId });
+    expect(fromHttp.status).toBe(201);
+    expect(await open(last.recordId)).toMatchObject({
+      created: false, memo: { id: (await fromHttp.json()).memo.id, notebookId: "nb_secret" },
+    });
+    const visible = await call(writer, "get_table_records", { memoId: created.memo.id, recordId: row.recordId });
+    expect(visible.records[0].rowMemoId).toBe(opened.memo.id);
+
+    // Moving the linked row memo to a non-whitelisted notebook hides rowMemoId and blocks reopening.
+    await call(admin, "move_memos", { memoIds: [opened.memo.id], notebookId: "nb_secret" });
+    const hidden = await call(writer, "get_table_records", { memoId: created.memo.id, recordId: row.recordId });
+    expect(hidden.records[0]).not.toHaveProperty("rowMemoId");
+    await expect(call(writer, "open_table_row_memo", { memoId: created.memo.id, recordId: row.recordId }))
+      .rejects.toMatchObject({ code: "notebook_access_denied", status: 403 });
   });
 });

@@ -645,6 +645,9 @@ describe("actual AI SDK companion runtime", () => {
     expect(COMPANION_INSTRUCTIONS).toContain("You can delete empty notebooks with delete_notebook");
     expect(COMPANION_INSTRUCTIONS).toContain("Ordinary notebook deletion is not emptying the trash");
     expect(COMPANION_INSTRUCTIONS).toContain("delete note templates");
+    expect(COMPANION_INSTRUCTIONS).toContain("list_memo_resources");
+    expect(COMPANION_INSTRUCTIONS).toContain("including when the note body is empty");
+    expect(COMPANION_INSTRUCTIONS).toContain("cite attachment filenames");
   });
 
   test("the real tool loop applies tag writes immediately without a confirmation card", async () => {
@@ -663,7 +666,7 @@ describe("actual AI SDK companion runtime", () => {
     const result = await streamCompanion({ db, context, scope, input: input({ id: row.id, threadId: row.thread_id, allowNotes: true }), model,
       memories: [], history: [], revision: 0, signal: new AbortController().signal, sources: [], assertActive: async () => {} });
     expect(await result.text).toBe("Tagged.");
-    expect(model.doStreamCalls[0].tools.map(t => t.name).sort()).toEqual([...COMPANION_MCP_TOOLS.map(t => t.name), "ask_user_question", "todo_write"].sort());
+    expect(model.doStreamCalls[0].tools.map(t => t.name).sort()).toEqual([...COMPANION_MCP_TOOLS.map(t => t.name), "ask_user_question", "todo_write", "transcribe_resource"].sort());
     expect((await getMemoDetail(db, scope.workspaceId, notes[0].id)).tags).toEqual(["existing", "idea"]);
     await complete();
     expect(await listCompanionActions(db, scope)).toEqual([]);
@@ -735,7 +738,7 @@ describe("actual AI SDK companion runtime", () => {
       revision: 0, signal: new AbortController().signal, sources, assertActive: async () => {} });
     expect(await result.text).toBe("Found your note");
     expect(model.doStreamCalls).toHaveLength(4);
-    expect(model.doStreamCalls[0].tools.map(tool => tool.name).sort()).toEqual([...COMPANION_MCP_TOOLS.map(t => t.name), "ask_user_question", "todo_write"].sort());
+    expect(model.doStreamCalls[0].tools.map(tool => tool.name).sort()).toEqual([...COMPANION_MCP_TOOLS.map(t => t.name), "ask_user_question", "todo_write", "transcribe_resource"].sort());
     expect(sources.map(source => source.id)).toEqual(["mine"]);
     const prompt = JSON.stringify(model.doStreamCalls.at(-1).prompt);
     expect(prompt).toContain("Memo not found");

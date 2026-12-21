@@ -100,7 +100,23 @@ const footerColumns: Record<
   },
 };
 
+const legalLabels: Record<
+  SiteLocale,
+  { pricing: string; terms: string; refund: string }
+> = {
+  "zh-CN": { pricing: "价格", terms: "服务条款", refund: "退款政策" },
+  "zh-TW": { pricing: "定價", terms: "服務條款", refund: "退款政策" },
+  "en-US": { pricing: "Pricing", terms: "Terms of Service", refund: "Refund Policy" },
+  es: { pricing: "Precios", terms: "Terms of Service", refund: "Refund Policy" },
+  de: { pricing: "Preise", terms: "Terms of Service", refund: "Refund Policy" },
+  fr: { pricing: "Tarifs", terms: "Terms of Service", refund: "Refund Policy" },
+  ja: { pricing: "料金", terms: "Terms of Service", refund: "Refund Policy" },
+  pl: { pricing: "Cennik", terms: "Terms of Service", refund: "Refund Policy" },
+  ru: { pricing: "Тарифы", terms: "Terms of Service", refund: "Refund Policy" },
+};
+
 const fc = footerColumns[locale];
+const ll = legalLabels[locale];
 const linkClass = "text-sm text-ink-muted hover:text-brand-text transition-colors";
 ---
 
@@ -124,6 +140,7 @@ const linkClass = "text-sm text-ink-muted hover:text-brand-text transition-color
           <h3 class="text-xs font-semibold uppercase tracking-wider text-ink">{fc.product}</h3>
           <ul class="mt-3.5 space-y-2.5">
             <li><a href={`${getLocalizedPath(locale, "/")}#features`} class={linkClass}>{copy.features}</a></li>
+            <li><a href={getCanonicalContentPath(locale, "/pricing")} class={linkClass}>{ll.pricing}</a></li>
             <li><a href={getLocalizedPath(locale, "/guides/best-practices")} class={linkClass}>{copy.bestPractices}</a></li>
             <li><a href="https://demo.edgeever.org" target="_blank" rel="noopener noreferrer" class={linkClass}>{copy.demo}</a></li>
             <li><a href="https://github.com/tianma-if/edgeever/releases/latest" target="_blank" rel="noopener noreferrer" class={linkClass}>Releases</a></li>
@@ -149,7 +166,9 @@ const linkClass = "text-sm text-ink-muted hover:text-brand-text transition-color
             <li><a href="https://t.me/+GvKYnL37feUwOTNl" target="_blank" rel="noopener noreferrer" class={linkClass}>Telegram</a></li>
             <li><a href="https://github.com/users/tianma-if/projects/1" target="_blank" rel="noopener noreferrer" class={linkClass}>{fc.roadmap}</a></li>
             <li><a href={getLocalizedPath(locale, "/contact")} class={linkClass}>{copy.contact}</a></li>
+            <li><a href={getCanonicalContentPath(locale, "/terms")} class={linkClass}>{ll.terms}</a></li>
             <li><a href={getLocalizedPath(locale, "/privacy")} class={linkClass}>{copy.privacy}</a></li>
+            <li><a href={getCanonicalContentPath(locale, "/refund")} class={linkClass}>{ll.refund}</a></li>
           </ul>
         </div>
       </div>

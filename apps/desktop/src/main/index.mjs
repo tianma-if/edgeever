@@ -629,6 +629,7 @@ void app.whenReady().then(startApplication).catch((error) => {
 
 app.on("open-file", (event, filePath) => {
   event.preventDefault();
+  windowsController.revealMainWindow();
   void windowsController.importMarkdownFile(filePath);
 });
 

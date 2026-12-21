@@ -253,7 +253,14 @@ const cardFocusClass =
 
       <div class="mt-9 pt-7 border-t border-black/[0.06]">
         <h2 class="font-display font-bold text-lg text-ink">{t.otherHeading}</h2>
-        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <div class="mt-4 grid gap-3 sm:grid-cols-3">
+          <a
+            href="mailto:support@edgeever.org"
+            class={`flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-black/[0.04] hover:text-brand-text transition-colors ${cardFocusClass}`}
+          >
+            <Icon class="text-brand w-5 h-5 shrink-0" name="bx:bx-envelope" aria-hidden="true" />
+            <span class="text-sm text-ink-body truncate">support@edgeever.org</span>
+          </a>
           <div class="flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-black/[0.04]">
             <Icon class="text-ink-muted w-5 h-5 shrink-0" name="bx:bx-message-rounded" aria-hidden="true" />
             <span class="text-sm text-ink-body">{t.wechatLabel}</span>

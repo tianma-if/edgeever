@@ -9,12 +9,10 @@ import {
   WORKSPACE_SETTINGS_PATH,
   WORKSPACE_TAGS_PATH,
   WORKSPACE_TEMPLATES_PATH,
-  WORKSPACE_WORKBENCH_PATH,
 } from "./workspace-url";
 
 test("workspace startup and cached navigation share a narrow route allowlist", () => {
   const toolPaths = [
-    WORKSPACE_WORKBENCH_PATH,
     WORKSPACE_SETTINGS_PATH,
     WORKSPACE_PLUGINS_PATH,
     WORKSPACE_TEMPLATES_PATH,

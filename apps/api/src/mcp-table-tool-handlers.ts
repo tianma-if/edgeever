@@ -13,6 +13,8 @@ import {
   tableDisplayRecord,
   tableFallbackMarkdown,
   tableFieldHistory,
+  type MemoDetail,
+  type MemoSummary,
   type TableDocument,
   type TableHistoryEvent,
 } from "@edgeever/shared";
@@ -32,6 +34,7 @@ import {
 } from "./mcp-table-tools";
 import type { McpToolDependencies } from "./mcp-tool-service";
 import { assertScope, getActorLabel, getAuditActor } from "./request-auth";
+import { listActiveRowPageMemoIds, openTableRowPage } from "./table-row-pages";
 import { assertNotebookAccess, type NotebookAccess } from "./token-notebook-access";
 
 export const TABLE_MCP_TOOL_NAMES = new Set([
@@ -42,14 +45,17 @@ export const TABLE_MCP_TOOL_NAMES = new Set([
   "update_table_record",
   "delete_table_record",
   "batch_table_records",
+  "open_table_row_memo",
 ]);
 
 type TableMcpHelpers = {
   notebookAccess: NotebookAccess;
   assertMemoAccess: (memo: { notebookId: string }, kind: "read" | "write", action: string) => void;
+  includeAllMemoFormats: (format: unknown) => boolean;
+  projectMcpMemo: (memo: MemoSummary | MemoDetail) => unknown;
   dependencies: Pick<
     McpToolDependencies,
-    "clampNumber" | "createMemoRecord" | "getTableMemoSource" | "updateMemoRecord"
+    "clampNumber" | "createMemoRecord" | "getMemoDetail" | "getSharedMemoWriteState" | "getTableMemoSource" | "readPageRow" | "updateMemoRecord"
   >;
 };
 
@@ -60,8 +66,8 @@ export const callTableMcpTool = async (
   args: Record<string, unknown>,
   helpers: TableMcpHelpers,
 ) => {
-  const { notebookAccess, assertMemoAccess, dependencies } = helpers;
-  const { clampNumber, createMemoRecord, getTableMemoSource, updateMemoRecord } = dependencies;
+  const { notebookAccess, assertMemoAccess, includeAllMemoFormats, projectMcpMemo, dependencies } = helpers;
+  const { clampNumber, createMemoRecord, getMemoDetail, getSharedMemoWriteState, getTableMemoSource, readPageRow, updateMemoRecord } = dependencies;
 
   switch (name) {
     case "get_table_records": {
@@ -88,6 +94,17 @@ export const callTableMcpTool = async (
       const offset = clampNumber(Number(args.offset ?? 0), 0, allDisplayed.length);
       const limit = clampNumber(Number(args.limit ?? 50), 1, 100);
       const pageRecords = record ? allDisplayed : allDisplayed.slice(offset, offset + limit);
+      const rowMemoIds = await listActiveRowPageMemoIds(
+        c.env.storage.db,
+        auth.workspaceId,
+        memoId,
+        pageRecords.map((item) => item.id),
+        notebookAccess,
+      );
+      const recordsWithRowMemo = pageRecords.map((item) => {
+        const rowMemoId = rowMemoIds.get(item.id);
+        return rowMemoId ? { ...item, rowMemoId } : item;
+      });
       let historyResult: { events: TableHistoryEvent[]; totalEvents: number; truncated: boolean } | undefined;
       if (args.includeHistory === true) {
         const history = document.history ?? { events: [], deleted: [] };
@@ -120,7 +137,7 @@ export const callTableMcpTool = async (
         views,
         rules: (document.rules ?? []).map(formatTableRuleSummary),
         ...(document.functions?.length ? { functions: document.functions.map((fn) => ({ name: fn.name, version: fn.version, parameters: fn.parameters })) } : {}),
-        records: pageRecords,
+        records: recordsWithRowMemo,
         totalRecords: allDisplayed.length,
         ...(viewId ? { viewId } : {}),
         ...(recordId ? {} : { offset, limit }),
@@ -297,6 +314,27 @@ export const callTableMcpTool = async (
             ? { op: op.op, recordId: op.recordId, record: tableDisplayRecord(next, row) }
             : { op: op.op, recordId: op.recordId, deleted: true };
         }),
+      };
+    }
+    case "open_table_row_memo": {
+      assertScope(auth, "read:memos");
+      assertScope(auth, "write:memos");
+      const includeAllFormats = includeAllMemoFormats(args.format);
+      const memoId = getRequiredString(args.memoId, "memoId");
+      const recordId = getRequiredString(args.recordId, "recordId");
+      const { memo, created } = await openTableRowPage(
+        c.env.storage.db,
+        auth.workspaceId,
+        memoId,
+        recordId,
+        notebookAccess,
+        getAuditActor(c),
+        getActorLabel(c),
+        { createMemoRecord, getMemoDetail, getSharedMemoWriteState, readPageRow },
+      );
+      return {
+        memo: includeAllFormats ? memo : projectMcpMemo(memo),
+        created,
       };
     }
     default:

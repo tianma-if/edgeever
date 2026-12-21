@@ -27,6 +27,24 @@ type S3Body = {
   transformToByteArray?: () => Promise<Uint8Array>;
 };
 
+const toUploadBody = async (value: unknown) => {
+  if (value instanceof ReadableStream) {
+    return new Uint8Array(await new Response(value).arrayBuffer());
+  }
+  if (value instanceof Blob) {
+    return new Uint8Array(await value.arrayBuffer());
+  }
+  if (value instanceof ArrayBuffer) {
+    return new Uint8Array(value);
+  }
+  if (ArrayBuffer.isView(value)) {
+    return value instanceof Uint8Array
+      ? value
+      : new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  }
+  return value;
+};
+
 const toWebStream = async (body: unknown): Promise<ReadableStream<Uint8Array>> => {
   const candidate = body as S3Body | ReadableStream<Uint8Array> | Readable | Blob | Uint8Array;
 
@@ -79,12 +97,13 @@ const createS3BlobStore = (
   const resumeMultipartUpload = (objectKey: string, uploadId: string): BlobMultipartUploadAdapter => ({
     uploadId,
     async uploadPart(partNumber, value) {
+      const body = await toUploadBody(value);
       const result = await client.send(new UploadPartCommand({
         Bucket: config.bucket,
         Key: objectKey,
         UploadId: uploadId,
         PartNumber: partNumber,
-        Body: value as never,
+        Body: body as never,
       }));
       if (!result.ETag) throw new Error("Multipart upload part did not return an ETag.");
       return { partNumber, etag: result.ETag };
@@ -143,10 +162,11 @@ const createS3BlobStore = (
     async put(objectKey, value, options) {
       const metadata = options as { httpMetadata?: Record<string, string> } | undefined;
       const httpMetadata = metadata?.httpMetadata ?? {};
+      const body = await toUploadBody(value);
       await client.send(new PutObjectCommand({
         Bucket: config.bucket,
         Key: objectKey,
-        Body: value as never,
+        Body: body as never,
         ContentType: httpMetadata.contentType,
         CacheControl: httpMetadata.cacheControl,
         ContentDisposition: httpMetadata.contentDisposition,

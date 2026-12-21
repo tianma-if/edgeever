@@ -1,0 +1,13 @@
+---
+import PricingPage from "@/components/pricing-page.astro";
+import { CANONICAL_CONTENT_LOCALES } from "@/data/seo";
+import Layout from "@/layouts/Layout.astro";
+---
+
+<Layout
+  title="Pricing — EdgeEver Cloud"
+  description="Transparent pricing for EdgeEver Cloud managed hosting: Personal $48/year ($4/mo) and Pro $96/year ($8/mo), with unlimited devices, 14-day full refund guarantee, and 100% free open-source self-hosting."
+  alternateLocales={CANONICAL_CONTENT_LOCALES}
+>
+  <PricingPage locale="en-US" />
+</Layout>

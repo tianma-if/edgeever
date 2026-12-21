@@ -586,6 +586,7 @@ export const MemoDetailModal = ({
                     onImageExportEvent={imageExport.handleImageExportEvent}
                     onLoadResource={isEditing ? editor.loadEditorResource : loadViewerResource}
                     onPickImage={isEditing ? editor.pickAndUploadImage : undefined}
+                    onRecordAudio={isEditing ? editor.recordAndUploadAudio : undefined}
                     onReady={async () => {
                       viewerRef.current = domViewerRef.current;
                       setViewerReady(Boolean(viewerRef.current));
@@ -808,7 +809,12 @@ export const MemoDetailModal = ({
             editorNotebookPickerOpen={editor.notebookPickerOpen}
             editorTagPickerOpen={editor.tagPickerOpen}
             editorTagsText={editor.tagsText}
-            editorUploadSourcePicker={editor.uploadSourcePicker}
+            editorUploadSourcePicker={
+              <>
+                {editor.uploadSourcePicker}
+                {editor.audioRecorderModal}
+              </>
+            }
             handleViewerNotebookSelect={handleViewerNotebookSelect}
             isEditing={isEditing}
             isSaving={isSaving}

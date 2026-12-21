@@ -1,12 +1,23 @@
-import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import type { MemoDetail, Notebook } from "@edgeever/shared";
 import type { AppNoticeDialogState, MemoView, MobileBottomNavItem } from "@/lib/app-helpers";
+import {
+  applyDesktopMarkdownConflictAction,
+  resolveDesktopMarkdownOpen,
+  type DesktopMarkdownConflictAction,
+  type DesktopMarkdownOpenConflict,
+  type DesktopMarkdownOpenDeps,
+  type DesktopMarkdownOpenPayload,
+} from "@/lib/desktop-markdown-open";
 import { importDesktopScreenshot, type DesktopScreenshotPayload } from "@/lib/desktop-screenshot-import";
 import { importDesktopShare, type DesktopSharePayload } from "@/lib/desktop-share-import";
+import { localDb } from "@/lib/local-db";
 import { putLocalMemo } from "@/lib/local-mirror";
 import { isMarkdownFile, readMarkdownFile } from "@/lib/markdown-file-import";
+import { updateMemoSummaryInLists } from "@/lib/memo-list-cache";
+import { cacheMemoDetail, memoToSummary } from "@/lib/workspace-memo-cache";
 import type { EdgeEverRepository } from "@/lib/repository";
 
 const findInboxNotebookId = (notebooks: Notebook[]) =>
@@ -29,6 +40,8 @@ type UseWorkspaceDesktopImportsParams = {
   createMemoNotebookId: string | null;
   imageCompressionEnabled: boolean;
   creatingMemoSelectionRef: MutableRefObject<boolean>;
+  selectedMemoIdRef: MutableRefObject<string | null>;
+  pendingEditorSaveRef: MutableRefObject<(() => Promise<boolean>) | null>;
   noteWindowCommandRef: MutableRefObject<(command: string) => boolean>;
   setTemplatesOpen: Dispatch<SetStateAction<boolean>>;
   setMobileBottomNavActive: Dispatch<SetStateAction<MobileBottomNavItem>>;
@@ -37,9 +50,10 @@ type UseWorkspaceDesktopImportsParams = {
   setWeChatImportsInProgress: Dispatch<SetStateAction<number>>;
   setWeChatImportFailureId: Dispatch<SetStateAction<string | null>>;
   setAppNoticeDialog: Dispatch<SetStateAction<AppNoticeDialogState | null>>;
+  desktopMarkdownConflictQueue: DesktopMarkdownOpenConflict[];
+  setDesktopMarkdownConflictQueue: Dispatch<SetStateAction<DesktopMarkdownOpenConflict[]>>;
   revealCreatedMemo: (memo: MemoDetail) => void;
-  createMemoMutate: (input: { notebookId: string; title: string; contentMarkdown: string; tags: string[] }) => void;
-  createMemoMutateAsync: (input: { notebookId: string; title: string; contentMarkdown: string; tags: string[] }) => Promise<unknown>;
+  createMemoMutateAsync: (input: { notebookId: string; title: string; contentMarkdown: string; tags: string[] }) => Promise<{ memo: MemoDetail }>;
   handleCreateMemo: () => void;
   handleCreateNotebook: (parentId?: string | null) => void;
   handleGlobalSearch: () => void;
@@ -62,6 +76,8 @@ export function useWorkspaceDesktopImports({
   createMemoNotebookId,
   imageCompressionEnabled,
   creatingMemoSelectionRef,
+  selectedMemoIdRef,
+  pendingEditorSaveRef,
   noteWindowCommandRef,
   setTemplatesOpen,
   setMobileBottomNavActive,
@@ -70,8 +86,9 @@ export function useWorkspaceDesktopImports({
   setWeChatImportsInProgress,
   setWeChatImportFailureId,
   setAppNoticeDialog,
+  desktopMarkdownConflictQueue,
+  setDesktopMarkdownConflictQueue,
   revealCreatedMemo,
-  createMemoMutate,
   createMemoMutateAsync,
   handleCreateMemo,
   handleCreateNotebook,
@@ -213,6 +230,111 @@ export function useWorkspaceDesktopImports({
     }
   };
 
+  const [isResolvingDesktopMarkdownConflict, setIsResolvingDesktopMarkdownConflict] = useState(false);
+  const desktopMarkdownQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  const createDesktopMarkdownOpenDeps = (): DesktopMarkdownOpenDeps => ({
+    scope: localDataScope,
+    resolveMappedMemoId: async (memoId) => {
+      try {
+        const mapping = await localDb.idMappings.get([localDataScope, memoId]);
+        return mapping?.remoteId ?? memoId;
+      } catch {
+        return memoId;
+      }
+    },
+    getMemo: async (memoId) => {
+      const { memo } = await repository.getMemo(memoId);
+      return memo;
+    },
+    resolveNotebookId: async () => {
+      if (selectedNotebookId && memoView !== "trash" && notebooks.some((notebook) => notebook.id === selectedNotebookId)) {
+        return selectedNotebookId;
+      }
+      if (defaultMemoNotebookId) return defaultMemoNotebookId;
+      const data = notebooksQueryData ?? await queryClient.fetchQuery(notebooksQueryOptions);
+      const availableNotebooks = data?.notebooks ?? [];
+      return findInboxNotebookId(availableNotebooks) ?? availableNotebooks[0]?.id ?? null;
+    },
+    createMemo: async (input) => {
+      setTemplatesOpen(false);
+      setMobileBottomNavActive("home");
+      creatingMemoSelectionRef.current = true;
+      try {
+        const result = await createMemoMutateAsync(input);
+        return result.memo;
+      } catch (error) {
+        creatingMemoSelectionRef.current = false;
+        throw error;
+      }
+    },
+    updateMemo: async (memo, input) => {
+      if (memo.id === selectedMemoIdRef.current) {
+        await pendingEditorSaveRef.current?.();
+      }
+      const { memo: latest } = await repository.getMemo(memo.id);
+      const { memo: updated } = await repository.updateMemo(latest, {
+        ...input,
+        expectedRevision: latest.revision,
+        expectedContentHash: latest.contentHash,
+        editSessionId: `desktop-markdown-open:${latest.id}`,
+      });
+      await putLocalMemo(localDataScope, updated).catch(() => undefined);
+      cacheMemoDetail(queryClient, updated, "notebook");
+      updateMemoSummaryInLists(queryClient, memoToSummary(updated));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["memo", updated.id] }),
+        queryClient.invalidateQueries({ queryKey: ["memos"] }),
+      ]);
+      return updated;
+    },
+    openExistingMemo: async (memo) => {
+      setTemplatesOpen(false);
+      setMobileBottomNavActive("home");
+      await handleOpenLinkedMemo(memo.id);
+    },
+  });
+
+  const handleDesktopMarkdownOpen = async (payload: DesktopMarkdownOpenPayload) => {
+    try {
+      const outcome = await resolveDesktopMarkdownOpen(payload, createDesktopMarkdownOpenDeps());
+      if (outcome.action === "conflict") {
+        setDesktopMarkdownConflictQueue((current) => [...current, outcome.conflict]);
+      }
+    } catch {
+      setAppNoticeDialog({
+        title: t("memoList.importMarkdownFailedTitle"),
+        description: t("memoList.importMarkdownReadFailed"),
+      });
+    }
+  };
+  const handleDesktopMarkdownOpenRef = useRef(handleDesktopMarkdownOpen);
+  handleDesktopMarkdownOpenRef.current = handleDesktopMarkdownOpen;
+
+  const desktopMarkdownConflict = desktopMarkdownConflictQueue[0] ?? null;
+
+  const resolveDesktopMarkdownConflict = useCallback(async (action: DesktopMarkdownConflictAction) => {
+    const current = desktopMarkdownConflictQueue[0];
+    if (!current || isResolvingDesktopMarkdownConflict) return;
+    setIsResolvingDesktopMarkdownConflict(true);
+    try {
+      await applyDesktopMarkdownConflictAction(current, action, createDesktopMarkdownOpenDeps());
+      setDesktopMarkdownConflictQueue((queue) => queue.slice(1));
+    } catch {
+      setAppNoticeDialog({
+        title: t("memoList.importMarkdownFailedTitle"),
+        description: t("memoList.importMarkdownReadFailed"),
+      });
+    } finally {
+      setIsResolvingDesktopMarkdownConflict(false);
+    }
+  }, [desktopMarkdownConflictQueue, isResolvingDesktopMarkdownConflict]);
+
+  const dismissDesktopMarkdownConflict = useCallback(() => {
+    if (isResolvingDesktopMarkdownConflict) return;
+    setDesktopMarkdownConflictQueue((queue) => queue.slice(1));
+  }, [isResolvingDesktopMarkdownConflict]);
+
   useEffect(() => {
     const bridge = window.edgeeverDesktop;
     if (!bridge?.isAvailable) return;
@@ -253,12 +375,9 @@ export function useWorkspaceDesktopImports({
       void handleImportScreenshotRef.current(payload);
     }) ?? (() => {});
     const removeMarkdownListener = bridge.onImportMarkdown((payload) => {
-      const notebookId = selectedNotebookId && notebooks.some((notebook) => notebook.id === selectedNotebookId)
-        ? selectedNotebookId
-        : defaultMemoNotebookId;
-      if (!notebookId) return;
-      const title = payload.name.replace(/\.(?:md|markdown)$/i, "").trim();
-      createMemoMutate({ notebookId, title, contentMarkdown: payload.content, tags: [] });
+      desktopMarkdownQueueRef.current = desktopMarkdownQueueRef.current
+        .then(() => handleDesktopMarkdownOpenRef.current(payload))
+        .catch(() => undefined);
     });
     return () => {
       removeCommandListener();
@@ -267,20 +386,20 @@ export function useWorkspaceDesktopImports({
       removeScreenshotListener();
     };
   }, [
-    createMemoMutate,
-    defaultMemoNotebookId,
     handleCreateMemo,
     handleCreateNotebook,
     handleGlobalSearch,
     handleOpenLinkedMemo,
     noteWindowCommandRef,
-    notebooks,
     runQueuedSync,
-    selectedNotebookId,
     toggleDesktopFocusMode,
   ]);
 
   return {
     handleImportMarkdownFiles,
+    desktopMarkdownConflict,
+    isResolvingDesktopMarkdownConflict,
+    resolveDesktopMarkdownConflict,
+    dismissDesktopMarkdownConflict,
   };
 }

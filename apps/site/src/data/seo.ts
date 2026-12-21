@@ -20,27 +20,65 @@ export const OFFICIAL_LINKS = {
 } as const;
 
 export const HOME_KEYWORDS: Record<SiteLocale, readonly string[]> = {
-  "zh-CN": ["开源笔记", "印象笔记替代", "Obsidian 替代", "自托管笔记", "AI 笔记", "MCP 笔记"],
-  "zh-TW": ["Evernote 替代", "開源筆記", "自託管筆記", "AI 筆記", "MCP 筆記"],
+  "zh-CN": ["开源笔记", "Notion 替代", "Obsidian 替代", "印象笔记替代", "自托管笔记", "AI 笔记", "MCP 笔记"],
+  "zh-TW": ["Notion 替代", "Obsidian 替代", "Evernote 替代", "開源筆記", "自託管筆記", "AI 筆記", "MCP 筆記"],
   "en-US": [
-    "Evernote alternative",
+    "Notion alternative",
     "Obsidian alternative",
+    "Evernote alternative",
     "open-source notes app",
     "self-hosted notes app",
     "AI notes app",
     "MCP notes",
   ],
-  es: ["Alternativa a Evernote", "Notas de código abierto", "Notas autoalojadas", "Notas con IA"],
-  de: ["Evernote Alternative", "Open-Source Notizen", "Self-Hosted Notizen", "KI Notizen"],
-  fr: ["Alternative à Evernote", "Notes open source", "Notes auto-hébergées", "Notes IA"],
-  ja: ["Evernote 代替", "オープンソース ノート", "セルフホスト ノート", "AI ノート"],
+  es: [
+    "Alternativa a Notion",
+    "Alternativa a Obsidian",
+    "Alternativa a Evernote",
+    "Notas de código abierto",
+    "Notas autoalojadas",
+    "Notas con IA",
+  ],
+  de: [
+    "Notion Alternative",
+    "Obsidian Alternative",
+    "Evernote Alternative",
+    "Open-Source Notizen",
+    "Self-Hosted Notizen",
+    "KI Notizen",
+  ],
+  fr: [
+    "Alternative à Notion",
+    "Alternative à Obsidian",
+    "Alternative à Evernote",
+    "Notes open source",
+    "Notes auto-hébergées",
+    "Notes IA",
+  ],
+  ja: [
+    "Notion 代替",
+    "Obsidian 代替",
+    "Evernote 代替",
+    "オープンソース ノート",
+    "セルフホスト ノート",
+    "AI ノート",
+  ],
   pl: [
+    "alternatywa dla Notion",
+    "alternatywa dla Obsidian",
     "alternatywa dla Evernote",
     "otwartoźródłowa aplikacja do notatek",
     "samodzielnie hostowane notatki",
     "notatki z AI",
   ],
-  ru: ["Альтернатива Evernote", "Заметки с открытым кодом", "Self-hosted заметки", "Заметки с ИИ"],
+  ru: [
+    "Альтернатива Notion",
+    "Альтернатива Obsidian",
+    "Альтернатива Evernote",
+    "Заметки с открытым кодом",
+    "Self-hosted заметки",
+    "Заметки с ИИ",
+  ],
 };
 
 const HOME_LABELS: Record<SiteLocale, string> = {
@@ -117,8 +155,8 @@ export function buildHomeJsonLd(locale: SiteLocale, siteOrigin = SITE_ORIGIN) {
       "@id": `${siteOrigin}/#website`,
       name: "EdgeEver",
       alternateName: isZh
-        ? ["EdgeEver 开源笔记", "EdgeEver Evernote Alternative"]
-        : ["EdgeEver Evernote Alternative", "EdgeEver Notes"],
+        ? ["EdgeEver 开源笔记", "EdgeEver Notion Alternative", "EdgeEver Evernote Alternative"]
+        : ["EdgeEver Notion Alternative", "EdgeEver Evernote Alternative", "EdgeEver Notes"],
       url: pageUrl,
       inLanguage: locale,
       description,

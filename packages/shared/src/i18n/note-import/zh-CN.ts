@@ -65,6 +65,7 @@ export const noteImportZhCN = {
     "duplicatePath": "归档包含重复路径，无法确定应使用哪个文件。",
     "symlink": "不能导入符号链接或特殊文件。",
     "invalidProperties": "无法解析笔记属性。",
+    "skippedInvalidProperties": "该文件的 YAML Frontmatter 无法解析，已跳过导入。",
     "conflictingTimes": "时间属性存在冲突，请修正后重试。",
     "invalidTime": "原时间无效或缺少时区，原始值保留在来源文本中。",
     "missingTimes": "来源未提供完整时间，缺失字段将使用导入时刻。",

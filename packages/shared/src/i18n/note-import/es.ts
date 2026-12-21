@@ -65,6 +65,7 @@ export const noteImportEs = {
     "duplicatePath": "El archivo contiene rutas duplicadas.",
     "symlink": "Los enlaces simbólicos y los archivos especiales no se pueden importar.",
     "invalidProperties": "No se pueden analizar las propiedades de la nota.",
+    "skippedInvalidProperties": "Se omitió este archivo porque no se pudo analizar su frontmatter YAML.",
     "conflictingTimes": "Dos propiedades especifican horas diferentes.",
     "invalidTime": "La hora original no es válida o no tiene zona horaria; se conserva como texto original.",
     "missingTimes": "Faltan las marcas de tiempo originales; se usará la hora de importación para los campos ausentes.",

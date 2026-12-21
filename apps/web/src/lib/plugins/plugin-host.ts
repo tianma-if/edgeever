@@ -15,17 +15,13 @@ import {
   type PluginPanelCloseDecision,
   type PluginPanelOpenOptions,
   type PluginSettingValue,
+  type PluginSidebarIcon,
+  type PluginSidebarView,
+  type PluginSidebarViewLayout,
   type PluginThemeState,
-  type PluginWorkbenchWidgetRenderContext,
   type ThemeManifest,
 } from "@edgeever/plugin-api";
 import { PluginWindowMaterialRegistry } from "./plugin-window-material-adapter";
-import {
-  WorkbenchWidgetRegistry,
-  type PluginWorkbenchAdapter,
-  type RegisteredPluginWorkbenchWidget,
-  type WorkbenchWidgetMountOptions,
-} from "./workbench-widgets";
 import { applyExtensionThemeToRoot, themeStatesEqual } from "./theme-runtime";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { WebPluginSecretStore, type PluginSecretStorage } from "@/lib/plugins/plugin-secret-store";
@@ -88,12 +84,14 @@ import type {
   PluginPanelAdapter,
   PluginPanelChromeAdapter,
   PluginScheduleAdapter,
+  PluginSidebarViewAdapter,
   RegisteredPluginAction,
   RegisteredPluginCommand,
   RegisteredPluginEditorAction,
   RegisteredPluginEmbed,
   RegisteredPluginPanel,
   RegisteredPluginSidebarItem,
+  RegisteredPluginSidebarView,
 } from "./plugin-host-types";
 
 export { applyPluginMarkdownEdits };
@@ -107,14 +105,14 @@ export type {
   PluginPanelAdapter,
   PluginPanelChromeAdapter,
   PluginScheduleAdapter,
-  PluginWorkbenchAdapter,
+  PluginSidebarViewAdapter,
   RegisteredPluginAction,
   RegisteredPluginCommand,
   RegisteredPluginEditorAction,
   RegisteredPluginEmbed,
   RegisteredPluginPanel,
   RegisteredPluginSidebarItem,
-  RegisteredPluginWorkbenchWidget,
+  RegisteredPluginSidebarView,
 };
 
 export class EdgeEverPluginHost {
@@ -139,11 +137,11 @@ export class EdgeEverPluginHost {
   private readonly embeds = new Map<string, PluginEmbedRenderer & { pluginId: string }>();
   private readonly mountedEmbeds = new Map<string, Set<() => void>>();
   private readonly sidebarItems = new Map<string, RegisteredPluginSidebarItem & { onClick: () => void | Promise<void> }>();
+  private readonly sidebarViews = new Map<string, PluginSidebarView & { pluginId: string; icon: PluginSidebarIcon; layout: PluginSidebarViewLayout }>();
+  private readonly mountedSidebarViews = new Map<string, Set<() => void>>();
   private readonly editorActions = new Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>();
   private readonly inlineFieldActions = new Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>();
-  private readonly workbenchWidgets = new WorkbenchWidgetRegistry();
   private readonly windowMaterialRegistry: PluginWindowMaterialRegistry;
-  private readonly hostEventListeners = new Set<(event: keyof PluginEventMap) => void>();
   private readonly eventListeners = new Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>();
   private extensions = readInstalledExtensions();
   private activeThemeId = readStorageItem(ACTIVE_THEME_STORAGE_KEY);
@@ -160,16 +158,16 @@ export class EdgeEverPluginHost {
     panels: [],
     embeds: [],
     sidebarItems: [],
+    sidebarViews: [],
     editorActions: [],
     inlineFieldActionKeys: [],
-    workbenchWidgets: [],
     activeThemeId: null,
     themeState: { appearance: "light", activeThemeId: null, applied: false, tokens: {} },
   };
   private editorAdapter: PluginEditorAdapter | null = null;
   private navigationAdapter: PluginNavigationAdapter | null = null;
   private panelAdapter: PluginPanelAdapter | null = null;
-  private workbenchAdapter: PluginWorkbenchAdapter | null = null;
+  private sidebarViewAdapter: PluginSidebarViewAdapter | null = null;
   private notificationAdapter: PluginNotificationAdapter | null = null;
   private themeObserver: MutationObserver | null = null;
   private themeSyncListening = false;
@@ -250,14 +248,11 @@ export class EdgeEverPluginHost {
     };
   }
 
-  setWorkbenchAdapter(adapter: PluginWorkbenchAdapter | null) {
-    this.workbenchAdapter = adapter;
-    return () => { if (this.workbenchAdapter === adapter) this.workbenchAdapter = null; };
-  }
-
-  subscribePluginEvents(listener: (event: keyof PluginEventMap) => void) {
-    this.hostEventListeners.add(listener);
-    return () => { this.hostEventListeners.delete(listener); };
+  setSidebarViewAdapter(adapter: PluginSidebarViewAdapter | null) {
+    this.sidebarViewAdapter = adapter;
+    return () => {
+      if (this.sidebarViewAdapter === adapter) this.sidebarViewAdapter = null;
+    };
   }
 
   setNotificationAdapter(adapter: PluginNotificationAdapter | null) {
@@ -650,6 +645,46 @@ export class EdgeEverPluginHost {
     return false;
   }
 
+  async openPanel(pluginId: string, panelId: string, options?: PluginPanelOpenOptions) {
+    if (!this.panels.has(`${pluginId}:${panelId}`)) throw new Error("Plugin panel is not registered.");
+    if (!this.panelAdapter) throw new Error("Plugin panel presentation is unavailable in this host.");
+    await this.panelAdapter.openPanel(pluginId, panelId, {
+      state: normalizePanelState(options?.state),
+    });
+  }
+
+  async openSidebarView(pluginId: string, viewId: string) {
+    if (!this.sidebarViews.has(`${pluginId}:${viewId}`)) throw new Error("Plugin sidebar view is not registered.");
+    if (!this.sidebarViewAdapter) throw new Error("Plugin sidebar views are unavailable in this host.");
+    await this.sidebarViewAdapter.openSidebarView(pluginId, viewId);
+  }
+
+  async closeSidebarView() {
+    if (!this.sidebarViewAdapter) throw new Error("Plugin sidebar views are unavailable in this host.");
+    await this.sidebarViewAdapter.closeSidebarView();
+  }
+
+  async mountSidebarView(
+    pluginId: string,
+    viewId: string,
+    container: HTMLElement,
+    onClose?: () => void,
+  ) {
+    const key = `${pluginId}:${viewId}`;
+    const view = this.sidebarViews.get(key);
+    if (!view) throw new Error("Plugin sidebar view is not registered.");
+    const pluginDispose = await view.mount(container, {
+      close: () => { onClose?.(); },
+    });
+    return trackMountedContribution(
+      this.mountedSidebarViews,
+      key,
+      () => this.sidebarViews.get(key) === view,
+      pluginDispose,
+      "Plugin sidebar view was closed while mounting.",
+    );
+  }
+
   async mountPanel(
     pluginId: string,
     panelId: string,
@@ -683,18 +718,6 @@ export class EdgeEverPluginHost {
     const panel = this.panels.get(`${pluginId}:${panelId}`);
     if (!panel) return true;
     return panel.beforeClose ? panel.beforeClose() : true;
-  }
-
-  renderWorkbenchWidget(pluginId: string, widgetId: string, context: PluginWorkbenchWidgetRenderContext) {
-    return this.workbenchWidgets.render(pluginId, widgetId, context);
-  }
-
-  runWorkbenchWidgetAction(pluginId: string, widgetId: string, actionId: string, itemId?: string) {
-    return this.workbenchWidgets.runAction(pluginId, widgetId, actionId, itemId);
-  }
-
-  mountWorkbenchWidget(pluginId: string, widgetId: string, container: HTMLElement, options: WorkbenchWidgetMountOptions) {
-    return this.workbenchWidgets.mount(pluginId, widgetId, container, options);
   }
 
   async mountEmbed(pluginId: string, type: string, container: HTMLElement, embed: PluginEmbedInstance) {
@@ -824,15 +847,14 @@ export class EdgeEverPluginHost {
       try { dispose(); } catch { /* A broken disposer must not strand the plugin. */ }
     }
     try { await active.plugin.deactivate?.(); } catch { /* Cleanup must continue after a broken deactivate hook. */ }
-    for (const map of [this.commands, this.panels, this.embeds, this.sidebarItems, this.editorActions, this.inlineFieldActions]) {
+    for (const map of [this.commands, this.panels, this.embeds, this.sidebarItems, this.sidebarViews, this.editorActions, this.inlineFieldActions]) {
       for (const key of Array.from(map.keys())) {
         if (key.startsWith(`${pluginId}:`)) map.delete(key);
       }
     }
-    this.workbenchWidgets.disposeForPlugin(pluginId);
     this.notificationAdapter?.dismissForPlugin?.(pluginId);
     await this.windowMaterialRegistry.clearForPlugin(pluginId, this.currentThemeState.appearance);
-    for (const mountedMap of [this.mountedPanels, this.mountedEmbeds]) {
+    for (const mountedMap of [this.mountedPanels, this.mountedEmbeds, this.mountedSidebarViews]) {
       for (const [key, disposers] of Array.from(mountedMap)) {
         if (!key.startsWith(`${pluginId}:`)) continue;
         for (const dispose of Array.from(disposers)) {
@@ -878,7 +900,7 @@ export class EdgeEverPluginHost {
         getEditorAdapter: () => this.editorAdapter,
         getNavigationAdapter: () => this.navigationAdapter,
         getPanelAdapter: () => this.panelAdapter,
-        getWorkbenchAdapter: () => this.workbenchAdapter,
+        getSidebarViewAdapter: () => this.sidebarViewAdapter,
         getNotificationAdapter: () => this.notificationAdapter,
         getThemeState: () => this.getThemeState(),
         getSettingValue: (extensionId, key, revealSecret) => this.getSettingValue(extensionId, key, revealSecret),
@@ -889,9 +911,10 @@ export class EdgeEverPluginHost {
         embeds: this.embeds,
         mountedEmbeds: this.mountedEmbeds,
         sidebarItems: this.sidebarItems,
+        sidebarViews: this.sidebarViews,
+        mountedSidebarViews: this.mountedSidebarViews,
         editorActions: this.editorActions,
         inlineFieldActions: this.inlineFieldActions,
-        workbenchWidgets: this.workbenchWidgets,
         windowMaterialRegistry: this.windowMaterialRegistry,
         eventListeners: this.eventListeners,
         refreshSnapshot: () => this.refreshSnapshot(),
@@ -900,11 +923,6 @@ export class EdgeEverPluginHost {
   }
 
   private emit<K extends keyof PluginEventMap>(event: K, payload: PluginEventMap[K], targetPluginId?: string) {
-    if (!targetPluginId) {
-      for (const listener of this.hostEventListeners) {
-        try { listener(event); } catch { /* ignore */ }
-      }
-    }
     for (const entry of this.eventListeners.get(event) ?? []) {
       if (targetPluginId && entry.pluginId !== targetPluginId) continue;
       try {
@@ -988,9 +1006,9 @@ export class EdgeEverPluginHost {
       panels: this.panels,
       embeds: this.embeds,
       sidebarItems: this.sidebarItems,
+      sidebarViews: this.sidebarViews,
       editorActions: this.editorActions,
       inlineFieldActions: this.inlineFieldActions,
-      workbenchWidgets: this.workbenchWidgets.listSnapshot(),
       activeThemeId: this.activeThemeId,
       themeState: this.getThemeState(),
     });

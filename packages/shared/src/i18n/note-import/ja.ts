@@ -65,6 +65,7 @@ export const noteImportJa = {
     "duplicatePath": "アーカイブに重複するパスがあります。",
     "symlink": "シンボリックリンクと特殊ファイルは読み込めません。",
     "invalidProperties": "ノートのプロパティを解析できません。",
+    "skippedInvalidProperties": "YAML フロントマターを解析できなかったため、このファイルをスキップしました。",
     "conflictingTimes": "日時のプロパティが競合しています。",
     "invalidTime": "元の日時が無効かタイムゾーンがありません。元のテキストを保持します。",
     "missingTimes": "元の日時が不足しています。不足分にはインポート時刻を使用します。",

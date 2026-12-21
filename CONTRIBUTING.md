@@ -4,6 +4,15 @@
 
 Thank you for contributing to EdgeEver. A Fork used for Cloudflare deployment can also be used for code contributions, but deployment and development must use different branches.
 
+## Keep Pull Requests small and focused
+
+To keep reviews fast and decisions clear, please keep each Pull Request **small and single-purpose**:
+
+- **Solve one clear problem per PR**: Avoid bundling multiple unrelated features, broad refactors, and incidental bug fixes into a single PR.
+- **Align large proposals in an Issue first**: Before implementing new note types, major workspace layout changes, core schema/database migrations, backup format changes, or permission-model changes, open or comment on an Issue to agree on the minimal scope first.
+- **Prefer incremental slices**: Split large work into independently verifiable, safely reversible PRs. Monolithic PRs spanning thousands of lines across many core modules are difficult to evaluate and merge as a whole.
+- **Extract unrelated bug fixes**: If you find and fix an upstream bug while working on a feature, submit that fix in a separate small PR so it is not blocked by the larger change.
+
 ## Keep the deployment branch separate
 
 If your Fork is used to deploy EdgeEver:
