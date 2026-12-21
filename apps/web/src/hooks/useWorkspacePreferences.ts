@@ -25,6 +25,17 @@ import { defaultSidebar, sidebarStorageKey, type SidebarPreference } from "@/lib
 
 export const useWorkspacePreferences = (scope: string) => {
   const key = sidebarStorageKey(scope);
+  const treeKey = `${key}:inline-list`;
+  const [inlineList, setInlineList] = useState(() => {
+    try { return localStorage.getItem(treeKey) === "1"; } catch { return false; }
+  });
+  const toggleInlineList = () => {
+    const next = !inlineList;
+    setInlineList(next);
+    try { localStorage.setItem(treeKey, next ? "1" : "0"); } catch {
+      // The current session can still switch layouts without persistent storage.
+    }
+  };
   const [sidebar, setSidebar] = useState<SidebarPreference>(() => {
     try {
       const stored = localStorage.getItem(key);
@@ -102,6 +113,8 @@ export const useWorkspacePreferences = (scope: string) => {
   return {
     sidebar,
     updateSidebar,
+    inlineList,
+    toggleInlineList,
     desktopFocusMode,
     desktopFocusWidth,
     imageCompressionEnabled,

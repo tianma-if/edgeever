@@ -2,6 +2,7 @@ import { pl as shared } from "@edgeever/shared/i18n/pl";
 
 export const pl = {
   ...shared,
+  inlineNotebookList: "Pokaż notatki w drzewie notatników",
   githubStar: {
     tooltip: "Zobacz na GitHubie · Zostaw gwiazdkę",
     settingsTitle: "Zostaw gwiazdkę na GitHubie",

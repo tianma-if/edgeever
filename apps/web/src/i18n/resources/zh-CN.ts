@@ -2,6 +2,7 @@ import { zhCN as shared } from "@edgeever/shared/i18n/zh-CN";
 
 export const zhCN = {
   ...shared,
+  inlineNotebookList: "在目录树中显示笔记",
   sidebarSettings: {
     label: "侧边栏",
     customize: "自定义",

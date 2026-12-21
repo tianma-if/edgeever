@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+test("the active notebook reuses the paged list in the tree and restores the default layout", async ({ page }) => {
+  await page.goto("/");
+  const sidebar = page.locator("#edgeever-notebook-sidebar");
+  const toggle = sidebar.getByRole("button", { name: "在目录树中显示笔记" });
+  const middle = page.locator("main > .edgeever-workspace-memo-list");
+  const first = page.locator('[data-memo-id="memo_demo_overview"]');
+  await expect(first).toBeVisible();
+  await expect(middle).toBeVisible();
+  const { memo } = await (await page.request.get("/api/v1/memos/memo_demo_overview")).json();
+  const notebook = sidebar.locator(`[data-notebook-id="${memo.notebookId}"] [data-notebook-tree-button]`);
+  await notebook.click();
+  await expect(first).toBeVisible();
+  await toggle.click();
+  const inline = sidebar.locator("[data-notebook-memos] .edgeever-workspace-memo-list");
+  await expect(inline).toBeVisible();
+  await expect(middle).toHaveCount(0);
+  await inline.locator('[data-memo-id="memo_demo_overview"] button').first().click();
+  await expect(page).toHaveURL(/notes\/memo_demo_overview/);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await notebook.click();
+  await expect(inline).toBeVisible();
+  await page.setViewportSize({ width: 800, height: 720 });
+  await expect(inline).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(inline).toBeVisible();
+  await toggle.click();
+  await expect(middle).toBeVisible();
+  await expect(inline).toHaveCount(0);
+});

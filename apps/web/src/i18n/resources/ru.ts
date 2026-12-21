@@ -2,6 +2,7 @@ import { ru as shared } from "@edgeever/shared/i18n/ru";
 
 export const ru = {
   ...shared,
+  inlineNotebookList: "Показывать заметки в дереве блокнотов",
   githubStar: {
     tooltip: "Открыть на GitHub · Поставить звезду",
     settingsTitle: "Поставить звезду на GitHub",

@@ -2,6 +2,7 @@ import { ja as shared } from "@edgeever/shared/i18n/ja";
 
 export const ja = {
   ...shared,
+  inlineNotebookList: "ノートブックツリーにノートを表示",
   githubStar: {
     tooltip: "GitHub で見る · Star を付ける",
     settingsTitle: "GitHub で Star を付ける",

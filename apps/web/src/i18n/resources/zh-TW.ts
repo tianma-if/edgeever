@@ -2,6 +2,7 @@ import { zhTW as shared } from "@edgeever/shared/i18n/zh-TW";
 
 export const zhTW = {
   ...shared,
+  inlineNotebookList: "在目錄樹中顯示筆記",
   githubStar: {
     tooltip: "在 GitHub 查看 · 點個 Star",
     settingsTitle: "給 EdgeEver 點個 Star",

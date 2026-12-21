@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronDown,
   Plus,
+  PanelLeft,
   LayoutGrid,
   LayoutList,
   LayoutTemplate,
@@ -77,6 +78,9 @@ export const NotebookPane = ({
   view,
   selectedNotebookId,
   onSelect,
+  listHost,
+  inlineList,
+  onToggleInlineList,
   onCreateNotebook,
   onRenameNotebook,
   onImportMarkdown,
@@ -120,6 +124,9 @@ export const NotebookPane = ({
   view: string;
   selectedNotebookId: string | null;
   onSelect: (notebookId: string) => void;
+  listHost?: (node: HTMLDivElement | null) => void;
+  inlineList?: boolean;
+  onToggleInlineList?: () => void;
   onCreateNotebook: (parentId?: string | null) => void;
   onRenameNotebook: (notebook: Notebook) => void;
   onImportMarkdown: (notebookId: string) => void;
@@ -482,6 +489,12 @@ export const NotebookPane = ({
             toggleLabel={t(notebookSectionCollapsed ? "notebookPane.expandNotebooks" : "notebookPane.collapseNotebooks")}
           />
           <div className="flex items-center gap-1 opacity-100 transition-opacity duration-200 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
+            {onToggleInlineList && (
+              <Button size="icon" variant="ghost" className="size-6" aria-pressed={inlineList}
+                aria-label={t("inlineNotebookList")} title={t("inlineNotebookList")} onClick={onToggleInlineList}>
+                <PanelLeft className="size-3.5" />
+              </Button>
+            )}
             <button
               className="flex h-6 w-6 items-center justify-center rounded-md text-slate-500 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70"
               type="button"
@@ -535,6 +548,7 @@ export const NotebookPane = ({
                 node={node}
                 depth={0}
                 selectedNotebookId={isPluginPanelActive ? null : selectedNotebookId}
+                listHost={listHost}
                 onSelect={onSelect}
                 onCreateNotebook={onCreateNotebook}
                 onCopyNotebookId={handleCopyNotebookId}

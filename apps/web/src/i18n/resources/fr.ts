@@ -2,6 +2,7 @@ import { fr as shared } from "@edgeever/shared/i18n/fr";
 
 export const fr = {
   ...shared,
+  inlineNotebookList: "Afficher les notes dans l’arborescence",
   githubStar: {
     tooltip: "Voir sur GitHub · Laisser une étoile",
     settingsTitle: "Mettre une étoile sur GitHub",

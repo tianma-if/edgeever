@@ -1,9 +1,11 @@
 import {
   Suspense,
+  useState,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
 } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { AuthUser, Notebook } from "@edgeever/shared";
 import { toggleMobileMemoSelection } from "@edgeever/shared/mobile-ui";
@@ -164,6 +166,14 @@ export const WorkspaceSidebarAndList = ({
   onImportMarkdownFiles,
 }: WorkspaceSidebarAndListProps) => {
   const { t } = useTranslation();
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  // Keep one MemoListPane and its existing paged query. Virtual views and a
+  // collapsed parent fall back to the middle column when there is no host.
+  const inline = runtime.isDesktop && prefs.inlineList && !desktopFocusModeActive
+    && !desktopNotebookSidebarCollapsed && rightView === "editor"
+    && memoView === "notebook" && !selectedTag && selection.selectedNotebookId !== null;
+  const target = inline ? host : null;
+  const placeList = (list: React.ReactElement) => target ? createPortal(list, target) : list;
 
   return (
     <>
@@ -181,6 +191,9 @@ export const WorkspaceSidebarAndList = ({
         {(runtime.isDesktop || visibleActivePane === "notebooks") && (
           <Suspense fallback={<PaneLoadingFallback label={t("workspace.loading.notebooks")} />}>
             <NotebookPane
+              listHost={inline ? setHost : undefined}
+              inlineList={prefs.inlineList}
+              onToggleInlineList={runtime.isDesktop ? prefs.toggleInlineList : undefined}
               sidebar={prefs.sidebar}
               notebooks={queries.notebooks}
               isLoading={queries.notebooksQuery.isLoading}
@@ -255,8 +268,9 @@ export const WorkspaceSidebarAndList = ({
         )}
       </aside>
 
-      <section
+      {placeList(<section
         className={cn(
+          target && "h-full",
           "edgeever-workspace-memo-list relative min-w-0 overflow-hidden border-r",
           desktopFocusModeActive
             ? "hidden"
@@ -421,7 +435,7 @@ export const WorkspaceSidebarAndList = ({
           desktopActionsOpen={desktopActionsOpen}
           setDesktopActionsOpen={setDesktopActionsOpen}
         />
-        <div
+        {!target && <div
           className="absolute inset-y-0 right-[-3px] z-20 hidden w-1.5 cursor-col-resize transition hover:bg-slate-300/70 focus-visible:bg-slate-400/80 focus-visible:outline-none lg:block"
           role="separator"
           aria-orientation="vertical"
@@ -434,8 +448,8 @@ export const WorkspaceSidebarAndList = ({
           onDoubleClick={paneResize.handleResetMemoListWidth}
           onKeyDown={paneResize.handleMemoListResizeKeyDown}
           onPointerDown={paneResize.handleMemoListResizePointerDown}
-        />
-      </section>
+        />}
+      </section>)}
     </>
   );
 };

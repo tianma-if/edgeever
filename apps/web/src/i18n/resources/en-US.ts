@@ -2,6 +2,7 @@ import { enUS as shared } from "@edgeever/shared/i18n/en-US";
 
 export const enUS = {
   ...shared,
+  inlineNotebookList: "Show notes in the notebook tree",
   sidebarSettings: {
     label: "Sidebar",
     customize: "Customize",

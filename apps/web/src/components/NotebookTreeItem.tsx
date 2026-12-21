@@ -33,6 +33,7 @@ export const NotebookTreeItem = ({
   node,
   depth,
   selectedNotebookId,
+  listHost,
   onSelect,
   onCreateNotebook,
   onRenameNotebook,
@@ -55,6 +56,7 @@ export const NotebookTreeItem = ({
   node: NotebookNode;
   depth: number;
   selectedNotebookId: string | null;
+  listHost?: (node: HTMLDivElement | null) => void;
   onSelect: (notebookId: string) => void;
   onCreateNotebook: (parentId?: string | null) => void;
   onRenameNotebook: (notebook: Notebook) => void;
@@ -523,6 +525,10 @@ export const NotebookTreeItem = ({
         </ContextMenuContent>
       </ContextMenu>
 
+      {selected && listHost && (
+        <div ref={listHost} data-notebook-memos={node.id}
+          className="my-1 ml-3 h-[42dvh] min-h-56 overflow-hidden rounded-md border border-[var(--workspace-divider)]" />
+      )}
       {shareOpen ? (
         <Suspense fallback={null}>
           <ShareNotebookDialog notebookId={node.id} notebookName={node.name} inherited={inheritedPublic} open onOpenChange={setShareOpen} />
@@ -537,6 +543,7 @@ export const NotebookTreeItem = ({
               node={child}
               depth={depth + 1}
               selectedNotebookId={selectedNotebookId}
+              listHost={listHost}
               onSelect={onSelect}
               onCreateNotebook={onCreateNotebook}
               onRenameNotebook={onRenameNotebook}

@@ -224,6 +224,7 @@ html[data-edgeever-extension-theme] body {
       minmax(0, 1fr);
   }
 
+  .edgeever-workspace-grid--editor:has([data-notebook-memos] > .edgeever-workspace-memo-list),
   .edgeever-workspace-grid--single-right {
     grid-template-columns: var(--notebook-sidebar-width) minmax(0, 1fr);
   }
