@@ -1710,13 +1710,14 @@ for (const storage of ["legacy", "shared"]) {
 test("0116 upgrades active tables, opens a row once and restores the same note through the default ZIP", async () => {
   const source = await seededInstallation("migrations/0116");
   const target = await seededInstallation();
+  const json = await seededInstallation();
   try {
     const id = "legacy_pages";
     const longTitle = "长".repeat(161);
     await seedLegacyMemo(source.db, { ...tables[1], records: [
       { ...records[0], cells: { name: longTitle, files: [] } }, records[1],
     ] }, id);
-    for (const { db } of [source, target]) {
+    for (const { db } of [source, target, json]) {
       const migration = new SharedTableMigration(db);
       await migration.start();
       while ((await migration.advance()).phase === "copying") {}
@@ -1724,6 +1725,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     }
     const before = await getMemoDetail(source.db, workspace, id);
     source.sqlite.exec(readFileSync("migrations/0116_table_row_pages.sql", "utf8"));
+    source.sqlite.exec(readFileSync("migrations/0124_table_page_notebook.sql", "utf8"));
     source.sqlite.close();
     Object.assign(source, source.open());
     const { db, sqlite } = source;
@@ -1761,7 +1763,19 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     const start = count();
     await expect(client.openTablePage(id, table.records[0].id)).rejects.toMatchObject({ code: "row_page_title_invalid" });
     expect(count()).toBe(start);
+    expect(await client.getTablePageNotebook(id)).toEqual({ notebookId: null });
+    await expect(client.setTablePageNotebook(id, "absent")).rejects.toMatchObject({ code: "row_page_notebook_unavailable" });
+    sqlite.query("INSERT INTO notebooks(id, name, workspace_id) VALUES ('row_book', 'Row notes', ?)").run(workspace);
+    await client.setTablePageNotebook(id, "row_book");
+    sqlite.exec("UPDATE notebooks SET is_deleted = 1 WHERE id = 'row_book'");
+    await expect(open()).rejects.toMatchObject({ code: "row_page_notebook_unavailable" });
+    expect(count()).toBe(start);
+    sqlite.exec("UPDATE notebooks SET is_deleted = 0 WHERE id = 'row_book'");
     const [first, second] = await Promise.all([open(), open()]);
+    expect(first.memo.notebookId).toBe("row_book");
+    await client.setTablePageNotebook(id, null);
+    expect((await open()).memo.id).toBe(first.memo.id);
+    await client.setTablePageNotebook(id, "row_book");
     expect(first.memo.id).toBe(second.memo.id);
     expect(count()).toBe(start + 1);
     expect(first.memo.rowPage).toEqual({ tableId: id, recordId: record.id });
@@ -1779,6 +1793,17 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     expect((await client.getJsonBackupPage()).memos.find(memo => memo.id === first.memo.id).rowPage).toEqual(first.memo.rowPage);
     const version = await client.getJsonBackupState();
     const read = query => client.getJsonBackupData(version, query);
+    const page = await client.getJsonBackupPage(0, 50);
+    const exported = page.memos.filter(memo => memo.id === id || memo.id === first.memo.id);
+    expect(exported.find(memo => memo.id === id).pageNotebookId).toBe("row_book");
+    const jsonClient = makeClient(json.db);
+    await jsonClient.restoreJsonNotebooks((await read({ kind: "notebooks" })).notebooks.filter(book => book.id === "row_book"));
+    await jsonClient.restoreJsonMemos(exported.map(memo => ({
+      memo, revisions: page.revisions.filter(item => item.memoId === memo.id),
+      resources: page.resources.filter(item => item.memoId === memo.id),
+    })));
+    expect(await jsonClient.getTablePageNotebook(id)).toEqual({ notebookId: "row_book" });
+    expect((await jsonClient.openTablePage(id, record.id)).memo.id).toBe(first.memo.id);
     const archive = await createEdgeEverZip({
       listNotebooks: () => read({ kind: "notebooks" }),
       listPrompts: () => read({ kind: "prompts" }),
@@ -1796,6 +1821,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
       restorePrompts: destination.restoreJsonAiPrompts,
       tableRestore: destination.jsonTableRestore,
     });
+    expect(await destination.getTablePageNotebook(id)).toEqual({ notebookId: "row_book" });
     const restored = (await destination.openTablePage(id, record.id)).memo;
     expect(restored.id).toBe(first.memo.id);
     expect(restored.contentText).toBe("Independent body");
@@ -1804,6 +1830,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     delete renamed.fields[0].page;
     renamed.records[1].cells.name = "After restore";
     await updateMemoRecord(target.db, workspace, id, { contentMarkdown: serializeTableDocument(renamed) }, actor, "test");
+    expect(await destination.getTablePageNotebook(id)).toEqual({ notebookId: "row_book" });
     const reopened = (await destination.openTablePage(id, record.id)).memo;
     expect(reopened.title).toBe("After restore");
     expect((await getTable(target.db)).fields[0].page).toBe(true);
@@ -1820,7 +1847,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     expect(detached.contentText).toBe("Independent body");
     expect(target.sqlite.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
-    for (const installation of [source, target]) {
+    for (const installation of [source, target, json]) {
       installation.sqlite.close();
       installation.cleanup();
     }

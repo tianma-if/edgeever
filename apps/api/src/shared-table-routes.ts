@@ -1,6 +1,6 @@
 import { TablePropertyHistoryStore } from "./table-property-history";
 import { SharedTableMigration } from "./table-storage-migration";
-import { createTableId, isTableFunction, markdownToDoc, parseTableDocument, parseTableHistory, serializeTableDocument, TABLE_ENGINE_SCHEMA_VERSION, TABLE_HISTORY_MUTATION_LIMIT, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_RECORD_LIMIT, tableFallbackMarkdown, type TableDocument, type TableHistory, type TableRecord, type TableRowReceipt } from "@edgeever/shared";
+import { createTableId, isTableFunction, markdownToDoc, parseTableDocument, parseTableDocumentMetadata, parseTableHistory, serializeTableDocument, TABLE_ENGINE_SCHEMA_VERSION, TABLE_HISTORY_MUTATION_LIMIT, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_RECORD_LIMIT, tableFallbackMarkdown, type TableDocument, type TableHistory, type TableRecord, type TableRowReceipt } from "@edgeever/shared";
 import { applyMcpTableOperations } from "./mcp-table-tools";
 import { AppError } from "./app-error";
 import { isoNow } from "./entity-utils";
@@ -10,12 +10,14 @@ import type { Hono } from "hono";
 import { z } from "zod";
 import type { AppContext, AppEnv } from "./api-context";
 import { notFound } from "./http-errors";
-import { openTableRowPage } from "./table-row-pages";
+import { notebookExists } from "./notebook-service";
+import { openTableRowPage, pageNotebookUnavailable } from "./table-row-pages";
 import { applySharedMemoRecords, createMemoRecord, getMemoDetail, getSharedMemoWriteState, getTableMemoSource, readPageRow, updateMemoRecord } from "./memo-service";
 import { getActorLabel, getAuditActor, getWorkspaceId, requireOwner, requireUser, requireScopes } from "./request-auth";
 import { SharedTableStore, tableConflict } from "./shared-table-store";
 import {
   assertNotebookAccess,
+  hasNotebook,
   resolveRequestNotebookAccess,
 } from "./token-notebook-access";
 
@@ -178,6 +180,40 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
       );
     },
   );
+  const pageNotebook = async (c: AppContext, change?: { notebookId: string | null }) => {
+    const denied = requireScopes(c, "read:memos", "write:memos");
+    if (denied) return denied;
+    const db = c.env.storage.db;
+    const workspace = getWorkspaceId(c);
+    const id = c.req.param("id");
+    const table = await db.prepare(`SELECT m.notebook_id, m.page_notebook_id, mc.revision, mc.shared_table_revision,
+        CASE WHEN mc.shared_table_revision IS NULL THEN mc.content_markdown END AS content_markdown
+      FROM memos m JOIN memo_contents_for_read mc ON mc.memo_id = m.id
+      JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id AND n.is_deleted = 0
+      WHERE m.workspace_id = ? AND m.id = ? AND m.is_deleted = 0`)
+      .bind(workspace, id).first<{ notebook_id: string; page_notebook_id: string | null; revision: number; shared_table_revision: number | null; content_markdown: string | null }>();
+    if (!table) return notFound(c, "Table not found");
+    const access = await resolveRequestNotebookAccess(c);
+    assertNotebookAccess(access, "write", table.notebook_id, "configure row notes");
+    if (table.shared_table_revision == null && !parseTableDocumentMetadata(table.content_markdown)) return notFound(c, "Table not found");
+    const notebookId = change ? change.notebookId : table.page_notebook_id;
+    if (notebookId && (!hasNotebook(access, "write", notebookId) || !await notebookExists(db, workspace, notebookId))) {
+      throw pageNotebookUnavailable();
+    }
+    if (change) {
+      const saved = await db.prepare(`UPDATE memos SET page_notebook_id = ?
+        WHERE workspace_id = ? AND id = ? AND notebook_id = ? AND is_deleted = 0
+        AND EXISTS (SELECT 1 FROM memo_contents WHERE memo_id = ? AND revision = ?)
+        AND (? IS NULL OR EXISTS (SELECT 1 FROM notebooks WHERE workspace_id = ? AND id = ? AND is_deleted = 0))
+        RETURNING id`).bind(notebookId, workspace, id, table.notebook_id, id, table.revision, notebookId, workspace, notebookId).first();
+      if (!saved) throw tableConflict();
+    }
+    return c.json({ notebookId });
+  };
+  app.get("/api/v1/memos/:id/table/page-notebook", c => pageNotebook(c));
+  app.put("/api/v1/memos/:id/table/page-notebook", zValidator("json", z.object({ notebookId: idSchema.nullable() })),
+    c => pageNotebook(c, c.req.valid("json")));
+
   app.post("/api/v1/memos/:id/table/page", zValidator("json", z.object({ recordId: idSchema })), async (c) => {
     const denied = requireScopes(c, "read:memos", "write:memos");
     if (denied) return denied;

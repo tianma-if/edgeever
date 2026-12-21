@@ -1,0 +1,44 @@
+# #1153 Default notebook for table row notes
+
+Baseline f6846c9e. Clicking a title currently creates a note in the table notebook A. Let users organize new notes in a writable notebook B in the same workspace through the entry column settings. Clearing the setting follows A. Keep one-click creation and existing links. An unavailable destination requires reselection. Keep write access to A for opening, read access to the linked notebook for reuse, and write access to both for linked title edits. Editing only the body requires write access to its notebook.
+
+Store a nullable column on the table memo with a separate online API. Older document saves, changing the entry column, trash recovery and history restores preserve the setting. Copies start unset and shares omit the destination. Preserve it in full JSON backups. Check revision and destination in the creation batch and reuse the unique row index and winner lookup. Desktop opens cached notes offline and uses the server destination for creation after reconnecting.
+
+Wrong placement could disclose content. Roll back the app while retaining the column and links. Pause cross-notebook creation first because older servers ignore the setting. Verify migration, legacy writes, backups, copies, sharing, access, races, invalid destinations and Web and isolated Electron creation, switching, reopening, navigation, hiding, search, offline use, restart and sync.
+
+Review reproduced creation in the old notebook while a change was pending and a rejected selection obscuring the saved value. Keep pending saves with the table across field popover dismissal. Wait before opening, stop that attempt on failure and preserve the saved value. Verify delayed writes, rejection, offline operation, clearing, reselection and cross-notebook reopening without changing storage or permissions.
+
+## Local verification
+
+- Use the grid field editor, enable Row notes and choose Default notebook for new row notes. GET and PUT use /api/v1/memos/:id/table/page-notebook. A null notebookId clears the setting. POST /table/page retains its original payload. The chunked restore conflict check includes the destination.
+- Type checking and the Web build passed, along with 163 related tests, 50 table migration tests and 3 Chromium row note tests. Tokens limited to either A or B verified restrictions on creation, reopening and both title edit directions, plus independent body edits in B. One access level applies across each token whitelist, so it cannot model read-only A plus writable B. Interactive users have no such whitelist.
+- The 2.65.0 client and codec preserved the setting through a full save, creation and reuse on the new server. The desktop SQLite upgrade from 0123 to 0124 preserved existing data with a null destination. An isolated macOS Electron development profile verified switching notebooks, restart, cached access, offline editing, blocked offline creation, body sync after reconnect, deleted destinations, hiding and search. Packaged updates and production deployment were not tested.
+- Review verification passed. With a delayed real PUT, closing the field popover and clicking a title created one note in the new notebook on success and none on failure. After destination deletion, Web cleared the setting and Electron selected another valid notebook. Existing notes stayed linked. Offline settings were unavailable, cached bodies remained editable and the server returned the updated body after reconnection.
+
+## Pre-merge checks
+
+Four new demo covers affect the fixed Electron backup request count. Compare real runs with and without those covers and isolate the exact count correction, retaining the part calculation. Restore full JSON and chunked ZIP into separate fresh databases and check the destination. Drop the separate test patch if upstream already includes it.
+
+Main currently ends at 0123. In an isolated copy, apply #1144 and #1142 in order as 0124 and 0125, then try 0126 and check duplicate column handling on databases that ran the earlier 0124. Keep the original number until predecessors land. Do not skip numbers or add placeholders. Preserve the database and migration ledger and halt the switch on failure.
+
+- In direct and proxied runs each of the four covers adds one export read, upload initiation, part and completion. A second export reads each cover again. Fixed counts change from 44 and 61 to 60 and 81. All four original assertions passed without the covers and all eight Electron network tests passed with the covers and corrected counts.
+- An isolated merge of 38c0f61a and this branch included only the two preceding SQL migrations and candidate 0126 from the queue. All 50 table storage tests and eight Electron network tests passed. Full JSON and chunked ZIP separately restored the destination and linked note.
+- Local D1 and desktop sidecar passed sequential upgrades and repeat startup. Both track full filenames. Databases with 0124_table_page_notebook.sql recorded applied both preceding migrations before failing at 0126 on duplicate page_notebook_id. Recheck the actual queue before merge and update the filename and test reference together after predecessors land. If earlier builds have been used, verify an upgrade path before proceeding. Do not replay the SQL or edit the ledger manually. Remote D1, packaged upgrades and the other PRs’ full application changes remain untested.
+
+## Shared creation path
+
+Upstream fa6c91e1 routes HTTP, MCP and AI row memo opens through openTableRowPage. Keep the online settings routes and 0124. Resolve the destination and guard the transaction in the shared function to prevent tools creating notes in the wrong notebook. Verify cross-entry creation, reopening, concurrent uniqueness, unchanged links, unavailable destinations, reselection, access and ID isolation, plus browser, desktop and backup regressions. Preserve tool inputs, permissions and responses. Roll back callers and the shared implementation together.
+
+The isolated integration passed. HTTP and each of MCP and AI tools created cross-notebook notes and reopened each other's notes. A concurrent HTTP/MCP open created one note. Restricted tokens could neither create in unauthorized destinations nor see inaccessible rowMemoId values. External changes during an AI turn still require a new request under the existing workspace version check. Type checks, Web build, three Chromium cases, isolated macOS Electron restart and offline sync, eight backup network cases and separate JSON and chunked ZIP restores passed. AI tests exercised local tools without model calls.
+
+## Review preparation
+
+Integrate upstream 23adf213, sync through 1cf2c382 and preserve in-table search focus and highlighting. Recheck cross-entry access and concurrency, backup restores and both clients. Compare screenshots for selection, source links, unavailable targets and search. Main ends at 0123, so this branch retains 0124. PR #1144 also uses 0124 and #1142 uses 0125. Recheck numbering at merge time and verify a compatible upgrade path for earlier draft databases.
+
+Type checking, Web build, 169 API tests, eight Electron backup network tests and three Chromium row memo cases passed. The table search test hardcodes Control+F. Its isolated macOS copy passed with the platform shortcut Command+F. Web and isolated desktop checks used API-created notebooks and tables, then exercised selection, creation across notebooks, return, default changes, clearing or replacing unavailable targets, hiding and search in the UI. Screenshot comparisons showed readable selections, source links, errors and search highlights. The Web sidebar count still lags the list immediately after creation.
+
+## Saving while switching notes
+
+Clearing B to follow A, switching notes and returning before the request completes unmounts the editor and loses the pending save. Clicking a row can then create its note in B. Share the pending save by client and table so the returning editor shows progress, waits for completion and stops that open attempt with feedback on failure. Delay real requests to verify navigation, correct placement and no creation after rejection on Web and isolated desktop. Reverting the client change requires no permission or database changes.
+
+Chromium and isolated macOS Electron both waited for the actual request after navigation. Clearing the setting created one note in A. A rejected destination preserved the prior setting and created nothing. Progress and reselection messages were visible on both clients. Web sidebar counts can lag by about five minutes. Same-notebook creation on 1cf2c382 and cross-notebook creation on dd40947b both showed old counts at 295 seconds and refreshed automatically by 307 seconds. The refresh policy is unchanged. Pending settings that have not reached the server from another client were not tested.
