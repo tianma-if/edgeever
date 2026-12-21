@@ -63,7 +63,7 @@ export function TableColumnOrder({
   hidden: TableField[];
   show: (id: string) => void;
   hide?: (id: string) => void;
-  onAddField?: () => void;
+  onAddField?: (anchor: DOMRect) => void;
   addFieldDisabled?: boolean;
 }) {
   const { t } = useTranslation();
@@ -218,9 +218,10 @@ export function TableColumnOrder({
               variant="ghost"
               disabled={addFieldDisabled}
               className="h-7 w-full justify-start gap-1.5 px-2 text-xs font-normal text-slate-500 hover:bg-slate-100/75 hover:text-slate-900 dark:hover:bg-slate-200/45"
-              onClick={() => {
+              onClick={event => {
+                const anchor = event.currentTarget.getBoundingClientRect();
                 setOpen(false);
-                onAddField();
+                onAddField(anchor);
               }}
             >
               <Plus className="size-3.5" />

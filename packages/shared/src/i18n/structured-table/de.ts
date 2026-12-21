@@ -2,6 +2,21 @@ import { structuredTableEnUS } from "./en-US";
 
 export const structuredTableDe = {
   ...structuredTableEnUS,
+  dragSorted: "Vor dem Verschieben die Sortierung entfernen",
+  dragComputed: "Bei Formeln ist das Verschieben nur innerhalb einer Gruppe möglich",
+  cellMenu: { paste: "Einfügen", clear: "Inhalt löschen", filter: "Nach diesem Wert filtern", pasteFailed: "Kein Zugriff auf die Zwischenablage. Bitte mit Tastenkürzel einfügen." },
+  fieldPanel: {
+    edit: "Feld bearbeiten",
+    change: "Typ ändern",
+    search: "Feldtypen suchen",
+    basic: "Basisfelder",
+    advanced: "Erweiterte Felder",
+    history: "Änderungen verfolgen",
+    convert: "Beim Ändern des Typs für „{{name}}“ können Werte verloren gehen. Fortfahren?",
+    hide: "{{count}} Spalten ausblenden",
+    remove: "{{count}} Spalten löschen",
+  },
+  canvas: { settings: "Tabelleneinstellungen", auto: "Zeilenhöhe an den Inhalt anpassen" },
   name: "Datenbank",
   title: "Datenbanktitel",
   addField: "Feld hinzufügen",

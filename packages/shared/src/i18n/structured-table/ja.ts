@@ -2,6 +2,21 @@ import { structuredTableEnUS } from "./en-US";
 
 export const structuredTableJa = {
   ...structuredTableEnUS,
+  dragSorted: "並べ替えを解除してから行をドラッグしてください",
+  dragComputed: "数式でグループ化した行は同じグループ内でのみ移動できます",
+  cellMenu: { paste: "貼り付け", clear: "内容をクリア", filter: "この値で絞り込む", pasteFailed: "クリップボードを読み取れません。ショートカットで貼り付けてください。" },
+  fieldPanel: {
+    edit: "フィールドを編集",
+    change: "種類を変更",
+    search: "フィールドの種類を検索",
+    basic: "基本フィールド",
+    advanced: "高度なフィールド",
+    history: "変更履歴を記録",
+    convert: "「{{name}}」の種類を変更すると値が失われる場合があります。続行しますか？",
+    hide: "{{count}} 列を非表示",
+    remove: "{{count}} 列を削除",
+  },
+  canvas: { settings: "テーブル設定", auto: "内容に合わせて行の高さを調整" },
   name: "データベース",
   title: "データベースのタイトル",
   addField: "フィールドを追加",

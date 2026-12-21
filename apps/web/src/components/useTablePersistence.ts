@@ -129,7 +129,9 @@ export function useTablePersistence({
     retry: false,
   });
   const activityVersion = desktop && !desktopRemote ? TABLE_ENGINE_SCHEMA_VERSION : (capability.data ?? 0);
-  const withActivity = (table: TableDocument, enable = false): TableDocument => {
+  // Keep legacy shared row deltas independent of schema changes. A v3 inline table
+  // can start tracking ordinary edits once the instance advertises v4 support.
+  const withActivity = (table: TableDocument, enable = table.schemaVersion === 3 && memo.sharedTableRevision == null): TableDocument => {
     if (table.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION && (!enable || activityVersion < TABLE_ENGINE_SCHEMA_VERSION)) return table;
     if (table.historyRef !== undefined && !table.history) throw new Error(t("calculations.activityMissing"));
     return defaultTableHistoryTracking(table);

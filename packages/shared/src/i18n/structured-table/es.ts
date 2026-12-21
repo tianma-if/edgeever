@@ -2,6 +2,21 @@ import { structuredTableEnUS } from "./en-US";
 
 export const structuredTableEs = {
   ...structuredTableEnUS,
+  dragSorted: "Quita la ordenación antes de mover filas",
+  dragComputed: "Con fórmulas solo puedes mover filas dentro del grupo",
+  cellMenu: { paste: "Pegar", clear: "Borrar contenido", filter: "Filtrar por este valor", pasteFailed: "No se puede leer el portapapeles. Usa el atajo de teclado para pegar." },
+  fieldPanel: {
+    edit: "Editar campo",
+    change: "Cambiar tipo",
+    search: "Buscar tipos de campo",
+    basic: "Campos básicos",
+    advanced: "Campos avanzados",
+    history: "Registrar cambios",
+    convert: "Cambiar el tipo de «{{name}}» puede eliminar valores. ¿Continuar?",
+    hide: "Ocultar {{count}} columnas",
+    remove: "Eliminar {{count}} columnas",
+  },
+  canvas: { settings: "Configuración de tabla", auto: "Ajustar la altura al contenido" },
   name: "Base de datos",
   title: "Título de la base de datos",
   addField: "Añadir campo",

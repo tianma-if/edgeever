@@ -62,5 +62,11 @@ describe("table XLSX export rows and multi-step undo/redo", () => {
     const redo1 = stepTableRedo(undo2.nextState, undo2.nextDocument);
     expect(redo1).not.toBeNull();
     expect(redo1.nextDocument.records[0].cells.fld_name).toBe("Step 1");
+    const redo2 = stepTableRedo(redo1.nextState, redo1.nextDocument);
+    expect(redo2.nextDocument.history.deleted).toEqual(undo2.nextDocument.history.deleted);
+    expect(redo2.nextDocument.history.events).toHaveLength(v2.history.events.length);
+    const fresh = redo1.nextDocument.history.events[0].id;
+    expect(redo2.nextDocument.history.events.some(event => event.id === fresh)).toBe(true);
+    expect(redo2.nextDocument.history.deleted).not.toContain(fresh);
   });
 });

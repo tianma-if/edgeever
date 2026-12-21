@@ -3,6 +3,7 @@ import * as Primitive from "@radix-ui/react-popover";
 import { cn } from "@/lib/utils";
 
 export const Popover = Primitive.Root;
+export const PopoverAnchor = Primitive.Anchor;
 export const PopoverTrigger = Primitive.Trigger;
 
 export function PopoverContent({ className, ...props }: ComponentProps<typeof Primitive.Content>) {
