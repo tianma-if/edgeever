@@ -289,6 +289,7 @@ export const WorkspaceRightPane = ({
           <m.div key={rightView} className="h-full min-h-0 min-w-0" {...paneEnterMotion}>
             {rightView === "settings" ? (
               <SettingsPane
+                pluginHost={plugin.pluginHost}
                 sidebarSettings={{
                   value: prefs.sidebar,
                   onChange: prefs.updateSidebar,

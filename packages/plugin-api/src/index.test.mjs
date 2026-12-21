@@ -573,3 +573,26 @@ describe("panel chrome", () => {
     }).toolbar).toEqual([{ type: "tabs", key: "view", value: "open", options: [{ value: "open", label: "Open" }] }]);
   });
 });
+
+describe("versioned host settings", () => {
+  const parse = fields => parseExtensionManifest({
+    type: "plugin", id: "org.test.preferences", name: "Preferences", version: "1.0.0",
+    apiVersion: "2", entry: "./main.js", settingsUi: "host", settings: { version: 2, fields, commands: ["edit"] },
+  }).settings;
+  const toggle = { key: "enabled", type: "boolean", label: "Enabled", default: true };
+  const list = { key: "tabs", type: "multi", label: "Tabs", group: "Display", required: true, sortable: true,
+    options: [{ value: "a", label: "A" }, { value: "b", label: "B" }], default: ["b", "a"],
+    locales: { "zh-CN": { group: "显示", options: { a: "甲" } } }, visibleWhen: { key: "enabled", equals: true } };
+  test("keeps ordered multi-select defaults and localized groups", () => {
+    expect(parse([toggle, list])).toMatchObject({ fields: [toggle, list], version: 2, commands: ["edit"] });
+    expect(parse([{ key: "color", type: "text", control: "color", default: "#abcdef", label: "Color" }]).fields[0].control).toBe("color");
+  });
+  test("rejects cycles, secret dependencies, conflicting migrations and invalid choices", () => {
+    expect(() => parse([list, toggle])).toThrow();
+    expect(() => parse([toggle, { ...list, previousKey: "enabled" }])).toThrow();
+    expect(() => parse([{ key: "password", label: "Password", type: "secret" },
+      { ...toggle, visibleWhen: { key: "password", equals: "yes" } }])).toThrow();
+    for (const bad of [[], ["a", "a"], ["c"]]) expect(() => parse([toggle, { ...list, default: bad }])).toThrow();
+    expect(() => parse([{ key: "scale", label: "Scale", type: "number", control: "slider" }])).toThrow();
+  });
+});

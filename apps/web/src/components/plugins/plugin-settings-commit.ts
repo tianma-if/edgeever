@@ -13,6 +13,11 @@ export const planPluginSettingWrite = (
   field: PluginSettingField,
   value: PluginSettingValue | "",
 ): PluginSettingWritePlan => {
+  if (field.type === "multi") {
+    if (!Array.isArray(value) || (field.required && !value.length) || new Set(value).size !== value.length
+      || value.some(v => !field.options.some(o => o.value === v))) return { action: "keep", error: "invalid" };
+    return { action: "set", value };
+  }
   if (field.type === "secret") {
     return typeof value === "string" && value !== "" ? { action: "set", value } : { action: "keep", error: null };
   }
@@ -47,6 +52,7 @@ export const createPluginSettingWriteQueue = () => {
   const tails = new Map<string, Promise<void>>();
 
   return {
+    drain: () => Promise.all(tails.values()),
     enqueue(key: string, write: () => Promise<void>): Promise<void> {
       const previous = tails.get(key);
       let run: Promise<void>;

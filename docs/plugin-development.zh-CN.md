@@ -67,7 +67,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 | **`context.editor`** | `editor:read/write`, `ui:embeds` | `getSelection`, `replaceSelection`, `insertAtCursor`, `getDocument`, `editMarkdown`, `insertEmbed`, `embeds.register` | 实时编辑保留未保存草稿；`insertEmbed` **必填 `resourceId`**，可选 `previewResourceId`，`data` ≤ 64 KiB，序列化为 `edgeever-plugin-embed` 块 |
 | **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `sidebar.registerItem`, `notifications`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}` | `openNote(id, { search? })` 关键词定位，`openNotebook(id)` / `openTag(tag)`（自动剥离 `#`）直达视图；`sidebar.registerItem` + `panels` 支持按需搭建自定义工作台/仪表盘（见第 4 节，`panels` **必填 `purpose`**：`"workflow" \| "dashboard" \| "preview" \| "onboarding"`，禁止自定义设置页，`presentation`: `"dialog" \| "fullscreen" \| "workspace"`）；`shell.set()` 复用宿主 header/toolbar/empty，`beforeClose()` 返回 `boolean` 或确认弹窗对象；`theme.get()` 只读无需权限；`window` 见第 5 节 |
 | **`context.commands`** | `ui:commands` | `register` | `listed?: boolean`（市场卡片）与 `menu?: boolean`（工具栏菜单）均默认 `true` |
-| **`context.settings`** | *(无)* | `get`, `set`, `remove` | 当前插件的宿主托管配置；`get(key)` **不接受泛型**，返回 `Promise<string \| number \| boolean \| null>`；仅存本机不同步 |
+| **`context.settings`** | *(无)* | `get`, `set`, `remove` | 当前插件的宿主托管配置；`get(key)` **不接受泛型**，返回 `Promise<string \| number \| boolean \| string[] \| null>`；仅存本机不同步 |
 | **`context.storage`** | `storage` | `get<T>`, `set`, `remove` | 按工作区 + 插件 ID 隔离的本机 KV 存储 |
 | **`context.secrets`** | `secrets` | `get`, `set`, `remove` | 按工作区 + 插件 ID 隔离的本机加密凭据存储 |
 | **`context.network`** | `network`, `network:public` | `fetch(url, init)` | `transport: "direct"`（默认，受 CORS 约束）；`transport: "public"` 免凭据跨域只读，仅 443 端口 HTTPS `GET`/`HEAD` |
@@ -80,6 +80,14 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 - 字段类型：`text`、`secret`（本地加密不明文回显，禁止 `default`）、`number`（`min`/`max`/`step`）、`boolean`、`select`（1–100 项）。
 - 任意字段支持 `locales`（覆盖文案）与只读 `list: { title?, actionLabel?, items }`（1–100 项，弹窗展示）。
 - 宿主全权控制布局与样式，剥离任意自定义 HTML/CSS 属性。
+
+从「个人中心 → 插件设置」搜索已安装插件或字段。插件市场的详情页和这里共用表单。普通设置按工作区、账号和插件 ID 保存在当前设备，修改时触发 `settings.changed`。安装清单单独同步。入口显隐、替代「全部笔记」、启动面板和停靠位置属于宿主偏好。插件设置文件不包含这些偏好、分类规则、访问记录或密钥。
+
+- 用 `group` 为连续字段分组，通过 `locales[语言].group` 翻译组名。`visibleWhen` 和 `disabledWhen` 使用 `{ key, equals }`，只能引用之前声明的非密钥标量字段。
+- `number` 支持 `control: "slider"`，需提供默认值、上下限。`text` 支持 `color` 与 `hotkey` 控件。颜色格式为 `#RRGGBB`，快捷键控件只负责记录组合键。
+- `multi` 的选项与 `select` 一致，值为无重复的字符串数组。开启 `sortable` 后支持拖拽与上下按钮，设置 `required` 时必须至少选择一项。
+- `settings.commands` 是插件已注册的命令 ID 数组。只在用户点击时运行，可以打开插件的工作区面板处理复杂交互。工作区仪表盘与侧栏入口共用 ID 时，可由用户设为启动面板，直接笔记链接优先。
+- `settings.version` 是独立的正整数版本号，默认 1。升级时，声明 `previousKey` 可以把兼容的旧值复制到尚未配置的新字段。导入 JSON 时校验插件 ID、版本、所有键和值，拒绝未知或密钥字段。旧文件按 `previousKey` 迁移，新版本文件会被拒绝。恢复默认仅删除普通字段的用户值。
 
 ### 4. 自定义工作台与仪表盘（`ui.sidebar` + `ui.panels`）
 
@@ -112,6 +120,24 @@ context.ui.panels.register({
   },
 });
 ```
+
+#### 可停靠视图与布局预设
+
+在「个人中心 → 侧边栏 → 自定义 → 工作区布局」启用已注册的目录树。替换列表的目录树仅在选中具体笔记本时生效，搜索作用于已展开的笔记本。「全部笔记」、标签和回收站使用原生列表。
+
+**目录树节点 API**。先检查 `ui.sidebar.registerTree` 是否可用。它和 `registerView`、`registerItem` 共用每插件两个入口的限额。声明 `ui:navigation`、`ui:panels` 和 `metadata:read`，使用笔记摘要时再声明 `notes:read`，修改笔记时声明 `notes:write`。沿用宿主的受信任代码模型。
+
+- 注册参数包含 `id`、`label` 和可选的 `icon`，另需提供以下至少一个回调。注册项仅在布局设置中出现。
+- `mapNote(note)` 同步将单条笔记摘要映射为节点，宿主负责加载、分页及更新。只显示笔记本直接拥有的笔记。设置 `replaceMemoList: true` 时必须提供该回调。默认保留原生中栏。
+- `getChildren(notebook, signal)` 可同步或异步返回额外节点数组。收起目录、刷新或停用时宿主中止信号并丢弃迟到结果。注册句柄的 `refresh()` 使已展开目录重新获取节点，`dispose()` 注销该提供者。
+- 节点需提供同一父级内稳定唯一的 `id`、文本 `label` 和 `onClick`。图标可选侧栏图标、笔记类型或 `star`。操作数组 `actions` 中每项包含 `label` 和 `run`，右键菜单与悬停菜单共享。指定 `noteId` 后支持选中高亮，配合 `draggable: true` 可拖入笔记本。自定义目标可通过 `onDropNotes(ids)` 接收笔记 ID，具体操作由插件决定。
+
+在「个人中心 → 侧边栏 → 自定义」调整入口顺序、显隐、停靠位置和尺寸。同一区域的多个视图以标签切换。布局和命名预设按账号保存在本机。导出文件只包含当前布局，导入不会安装插件、执行脚本或覆盖命名预设。停用插件或隐藏入口时，宿主保留配置并移除对应视图。窄屏和专注模式会暂时收起停靠视图。
+
+- API v2 的 `ui.sidebar.registerView` 是可选能力，注册前检查宿主支持情况。它与 `registerItem` 共用每个插件两个入口的限制。声明 `ui:navigation` 和 `ui:panels`，读取导航时再声明 `notes:read`。
+- 视图声明 `id`、`label`、可选的 `icon` 和默认 `placement`（`sidebar`、`right`、`bottom`、`top`、`status`、`activity`）。宿主在选中标签时调用 `mount(container, signal)`。切换、关闭或移动视图会中止 signal 并调用返回的清理函数。只需要复用列表时可设置 `memoList: "inline"` 并省略 mount。
+- 通过 `ui.getNavigation?.()` 读取初始导航，通过 `workspace.navigation-changed` 订阅变化。笔记标题可能晚于 ID 到达。插件停用时宿主释放订阅。
+- Web 本地镜像就绪时，`notes.localSnapshot?.()` 最多返回 2,000 条「全部笔记」范围内的摘要。其他情况返回 null 或不提供该方法。使用 `notes.query({ scope: "all-notes", offset, limit: 200 })` 按需继续加载。
 
 ### 5. 桌面窗口材质（`ui.window`）
 

@@ -80,6 +80,7 @@ const MobileSelectionMoreSheet = lazy(() =>
 );
 
 export const MemoListPane = ({
+  inline = false,
   notebooks,
   notebook,
   selectedTag,
@@ -168,6 +169,7 @@ export const MemoListPane = ({
   onSelectSharedNotebook?: (notebookId: string | null) => void;
   isOnline?: boolean;
   notebooks: Notebook[];
+  inline?: boolean;
   notebook: Notebook | null;
   selectedTag: string | null;
   memos: MemoSummary[];
@@ -243,8 +245,8 @@ export const MemoListPane = ({
 }) => {
   const { t } = useTranslation();
   const [memoContextMenu, setMemoContextMenu] = useState<MemoContextMenuState | null>(null);
-  const [listDensity, setListDensity] = useState<MemoListDensity>(() => readMemoListDensityPreference());
-  const [showCompactDescription, setShowCompactDescription] = useState(readCompactMemoDescriptionPreference);
+  const [listDensity, setListDensity] = useState<MemoListDensity>(() => readMemoListDensityPreference(inline));
+  const [showCompactDescription, setShowCompactDescription] = useState(() => readCompactMemoDescriptionPreference(inline));
   const [lastSelectedMemoId, setLastSelectedMemoId] = useState<string | null>(null);
   const [moveTargetNotebookId, setMoveTargetNotebookId] = useState("");
   const [memoIdCopyNotice, setMemoIdCopyNotice] = useState<{ status: "copied" | "error"; id: string } | null>(null);
@@ -590,12 +592,12 @@ export const MemoListPane = ({
 
   const handleCompactDescriptionChange = (show: boolean) => {
     setShowCompactDescription(show);
-    writeCompactMemoDescriptionPreference(show);
+    writeCompactMemoDescriptionPreference(show, inline);
   };
 
   const handleListDensityChange = (value: MemoListDensity) => {
     setListDensity(value);
-    writeMemoListDensityPreference(value);
+    writeMemoListDensityPreference(value, inline);
   };
 
   return (
@@ -620,6 +622,7 @@ export const MemoListPane = ({
       )}
 
       <MemoListHeader
+        inline={inline}
         view={view}
         selectedTag={selectedTag}
         listTitle={listTitle}

@@ -68,6 +68,7 @@ export interface PluginMarkdownEditInput {
     edits: PluginMarkdownEdit[];
 }
 export interface PluginNoteQuery {
+    scope?: "all-notes";
     notebookId?: string;
     text?: string;
     tags?: string[];
@@ -99,6 +100,7 @@ export interface PluginNoteContentQueryResult {
     nextOffset: number | null;
 }
 export interface PluginNotebook {
+    slug?: string | null;
     id: string;
     parentId: string | null;
     name: string;
@@ -142,7 +144,14 @@ export interface PluginTemplate {
     createdAt: string;
     updatedAt: string;
 }
+export interface PluginWorkspaceNavigation {
+    noteTitle?: string | null;
+    noteId: string | null;
+    notebookId: string | null;
+    editorActive: boolean;
+}
 export type PluginEventMap = {
+    "workspace.navigation-changed": PluginWorkspaceNavigation;
     "settings.changed": {
         key: string;
     };
@@ -276,6 +285,51 @@ export interface PluginSidebarItemInput {
     active?: boolean;
     onClick: () => void | Promise<void>;
 }
+/** A host-rendered child of a notebook. IDs must be stable within a provider and parent. */
+export interface PluginTreeNode {
+    id: string;
+    label: string;
+    icon?: PluginSidebarIcon | PluginNoteKind | "star";
+    /** Enables selection highlighting and native notebook drag/drop when draggable is true. */
+    noteId?: string;
+    detail?: string;
+    draggable?: boolean;
+    onClick(): void | Promise<void>;
+    actions?: {
+        label: string;
+        run(): void | Promise<void>;
+    }[];
+    onDropNotes?(ids: string[]): void | Promise<void>;
+}
+export interface PluginTreeOptions {
+    rowHeight?: number;
+    indent?: number;
+    fontSize?: number;
+    showIcons?: boolean;
+    showCounts?: boolean;
+    showSearch?: boolean;
+    autoReveal?: boolean;
+    multiExpand?: boolean;
+    expandOnSelect?: boolean;
+    initialExpansion?: "selected" | "remember" | "collapsed";
+}
+export interface PluginNotebookTree extends Pick<PluginSidebarItemInput, "id" | "label" | "icon"> {
+    options?: PluginTreeOptions;
+    /** Replace the middle list for a selected notebook. Requires mapNote. */
+    replaceMemoList?: boolean;
+    /** The host pages direct notes, shares the active query, and handles loading/error states. */
+    mapNote?(note: PluginNoteSummary): PluginTreeNode;
+    /** Optional extra nodes, resolved only for expanded notebooks. */
+    getChildren?(parent: PluginNotebook, signal: AbortSignal): PluginTreeNode[] | Promise<PluginTreeNode[]>;
+}
+/** Host-managed toggle. Users may move mounted views between docks. */
+export interface PluginSidebarView extends Pick<PluginSidebarItemInput, "id" | "label" | "icon"> {
+    /** Reuse the host's current paginated list under the selected notebook. */
+    memoList?: "default" | "inline";
+    placement?: "sidebar" | "right" | "bottom" | "top" | "status" | "activity";
+    /** Additional UI isolated in a host-owned container. */
+    mount?(container: HTMLElement, signal: AbortSignal): void | (() => void) | Promise<void | (() => void)>;
+}
 export interface PluginSidebarItemUpdate {
     label?: string;
     icon?: PluginSidebarIcon;
@@ -354,6 +408,8 @@ export interface PluginContext {
         }>;
     };
     notes: {
+        /** Up to 2,000 visible summaries from a ready web mirror. Never fetches remote pages. */
+        localSnapshot?(): Promise<PluginNoteQueryResult | null>;
         query(input?: PluginNoteQuery): Promise<PluginNoteQueryResult>;
         queryContent(input?: PluginNoteQuery): Promise<PluginNoteContentQueryResult>;
         get(noteId: string): Promise<PluginNote>;
@@ -553,7 +609,15 @@ export interface PluginContext {
         openNote(noteId: string, options?: PluginOpenNoteOptions): Promise<void>;
         openNotebook(notebookId: string): Promise<void>;
         openTag(tag: string): Promise<void>;
+        getNavigation?(): PluginWorkspaceNavigation;
         sidebar: {
+            registerTree?(tree: PluginNotebookTree): {
+                refresh(options?: PluginTreeOptions): void;
+                dispose(): void;
+            };
+            registerView?(view: PluginSidebarView): {
+                dispose(): void;
+            };
             registerItem(item: PluginSidebarItemInput): PluginSidebarItemHandle;
         };
         notifications: {

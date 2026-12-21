@@ -61,6 +61,8 @@ import { useWorkspaceNavigation } from "@/hooks/useWorkspaceNavigation";
 import { useWorkspaceNoteWindows } from "@/hooks/useWorkspaceNoteWindows";
 import { useWorkspacePaneResize } from "@/hooks/useWorkspacePaneResize";
 import { useWorkspacePluginHost } from "@/hooks/useWorkspacePluginHost";
+import { PluginDock } from "./plugins/PluginDock";
+import { pluginEntryId } from "@/lib/sidebar-preference";
 import { useWorkspacePreferences } from "@/hooks/useWorkspacePreferences";
 import { useWorkspacePullToRefresh } from "@/hooks/useWorkspacePullToRefresh";
 import { useWorkspaceQueries } from "@/hooks/useWorkspaceQueries";
@@ -226,6 +228,20 @@ export const WorkspaceApp = ({
     },
   });
   const prefs = useWorkspacePreferences(preferenceScope);
+  // Only a direct launch may open a user-selected dashboard. Never override deep links or restores.
+  const startupPanel = useRef(!hasInitialUrlWorkspaceState && !desktopWorkspaceRestore && !rendererRecoveryMode
+    && rightView === "editor" && location.pathname === "/" ? prefs.sidebar.startupPanel : undefined);
+  useEffect(() => {
+    if (rightView !== "editor") startupPanel.current = undefined;
+    if (!plugin.pluginHostReady || !startupPanel.current) return;
+    const id = startupPanel.current;
+    startupPanel.current = undefined;
+    const panel = plugin.pluginHost.getSnapshot().panels.find(p =>
+      p.presentation === "workspace" && p.purpose === "dashboard" && pluginEntryId(p) === id);
+    if (panel && !prefs.sidebar.hidden.includes(id)) {
+      void plugin.pluginHost.openPanel(panel.pluginId, panel.id).catch(error => console.error("Startup panel failed", error));
+    }
+  }, [plugin.pluginHostReady, plugin.pluginHost, rightView, prefs.sidebar.hidden]);
   const { noteProse, updateNoteProse } = useNoteProse({ demoMode });
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [mobileNotebookPickerOpen, setMobileNotebookPickerOpen] = useState(false);
@@ -734,6 +750,10 @@ export const WorkspaceApp = ({
   });
 
   const shouldRenderRightPane = runtime.isDesktop || visibleActivePane === "editor";
+  const dock = (position: "activity" | "top" | "right" | "bottom" | "status") =>
+    runtime.isDesktop && !desktopFocusModeActive
+      ? <PluginDock position={position} host={plugin.pluginHost} layout={prefs.sidebar} change={prefs.updateSidebar} />
+      : null;
   const showMobileSettingsNav = visibleActivePane === "editor" && rightView === "settings";
   const wechatImportOverlayActive = wechatImportsInProgress > 0 || pendingWeChatShareCount > 0;
 
@@ -753,7 +773,9 @@ export const WorkspaceApp = ({
           pullToRefreshReady={pullToRefresh.pullToRefreshReady}
           pullToRefreshLabel={pullToRefresh.pullToRefreshLabel}
         />
+        {dock("activity")}
         <div className="flex min-w-0 flex-1 flex-col">
+          {dock("top")}
           {window.edgeeverDesktop?.claimWeChatShareSetup && (
             <Suspense fallback={null}>
               <WeChatImportSetupNotice />
@@ -902,7 +924,10 @@ export const WorkspaceApp = ({
               onRegisterPendingEditorSave={registerPendingEditorSave}
             />
           </main>
+          {dock("bottom")}
+          {dock("status")}
         </div>
+        {dock("right")}
 
         <WorkspaceDialogs
           repository={repository}

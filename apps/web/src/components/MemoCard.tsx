@@ -416,7 +416,7 @@ export const MemoCard = ({
       <div className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-semibold leading-5 tracking-[-0.012em] text-slate-950">
         {memo.isPinned && <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" />}
         {CompactTypeIcon && <CompactTypeIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />}
-        <span className="min-w-0 flex-1 truncate">{memoTitle}</span>
+        <span className="min-w-0 flex-1 truncate" title={memoTitle}>{memoTitle}</span>
         {sourceBadge}
         {connectorBadges}
         {sharedOwnerLabel ? (

@@ -1,7 +1,25 @@
+import type { MemoFilterMode, MemoSortMode, MemoView } from "./app-helpers";
 import type { QueryClient } from "@tanstack/react-query";
 import { compareMemoTitleOrder } from "@edgeever/shared/memo-title";
 import { type MemoSummary } from "@edgeever/shared";
 import { isNativeDesktopRuntime } from "./runtime";
+
+// The cache update routines below also read these positional fields.
+export const memoListQueryKey = (input: {
+  view: MemoView;
+  notebookId: string | null;
+  search: string;
+  filter: MemoFilterMode;
+  sort: MemoSortMode;
+  notebookIds: string[];
+  tag: string | null;
+  scope?: "all-notes";
+  hiddenNotebookIds?: string[];
+  hideRowPages: boolean;
+}) => [
+  "memos", input.view, input.notebookId, input.search, input.filter, input.sort,
+  input.notebookIds, input.tag, input.scope, input.scope ? input.hiddenNotebookIds : undefined, input.hideRowPages,
+];
 
 export type MemoListQueryData = {
   pages: Array<{

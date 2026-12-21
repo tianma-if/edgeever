@@ -29,19 +29,22 @@ export const PluginWorkspacePane = ({
   const panelPluginId = panel.pluginId;
   const panelId = panel.id;
 
+  // Parent callbacks change while a panel is open. Keep the mounted view intact.
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
   const requestClose = useCallback(async () => {
     if (checkingCloseRef.current) return;
     checkingCloseRef.current = true;
     try {
       const decision = await host.getPanelCloseDecision(panelPluginId, panelId);
-      if (decision === true) onClose();
+      if (decision === true) closeRef.current();
       else if (decision && typeof decision === "object") setCloseConfirmation(decision);
     } catch (error) {
       setMountError(error instanceof Error ? error.message : String(error));
     } finally {
       checkingCloseRef.current = false;
     }
-  }, [host, onClose, panelId, panelPluginId]);
+  }, [host, panelId, panelPluginId]);
 
   useEffect(() => {
     setChrome({});

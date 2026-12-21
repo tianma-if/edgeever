@@ -299,6 +299,7 @@ export const useWorkspacePluginHost = ({
   }, [pluginHost]);
 
   return {
+    pluginHostReady,
     sidebarItems: pluginHostSnapshot.sidebarItems,
     scheduledTaskDeviceId,
     pluginHost,

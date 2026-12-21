@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState, useEffect, useRef, type DragEvent } from "react";
+import { PluginTreeChildren, PluginTreeContext } from "./plugins/PluginTreeChildren";
+import { useContext, lazy, Suspense, useState, useEffect, useRef, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
 import { ChevronDown, Copy, Eye, EyeOff, FileUp, MoreHorizontal, Palette, Plus, Pencil, Trash2, Share2, Globe } from "lucide-react";
@@ -33,6 +34,7 @@ export const NotebookTreeItem = ({
   node,
   depth,
   selectedNotebookId,
+  listHost,
   onSelect,
   onCreateNotebook,
   onRenameNotebook,
@@ -55,6 +57,7 @@ export const NotebookTreeItem = ({
   node: NotebookNode;
   depth: number;
   selectedNotebookId: string | null;
+  listHost?: (node: HTMLDivElement | null) => void;
   onSelect: (notebookId: string) => void;
   onCreateNotebook: (parentId?: string | null) => void;
   onRenameNotebook: (notebook: Notebook) => void;
@@ -79,10 +82,25 @@ export const NotebookTreeItem = ({
   const directlyShared = Boolean(sharedNotebookIds?.has(node.id));
   const publicNotebook = inheritedPublic || directlyShared;
   const shareActionLabel = t("sharing.notebookTitle");
-  const open = !collapsedNotebookIds.has(node.id);
-  const hasChildren = node.children.length > 0;
-  const showsSplitCount = !showDescendantNotes && hasChildren;
+  const tree = useContext(PluginTreeContext);
   const selected = node.id === selectedNotebookId;
+  const expanded = Boolean(tree?.expansion.expanded.has(node.id));
+  const setExpanded = tree?.expansion.toggle;
+  const hasFolders = node.children.length > 0;
+  const hasNodes = Boolean(tree?.providers.some(p => p.tree.getChildren || (p.tree.mapNote && node.directMemoCount > 0)));
+  const hasChildren = hasFolders || hasNodes;
+  const open = hasFolders ? !collapsedNotebookIds.has(node.id) : expanded;
+  const showNotes = hasNodes && open && (tree?.options?.multiExpand !== false || expanded);
+  const highlight = selected && !(showNotes && tree?.selectedNote);
+  const showsSplitCount = !showDescendantNotes && hasFolders;
+  const toggle = (next: boolean) => {
+    if (hasFolders) onOpenChange(node.id, next);
+    if (hasNodes) setExpanded?.(node.id, next);
+  };
+  const select = () => {
+    if (hasNodes && tree?.options?.expandOnSelect !== false) toggle(true);
+    onSelect(node.id);
+  };
   const isInbox = node.slug === "inbox";
   const VisibilityIcon = node.hiddenFromAllNotes ? Eye : EyeOff;
   const visibilityAction = <>
@@ -126,8 +144,9 @@ export const NotebookTreeItem = ({
       return;
     }
 
-    onOpenChange(node.id, true);
-  }, [expandSiblingsRequest, hasChildren, node.id, node.parentId, onOpenChange]);
+    if (hasFolders) onOpenChange(node.id, true);
+    if (hasNodes) setExpanded?.(node.id, true);
+  }, [expandSiblingsRequest, hasChildren, hasFolders, hasNodes, node.id, node.parentId, onOpenChange, setExpanded]);
 
   const scheduleDragExpand = (position: NotebookDropPosition) => {
     if (!hasChildren || open || position !== "inside") {
@@ -141,7 +160,7 @@ export const NotebookTreeItem = ({
 
     expandTimerRef.current = window.setTimeout(() => {
       expandTimerRef.current = null;
-      onOpenChange(node.id, true);
+      toggle(true);
     }, NOTEBOOK_DRAG_EXPAND_DELAY_MS);
   };
 
@@ -180,7 +199,7 @@ export const NotebookTreeItem = ({
 
     if (memoIds.length > 0) {
       onMoveMemos(memoIds, node.id);
-      onOpenChange(node.id, true);
+      toggle(true);
       return;
     }
 
@@ -202,8 +221,8 @@ export const NotebookTreeItem = ({
             className={cn(
               "group relative flex h-9 cursor-pointer items-center gap-1 rounded-md px-2 text-xs transition-all duration-200 select-none",
               node.rowInverted
-                ? cn("notebook-inverted-row text-white", selected && "notebook-inverted-row-selected")
-                : selected
+                ? cn("notebook-inverted-row text-white", highlight && "notebook-inverted-row-selected")
+                : highlight
                 ? "edgeever-workspace-selection font-medium text-slate-950"
                 : "text-slate-700 hover:bg-slate-50",
               dropPosition === "inside" && "ring-2 ring-slate-300",
@@ -215,7 +234,7 @@ export const NotebookTreeItem = ({
                 return;
               }
 
-              onSelect(node.id);
+              select();
             }}
             onDragStart={(event) => {
               event.dataTransfer.effectAllowed = "move";
@@ -230,14 +249,14 @@ export const NotebookTreeItem = ({
             }}
             onDragEnd={clearExpandTimer}
             onDrop={handleDrop}
-            style={{ ...notebookRowStyle(node), paddingLeft: `${8 + depth * 14}px` }}
+            style={{ ...notebookRowStyle(node), paddingLeft: `${8 + depth * Math.max(8, Math.min(28, tree?.options?.indent ?? 14))}px` }}
           >
             {hasChildren ? (
               <TooltipProvider><Tooltip><TooltipTrigger asChild>
                 <button
                   className="flex h-6 w-5 items-center justify-center rounded hover:bg-slate-100/50 transition-colors"
                   type="button"
-                  onClick={() => onOpenChange(node.id, !open)}
+                  onClick={() => toggle(!open)}
                   aria-label={open ? t("notebookTree.collapse", { name: node.name }) : t("notebookTree.expand", { name: node.name })}
                   aria-expanded={open}
                 >
@@ -260,9 +279,9 @@ export const NotebookTreeItem = ({
                 aria-label={showsSplitCount
                   ? t(selected ? "notebookTree.currentWithSplitCount" : "notebookTree.switchToWithSplitCount", { name: node.name, direct: node.directMemoCount, total: node.memoCount })
                   : t(selected ? "notebookTree.currentWithCount" : "notebookTree.switchToWithCount", { name: node.name, count: showDescendantNotes ? node.memoCount : node.directMemoCount })}
-                aria-current={selected ? "page" : undefined}
+                aria-current={highlight ? "page" : undefined}
                 aria-expanded={hasChildren ? open : undefined}
-                onClick={() => onSelect(node.id)}
+                onClick={select}
                 onKeyDown={(event) => {
                   if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
                     event.preventDefault();
@@ -284,14 +303,14 @@ export const NotebookTreeItem = ({
                   if (event.key === "ArrowRight" && hasChildren && !open) {
                     event.preventDefault();
                     event.stopPropagation();
-                    onOpenChange(node.id, true);
+                    toggle(true);
                     return;
                   }
 
                   if (event.key === "ArrowLeft" && hasChildren && open) {
                     event.preventDefault();
                     event.stopPropagation();
-                    onOpenChange(node.id, false);
+                    toggle(false);
                     return;
                   }
                 }}
@@ -305,13 +324,14 @@ export const NotebookTreeItem = ({
                   />
                 ) : null}
                 <span
+                  hidden={tree?.options?.showCounts === false}
                   className={cn(
                     "shrink-0 tabular-nums text-xs font-normal transition-colors duration-200",
                     node.rowInverted ? "text-white/80" : selected ? "text-slate-900 font-medium" : "text-slate-400 group-hover:text-slate-500"
                   )}
                   aria-hidden="true"
                 >
-                  {formatNotebookMemoCount({ directCount: node.directMemoCount, totalCount: node.memoCount, hasChildren }, showDescendantNotes)}
+                  {formatNotebookMemoCount({ directCount: node.directMemoCount, totalCount: node.memoCount, hasChildren: hasFolders }, showDescendantNotes)}
                 </span>
               </button>
             <div ref={actionsRef} className="relative shrink-0">
@@ -523,13 +543,18 @@ export const NotebookTreeItem = ({
         </ContextMenuContent>
       </ContextMenu>
 
+      {showNotes && <PluginTreeChildren notebook={node} depth={depth + 1} />}
+      {selected && listHost && (
+        <div ref={listHost} data-notebook-memos={node.id}
+          className="my-1 ml-3 h-[42dvh] min-h-56 overflow-hidden rounded-md border border-[var(--workspace-divider)]" />
+      )}
       {shareOpen ? (
         <Suspense fallback={null}>
           <ShareNotebookDialog notebookId={node.id} notebookName={node.name} inherited={inheritedPublic} open onOpenChange={setShareOpen} />
         </Suspense>
       ) : null}
 
-      {hasChildren && open ? (
+      {hasFolders && open ? (
         <m.div className="mt-1 space-y-1" {...treeEnterMotion}>
           {node.children.map((child) => (
             <NotebookTreeItem
@@ -537,6 +562,7 @@ export const NotebookTreeItem = ({
               node={child}
               depth={depth + 1}
               selectedNotebookId={selectedNotebookId}
+              listHost={listHost}
               onSelect={onSelect}
               onCreateNotebook={onCreateNotebook}
               onRenameNotebook={onRenameNotebook}

@@ -1390,3 +1390,78 @@ describe("EdgeEverPluginHost revocation enforcement", () => {
     await host.dispose();
   });
 });
+
+test("workspace views share sidebar limits and navigation subscriptions stop on disposal", () => {
+  const host = new EdgeEverPluginHost({ scope: "workspace-views", repository: {} });
+  const disposers = [];
+  const create = (id, permissions) => host.createContext({ id, permissions }, disposers);
+  const view = { id: "tree", label: "Tree", memoList: "inline" };
+  const permissions = ["ui:navigation", "ui:panels", "notes:read"];
+  const a = create("org.example.first", permissions);
+  const b = create("org.example.second", permissions);
+  expect(() => a.ui.sidebar.registerView({ ...view, placement: "outside" })).toThrow();
+  expect(() => a.ui.sidebar.registerView({ ...view, memoList: "default" })).toThrow();
+  const handle = a.ui.sidebar.registerView(view);
+  b.ui.sidebar.registerView(view);
+  a.ui.sidebar.registerItem({ id: "action", label: "Action", onClick() {} });
+  expect(() => a.ui.sidebar.registerView({ ...view, id: "other" })).toThrow(/at most 2/);
+  expect(host.getSnapshot().sidebarItems).toHaveLength(3);
+  handle.dispose();
+  expect(host.getSnapshot().sidebarItems).toHaveLength(2);
+  const events = [];
+  a.events.on("workspace.navigation-changed", payload => events.push(payload));
+  const navigation = { noteId: "1", notebookId: "2", editorActive: true };
+  host.updateNavigation(navigation);
+  host.updateNavigation({ ...navigation });
+  expect(a.ui.getNavigation()).toEqual(navigation);
+  for (const dispose of disposers.reverse()) dispose();
+  host.updateNavigation({ ...navigation, noteId: "3" });
+  expect(events).toEqual([navigation]);
+  expect(host.getSnapshot().sidebarItems).toHaveLength(0);
+});
+
+test("notebook providers validate callbacks, refresh in place and cannot refresh a successor", () => {
+  const host = new EdgeEverPluginHost({ scope: "notebook-tree", repository: {} });
+  const disposers = [];
+  const context = host.createContext({ id: "org.example.tree", permissions: [
+    "metadata:read", "notes:read", "ui:navigation", "ui:panels",
+  ] }, disposers);
+  const { registerTree, registerView } = context.ui.sidebar;
+  const provider = { id: "children", label: "Children", getChildren: () => [] };
+  expect(() => registerTree({ ...provider, replaceMemoList: true })).toThrow();
+  expect(() => registerTree({ ...provider, getChildren: null })).toThrow();
+  expect(() => registerTree({ ...provider, mapNote: "invalid" })).toThrow();
+  expect(() => registerView({ ...provider, tree: provider, mount() {} })).toThrow();
+  const first = registerTree(provider);
+  const current = () => host.getSnapshot().sidebarItems[0].view.tree;
+  const before = current();
+  first.refresh();
+  expect(current()).not.toBe(before);
+  expect(current().getChildren).toBe(provider.getChildren);
+  expect(() => registerTree(provider)).toThrow(/already exists/);
+  first.dispose();
+  registerTree({ ...provider, mapNote: note => ({ id: note.id, label: "Note", onClick() {} }), replaceMemoList: true });
+  const after = current();
+  first.refresh();
+  expect(current()).toBe(after);
+  for (const dispose of disposers.reverse()) dispose();
+  expect(host.getSnapshot().sidebarItems).toHaveLength(0);
+});
+
+test("settings migrations copy compatible public keys once and leave credentials isolated", async () => {
+  const host = new EdgeEverPluginHost({ scope: "settings-migrations", repository: {} });
+  const base = { type: "plugin", id: "org.test.migrate", name: "Migration", version: "1.0.0",
+    apiVersion: "2", settingsUi: "host", entry: "./main.js" };
+  const url = "https://example.com/manifest.json";
+  const original = { type: "boolean", key: "original", label: "Original", default: false };
+  host.installManifest({ ...base, settings: { fields: [original] } }, url);
+  await host.setSettingValue(base.id, "original", true);
+  const updated = { ...base, version: "2.0.0", settings: { version: 2, fields: [
+    { ...original, key: "renamed", previousKey: "original" },
+  ] } };
+  host.installManifest(updated, url);
+  expect(await host.getSettingValue(base.id, "renamed")).toBe(true);
+  await host.removeSettingValue(base.id, "renamed");
+  host.installManifest(updated, url);
+  expect(await host.getSettingValue(base.id, "renamed")).toBe(false);
+});

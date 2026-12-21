@@ -7,6 +7,7 @@ export interface PluginSettingFieldGroup {
 }
 
 const fieldNamespace = (field: PluginSettingField) => {
+  if (field.group) return field.group;
   const dotIndex = field.key.indexOf(".");
   return dotIndex === -1 ? "" : field.key.slice(0, dotIndex);
 };

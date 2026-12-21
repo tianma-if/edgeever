@@ -1248,6 +1248,15 @@ describe("image compression preference", () => {
 });
 
 describe("memo list density preference", () => {
+  test("tree density defaults to compact and does not change the main list", () => {
+    installLocalStorage();
+    expect(readMemoListDensityPreference(true)).toBe("compact");
+    writeMemoListDensityPreference("preview", true);
+    writeMemoListDensityPreference("compact");
+    expect(readMemoListDensityPreference(true)).toBe("preview");
+    expect(readMemoListDensityPreference()).toBe("compact");
+  });
+
   test("accepts compact and falls back to preview for anything else", () => {
     const values = installLocalStorage();
     expect(readMemoListDensityPreference()).toBe("preview");

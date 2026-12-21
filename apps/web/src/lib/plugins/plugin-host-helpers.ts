@@ -111,6 +111,7 @@ export const toPluginNote = (note: Awaited<ReturnType<EdgeEverRepository["getMem
 
 export const toPluginNotebook = (notebook: Awaited<ReturnType<EdgeEverRepository["listNotebooks"]>>["notebooks"][number]) => ({
   id: notebook.id,
+  slug: notebook.slug,
   parentId: notebook.parentId,
   name: notebook.name,
   memoCount: notebook.memoCount,
@@ -248,6 +249,7 @@ export const assertPermission = (manifest: PluginManifest, permission: PluginPer
 };
 
 export const EVENT_PERMISSIONS: Partial<Record<keyof PluginEventMap, PluginPermission>> = {
+  "workspace.navigation-changed": "notes:read",
   "note.created": "notes:read",
   "note.updated": "notes:read",
   "note.deleted": "notes:read",
@@ -275,6 +277,14 @@ export const requireSettingField = (manifest: PluginManifest, key: string) => {
 };
 
 export const validateSettingValue = (field: PluginSettingField, value: PluginSettingValue) => {
+  if (field.type === "multi") {
+    if (!Array.isArray(value) || new Set(value).size !== value.length || (field.required && !value.length)
+      || value.some(key => !field.options.some(option => option.value === key))) throw new Error("Invalid selection.");
+    return [...value];
+  }
+  if (field.type === "text" && field.control === "color" && (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value))) {
+    throw new Error("Invalid color.");
+  }
   if (field.type === "text" || field.type === "secret") {
     if (typeof value !== "string") throw new Error(`${field.label} must be a string.`);
     if (field.required && !value.trim()) throw new Error(`${field.label} is required.`);
@@ -428,7 +438,8 @@ export const createPluginHostSnapshot = (input: {
     presentation: normalizePanelPresentation(presentation),
   })),
   embeds: [...input.embeds.values()].map(({ pluginId, type }) => ({ pluginId, type })),
-  sidebarItems: [...input.sidebarItems.values()].map(({ pluginId, id, label, icon, badge, badgeTone, active }) => ({
+  sidebarItems: [...input.sidebarItems.values()].map(({ pluginId, id, label, icon, badge, badgeTone, active, view }) => ({
+    ...(view && { view }),
     pluginId,
     id,
     label,

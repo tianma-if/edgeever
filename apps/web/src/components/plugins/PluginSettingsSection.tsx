@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
+import { PluginMultiSetting } from "./PluginMultiSetting";
+import { applySettings, exportSettings } from "./plugin-settings-transfer";
 import { ChevronRight } from "lucide-react";
 import type { PluginManifest, PluginSettingField, PluginSettingValue } from "@edgeever/plugin-api";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
@@ -113,6 +116,14 @@ const PluginSettingFieldRow = ({
             disabled={disabled}
             onCheckedChange={onChange}
           />
+        ) : field.type === "multi" ? (
+          <PluginMultiSetting field={field} disabled={disabled} value={Array.isArray(value) ? value : []} onChange={onChange} />
+        ) : field.type === "number" && field.control === "slider" ? (
+          <div className="flex items-center gap-3">
+            <input type="range" className="min-w-0 flex-1 accent-slate-700 dark:accent-slate-300" id={inputId} disabled={disabled} aria-describedby={descriptionId}
+              min={field.min} max={field.max} step={field.step} value={Number(value)} onChange={e => onChange(e.target.valueAsNumber)} />
+            <output htmlFor={inputId} className="text-xs tabular-nums">{value}</output>
+          </div>
         ) : field.type === "select" ? (
           <Select
             disabled={disabled}
@@ -134,7 +145,18 @@ const PluginSettingFieldRow = ({
             required={field.required && !(field.type === "secret" && configuredSecret)}
             autoComplete={field.type === "secret" ? "new-password" : "off"}
             disabled={disabled}
-            type={field.type === "secret" ? "password" : field.type === "number" ? "number" : "text"}
+            type={field.type === "secret" ? "password" : field.type === "number" ? "number" : field.control === "color" ? "color" : "text"}
+            readOnly={field.type === "text" && field.control === "hotkey"}
+            onKeyDown={event => {
+              if (field.type !== "text" || field.control !== "hotkey" || ["Tab", "Escape"].includes(event.key)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (["Shift", "Control", "Alt", "Meta"].includes(event.key)) return;
+              onChange(["Backspace", "Delete"].includes(event.key) ? "" : [
+                event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift", event.metaKey && "Meta",
+                event.key === " " ? "Space" : event.key.toUpperCase(),
+              ].filter(Boolean).join("+"));
+            }}
             value={String(value)}
             placeholder={field.type === "secret" && configuredSecret
               ? t("plugins.settings.secretConfigured")
@@ -171,12 +193,14 @@ const PluginSettingFieldRow = ({
   );
 };
 
-export const PluginSettingsSection = ({ host, manifest }: { host: EdgeEverPluginHost; manifest: PluginManifest }) => {
+export const PluginSettingsSection = ({ host, manifest, search = "" }: { host: EdgeEverPluginHost; manifest: PluginManifest; search?: string }) => {
   const { t, i18n } = useTranslation();
   const formId = useId();
   const fields = manifest.settings?.fields ?? [];
   const localizedFields = fields.map((field) => localizePluginSettingField(field, i18n.resolvedLanguage ?? i18n.language));
-  const fieldGroups = groupPluginSettingFields(localizedFields);
+  const file = useRef<HTMLInputElement>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const fieldLoadSignature = pluginSettingLoadSignature(fields);
   const fieldsRef = useRef(fields);
   fieldsRef.current = fields;
@@ -249,7 +273,33 @@ export const PluginSettingsSection = ({ host, manifest }: { host: EdgeEverPlugin
     };
   }, [host, manifest.id]);
 
-  if (fields.length === 0) return null;
+  const commands = host.getSnapshot().commands.filter(c => c.pluginId === manifest.id && manifest.settings?.commands?.includes(c.id));
+  const fieldGroups = groupPluginSettingFields(localizedFields.filter(field =>
+    (!field.visibleWhen || values[field.visibleWhen.key] === field.visibleWhen.equals)
+    && [field.group, field.label, field.description, field.key].some(text => text?.toLocaleLowerCase().includes(search.toLocaleLowerCase()))));
+  const transfer = async (mode: "reset" | "import" | "export", input?: File) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await settingWrites.drain();
+      if (mode === "export") {
+        const data = await exportSettings(host, manifest);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+        a.download = manifest.id + ".json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      } else {
+        if (mode === "import" && (!input || input.size > 1_000_000)) throw new Error("Invalid file");
+        revisionRef.current = {};
+        await applySettings(host, manifest, await input?.text());
+        setLoadAttempt(n => n + 1);
+      }
+    } catch {
+      setError(t("pluginPreferences.invalid"));
+    } finally { setBusy(false); }
+  };
+  if (!fields.length && !commands.length) return null;
 
   const settingError = (field: PluginSettingField, reason: "required" | "invalid") =>
     reason === "required"
@@ -269,10 +319,11 @@ export const PluginSettingsSection = ({ host, manifest }: { host: EdgeEverPlugin
         else await host.removeSettingValue(manifest.id, field.key);
         if ((revisionRef.current[field.key] ?? 0) !== seen) return;
         committedRef.current[field.key] = plan.action === "set" ? plan.value : "";
+        delete revisionRef.current[field.key];
         if (field.type === "secret") setConfiguredSecrets((current) => ({ ...current, [field.key]: true }));
       } catch (writeError) {
         if ((revisionRef.current[field.key] ?? 0) !== seen) return;
-        if (field.type === "boolean" || field.type === "select") {
+        if (field.type !== "secret") {
           setValues((current) => current[field.key] === value
             ? { ...current, [field.key]: committedRef.current[field.key] ?? "" }
             : current);
@@ -309,8 +360,23 @@ export const PluginSettingsSection = ({ host, manifest }: { host: EdgeEverPlugin
 
   return (
     <section className="min-w-0" aria-labelledby={`${formId}-title`}>
+      {resetOpen && <AppConfirmDialog title={t("sidebarSettings.reset")} description={t("pluginPreferences.confirm")}
+        confirmLabel={t("sidebarSettings.reset")} tone="neutral" onCancel={() => setResetOpen(false)}
+        onConfirm={() => { setResetOpen(false); void transfer("reset"); }} />}
       <header className="border-b border-slate-200 pb-3">
-        <h3 id={`${formId}-title`} className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("plugins.settings.title")}</h3>
+        <h3 id={`${formId}-title`} className="sr-only">{t("plugins.settings.title")}</h3>
+        {fields.some(f => f.type !== "secret") && <div className="mt-2 flex flex-wrap gap-1">
+          <input ref={file} type="file" hidden accept=".json" onChange={e => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void transfer("import", f);
+          }} />
+          <Button type="button" size="sm" variant="outline" disabled={busy || loading} onClick={() => file.current?.click()}>{t("pluginPreferences.import")}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={busy || loading || Boolean(loadError)} onClick={() => void transfer("export")}>{t("pluginPreferences.export")}</Button>
+          <Button type="button" size="sm" variant="ghost" disabled={busy || loading} onClick={() => setResetOpen(true)}>{t("sidebarSettings.reset")}</Button>
+        </div>}
+        {!search && commands.map(command => <Button type="button" key={command.id} variant="soft" className="mr-2 mt-2" size="sm"
+          onClick={() => void host.runCommand(manifest.id, command.id).catch(e => setError(String(e)))}>{command.title}</Button>)}
       </header>
       {loading ? <p className="py-8 text-xs leading-5 text-slate-500" role="status">{t("common.loading")}</p> : loadError ? (
         <div className="mt-4 grid justify-items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4">
@@ -319,6 +385,7 @@ export const PluginSettingsSection = ({ host, manifest }: { host: EdgeEverPlugin
         </div>
       ) : (
         <form onSubmit={(event) => event.preventDefault()}>
+          {search && !fieldGroups.length && <p className="py-4 text-sm text-slate-500">{t("pluginPreferences.noMatches")}</p>}
           <div className="divide-y divide-slate-100">
             {fieldGroups.map((group) => {
               const rows = group.fields.map((field) => {
@@ -329,7 +396,7 @@ export const PluginSettingsSection = ({ host, manifest }: { host: EdgeEverPlugin
                     key={field.key}
                     compact={group.compact}
                     configuredSecret={Boolean(configuredSecrets[field.key])}
-                    disabled={false}
+                    disabled={busy || Boolean(field.disabledWhen && values[field.disabledWhen.key] === field.disabledWhen.equals)}
                     field={field}
                     inputId={inputId}
                     value={value}
@@ -338,15 +405,13 @@ export const PluginSettingsSection = ({ host, manifest }: { host: EdgeEverPlugin
                   />
                 );
               });
-              return group.compact ? (
-                <div key={group.id} className="py-3">
-                  <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+              const heading = group.fields[0]?.group;
+              return (
+                <div key={group.id} className="pt-3">
+                  {heading && <h4 className="text-sm font-semibold">{heading}</h4>}
+                  <div className={group.compact ? "grid gap-2 py-3 sm:grid-cols-2" : "divide-y divide-slate-100"}>
                     {rows}
                   </div>
-                </div>
-              ) : (
-                <div key={group.id} className="divide-y divide-slate-100">
-                  {rows}
                 </div>
               );
             })}

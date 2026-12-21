@@ -80,9 +80,22 @@ export const createPluginDataContext = (
 
   return {
     notes: {
+      localSnapshot: async () => {
+        assertPermission(manifest, "notes:read");
+        if (typeof window === "undefined" || typeof indexedDB === "undefined" || window.edgeeverDesktop?.isAvailable) return null;
+        const { isLocalMirrorInitialized, listLocalMemos } = await import("@/lib/local-mirror");
+        if (!await isLocalMirrorInitialized(scope)) return null;
+        const page = await listLocalMemos(scope, { scope: "all-notes", limit: 2000, includeTotal: true });
+        return {
+          notes: page.memos.map(toPluginNoteSummary),
+          totalCount: page.totalCount ?? page.memos.length,
+          nextOffset: page.nextCursor ? page.memos.length : null,
+        };
+      },
       query: async (input = {}) => {
         assertPermission(manifest, "notes:read");
         const result = await repository.listMemos({
+          ...(input.scope === "all-notes" ? { scope: input.scope } : {}),
           notebookId: input.notebookId,
           includeTotal: true,
           q: input.text,

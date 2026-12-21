@@ -1,3 +1,4 @@
+import { WorkspaceLayoutSettings } from "./WorkspaceLayoutSettings";
 import { useState } from "react";
 import { GripVertical, PanelLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -22,7 +23,7 @@ export const SidebarSettingsItem = ({ value, onChange, plugins, showShared }: Si
   const entries = {
     navigation: [
       { id: "all", label: t("notebookPane.allMemos") },
-      ...plugins.map(item => ({ id: pluginEntryId(item), label: item.label })),
+      ...plugins.filter(item => !item.view?.tree).map(item => ({ id: pluginEntryId(item), label: item.label })),
       ...(showShared ? [{ id: "shared", label: t("notebookPane.sharedWithMe") }] : []),
     ],
     shortcuts: [
@@ -115,9 +116,10 @@ export const SidebarSettingsItem = ({ value, onChange, plugins, showShared }: Si
               </section>
             );
           })}
+          <WorkspaceLayoutSettings value={value} plugins={plugins} onChange={onChange} showShared={showShared} />
         </div>
         <div className="flex items-center justify-between">
-          <Button variant="ghost" size="sm" onClick={() => onChange(defaultSidebar)}>{t("sidebarSettings.reset")}</Button>
+          <Button variant="ghost" size="sm" onClick={() => onChange(value.presets?.length ? { ...defaultSidebar, presets: value.presets } : defaultSidebar)}>{t("sidebarSettings.reset")}</Button>
           <DialogClose asChild>
             <Button size="sm">{t("sidebarSettings.done")}</Button>
           </DialogClose>

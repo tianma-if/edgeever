@@ -15,3 +15,22 @@ test("moving entries preserves absent plugins and appends newly registered ones"
   const current = ["all", "todo", "new", "other"].map(id => ({ id }));
   expect(orderEntries(current, order).map(entry => entry.id)).toEqual(["todo", "all", "new", "other"]);
 });
+
+test("layouts retain missing plugins but reject executable data, invalid positions and nested presets", async () => {
+  const { parseLayout, parsePreferences } = await import("./sidebar-preference");
+  const id = pluginEntryId({ pluginId: "example", id: "dock" });
+  const input = {
+    ...defaultSidebar, activeViews: [id, id, null], placements: { [id]: "right", "[]": "unknown" },
+    rightWidth: 9000, bottomHeight: -5, script: "unsafe",
+  };
+  const parsed = parsePreferences({ ...input, presets: [
+    { name: "custom", layout: { ...input, presets: [input] } }, { name: "broken", layout: false },
+  ] });
+  expect(parsed.activeViews).toEqual([id]);
+  expect(parsed.placements).toEqual({ [id]: "right" });
+  expect(parsed.rightWidth).toBe(600);
+  expect(parsed.bottomHeight).toBe(120);
+  expect(parsed.script).toBeUndefined();
+  expect(parsed.presets).toEqual([{ name: "custom", layout: parseLayout(input) }]);
+  expect(() => parseLayout({ hidden: [] })).toThrow();
+});

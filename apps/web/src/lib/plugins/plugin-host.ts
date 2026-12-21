@@ -450,6 +450,24 @@ export class EdgeEverPluginHost {
   installManifest(manifest: ExtensionManifest, manifestUrl: string, source: ExtensionInstallSource = { kind: "manifest", verified: false }) {
     const normalizedManifest = parseExtensionManifest(manifest);
     const existing = this.extensions.find((item) => item.manifest.id === normalizedManifest.id);
+    if (existing?.manifest.type === "plugin" && normalizedManifest.type === "plugin"
+      && (normalizedManifest.settings?.version ?? 1) > (existing.manifest.settings?.version ?? 1)) {
+      const oldFields = existing.manifest.settings?.fields ?? [];
+      const prefix = SETTINGS_STORAGE_PREFIX + ":" + this.scope + ":" + normalizedManifest.id + ":";
+      for (const field of normalizedManifest.settings?.fields ?? []) {
+        if (!field.previousKey || field.type === "secret" || readStorageItem(prefix + field.key) !== null) continue;
+        if (!oldFields.some(f => f.key === field.previousKey && f.type !== "secret")) continue;
+        const prior = readStorageItem(prefix + field.previousKey);
+        if (prior === null) continue;
+        try {
+          // Retain the original key so rolling back a plugin keeps its settings.
+          const value = validateSettingValue(field, JSON.parse(prior));
+          writeStorageItem(prefix + field.key, JSON.stringify(value));
+        } catch {
+          console.warn("Plugin setting could not be migrated", normalizedManifest.id, field.key);
+        }
+      }
+    }
     const installedAt = existing?.installedAt ?? new Date().toISOString();
     const installed: InstalledExtension = {
       manifestUrl,
@@ -551,7 +569,7 @@ export class EdgeEverPluginHost {
     }
     const stored = readStorageItem(`${SETTINGS_STORAGE_PREFIX}:${this.scope}:${extensionId}:${key}`);
     if (stored !== null) return validateSettingValue(field, JSON.parse(stored) as PluginSettingValue);
-    return field.default ?? null;
+    return Array.isArray(field.default) ? [...field.default] : field.default ?? null;
   }
 
   async hasSettingValue(extensionId: string, key: string) {
@@ -593,6 +611,17 @@ export class EdgeEverPluginHost {
     const command = this.commands.get(`${pluginId}:${commandId}`);
     if (!command) throw new Error("Plugin command is not registered.");
     await command.run();
+  }
+
+  private navigation: PluginEventMap["workspace.navigation-changed"] = {
+    noteId: null, notebookId: null, editorActive: false,
+  };
+
+  updateNavigation(next: PluginEventMap["workspace.navigation-changed"]) {
+    const prev = this.navigation;
+    if (prev.noteTitle === next.noteTitle && prev.noteId === next.noteId && prev.notebookId === next.notebookId && prev.editorActive === next.editorActive) return;
+    this.navigation = Object.freeze({ ...next });
+    this.emit("workspace.navigation-changed", this.navigation);
   }
 
   async runSidebarItem(pluginId: string, itemId: string) {
@@ -848,6 +877,7 @@ export class EdgeEverPluginHost {
         scheduleAdapter: this.scheduleAdapter,
         onNotice: this.onNotice,
         getEditorAdapter: () => this.editorAdapter,
+        getNavigation: () => ({ ...this.navigation }),
         getNavigationAdapter: () => this.navigationAdapter,
         getPanelAdapter: () => this.panelAdapter,
         getNotificationAdapter: () => this.notificationAdapter,

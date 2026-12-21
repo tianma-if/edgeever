@@ -1,5 +1,8 @@
+import { PluginTreeContext } from "./plugins/PluginTreeChildren";
+import { Input } from "./ui/input";
+import { PluginDock } from "./plugins/PluginDock";
 import { orderEntries, pluginEntryId, type SidebarPreference } from "@/lib/sidebar-preference";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -76,6 +79,10 @@ export const NotebookPane = ({
   user,
   view,
   selectedNotebookId,
+  listHost,
+  onTreeSearch,
+  onChangeSidebar,
+  allowDocks,
   onSelect,
   onCreateNotebook,
   onRenameNotebook,
@@ -119,6 +126,10 @@ export const NotebookPane = ({
   user: AuthUser | null;
   view: string;
   selectedNotebookId: string | null;
+  onTreeSearch?: (text: string) => void;
+  listHost?: (node: HTMLDivElement | null) => void;
+  onChangeSidebar: (next: SidebarPreference) => void;
+  allowDocks: boolean;
   onSelect: (notebookId: string) => void;
   onCreateNotebook: (parentId?: string | null) => void;
   onRenameNotebook: (notebook: Notebook) => void;
@@ -163,6 +174,7 @@ export const NotebookPane = ({
   collapseShortcutLabel?: string;
 }) => {
   const { t } = useTranslation();
+  const treeState = useContext(PluginTreeContext);
   const pluginSnapshot = useSyncExternalStore(pluginHost.subscribe, pluginHost.getSnapshot, pluginHost.getSnapshot);
   const showDescendantNotes = useShowDescendantNotesPreference();
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
@@ -298,7 +310,7 @@ export const NotebookPane = ({
   }, []);
 
   useEffect(() => {
-    if (!selectedNotebookId) {
+    if (!selectedNotebookId || treeState?.options?.autoReveal === false) {
       return;
     }
 
@@ -309,9 +321,29 @@ export const NotebookPane = ({
 
       selectedNode?.scrollIntoView({ block: "nearest" });
     }, 0);
-  }, [selectedNotebookId, tree]);
+  }, [selectedNotebookId, tree, treeState?.options?.autoReveal]);
 
-  const visible = ({ id }: { id: string }) => !sidebar.hidden.includes(id);
+  const treeActive = Boolean(treeState);
+  useEffect(() => {
+    if (!treeActive || !selectedNotebookId) return;
+    setNotebookSectionCollapsed(false);
+    const parents = new Map(notebooks.map(n => [n.id, n.parentId]));
+    setCollapsedNotebookIds(current => {
+      const next = new Set(current);
+      const seen = new Set<string>();
+      let id: string | null | undefined = selectedNotebookId;
+      while (id && !seen.has(id)) {
+        seen.add(id);
+        next.delete(id);
+        id = parents.get(id);
+      }
+      return next.size === current.size ? current : next;
+    });
+  }, [treeActive, selectedNotebookId, notebooks]);
+
+  const replacesAll = pluginSnapshot.sidebarItems.some(item => !item.view && pluginEntryId(item) === sidebar.replaceAll
+    && !sidebar.hidden.includes(pluginEntryId(item)));
+  const visible = ({ id }: { id: string }) => !(id === "all" && replacesAll) && !sidebar.hidden.includes(id);
   const navigation = orderEntries([
     {
       id: "all",
@@ -320,15 +352,21 @@ export const NotebookPane = ({
       label: t("notebookPane.allMemos"),
       onClick: onBackToList,
     },
-    ...pluginSnapshot.sidebarItems.map(item => ({
+    ...pluginSnapshot.sidebarItems.filter(item => !item.view || (allowDocks && !item.view.tree)).map(item => ({
       id: pluginEntryId(item),
-      active: item.active,
+      active: item.view ? sidebar.activeViews?.includes(pluginEntryId(item)) === true : item.active,
       icon: renderPluginSidebarIcon(item.icon),
       label: item.label,
       badge: item.badge ?? undefined,
       badgeTone: item.badgeTone,
       notice: item.badgeTone === "danger" && (item.badge ?? 0) > 0,
       onClick: () => {
+        if (item.view) {
+          const id = pluginEntryId(item);
+          const active = sidebar.activeViews ?? [];
+          onChangeSidebar({ ...sidebar, activeViews: active.includes(id) ? active.filter(key => key !== id) : [...active, id] });
+          return;
+        }
         void pluginHost.runSidebarItem(item.pluginId, item.id).catch((error) => {
           console.error("Plugin sidebar item failed", error);
         });
@@ -448,6 +486,13 @@ export const NotebookPane = ({
         </div>
       </div>
 
+      {treeState && onTreeSearch && (
+        <div className="px-3 pb-2">
+          <Input type="search" className="h-8 text-xs" value={treeState.search}
+            aria-label={t("memoList.searchPlaceholder")} placeholder={t("memoList.searchPlaceholder")}
+            onChange={event => onTreeSearch(event.target.value)} />
+        </div>
+      )}
       <div
         ref={notebookScrollRef}
         className="flex-1 overflow-y-auto px-3 py-4 lg:pt-0"
@@ -472,6 +517,7 @@ export const NotebookPane = ({
           )}
         </nav>
 
+        {allowDocks && <PluginDock position="sidebar" host={pluginHost} layout={sidebar} change={onChangeSidebar} />}
         <div className="group mb-2 flex items-center justify-between gap-2">
           <SidebarSectionLabel
             icon={<NotebookIcon className="h-4 w-4" />}
@@ -534,6 +580,7 @@ export const NotebookPane = ({
                 key={node.id}
                 node={node}
                 depth={0}
+                listHost={listHost}
                 selectedNotebookId={isPluginPanelActive ? null : selectedNotebookId}
                 onSelect={onSelect}
                 onCreateNotebook={onCreateNotebook}

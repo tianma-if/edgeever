@@ -67,7 +67,7 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 | **`context.editor`** | `editor:read/write`, `ui:embeds` | `getSelection`, `replaceSelection`, `insertAtCursor`, `getDocument`, `editMarkdown`, `insertEmbed`, `embeds.register` | Live edits preserve unsaved drafts; `insertEmbed` **requires `resourceId`**, optional `previewResourceId`, `data` ≤ 64 KiB, serialized as `edgeever-plugin-embed` |
 | **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `sidebar.registerItem`, `notifications`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}` | `openNote(id, { search? })` reveals matches; `openNotebook(id)` / `openTag(tag)` (strips `#`) jump to views; combine `sidebar.registerItem` + `panels` to build opt-in custom workbenches/dashboards (see Section 4; `panels` **require `purpose`**: `"workflow" \| "dashboard" \| "preview" \| "onboarding"`, custom settings pages forbidden, `presentation`: `"dialog" \| "fullscreen" \| "workspace"`); use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec; `theme.get()` is read-only (no permission); `window` see Section 5 |
 | **`context.commands`** | `ui:commands` | `register` | `listed?: boolean` (marketplace card) and `menu?: boolean` (toolbar menu) default to `true` |
-| **`context.settings`** | *(None)* | `get`, `set`, `remove` | Current plugin's host-rendered settings; `get(key)` takes **no type parameter** and returns `Promise<string \| number \| boolean \| null>`; device-local (not synced) |
+| **`context.settings`** | *(None)* | `get`, `set`, `remove` | Current plugin's host-rendered settings; `get(key)` takes **no type parameter** and returns `Promise<string \| number \| boolean \| string[] \| null>`; device-local (not synced) |
 | **`context.storage`** | `storage` | `get<T>`, `set`, `remove` | Device-local KV store isolated per workspace + plugin ID |
 | **`context.secrets`** | `secrets` | `get`, `set`, `remove` | Device-local encrypted secret store isolated per workspace + plugin ID |
 | **`context.network`** | `network`, `network:public` | `fetch(url, init)` | `transport: "direct"` (default, CORS applies); `transport: "public"` is credential-free HTTPS port-443 `GET`/`HEAD` only |
@@ -80,6 +80,14 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 - Field types: `text`, `secret` (encrypted locally, never echoed, `default` forbidden), `number` (`min`/`max`/`step`), `boolean`, `select` (1–100 options).
 - Any field supports `locales` (localized copy) and read-only `list: { title?, actionLabel?, items }` (1–100 items shown in a host popover).
 - Host owns layout and styling; custom HTML/CSS properties are stripped.
+
+Search installed plugins and fields in Settings → Plugin settings. The marketplace detail page shares this form. Values are stored on this device per workspace, account and plugin ID. Writes emit `settings.changed`. The installation catalog syncs separately. Sidebar visibility, All Notes replacement, startup panels and dock placement belong to host preferences. Settings files exclude those preferences, category rules, history and secrets.
+
+- Use `group` to label adjacent fields and translate it with `locales[language].group`. Both `visibleWhen` and `disabledWhen` accept `{ key, equals }` targeting an earlier non-secret scalar field.
+- For a numeric slider declare `control: "slider"` plus a default, minimum and maximum. Text controls support `color` with a `#RRGGBB` default and `hotkey` for recording a shortcut. Recording a shortcut does not bind a command.
+- A `multi` field takes the same options as `select` and returns an ordered array of unique string IDs. Set `sortable` for drag handles and arrow buttons. A required field needs at least one selection.
+- List registered command IDs in `settings.commands`. Each runs on explicit user action and can open a workspace panel for complex editing. Users can select a workspace dashboard as a launch target when its sidebar item shares the panel ID. Direct note links take precedence.
+- `settings.version` is an independent positive integer, default 1. On upgrade, `previousKey` copies compatible public values to unset fields. Import validates the plugin ID, version, keys and values before writing. It rejects future versions, secrets and unknown fields. Older files can use the declared previous key. Reset only removes public field overrides.
 
 ### 4. Custom Workbenches & Dashboards (`ui.sidebar` + `ui.panels`)
 
@@ -112,6 +120,24 @@ context.ui.panels.register({
   },
 });
 ```
+
+#### Dockable views and layout presets
+
+Use sidebar customization → Workspace layout to enable a registered tree. A replacement tree takes over the list only for individual notebooks. Search filters expanded notebooks. All Notes, tags and trash keep the native list.
+
+**Notebook tree API**. Check for `ui.sidebar.registerTree` before use. It shares the two-entry limit with `registerView` and `registerItem`. Declare `ui:navigation`, `ui:panels` and `metadata:read`, plus `notes:read` for summaries and `notes:write` for mutations. The existing trusted-code model applies.
+
+- Pass `id`, `label`, an optional `icon` and at least one of the following callbacks. The provider appears in layout settings only.
+- `mapNote(note)` synchronously maps a summary to a node. The host loads and pages direct notes in the parent notebook. This callback is required for `replaceMemoList: true`. The default retains the middle column.
+- `getChildren(notebook, signal)` returns an array of additional nodes or a promise for one. Collapse, refresh and disposal abort the signal and discard late results. Use the handle’s `refresh()` to reload expanded providers and `dispose()` to unregister.
+- Each node needs a stable unique sibling `id`, a text `label` and an `onClick` callback. Icons include sidebar icons, note kinds and `star`. Each entry in `actions` supplies `label` and `run` for both context and hover menus. A `noteId` enables selection highlighting and, with `draggable: true`, native notebook moves. Custom targets can receive note IDs via `onDropNotes(ids)` and decide how to handle them.
+
+Use the sidebar customization dialog to order, hide, move or resize views. Views in one dock share tabs. Named presets are local to the account and device. JSON import replaces only the current layout and cannot install plugins or replace saved presets. Hidden or disabled views retain their settings. Narrow screens and focus mode suspend docks.
+
+- Check for optional API v2 capability `ui.sidebar.registerView`. It shares the two-entry limit with `registerItem`. Declare `ui:navigation` and `ui:panels`, plus `notes:read` for navigation state.
+- Supply `id`, `label`, optional `icon` and default `placement` (`sidebar`, `right`, `bottom`, `top`, `status`, `activity`). The host calls `mount(container, signal)` for the selected tab. Switching, moving or closing the view aborts the signal and invokes the returned cleanup. Inline-only views can set `memoList: "inline"` and omit mount.
+- Read initial state via `ui.getNavigation?.()` and subscribe to `workspace.navigation-changed`. The title may arrive after the note ID. Disabling the plugin releases its subscriptions.
+- With a ready web mirror, `notes.localSnapshot?.()` returns up to 2,000 summaries in the All Notes scope. Otherwise it returns null or is unavailable. Request further pages via `notes.query({ scope: "all-notes", offset, limit: 200 })`.
 
 ### 5. Desktop Window Materials (`ui.window`)
 

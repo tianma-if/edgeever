@@ -10,10 +10,11 @@ export const localizePluginSettingField = (field: PluginSettingField, locale: st
   if (!copy) return field;
   return {
     ...field,
+    ...(copy.group ? { group: copy.group } : {}),
     label: copy.label ?? field.label,
     description: copy.description ?? field.description,
     ...((field.type === "text" || field.type === "secret") && copy.placeholder ? { placeholder: copy.placeholder } : {}),
-    ...(field.type === "select" && copy.options ? {
+    ...((field.type === "select" || field.type === "multi") && copy.options ? {
       options: field.options.map((option) => ({ ...option, label: copy.options?.[option.value] ?? option.label })),
     } : {}),
   } as PluginSettingField;

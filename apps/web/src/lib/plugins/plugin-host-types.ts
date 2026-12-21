@@ -2,6 +2,8 @@ import type {
   EdgeEverPlugin,
   ExtensionManifest,
   PluginContext,
+  PluginSidebarView,
+  PluginNotebookTree,
   PluginEditorActionIcon,
   PluginEditorActionScope,
   PluginEditorDocument,
@@ -67,6 +69,7 @@ export interface RegisteredPluginEmbed {
 }
 
 export interface RegisteredPluginSidebarItem {
+  view?: PluginSidebarView & { tree?: PluginNotebookTree };
   pluginId: string;
   id: string;
   label: string;

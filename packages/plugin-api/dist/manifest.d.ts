@@ -34,11 +34,21 @@ export interface PluginSettingList {
  * Declarative setting metadata. EdgeEver owns the layout, controls, validation,
  * state feedback, and responsive behavior; plugins cannot supply presentation code or styles.
  */
+interface SettingCondition {
+    key: string;
+    equals: string | number | boolean;
+}
 interface PluginSettingBase {
+    group?: string;
+    /** Public key used in an earlier schema. Never applies to secret fields. */
+    previousKey?: string;
+    visibleWhen?: SettingCondition;
+    disabledWhen?: SettingCondition;
     key: string;
     label: string;
     description?: string;
     locales?: Record<string, {
+        group?: string;
         label?: string;
         description?: string;
         placeholder?: string;
@@ -50,6 +60,7 @@ interface PluginSettingBase {
 }
 export type PluginSettingField = (PluginSettingBase & {
     type: "text";
+    control?: "color" | "hotkey";
     default?: string;
     placeholder?: string;
 }) | (PluginSettingBase & {
@@ -57,6 +68,7 @@ export type PluginSettingField = (PluginSettingBase & {
     placeholder?: string;
 }) | (PluginSettingBase & {
     type: "number";
+    control?: "slider";
     default?: number;
     min?: number;
     max?: number;
@@ -64,6 +76,14 @@ export type PluginSettingField = (PluginSettingBase & {
 }) | (PluginSettingBase & {
     type: "boolean";
     default?: boolean;
+}) | (PluginSettingBase & {
+    type: "multi";
+    default?: string[];
+    sortable?: boolean;
+    options: Array<{
+        value: string;
+        label: string;
+    }>;
 }) | (PluginSettingBase & {
     type: "select";
     default?: string;
@@ -75,8 +95,11 @@ export type PluginSettingField = (PluginSettingBase & {
 export interface PluginSettingsSchema {
     /** Host-rendered fields in display order. Arbitrary UI markup and styling are intentionally unsupported. */
     fields: PluginSettingField[];
+    /** Registered command IDs the user may explicitly invoke in settings. */
+    commands?: string[];
+    version?: number;
 }
-export type PluginSettingValue = string | number | boolean;
+export type PluginSettingValue = string | number | boolean | string[];
 export type ExtensionManifest = PluginManifest | ThemeManifest;
 export declare const parseExtensionManifest: (value: unknown, options?: ParseExtensionManifestOptions) => ExtensionManifest;
 export {};

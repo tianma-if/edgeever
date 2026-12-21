@@ -61,6 +61,7 @@ export interface PluginRuntimeContextDeps {
   scheduleAdapter?: PluginScheduleAdapter;
   onNotice?: (message: string) => void;
   getEditorAdapter: () => PluginEditorAdapter | null;
+  getNavigation: () => PluginEventMap["workspace.navigation-changed"];
   getNavigationAdapter: () => PluginNavigationAdapter | null;
   getPanelAdapter: () => PluginPanelAdapter | null;
   getNotificationAdapter: () => PluginNotificationAdapter | null;
@@ -120,6 +121,88 @@ export const createPluginRuntimeContext = (
   const secretNamespace = `${scope}:${manifest.id}`;
   const lifetime = new AbortController();
   disposers.push(() => lifetime.abort());
+
+  const registerSidebarItem = (item: PluginSidebarItemInput, view?: RegisteredPluginSidebarItem["view"]): ReturnType<PluginContext["ui"]["sidebar"]["registerItem"]> => {
+    if (lifetime.signal.aborted) throw new Error("Plugin is no longer active.");
+    assertPermission(manifest, "ui:navigation");
+    if (!/^[a-z0-9][a-z0-9._-]*$/i.test(item.id)) throw new Error("Plugin sidebar item id is invalid.");
+    if (typeof item.onClick !== "function") throw new Error("Plugin sidebar item requires an onClick function.");
+    const key = `${manifest.id}:${item.id}`;
+    if (sidebarItems.has(key)) throw new Error(`Plugin sidebar item already exists: ${item.id}`);
+    let pluginCount = 0;
+    for (const existing of sidebarItems.values()) {
+      if (existing.pluginId === manifest.id) pluginCount += 1;
+    }
+    if (pluginCount >= MAX_SIDEBAR_ITEMS_PER_PLUGIN) {
+      throw new Error(`Plugins can register at most ${MAX_SIDEBAR_ITEMS_PER_PLUGIN} sidebar items.`);
+    }
+    const entry = {
+      pluginId: manifest.id,
+      id: item.id,
+      label: normalizeSidebarLabel(item.label),
+      icon: normalizeSidebarIcon(item.icon),
+      badge: normalizeSidebarBadge(item.badge),
+      badgeTone: normalizeSidebarBadgeTone(item.badgeTone),
+      active: !view && item.active === true,
+      ...(view && { view }),
+      onClick: item.onClick,
+    };
+    sidebarItems.set(key, entry);
+    refreshSnapshot();
+    let disposed = false;
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      if (!sidebarItems.delete(key)) return;
+      refreshSnapshot();
+    };
+    disposers.push(dispose);
+    return {
+      update: (patch) => {
+        if (disposed) return;
+        const current = sidebarItems.get(key);
+        if (!current) return;
+        let changed = false;
+        if (patch.label !== undefined) {
+          const nextLabel = normalizeSidebarLabel(patch.label);
+          if (nextLabel !== current.label) {
+            current.label = nextLabel;
+            changed = true;
+          }
+        }
+        if (patch.icon !== undefined) {
+          const nextIcon = normalizeSidebarIcon(patch.icon);
+          if (nextIcon !== current.icon) {
+            current.icon = nextIcon;
+            changed = true;
+          }
+        }
+        if (patch.badge !== undefined) {
+          const nextBadge = normalizeSidebarBadge(patch.badge);
+          if (nextBadge !== current.badge) {
+            current.badge = nextBadge;
+            changed = true;
+          }
+        }
+        if (patch.badgeTone !== undefined) {
+          const nextTone = normalizeSidebarBadgeTone(patch.badgeTone);
+          if (nextTone !== current.badgeTone) {
+            current.badgeTone = nextTone;
+            changed = true;
+          }
+        }
+        if (patch.active !== undefined) {
+          const nextActive = patch.active === true;
+          if (nextActive !== current.active) {
+            current.active = nextActive;
+            changed = true;
+          }
+        }
+        if (changed) refreshSnapshot();
+      },
+      dispose,
+    };
+  };
 
   const assertEditorMarkdown = async () => {
     const adapter = getEditorAdapter();
@@ -437,6 +520,10 @@ export const createPluginRuntimeContext = (
       },
     },
     ui: {
+      getNavigation: () => {
+        assertPermission(manifest, "notes:read");
+        return deps.getNavigation();
+      },
       showNotice: (message) => {
         assertPermission(manifest, "ui:notices");
         onNotice?.(message);
@@ -465,84 +552,46 @@ export const createPluginRuntimeContext = (
         await navigationAdapter.openTag(normalizePluginOpenTag(tag));
       },
       sidebar: {
-        registerItem: (item: PluginSidebarItemInput) => {
-          assertPermission(manifest, "ui:navigation");
-          if (!/^[a-z0-9][a-z0-9._-]*$/i.test(item.id)) throw new Error("Plugin sidebar item id is invalid.");
-          if (typeof item.onClick !== "function") throw new Error("Plugin sidebar item requires an onClick function.");
-          const key = `${manifest.id}:${item.id}`;
-          if (sidebarItems.has(key)) throw new Error(`Plugin sidebar item already exists: ${item.id}`);
-          let pluginCount = 0;
-          for (const existing of sidebarItems.values()) {
-            if (existing.pluginId === manifest.id) pluginCount += 1;
+        registerItem: (item) => registerSidebarItem(item),
+        registerTree: (tree) => {
+          assertPermission(manifest, "ui:panels");
+          assertPermission(manifest, "metadata:read");
+          if (tree.mapNote) assertPermission(manifest, "notes:read");
+          if ((tree.mapNote !== undefined && typeof tree.mapNote !== "function")
+            || (tree.getChildren !== undefined && typeof tree.getChildren !== "function")
+            || (!tree.mapNote && !tree.getChildren)
+            || (tree.replaceMemoList !== undefined && typeof tree.replaceMemoList !== "boolean")
+            || (tree.replaceMemoList && !tree.mapNote)) {
+            throw new Error("Invalid notebook tree provider.");
           }
-          if (pluginCount >= MAX_SIDEBAR_ITEMS_PER_PLUGIN) {
-            throw new Error(`Plugins can register at most ${MAX_SIDEBAR_ITEMS_PER_PLUGIN} sidebar items.`);
-          }
-          const entry = {
-            pluginId: manifest.id,
-            id: item.id,
-            label: normalizeSidebarLabel(item.label),
-            icon: normalizeSidebarIcon(item.icon),
-            badge: normalizeSidebarBadge(item.badge),
-            badgeTone: normalizeSidebarBadgeTone(item.badgeTone),
-            active: item.active === true,
-            onClick: item.onClick,
-          };
-          sidebarItems.set(key, entry);
-          refreshSnapshot();
-          let disposed = false;
-          const dispose = () => {
-            if (disposed) return;
-            disposed = true;
-            if (!sidebarItems.delete(key)) return;
-            refreshSnapshot();
-          };
-          disposers.push(dispose);
+          const { id, label, icon } = tree;
+          const key = manifest.id + ":" + id;
+          const view = { id, label, icon, tree: Object.freeze({ ...tree }) };
+          const { dispose } = registerSidebarItem({ id, label, icon, onClick: () => {} }, view);
+          const entry = sidebarItems.get(key);
           return {
-            update: (patch) => {
-              if (disposed) return;
-              const current = sidebarItems.get(key);
-              if (!current) return;
-              let changed = false;
-              if (patch.label !== undefined) {
-                const nextLabel = normalizeSidebarLabel(patch.label);
-                if (nextLabel !== current.label) {
-                  current.label = nextLabel;
-                  changed = true;
-                }
-              }
-              if (patch.icon !== undefined) {
-                const nextIcon = normalizeSidebarIcon(patch.icon);
-                if (nextIcon !== current.icon) {
-                  current.icon = nextIcon;
-                  changed = true;
-                }
-              }
-              if (patch.badge !== undefined) {
-                const nextBadge = normalizeSidebarBadge(patch.badge);
-                if (nextBadge !== current.badge) {
-                  current.badge = nextBadge;
-                  changed = true;
-                }
-              }
-              if (patch.badgeTone !== undefined) {
-                const nextTone = normalizeSidebarBadgeTone(patch.badgeTone);
-                if (nextTone !== current.badgeTone) {
-                  current.badgeTone = nextTone;
-                  changed = true;
-                }
-              }
-              if (patch.active !== undefined) {
-                const nextActive = patch.active === true;
-                if (nextActive !== current.active) {
-                  current.active = nextActive;
-                  changed = true;
-                }
-              }
-              if (changed) refreshSnapshot();
-            },
             dispose,
+            refresh(options) {
+              if (!entry || sidebarItems.get(key) !== entry) return;
+              entry.view = { ...view, tree: Object.freeze({ ...entry.view?.tree, ...view.tree, options: options ?? entry.view?.tree?.options }) };
+              refreshSnapshot();
+            },
           };
+        },
+        registerView: (view) => {
+          if ("tree" in view) throw new Error("Use registerTree for notebook children.");
+          assertPermission(manifest, "ui:panels");
+          if (view.placement !== undefined && !["sidebar", "right", "bottom", "top", "status", "activity"].includes(view.placement)) {
+            throw new Error("Unsupported workspace placement.");
+          }
+          if (view.memoList !== undefined && view.memoList !== "inline" && view.memoList !== "default") {
+            throw new Error("Unsupported sidebar list placement.");
+          }
+          if ((view.mount !== undefined || view.memoList !== "inline") && typeof view.mount !== "function") {
+            throw new Error("Sidebar view requires a mount function or inline list.");
+          }
+          const { dispose } = registerSidebarItem({ ...view, onClick: () => {} }, Object.freeze({ ...view }));
+          return { dispose };
         },
       },
       notifications: {

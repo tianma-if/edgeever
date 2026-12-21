@@ -4,7 +4,7 @@ import type { PluginHostSnapshot, RegisteredPluginAction } from "./plugin-host";
 export type PluginDetailPage = "overview" | "settings";
 
 export const hasPluginSettings = (manifest: ExtensionManifest) =>
-  manifest.type === "plugin" && (manifest.settings?.fields.length ?? 0) > 0;
+  manifest.type === "plugin" && Boolean(manifest.settings?.fields.length || manifest.settings?.commands?.length);
 
 export const getPluginDetailPath = (pluginId: string, page: PluginDetailPage = "overview") =>
   `/plugins/${encodeURIComponent(pluginId)}${page === "settings" ? "?view=settings" : ""}`;

@@ -303,7 +303,7 @@ var normalizeSettingLocales = (value, key, type, optionValues) => {
     if (!isRecord(copy))
       throw new Error(`Plugin setting ${key} locale ${locale} must be an object.`);
     const localized = {};
-    for (const property of ["label", "description", "placeholder"]) {
+    for (const property of ["label", "description", "placeholder", "group"]) {
       if (copy[property] === undefined)
         continue;
       const limit = property === "description" ? 1000 : 200;
@@ -313,7 +313,7 @@ var normalizeSettingLocales = (value, key, type, optionValues) => {
       localized[property] = copy[property].trim();
     }
     if (copy.options !== undefined) {
-      if (type !== "select" || !isRecord(copy.options) || Object.keys(copy.options).some((option) => !optionValues.includes(option))) {
+      if (type !== "select" && type !== "multi" || !isRecord(copy.options) || Object.keys(copy.options).some((option) => !optionValues.includes(option))) {
         throw new Error(`Plugin setting ${key} locale ${locale} has invalid options.`);
       }
       const translatedOptions = [];
@@ -378,10 +378,28 @@ var normalizePluginSettings = (value) => {
     if (typeof field.description === "string" && field.description.length > 1000)
       throw new Error(`Plugin setting ${field.key} description is too long.`);
     const list = normalizeSettingList(field, field.key);
-    const optionValues = field.type === "select" && Array.isArray(field.options) ? field.options.filter(isRecord).map((option) => String(option.value)) : [];
+    const optionValues = (field.type === "select" || field.type === "multi") && Array.isArray(field.options) ? field.options.filter(isRecord).map((option) => String(option.value)) : [];
     const locales = normalizeSettingLocales(field.locales, field.key, String(field.type), optionValues);
+    const condition = (value2) => {
+      if (!isRecord(value2) || typeof value2.key !== "string" || !keys.has(value2.key) || value2.key === field.key || typeof value2.equals !== "boolean" && typeof value2.equals !== "string" && typeof value2.equals !== "number") {
+        throw new Error("Conditions must refer to an earlier scalar setting.");
+      }
+      return { key: value2.key, equals: value2.equals };
+    };
+    if (field.control !== undefined && !(field.type === "number" && field.control === "slider") && !(field.type === "text" && (field.control === "color" || field.control === "hotkey"))) {
+      throw new Error("Invalid plugin setting control.");
+    }
+    if (field.group !== undefined && (typeof field.group !== "string" || !field.group.trim() || field.group.length > 200)) {
+      throw new Error("Invalid plugin setting group.");
+    }
+    if (field.previousKey !== undefined && (field.type === "secret" || typeof field.previousKey !== "string" || !SETTING_KEY_PATTERN.test(field.previousKey)))
+      throw new Error("Invalid previous setting key.");
     const common = {
       key: field.key,
+      ...typeof field.previousKey === "string" ? { previousKey: field.previousKey } : {},
+      ...typeof field.group === "string" ? { group: field.group.trim() } : {},
+      ...field.visibleWhen !== undefined ? { visibleWhen: condition(field.visibleWhen) } : {},
+      ...field.disabledWhen !== undefined ? { disabledWhen: condition(field.disabledWhen) } : {},
       label: field.label.trim(),
       ...locales ? { locales } : {},
       ...typeof field.description === "string" && field.description.trim() ? { description: field.description.trim() } : {},
@@ -398,6 +416,7 @@ var normalizePluginSettings = (value) => {
       return {
         ...common,
         type: field.type,
+        ...field.control ? { control: field.control } : {},
         ...typeof field.default === "string" ? { default: field.default } : {},
         ...typeof field.placeholder === "string" ? { placeholder: field.placeholder } : {}
       };
@@ -415,14 +434,17 @@ var normalizePluginSettings = (value) => {
       if (typeof field.default === "number" && (typeof field.min === "number" && field.default < field.min || typeof field.max === "number" && field.default > field.max)) {
         throw new Error(`Plugin setting ${field.key} default is outside its allowed range.`);
       }
-      return { ...common, type: "number", ...Object.fromEntries(["default", "min", "max", "step"].flatMap((key) => typeof field[key] === "number" ? [[key, field[key]]] : [])) };
+      if (field.control === "slider" && (field.min === undefined || field.max === undefined || field.default === undefined)) {
+        throw new Error("Sliders require min, max and default.");
+      }
+      return { ...common, type: "number", ...field.control ? { control: field.control } : {}, ...Object.fromEntries(["default", "min", "max", "step"].flatMap((key) => typeof field[key] === "number" ? [[key, field[key]]] : [])) };
     }
     if (field.type === "boolean") {
       if (field.default !== undefined && typeof field.default !== "boolean")
         throw new Error(`Plugin setting ${field.key} default must be a boolean.`);
       return { ...common, type: "boolean", ...typeof field.default === "boolean" ? { default: field.default } : {} };
     }
-    if (field.type === "select") {
+    if (field.type === "select" || field.type === "multi") {
       if (!Array.isArray(field.options) || field.options.length === 0 || field.options.length > 100)
         throw new Error(`Plugin setting ${field.key} requires between 1 and 100 select options.`);
       const optionValues2 = new Set;
@@ -435,13 +457,45 @@ var normalizePluginSettings = (value) => {
         optionValues2.add(option.value);
         return { value: option.value, label: option.label.trim() };
       });
+      if (field.type === "multi") {
+        const selected = field.default ?? [];
+        if (!Array.isArray(selected) || selected.some((v) => !optionValues2.has(v)) || new Set(selected).size !== selected.length || field.required && !selected.length)
+          throw new Error("Invalid default selection.");
+        return { ...common, type: "multi", options, default: [...selected], ...field.sortable === true ? { sortable: true } : {} };
+      }
       if (field.default !== undefined && (typeof field.default !== "string" || !optionValues2.has(field.default)))
         throw new Error(`Plugin setting ${field.key} default must match a select option.`);
       return { ...common, type: "select", options, ...typeof field.default === "string" ? { default: field.default } : {} };
     }
     throw new Error(`Plugin setting ${field.key} has an unsupported type.`);
   });
-  return { fields };
+  const previousKeys = new Set;
+  for (const field of fields) {
+    if (field.previousKey) {
+      if (keys.has(field.previousKey) || previousKeys.has(field.previousKey))
+        throw new Error("Ambiguous previous setting key.");
+      previousKeys.add(field.previousKey);
+    }
+    if (field.type === "text" && field.control === "color" && !/^#[0-9a-f]{6}$/i.test(field.default ?? ""))
+      throw new Error("Invalid default color.");
+    for (const rule of [field.visibleWhen, field.disabledWhen]) {
+      if (!rule)
+        continue;
+      const target = fields.find((f) => f.key === rule.key);
+      if (!target || target.type === "secret" || target.type === "multi" || typeof rule.equals !== (target.type === "boolean" ? "boolean" : target.type === "number" ? "number" : "string") || target.type === "select" && !target.options.some((o) => o.value === rule.equals))
+        throw new Error("Invalid plugin setting condition.");
+    }
+  }
+  const commands = value.commands;
+  if (commands !== undefined && (!Array.isArray(commands) || commands.length > 20 || commands.some((id) => typeof id !== "string" || !SETTING_KEY_PATTERN.test(id))))
+    throw new Error("Invalid settings commands.");
+  if (value.version !== undefined && (typeof value.version !== "number" || !Number.isSafeInteger(value.version) || value.version < 1))
+    throw new Error("Invalid settings version.");
+  return {
+    fields,
+    ...commands ? { commands: [...new Set(commands)] } : {},
+    ...typeof value.version === "number" ? { version: value.version } : {}
+  };
 };
 var parseExtensionManifest = (value, options) => {
   if (!isRecord(value))

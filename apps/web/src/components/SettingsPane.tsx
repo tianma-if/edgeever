@@ -1,3 +1,5 @@
+import { PluginPreferences } from "./settings/PluginPreferences";
+import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 import type { SidebarSettingsProps } from "@/components/settings/SidebarSettingsItem";
 import {
   AudioLines,
@@ -11,6 +13,7 @@ import {
   KeyRound,
   LayoutTemplate,
   Plug,
+  Puzzle,
   Share2,
   Shield,
   SlidersHorizontal,
@@ -76,6 +79,7 @@ interface SettingsPaneProps {
   onOpenTemplates: () => void;
   onOpenAiPrompts: () => void;
   sidebarSettings: SidebarSettingsProps;
+  pluginHost: EdgeEverPluginHost;
   imageCompressionEnabled: boolean;
   onImageCompressionChange: (enabled: boolean) => void;
   shortcutSettings: ShortcutSettings;
@@ -108,7 +112,7 @@ const SettingsLoadingFallback = () => {
   return <div role="status" className="p-6 text-sm text-slate-500">{t("workspace.loading.settings")}</div>;
 };
 
-type TabKey = "general" | "reading" | "editing" | "shortcuts" | "users" | "data" | "ai" | "mcp" | "connectors" | "speech" | "sharing" | "advanced" | "account" | "system";
+type TabKey = "plugins" | "general" | "reading" | "editing" | "shortcuts" | "users" | "data" | "ai" | "mcp" | "connectors" | "speech" | "sharing" | "advanced" | "account" | "system";
 
 interface TabItem {
   key: TabKey;
@@ -123,6 +127,7 @@ export const SettingsPane = ({
   onOpenTemplates,
   onOpenAiPrompts,
   sidebarSettings,
+  pluginHost,
   imageCompressionEnabled,
   onImageCompressionChange,
   shortcutSettings,
@@ -171,6 +176,7 @@ export const SettingsPane = ({
       label: t("settings.tabs.shortcuts"),
       icon: Keyboard,
     },
+    { key: "plugins", label: t("plugins.settings.title"), icon: Puzzle },
     {
       key: "ai",
       label: t("settings.tabs.ai"),
@@ -292,6 +298,8 @@ export const SettingsPane = ({
             ) : null}
           </div>
         );
+      case "plugins":
+        return <PluginPreferences host={pluginHost} sidebar={sidebarSettings} />;
       case "shortcuts":
         return (
           <div className="grid gap-6">

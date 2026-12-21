@@ -42,7 +42,7 @@ import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 import { useShowDescendantNotesPreference } from "@/lib/descendant-notes-preference";
 import { putLocalMemo } from "@/lib/local-mirror";
 import { shouldAcceptRemoteMemoDetail } from "@/lib/memo-detail-freshness";
-import { refreshMemoSummaryInLists, sortTitleMemoSummaries, updateMemoSummaryInLists } from "@/lib/memo-list-cache";
+import { memoListQueryKey, refreshMemoSummaryInLists, sortTitleMemoSummaries, updateMemoSummaryInLists } from "@/lib/memo-list-cache";
 import type { MobileEditorReturnPreview } from "@/lib/mobile-editor";
 import { classifyNoteLinkLookupError } from "@/lib/note-link-validation";
 import { clearRendererRecoveryRequired } from "@/lib/renderer-recovery";
@@ -275,19 +275,13 @@ export function useWorkspaceQueries({
     // Repository reads can resolve from IndexedDB without a network request;
     // shared-with-me stays strictly online and never touches the local sync mirror.
     networkMode: memoView === "shared" ? "online" : "offlineFirst",
-    queryKey: [
-      "memos",
-      memoView,
-      memoView === "shared" ? selectedSharedNotebookId : selectedNotebookId,
-      search,
-      memoFilterMode,
-      memoSortMode,
-      selectedNotebookScopeIds,
-      selectedTag,
-      listScope,
-      listScope ? hiddenNotebookIds : undefined,
-      hideRowPages,
-    ],
+    queryKey: memoListQueryKey({
+      view: memoView,
+      notebookId: memoView === "shared" ? selectedSharedNotebookId : selectedNotebookId,
+      search, filter: memoFilterMode, sort: memoSortMode,
+      notebookIds: selectedNotebookScopeIds, tag: selectedTag, scope: listScope,
+      hiddenNotebookIds, hideRowPages,
+    }),
     enabled: !startupNotebookTarget && (memoView !== "shared" || (sharedWithMeAvailable && isOnline)),
     queryFn: async ({ pageParam }) => {
       if (memoView === "shared") {

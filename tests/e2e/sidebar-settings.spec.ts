@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function openWorkspace(page: Page) {
+  // Keep shared-account community plugins and their trust prompts out of native sidebar tests.
+  await page.route("**/api/v1/workspace-extensions", route => route.fulfill({ json: { extensions: [] } }));
   await page.goto("/");
   const sidebar = page.locator("#edgeever-notebook-sidebar");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
