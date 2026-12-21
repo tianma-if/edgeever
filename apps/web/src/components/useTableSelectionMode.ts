@@ -176,6 +176,7 @@ export function useTableSelectionMode({
 
   return {
     hasSelection,
+    setSelectedRecordIds,
     activeSelectedIds,
     toggleSelectRecord,
     toggleSelectAllVisible,

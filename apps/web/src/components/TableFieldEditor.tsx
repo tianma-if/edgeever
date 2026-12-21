@@ -1,3 +1,4 @@
+import { useRelationOptions, useRelations, useTargetFields } from "./TableRelations";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -21,6 +22,8 @@ import {
   checkCalculationTypes,
   clearTableFieldCells,
   createTableId,
+  hasTableFieldValues,
+  setTableHistoryTracking,
   getTablePageField,
   getTableViews,
   isDateLikeFieldType,
@@ -62,6 +65,8 @@ export const TABLE_FIELD_ICONS = {
   multiSelect: ListChecks,
   url: Link2,
   attachment: Paperclip,
+  link: Link2,
+  lookup: List,
   formula: Sigma,
 };
 
@@ -145,18 +150,36 @@ export function TableFieldHeader({ document, field, readOnly, commit, iconOnly }
   );
 }
 
-export function TableFieldEditor({ document, field, commit, close }: Omit<TableFieldEditorProps, "readOnly"> & { close: () => void }) {
+export type EditorType = TableFieldType | "formula";
+
+export function TableFieldEditor({ document, field, commit, close, embedded }: Omit<TableFieldEditorProps, "readOnly"> & {
+  close: () => void;
+  embedded?: { name: string; type: EditorType };
+}) {
   const { t } = useTranslation();
   const computed = !!field && Object.hasOwn(document.computed ?? {}, field.id);
-  const [name, setName] = useState(field?.name ?? "");
+  const [draftName, setName] = useState(field?.name ?? "");
+  const name = embedded?.name ?? draftName;
   const [optionList, setOptionList] = useState<string[]>(() => field?.options ? [...field.options] : []);
   const [optionColors, setOptionColors] = useState<Record<string, TableSelectColor>>(() => ({ ...field?.optionColors }));
   const [optionDraft, setOptionDraft] = useState("");
   const [autoFillNow, setAutoFillNow] = useState(Boolean(field?.autoFillNow));
-  const [type, setType] = useState<TableFieldType | "formula">(computed ? "formula" : field?.type ?? "text");
+  const [draftType, setType] = useState<EditorType>(computed ? "formula" : field?.type ?? "text");
+  const type = embedded?.type ?? draftType;
+  const instant = embedded && field && !computed && field.type === type ? field : undefined;
+  const { repository, tables } = useRelations();
+  const options = useRelationOptions(repository, tables[0]?.id ?? "", type === "link");
+  const [targetId, setTargetId] = useState(field?.link?.targetMemoId ?? "");
+  const [displayId, setDisplayId] = useState(field?.link?.displayFieldId ?? "");
+  const [sourceId, setSourceId] = useState(field?.lookup?.relationFieldId ?? "");
+  const [lookupId, setLookupId] = useState(field?.lookup?.targetFieldId ?? "");
+  const links = document.fields.filter(item => item.link && item.id !== field?.id);
+  const lookupTarget = links.find(item => item.id === sourceId)?.link?.targetMemoId;
+  const targetFields = useTargetFields(document, type === "link" ? targetId : type === "lookup" ? lookupTarget ?? "" : "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const bound = !!field && (getTableViews(document).some(view => tableViewLayoutRequiredFieldIds(view.layout).includes(field.id))
+  const referenced = !!field && document.fields.some(f => f.lookup?.relationFieldId === field.id);
+  const bound = !!field && (referenced || getTableViews(document).some(view => tableViewLayoutRequiredFieldIds(view.layout).includes(field.id))
     || calculationFields(document).has(field.id));
   const currentPageField = getTablePageField(document);
   const otherPageField = currentPageField && currentPageField.id !== field?.id ? currentPageField : null;
@@ -180,6 +203,8 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
     const patch = {
       name: nextName,
       type,
+      ...(type === "link" ? { link: { targetMemoId: targetId, ...(displayId && { displayFieldId: displayId }) } } : {}),
+      ...(type === "lookup" ? { lookup: { relationFieldId: sourceId, targetFieldId: lookupId } } : {}),
       ...(selectLike ? { options: finalOptions, optionColors } : {}),
       ...(dateLike ? { autoFillNow } : {}),
     };
@@ -192,7 +217,7 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
           throw new Error(t("calculations.usedByCalculation"));
         }
         const next = clearTableFieldCells(updateTableField(base, field.id, patch), field.id);
-        checkCalculationTypes(next.fields.filter(item => item.type !== "attachment" && item.type !== "multiSelect"), next.computed ?? {}, next.rules ?? []);
+        checkCalculationTypes(next.fields.filter(item => item.type !== "attachment"), next.computed ?? {}, next.rules ?? []);
         if (!window.confirm(t("calculations.confirmRemoveFormula"))) return;
         void save(() => next);
       } catch (failure) {
@@ -200,10 +225,17 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
       }
       return;
     }
-    void save(() => field ? updateTableField(document, field.id, patch) : addTableField(document, { id: createTableId("fld"), ...patch }));
+    if (field && (type !== field.type || (type === "link" && targetId !== field.link?.targetMemoId)) &&
+      hasTableFieldValues(document, field.id) && !window.confirm(t("structuredTable.fieldPanel.convert", { name: field.name }))) return;
+    void save(() => {
+      if (!field) return addTableField(document, { id: createTableId("fld"), ...patch });
+      const base = type === "link" && targetId !== field.link?.targetMemoId ? clearTableFieldCells(document, field.id) : document;
+      return updateTableField(base, field.id, patch);
+    });
   };
   return (
     <>
+      {!embedded && <>
       <label className="block space-y-1 text-xs text-muted-foreground">
         <span>{t("structuredTable.fieldName")}</span>
         <Input
@@ -237,6 +269,27 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
           })}
         </TableSelect>
       </label>
+      </>}
+      {type === "link" && <>
+        <TableSelect className="w-full" value={targetId} disabled={referenced} aria-label={t("structuredTable.targetTable")}
+          placeholder={t("structuredTable.targetTable")} onValueChange={id => { setTargetId(id); setDisplayId(""); }}>
+          {[...tables, ...options].map(item => <TableOption value={item.id} key={item.id}>{item.title || t("structuredTable.name")}</TableOption>)}
+        </TableSelect>
+        {targetFields.length > 0 && <TableSelect className="w-full" value={displayId} aria-label={t("structuredTable.displayField")}
+          placeholder={t("structuredTable.displayField")} onValueChange={setDisplayId}>
+          {targetFields.filter(f => !f.link && !f.lookup).map(item => <TableOption key={item.id} value={item.id}>{item.name}</TableOption>)}
+        </TableSelect>}
+      </>}
+      {type === "lookup" && <>
+        <TableSelect className="w-full" value={sourceId} aria-label={t("structuredTable.types.link")} placeholder={t("structuredTable.types.link")}
+          onValueChange={id => { setSourceId(id); setLookupId(""); }}>
+          {links.map(item => <TableOption key={item.id} value={item.id}>{item.name}</TableOption>)}
+        </TableSelect>
+        <TableSelect className="w-full" value={lookupId} aria-label={t("structuredTable.targetField")} placeholder={t("structuredTable.targetField")}
+          onValueChange={setLookupId}>
+          {targetFields.filter(f => !f.lookup).map(item => <TableOption key={item.id} value={item.id}>{item.name}</TableOption>)}
+        </TableSelect>
+      </>}
       {field?.page && <p className="text-xs text-muted-foreground">{t("calculations.pageCannotBeFormula")}</p>}
       {type !== "formula" && isSelectLikeFieldType(type) && (
         <SelectOptionsEditor
@@ -245,6 +298,7 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
           draft={optionDraft}
           onDraftChange={setOptionDraft}
           onChange={(nextOptions, nextColors) => {
+            if (instant) void save(() => updateTableField(document, instant.id, { options: nextOptions, optionColors: nextColors }), true);
             setOptionList(nextOptions);
             setOptionColors(nextColors);
           }}
@@ -261,7 +315,10 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
               checked={autoFillNow}
               disabled={busy}
               aria-label={type === "datetime" ? t("structuredTable.autoFillCurrentTime") : t("structuredTable.autoFillCurrentDate")}
-              onCheckedChange={setAutoFillNow}
+              onCheckedChange={checked => {
+                setAutoFillNow(checked);
+                if (instant) void save(() => updateTableField(document, instant.id, { autoFillNow: checked }), true);
+              }}
             />
           </label>
           <p className="px-1 text-[11px] leading-snug text-muted-foreground">
@@ -277,9 +334,9 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
           close={close}
           commit={next => commit(next, true)}
         />
-      ) : (
+      ) : (!instant || type === "link" || type === "lookup") && (
         <div className="flex justify-end">
-          <Button size="sm" disabled={busy} onClick={apply}>{t("structuredTable.views.apply")}</Button>
+          <Button size="sm" disabled={busy || (type === "link" && !targetId) || (type === "lookup" && (!sourceId || !lookupId))} onClick={apply}>{t("structuredTable.views.apply")}</Button>
         </div>
       )}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
@@ -305,7 +362,15 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
           )}
         </div>
       )}
-      {field && (
+      {instant && type !== "lookup" && (
+        <label className="flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-xs hover:bg-muted">
+          {t("structuredTable.fieldPanel.history")}
+          <Switch size="sm" checked={!!instant.trackHistory} disabled={busy}
+            aria-label={t("structuredTable.fieldPanel.history")}
+            onCheckedChange={checked => void save(() => setTableHistoryTracking(document, instant.id, checked), true)} />
+        </label>
+      )}
+      {!embedded && field && (
         <div className="border-t pt-1">
           <Button
             variant="ghost"

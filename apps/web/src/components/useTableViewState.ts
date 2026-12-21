@@ -24,7 +24,9 @@ const readTableViewSelection = (id: string) => {
   try { return window.localStorage.getItem(viewSelectionKey(id)); } catch { return null; }
 };
 
+import { withLookups } from "./TableRelations";
 type UseTableViewStateOptions = {
+  targets: Parameters<typeof withLookups>[2];
   memoId: string;
   document: TableDocument | null;
   documentRef: MutableRefObject<TableDocument | null>;
@@ -35,6 +37,7 @@ type UseTableViewStateOptions = {
 };
 
 export function useTableViewState({
+  targets,
   memoId,
   document,
   documentRef,
@@ -80,8 +83,8 @@ export function useTableViewState({
   const viewed = useMemo(() => {
     if (!document || !activeView) return [];
     const records = document.computed ? document.records.map(row => tableDisplayRecord(document, row)) : document.records;
-    return applyTableView(document, records, activeView);
-  }, [activeView, dayRevision, document, weekRevision]);
+    return applyTableView(document, withLookups(document, records, targets), activeView);
+  }, [activeView, dayRevision, document, weekRevision, targets]);
 
   const matches = useTablePinyin(searchQuery, viewed, document?.fields);
   const highlight = useMemo(() => ({ pattern: tableSearchPattern(searchQuery), matches }), [searchQuery, matches]);

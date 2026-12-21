@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronRight, ChevronUp, Plus, X } from "lucide-react";
+import { Check, GripVertical, ChevronDown, ChevronRight, ChevronUp, Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   resolveTableSelectOptionColors,
@@ -65,7 +65,7 @@ export function SelectOptionsEditor({
     setOpenColorFor(null);
   };
 
-  const moveOption = (index: number, delta: -1 | 1) => {
+  const moveOption = (index: number, delta: number) => {
     const target = index + delta;
     if (target < 0 || target >= options.length) return;
     const next = [...options];
@@ -95,8 +95,19 @@ export function SelectOptionsEditor({
             return (
               <div
                 key={option}
+                onDragOver={event => { if (event.dataTransfer.types.includes("application/x-table-option")) event.preventDefault(); }}
+                onDrop={event => {
+                  const source = options.indexOf(event.dataTransfer.getData("application/x-table-option"));
+                  if (source < 0 || source === index) return;
+                  event.preventDefault();
+                  moveOption(source, index - source);
+                }}
                 className="group/opt flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-muted/60"
               >
+                <span draggable className="cursor-grab text-muted-foreground active:cursor-grabbing"
+                  onDragStart={event => event.dataTransfer.setData("application/x-table-option", option)}>
+                  <GripVertical className="size-3.5" />
+                </span>
                 <Popover
                   open={openColorFor === option}
                   onOpenChange={(open) => setOpenColorFor(open ? option : null)}

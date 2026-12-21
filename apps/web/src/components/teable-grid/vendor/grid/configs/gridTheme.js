@@ -1,0 +1,77 @@
+import colors from 'tailwindcss/colors';
+import { hexToRGBA } from '../utils';
+export const gridTheme = {
+    // Common
+    staticWhite: '#FFFFFF',
+    staticBlack: '#000000',
+    iconFgCommon: colors.gray[500],
+    iconBgCommon: colors.transparent,
+    iconFgHighlight: colors.yellow[400],
+    iconBgHighlight: colors.yellow[400],
+    iconFgSelected: colors.blue[50],
+    iconBgSelected: colors.black,
+    iconSizeXS: 16,
+    iconSizeSM: 20,
+    iconSizeMD: 24,
+    iconSizeLG: 32,
+    fontSizeXXS: 10,
+    fontSizeXS: 12,
+    fontSizeSM: 13,
+    fontSizeMD: 14,
+    fontSizeLG: 16,
+    fontFamily: 'Inter, Roboto, -apple-system, BlinkMacSystemFont, avenir next, avenir, segoe ui, helvetica neue, helvetica, Ubuntu, noto, arial, sans-serif',
+    // Cell
+    cellBg: colors.white,
+    cellBgHovered: '#F7F7F7',
+    cellBgSelected: '#F0F0F0',
+    // cellBgSelected: colors.zinc[100],
+    cellBgLoading: hexToRGBA(colors.black, 0.04),
+    cellLineColor: colors.zinc[200],
+    cellLineColorActived: colors.black,
+    cellTextColor: colors.zinc[900],
+    cellTextColorHighlight: colors.violet[500],
+    cellOptionBg: colors.gray[300],
+    cellOptionBgHighlight: colors.zinc[200],
+    cellOptionTextColor: colors.black,
+    // Group Header
+    groupHeaderBgPrimary: '#FAFAFA',
+    groupHeaderBgSecondary: '#F4F4F5',
+    groupHeaderBgTertiary: '#EAEAEB',
+    // Column Statistic
+    columnStatisticBgHoveredPrimary: '#F2F2F2',
+    columnStatisticBgHoveredSecondary: '#EDECEC',
+    columnStatisticBgHoveredTertiary: '#E3E2E2',
+    // Column Header
+    columnHeaderBg: colors.zinc[50],
+    columnHeaderBgHovered: colors.zinc[100],
+    columnHeaderBgSelected: colors.zinc[200],
+    columnHeaderNameColor: colors.zinc[900],
+    columnResizeHandlerBg: colors.blue[500],
+    columnDraggingPlaceholderBg: hexToRGBA(colors.black, 0.2),
+    // Row Header
+    rowHeaderTextColor: colors.zinc[500],
+    // Append Row
+    appendRowBg: colors.zinc[50],
+    appendRowBgHovered: colors.zinc[100],
+    // Avatar Theme
+    avatarBg: colors.gray[100],
+    avatarTextColor: colors.gray[950],
+    appUserChipBg: colors.blue[50],
+    appUserAvatarBg: colors.blue[600],
+    avatarSizeXS: 16,
+    avatarSizeSM: 20,
+    avatarSizeMD: 24,
+    themeKey: 'light',
+    // ScrollBar
+    scrollBarBg: colors.gray[400],
+    // interaction
+    interactionLineColorCommon: colors.zinc[300],
+    interactionLineColorHighlight: colors.blue[500],
+    // search cursor
+    searchCursorBg: colors.blue[300],
+    searchTargetIndexBg: colors.blue[100],
+    searchTargetIndexSelectedBg: colors.blue[200],
+    // comment
+    commentCountBg: colors.orange[400],
+    commentCountTextColor: colors.white,
+};

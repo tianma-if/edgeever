@@ -15,7 +15,7 @@ import {
 export const TABLE_SCHEMA_VERSION = 1 as const;
 export const TABLE_FIELD_LIMIT = 40;
 export const TABLE_RECORD_LIMIT = 2000;
-export const TABLE_FIELD_TYPES = ["text", "number", "checkbox", "date", "datetime", "select", "multiSelect", "url", "attachment"] as const;
+export const TABLE_FIELD_TYPES = ["text", "number", "checkbox", "date", "datetime", "select", "multiSelect", "url", "attachment", "link", "lookup"] as const;
 export const TABLE_FILTER_OPERATORS = ["contains", "eq", "empty", "notEmpty"] as const;
 export const TABLE_ATTACHMENT_LIMIT = 10;
 export const TABLE_ATTACHMENT_FILTER_OPERATORS = ["empty", "notEmpty"] as const;
@@ -44,6 +44,8 @@ export type TableField = {
   type: TableFieldType;
   options?: string[];
   optionColors?: Record<string, TableSelectColor>;
+  link?: { targetMemoId: string; displayFieldId?: string };
+  lookup?: { relationFieldId: string; targetFieldId: string };
   page?: boolean;
   trackHistory?: boolean;
   autoFillNow?: boolean;
@@ -71,6 +73,7 @@ export type TableView = {
 };
 
 export type TableData = {
+  fieldModelVersion?: 1;
   functions?: TableFunction[];
   history?: TableHistory;
   historyRef?: number;
@@ -86,8 +89,10 @@ export type NamedViewTableDocument = TableData & { schemaVersion: typeof TABLE_V
 export type TableDocument = LegacyTableDocument | NamedViewTableDocument;
 export type TableDocumentMetadata = Pick<TableData, "fields" | "computed"> & { recordCount: number };
 
-export const tableEncoding = (document: { cellEncoding?: unknown }) => document.cellEncoding === "nullable-v1"
-  ? { cellEncoding: "nullable-v1" as const } : {};
+export const tableEncoding = (document: { cellEncoding?: unknown; fieldModelVersion?: unknown }) => ({
+  ...(document.cellEncoding === "nullable-v1" && { cellEncoding: "nullable-v1" as const }),
+  ...(document.fieldModelVersion === 1 && { fieldModelVersion: 1 as const }),
+});
 
 export type TableSeedLabels = {
   name?: string;
@@ -195,6 +200,11 @@ export const coerceTableCell = (field: TableField, value: unknown): TableCellVal
     }
     return attachments;
   }
+  if (field.type === "link") {
+    const ids = Array.isArray(value) ? value : [];
+    return [...new Set(ids.filter((id): id is string => typeof id === "string" && !!id.trim() && id.length <= 80))].slice(0, 50);
+  }
+  if (field.type === "lookup") return null;
   if (field.type === "multiSelect") {
     if (Array.isArray(value)) return cleanOptions(value);
     if (typeof value === "string" && value.trim()) return cleanOptions(value.split(/[,，]/));
@@ -226,7 +236,7 @@ export const hasTableFieldValues = (document: TableDocument, fieldId: string): b
   if (!field) return false;
   return document.records.some((record) => {
     const value = record.cells[fieldId];
-    if (field.type === "attachment" || field.type === "multiSelect") return Array.isArray(value) && value.length > 0;
+    if (field.type === "attachment" || field.type === "link" || field.type === "multiSelect") return Array.isArray(value) && value.length > 0;
     if (field.type === "checkbox") return value === true;
     return value !== null && value !== undefined && value !== "";
   });
@@ -278,7 +288,7 @@ export function getTableViewColumns(fields: TableField[], view?: NamedTableView)
 }
 
 export const tableFormFields = ({ fields, computed }: Pick<TableData, "fields" | "computed">) =>
-  computed ? fields.filter(field => !Object.hasOwn(computed, field.id)) : fields;
+  fields.filter(field => !["link", "lookup"].includes(field.type) && !Object.hasOwn(computed ?? {}, field.id));
 
 export const getTablePageField = (table: { fields: TableField[] } | null | undefined): TableField | null =>
   table?.fields.find((field) => field.type === "text" && field.page === true) ?? null;

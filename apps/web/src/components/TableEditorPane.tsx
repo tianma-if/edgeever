@@ -1,7 +1,8 @@
+import { TableRelations, useTableRelations } from "./TableRelations";
 import "../styles/table-row-height.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, Redo2, RefreshCw, Sparkles, Undo2, X } from "lucide-react";
+import { ChevronLeft, Redo2, RefreshCw, Sparkles, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   addTableRecord,
@@ -11,7 +12,6 @@ import {
   isSelectLikeFieldType,
   listTableAttachmentResourceIds,
   removeTableRecord,
-  reorderTableRecord,
   saveTableViews,
   TABLE_ATTACHMENT_LIMIT,
   TABLE_FIELD_LIMIT,
@@ -39,30 +39,28 @@ import { TableLayout } from "@/components/TableLayout";
 import { TableGalleryView } from "@/components/TableGalleryView";
 import { TableListView } from "@/components/TableListView";
 import { TableChartView } from "@/components/TableChartView";
-import { TableGridView } from "@/components/TableGridView";
-import { TableGhostRow } from "@/components/TableGhostRow";
-import { useTableGhostRow } from "@/components/useTableGhostRow";
+import { TeableCanvasTableGrid } from "./TeableCanvasTableGrid";
 import { useTableSelectionMode } from "@/components/useTableSelectionMode";
 import { TableBatchBar } from "@/components/TableBatchBar";
 import { TableAutomationButton } from "@/components/TableAutomationButton";
 import { TableHeaderMoreMenu } from "@/components/TableHeaderMoreMenu";
 import { TableRecordDetailDialog } from "@/components/TableRecordDetailDialog";
-import { attachmentItems, ColumnResizeHandle } from "@/components/TableAttachmentCell";
+import { attachmentItems } from "@/components/TableAttachmentCell";
 import { TableHistoryDialog } from "./TableHistoryDialog";
 import { TableCalculations } from "@/components/TableCalculations";
-import { displayTableCell, TableFieldEditor, TableFieldHeader } from "./TableFieldEditor";
-import { handleTableCellTab, TablePageTitleCell, TableRecordCell, type EditingCell } from "./TableRecordCell";
+import { displayTableCell } from "./TableFieldEditor";
+import { TableRecordCell, type EditingCell } from "./TableRecordCell";
 import { attachmentUploadKey, markdownForTable, useTablePersistence } from "./useTablePersistence";
 import { useTableColumnActions } from "./useTableColumnActions";
 import { useTableViewState } from "./useTableViewState";
-import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
+import { TableFieldPopover, type FieldAnchor } from "./TableFieldPopover";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
 import { api } from "@/lib/api";
 import { formatShortcutBinding, getNotebookMoveOptions, type ShortcutSettings } from "@/lib/app-helpers";
 import { isLocalMemoId } from "@/lib/local-mirror";
-import { buildViewFilterSeedCells, GHOST_ROW_RECORD_ID } from "@/lib/table-ghost-row";
+import { buildViewFilterSeedCells } from "@/lib/table-ghost-row";
 import type { EdgeEverRepository } from "@/lib/repository";
 
 type TableEditorPaneProps = {
@@ -128,7 +126,6 @@ export const TableEditorPane = ({
     saving,
     savingRef,
     saveError,
-    setSaveError,
     editError,
     setEditError,
     undoState,
@@ -145,7 +142,6 @@ export const TableEditorPane = ({
     refreshing,
     refreshBlocked,
     refreshTable,
-    commitGhostTextRef,
     onRefreshResetRef,
     pendingUploadIdsRef,
     attachmentUploads,
@@ -157,7 +153,8 @@ export const TableEditorPane = ({
   const [detailRecordId, setDetailRecordId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [automationOpen, setAutomationOpen] = useState(false);
-  const [addFieldOpen, setAddFieldOpen] = useState(false);
+  const [creation, setCreation] = useState<{ anchor: FieldAnchor; insert?: { id: string; after: boolean } }>();
+  const addFieldOpen = !!creation;
   const [aiAssistantOpen, setAiAssistantOpenState] = useState(readAiSidebarOpen);
   const setAiSidebarOpen = useCallback((open: boolean) => {
     setAiAssistantOpenState(open);
@@ -172,6 +169,7 @@ export const TableEditorPane = ({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  const relations = useTableRelations(repository, memo.id, title, document, readOnly);
   const formAccepting = formQuery.data?.form?.enabled === true;
 
   useEffect(() => {
@@ -186,7 +184,7 @@ export const TableEditorPane = ({
     setInspecting(null);
     setDetailRecordId(null);
     setAutomationOpen(false);
-    setAddFieldOpen(false);
+    setCreation(undefined);
   }, [memo.id, readOnly]);
 
   const {
@@ -203,6 +201,7 @@ export const TableEditorPane = ({
     gridFields,
     boundFields,
   } = useTableViewState({
+    targets: relations.targets,
     memoId: memo.id,
     document,
     documentRef,
@@ -217,8 +216,6 @@ export const TableEditorPane = ({
     if (searchQuery && scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [searchQuery]);
   const [filterField, setFilterField] = useState<TableField>();
-  const [inserting, setInserting] = useState(false);
-  const [insert, setInsert] = useState<{ id: string; after: boolean }>();
 
   const selection = useTableSelectionMode({
     memoId: memo.id,
@@ -227,33 +224,11 @@ export const TableEditorPane = ({
     activeView,
     visibleRecords,
     editingRef,
-    escapeBlocked: Boolean(inspecting || detailRecordId || activityRow || formOpen || automationOpen || addFieldOpen || insert),
+    escapeBlocked: Boolean(inspecting || detailRecordId || activityRow || formOpen || automationOpen || addFieldOpen),
     editRecord,
     confirmDelete: (count) => window.confirm(t("structuredTable.batch.confirmDelete", { count })),
   });
   onRefreshResetRef.current = selection.clearSelection;
-
-  const ghostRow = useTableGhostRow({
-    memoId: memo.id,
-    readOnly,
-    recordLimitReached: (document?.records.length ?? 0) >= TABLE_RECORD_LIMIT,
-    document,
-    documentRef,
-    activeView,
-    gridFields,
-    visibleRecords,
-    searchQuery,
-    editingRef,
-    draftRef,
-    setEditing,
-    setSaveError,
-    editRecord,
-    attachmentUploads,
-    setAttachmentUploads,
-    attachmentUploadKey,
-    pageTitleLimitMessage: t("structuredTable.pageTitleLimit"),
-  });
-  commitGhostTextRef.current = ghostRow.commitTextValue;
 
   const columnActions = useTableColumnActions({
     memoId: memo.id,
@@ -271,7 +246,7 @@ export const TableEditorPane = ({
     pendingUploadIdsRef,
     setEditError,
     setFilterField,
-    setInsert,
+    setInsert: (insert, anchor) => setCreation({ anchor, insert }),
   });
 
   const assistantMarkdown = aiAssistantOpen && document ? markdownForTable(document).markdown : memo.contentMarkdown;
@@ -348,7 +323,7 @@ export const TableEditorPane = ({
       record={record}
       active={editing?.recordId === record.id && editing.fieldId === field.id}
       inspecting={inspecting?.recordId === record.id && inspecting.fieldId === field.id}
-      readOnly={readOnly || Object.hasOwn(document.computed ?? {}, field.id)}
+      readOnly={readOnly || ["link", "lookup"].includes(field.type) || Object.hasOwn(document.computed ?? {}, field.id)}
       reserveTrailingDetailSlot={gridFields[0]?.id === field.id}
       memoId={memo.id}
       repository={repository}
@@ -414,7 +389,14 @@ export const TableEditorPane = ({
   const insertAdjacentRecord = (anchorId: string, after: boolean) => {
     const anchorIndex = document.records.findIndex((row) => row.id === anchorId);
     if (anchorIndex < 0) return;
-    editRecord((table) => insertTableRecordAt(table, anchorIndex + (after ? 1 : 0)));
+    editRecord(table => {
+      const seed = buildViewFilterSeedCells(table, activeView);
+      const group = activeView.groupBy?.fieldId;
+      const index = table.records.findIndex(row => row.id === anchorId);
+      if (index < 0) return table;
+      if (group && !Object.hasOwn(table.computed ?? {}, group)) seed[group] = table.records[index]!.cells[group] ?? null;
+      return insertTableRecordAt(table, index + Number(after), createTableId("rec"), seed);
+    });
   };
   const duplicateOneRecord = (recordId: string) => {
     editRecord((table) => duplicateTableRecord(table, recordId));
@@ -431,11 +413,11 @@ export const TableEditorPane = ({
       setDetailRecordId(newId);
     }
   };
-  const hasInlineCreateSurface =
-    ghostRow.showGhostRow
-    || (!readOnly && !recordLimitReached && (activeView.layout?.type === "gallery" || activeView.layout?.type === "list"));
+  const hasInlineCreateSurface = !readOnly && !recordLimitReached &&
+    (!activeView.layout || activeView.layout.type === "gallery" || activeView.layout.type === "list");
 
   return (
+    <TableRelations.Provider value={relations}>
     <div className="relative flex h-full min-h-0 min-w-0 overflow-clip bg-transparent">
       <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
         <header className="shrink-0 bg-transparent">
@@ -491,7 +473,7 @@ export const TableEditorPane = ({
                       className="h-8 w-8 text-slate-500 hover:bg-workspace-selection/55 hover:text-slate-900"
                       disabled={refreshBlocked}
                       aria-label={t("structuredTable.refresh")}
-                      onClick={() => { void refreshTable(); }}
+                      onClick={() => { void refreshTable(); void relations.refreshTargets(); }}
                     >
                       <RefreshCw className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
                     </Button>
@@ -512,40 +494,12 @@ export const TableEditorPane = ({
             </div>
           </div>
         </header>
-        {addFieldOpen && (
-          <Dialog open onOpenChange={(open) => { if (!open) setAddFieldOpen(false); }}>
-            <DialogContent className="max-w-sm" showCloseButton={false} aria-describedby={undefined}>
-              <DialogTitle>{t("structuredTable.addField")}</DialogTitle>
-              <TableFieldEditor document={document} close={() => setAddFieldOpen(false)} commit={columnActions.commitField} />
-              <Button type="button" variant="ghost" onClick={() => setAddFieldOpen(false)}>
-                {t("structuredTable.views.cancel")}
-              </Button>
-            </DialogContent>
-          </Dialog>
-        )}
-        {insert && (
-          <Dialog open onOpenChange={open => { if (!open && !inserting) setInsert(undefined); }}>
-            <DialogContent className="max-w-sm" showCloseButton={false} aria-describedby={undefined}>
-              <DialogTitle>{t(insert.after ? "structuredTable.columnMenu.insertRight" : "structuredTable.columnMenu.insertLeft")}</DialogTitle>
-              <fieldset className="min-w-0 space-y-2" disabled={inserting} aria-busy={inserting}>
-                <TableFieldEditor
-                  document={document}
-                  close={() => setInsert(undefined)}
-                  commit={async (next, formula) => {
-                    setInserting(true);
-                    try {
-                      if (!await columnActions.placeField(next, insert.id, insert.after, formula)) throw new Error(t("structuredTable.views.changed"));
-                      return true;
-                    } finally { setInserting(false); }
-                  }}
-                />
-              </fieldset>
-              <Button variant="ghost" disabled={inserting} onClick={() => setInsert(undefined)}>
-                {t("structuredTable.views.cancel")}
-              </Button>
-            </DialogContent>
-          </Dialog>
-        )}
+        {creation && !readOnly && <TableFieldPopover document={document} anchor={creation.anchor}
+          title={t(!creation.insert ? "structuredTable.addField" : creation.insert.after ? "structuredTable.columnMenu.insertRight" : "structuredTable.columnMenu.insertLeft")}
+          close={() => setCreation(undefined)}
+          commit={(next, formula) => creation.insert
+            ? columnActions.placeField(next, creation.insert.id, creation.insert.after, formula)
+            : columnActions.commitField(next, formula)} />}
         <TableViewControls
           filterField={filterField}
           clearFilterField={() => setFilterField(undefined)}
@@ -579,14 +533,14 @@ export const TableEditorPane = ({
                 const index = items.findIndex(item => item.fieldId === id);
                 if (index >= 0) items[index] = { ...items[index]!, hidden: true, freezeEnd: false };
               })}
-              onAddField={() => setAddFieldOpen(true)}
+              onAddField={anchor => setCreation({ anchor })}
               addFieldDisabled={document.fields.length >= TABLE_FIELD_LIMIT}
             />
           ) : undefined}
           toolbarActions={!readOnly ? (
             <TableAutomationButton
               count={document.rules?.length ?? 0}
-              disabled={!document.fields.some((field) => field.type !== "attachment" && field.type !== "multiSelect")}
+              disabled={!document.fields.some((field) => !["attachment", "multiSelect", "link", "lookup"].includes(field.type))}
               onClick={() => setAutomationOpen(true)}
             />
           ) : undefined}
@@ -618,7 +572,7 @@ export const TableEditorPane = ({
         {!readOnly && !activeView.layout && selection.hasSelection && (
           <TableBatchBar
             selectedCount={selection.activeSelectedIds.size}
-            writableFields={document.fields.filter((field) => !Object.hasOwn(document.computed ?? {}, field.id))}
+            writableFields={tableFormFields(document)}
             canDuplicate={document.records.length + selection.activeSelectedIds.size <= TABLE_RECORD_LIMIT}
             onBatchEdit={selection.batchEditSelected}
             onCreateOption={columnActions.addOptionToField}
@@ -686,38 +640,6 @@ export const TableEditorPane = ({
         )}
         {desktopConflict.error && <p role="alert" className="break-words px-3 py-1 text-sm text-destructive">{desktopConflict.error.message}</p>}
         {editError && <p role="alert" className="break-words px-3 py-1 text-sm text-destructive">{editError}</p>}
-        {ghostRow.hiddenCreatedRecordId && document.records.some((row) => row.id === ghostRow.hiddenCreatedRecordId) && (
-          <div role="status" className="flex flex-wrap items-center gap-2 border-b border-[var(--workspace-divider)] bg-[var(--workspace-memo-list)]/70 px-4 py-1.5 text-xs text-slate-600">
-            <span>{t("structuredTable.ghostRow.hiddenByFilter")}</span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-6 px-2 text-xs"
-              onClick={() => {
-                setDetailRecordId(ghostRow.hiddenCreatedRecordId);
-                ghostRow.dismissHiddenNotice();
-              }}
-            >
-              {t("structuredTable.ghostRow.openRecord")}
-            </Button>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="ml-auto size-6"
-                  aria-label={t("common.close")}
-                  onClick={ghostRow.dismissHiddenNotice}
-                >
-                  <X className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t("common.close")}</TooltipContent>
-            </Tooltip>
-          </div>
-        )}
         <TableFormDialog
           memoId={memo.id}
           memoTitle={title}
@@ -813,8 +735,8 @@ export const TableEditorPane = ({
               onAddNumberField={document.fields.length < TABLE_FIELD_LIMIT ? columnActions.addNumberFieldForChart : undefined}
             />
           ) : (
-            <TableGridView
-              memoId={memo.id}
+            <TeableCanvasTableGrid
+              key={JSON.stringify([memo.id, activeView.id, activeView.groupBy, activeView.sorts, activeView.filters])}
               document={document}
               activeView={activeView}
               rows={visibleRecords}
@@ -823,83 +745,42 @@ export const TableEditorPane = ({
               boundFields={boundFields}
               readOnly={readOnly}
               recordLimitReached={recordLimitReached}
-              scrollRef={scrollRef}
-              editingRecordId={editing?.recordId}
-              editingFieldId={editing?.fieldId}
-              inspectingRecordId={inspecting?.recordId}
+              editRecord={editRecord}
+              renderCell={renderRecordCell}
               selectedIds={selection.activeSelectedIds}
-              onToggleSelect={selection.toggleSelectRecord}
-              onToggleSelectAll={selection.toggleSelectAllVisible}
-              onMoveColumn={columnActions.moveColumn}
-              onResizeColumn={(fieldId, width) => {
-                void columnActions.editColumns((items) => {
-                  const idx = items.findIndex((item) => item.fieldId === fieldId);
-                  if (idx >= 0) items[idx] = { ...items[idx]!, width };
-                });
-              }}
-              onColumnAction={(action, field, index) => { void columnActions.runColumnAction(action, field, index).catch(error => setEditError(String(error))); }}
-              onChangeSummary={columnActions.updateColumnSummary}
-              onReorderRow={(sourceId, targetId, after) => editRecord((table) => reorderTableRecord(table, sourceId, targetId, after))}
-              onOpenDetail={setDetailRecordId}
-              onInsertAbove={(recordId) => insertAdjacentRecord(recordId, false)}
-              onInsertBelow={(recordId) => insertAdjacentRecord(recordId, true)}
-              onAddInGroup={(fieldId, seedValue) => {
-                const newId = createTableId("rec");
-                if (editRecord((table) => addTableRecord(table, newId, seedValue !== undefined ? { [fieldId]: seedValue } : {}))) {
-                  setDetailRecordId(newId);
-                }
-              }}
+              selectRows={selection.setSelectedRecordIds}
+              onInsertAbove={id => insertAdjacentRecord(id, false)}
+              onInsertBelow={id => insertAdjacentRecord(id, true)}
               onDuplicate={duplicateOneRecord}
-              onActivity={setActivityRow}
               onDelete={deleteOneRecord}
-              onCellKeyDown={handleTableCellTab}
-              renderHeader={(field) => <TableFieldHeader document={document} field={field} readOnly={readOnly} commit={columnActions.commitField} />}
-              renderAddFieldHeader={!readOnly ? () => <TableFieldHeader document={document} readOnly={readOnly} commit={columnActions.commitField} iconOnly /> : undefined}
-              renderResizeHandle={(field, width, preview, commit) => (
-                <ColumnResizeHandle key={memo.id} name={field.name} width={width} preview={preview} commit={commit} />
-              )}
-              renderCell={(field, row) =>
-                field.page && onOpenPage && !readOnly && !(editing?.fieldId === field.id && editing.recordId === row.id) ? (
-                  <TablePageTitleCell
-                    field={field}
-                    record={row}
-                    isFirstColumn={gridFields[0]?.id === field.id}
-                    opening={opening}
-                    onOpenPage={(recordId) => { void openPage(recordId); }}
-                    onStartEditTitle={(cell, initialValue) => {
-                      editingRef.current = cell;
-                      draftRef.current = initialValue;
-                      setEditing(cell);
-                    }}
-                  />
-                ) : renderRecordCell(field, row)
-              }
-              renderGhostRow={ghostRow.showGhostRow ? ({ showLeadColumn, leadSticky, sticky }) => (
-                <TableGhostRow
-                  memoId={memo.id}
-                  document={document}
-                  gridFields={gridFields}
-                  showLeadColumn={showLeadColumn}
-                  leadSticky={leadSticky}
-                  sticky={sticky}
-                  repository={repository}
-                  editingFieldId={editing?.recordId === GHOST_ROW_RECORD_ID ? editing.fieldId : null}
-                  generation={ghostRow.generation}
-                  uploadStates={ghostRow.uploadStates}
-                  onStartEdit={ghostRow.startEdit}
-                  onCancelEdit={ghostRow.cancelEdit}
-                  onDraft={(value) => { draftRef.current = value; }}
-                  onCommitText={ghostRow.commitTextValue}
-                  onPromote={(field, value) => { ghostRow.promote(field, value); }}
-                  onCreateOption={columnActions.addOptionToField}
-                  onAddAttachment={ghostRow.addAttachment}
-                  onUploadedAttachment={(resourceId) => pendingUploadIdsRef.current.add(resourceId)}
-                  onAttachmentUploadState={ghostRow.setAttachmentUploadState}
-                  onCellKeyDown={ghostRow.handleCellKeyDown}
-                />
-              ) : undefined}
-              pendingFocusCell={ghostRow.pendingFocusCell}
-              onClearPendingFocus={ghostRow.clearPendingFocus}
+              onBatchDelete={selection.batchDeleteSelected}
+              onActivity={setActivityRow}
+              onBatchDuplicate={selection.batchDuplicateSelected}
+              onFilter={filter => {
+                const next = views.map(view => view.id === activeView.id
+                  ? { ...view, filters: [...view.filters, filter] } : view);
+                void commitDefinition(saveTableViews(document, next), activeView.id).catch(error => setEditError(String(error)));
+              }}
+              commit={columnActions.commitField}
+              onMoveColumn={columnActions.moveColumn}
+              onFreeze={count => void columnActions.editColumns(items => {
+                for (const item of items) item.freezeEnd = item.fieldId === columns[count - 1]?.fieldId;
+              })}
+              onResizeColumn={(id, width) => void columnActions.editColumns(items => {
+                const item = items.find(col => col.fieldId === id);
+                if (item) item.width = width;
+              })}
+              onColumnAction={(action, field, index, anchor) => { void columnActions.runColumnAction(action, field, index, anchor).catch(error => setEditError(String(error))); }}
+              onChangeSummary={columnActions.updateColumnSummary}
+              onOpenDetail={setDetailRecordId}
+              onAddField={anchor => setCreation({ anchor })}
+              onGroupBy={columnActions.updateGroupBy}
+              onAddRecord={addRecordAndOpenDetail}
+              onAddInGroup={(fieldId, seedValue) => {
+                const id = createTableId("rec");
+                const seed = buildViewFilterSeedCells(document, activeView);
+                if (editRecord(table => addTableRecord(table, id, { ...seed, [fieldId]: seedValue }))) setDetailRecordId(id);
+              }}
             />
           )}
           {visibleRecords.length === 0 && activeView.layout?.type !== "chart" && (filtered || !hasInlineCreateSurface) ? (
@@ -911,6 +792,7 @@ export const TableEditorPane = ({
       </div>
       {assistantSidebar}
     </div>
+    </TableRelations.Provider>
   );
 };
 

@@ -69,6 +69,15 @@ export const validateTableCells = async (
   for (const [fieldId, cell] of Object.entries(cells)) {
     const field = fields.get(fieldId);
     if (!field) throw new StructuredNoteError("invalid_params", `Unknown table field: ${fieldId}`, 400);
+    if (field.type === "lookup") throw new StructuredNoteError("invalid_params", "Lookup fields are read-only", 400);
+    if (field.type === "link") {
+      if (!Array.isArray(cell) || cell.length > 50 || new Set(cell).size !== cell.length ||
+          cell.some(id => typeof id !== "string" || !id.trim() || id.length > 80)) {
+        throw new StructuredNoteError("invalid_params", "Expected up to 50 distinct record IDs", 400);
+      }
+      normalized[fieldId] = cell;
+      continue;
+    }
     if (field.type === "attachment") {
       if (!Array.isArray(cell) || cell.length > TABLE_ATTACHMENT_LIMIT || cell.some((id) => typeof id !== "string")) {
         throw new StructuredNoteError("invalid_params", `${fieldId} requires an array of up to ${TABLE_ATTACHMENT_LIMIT} resource IDs`, 400);
@@ -142,7 +151,7 @@ const tableFieldName = (value: unknown) => {
 };
 
 const tableFieldType = (value: unknown): TableFieldType => {
-  if (typeof value !== "string" || !TABLE_FIELD_TYPES.includes(value as TableFieldType)) {
+  if (typeof value !== "string" || value === "link" || value === "lookup" || !TABLE_FIELD_TYPES.includes(value as TableFieldType)) {
     throw new StructuredNoteError("invalid_params", "Unsupported table field type", 400);
   }
   return value as TableFieldType;
@@ -316,7 +325,7 @@ export const formatTableRuleSummary = (rule: TableRule, index: number) => ({
     : { fieldId: action.field, formula: formatTableFormula(action.value) }),
 });
 
-const inferFormulaResultType = (
+export const inferFormulaResultType = (
   fields: TableField[],
   fieldId: string,
   expression: Formula,
@@ -324,11 +333,11 @@ const inferFormulaResultType = (
 ): TableFieldType => {
   const candidates: TableFieldType[] = ["number", "checkbox", "datetime", "date", "text"];
   if (preferredType && (preferredType === "select" || preferredType === "url")) candidates.unshift(preferredType);
-  const scalarFields = fields.filter((field) => field.id === fieldId || (field.type !== "attachment" && field.type !== "multiSelect"));
+  const formulaFields = fields.filter((field) => field.id === fieldId || field.type !== "attachment");
   for (const candidate of candidates) {
     try {
       checkCalculationTypes(
-        scalarFields.map((field) => field.id === fieldId ? { ...field, type: candidate } : field),
+        formulaFields.map((field) => field.id === fieldId ? { ...field, type: candidate } : field),
         { [fieldId]: expression },
         [],
       );
@@ -537,9 +546,9 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
         }
       }
       const nextComputed = { ...working.computed, [targetId]: expression };
-      const scalarFields = working.fields.filter((field) => field.type !== "attachment" && field.type !== "multiSelect");
+      const formulaFields = working.fields.filter((field) => field.type !== "attachment");
       wrapCalculationError(() => {
-        checkCalculationTypes(scalarFields, nextComputed, working.rules ?? []);
+        checkCalculationTypes(formulaFields, nextComputed, working.rules ?? []);
         for (const row of working.records) evaluateFormula({ field: targetId }, row, nextComputed, undefined, working.history);
       });
       const needsEngine = working.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || formulaRequiresEngine(expression);
@@ -576,7 +585,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
         ...(selectLike && item.options !== undefined ? { options: tableFieldOptions(item.options) } : {}),
       };
       let updated = wrapCalculationError(() => clearTableFieldCells(updateTableField(base, fieldId, patch), fieldId));
-      wrapCalculationError(() => checkCalculationTypes(updated.fields.filter((f) => f.type !== "attachment" && f.type !== "multiSelect"), updated.computed ?? {}, updated.rules ?? []));
+      wrapCalculationError(() => checkCalculationTypes(updated.fields.filter((f) => f.type !== "attachment"), updated.computed ?? {}, updated.rules ?? []));
       if (updated.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION) {
         updated = {
           ...updated,
@@ -587,7 +596,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
     } else if (item.op === "add_rule") {
       const rule = parseRuleInput(item.rule, next);
       const nextRules = [...(next.rules ?? []), rule];
-      wrapCalculationError(() => checkCalculationTypes(next.fields.filter((f) => f.type !== "attachment" && f.type !== "multiSelect"), next.computed ?? {}, nextRules));
+      wrapCalculationError(() => checkCalculationTypes(next.fields.filter((f) => f.type !== "attachment"), next.computed ?? {}, nextRules));
       const needsEngine = next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || calculationsRequireEngine({ computed: next.computed, rules: nextRules });
       next = {
         ...next,
@@ -604,7 +613,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
       }
       const rule = parseRuleInput(item.rule, next);
       const nextRules = rules.map((existing, i) => i === index ? rule : existing);
-      wrapCalculationError(() => checkCalculationTypes(next.fields.filter((f) => f.type !== "attachment" && f.type !== "multiSelect"), next.computed ?? {}, nextRules));
+      wrapCalculationError(() => checkCalculationTypes(next.fields.filter((f) => f.type !== "attachment"), next.computed ?? {}, nextRules));
       const needsEngine = next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || calculationsRequireEngine({ computed: next.computed, rules: nextRules });
       next = {
         ...next,

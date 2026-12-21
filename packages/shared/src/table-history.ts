@@ -98,11 +98,14 @@ export function appendTableHistory(
     if (JSON.stringify(oldValue) === JSON.stringify(newValue)) continue;
     const existing = tableFieldHistory(history, next.id, field.id);
     const parentIds = new Set(existing.flatMap(event => event.parents));
+    // Match parseTableHistory so a save receipt preserves byte-identical draft markdown.
     events.push({
-      ...context, ...(context.actor ? { actor: { ...context.actor } } : {}), id: createClientUuid(), recordId: next.id, fieldId: field.id, fieldName: field.name,
+      id: createClientUuid(), recordId: next.id, fieldId: field.id, fieldName: field.name,
       oldValue: structuredClone(oldValue), newValue: structuredClone(newValue),
+      occurredAt: context.occurredAt, operationId: context.operationId, source: context.source,
       parents: existing.filter(event => !parentIds.has(event.id)).map(event => event.id).sort(),
       ...(field.options ? { options: [...field.options] } : {}),
+      ...(context.actor ? { actor: { ...context.actor } } : {}),
     });
   }
   return mergeTableHistory(history, { events, deleted: [] });

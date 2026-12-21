@@ -17,11 +17,8 @@ import {
   Loader2,
   MoreVertical,
   Plus,
-  Rows2,
-  Rows3,
-  Rows4,
   Search,
-  Square,
+  Settings2,
   SquareKanban,
   Table2,
   X,
@@ -45,7 +42,7 @@ import {
 } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -572,11 +569,25 @@ function ViewDialog({ filterField, mode, fields, views, active, readOnly, onComm
   );
 }
 
-const heightIcons = { low: Rows4, medium: Rows3, high: Rows2, extraHigh: Square, auto: ChevronsUpDown };
 
 export function TableViewControls(props: Props) {
   const { t } = useTranslation();
   const { views, active, readOnly, onSelect, columnConfig, toolbarActions, rightActions } = props;
+  const [ruleError, setRuleError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const removeRule = async (kind: "filter" | "sort", index: number) => {
+    if (busy || readOnly) return;
+    const changed = kind === "filter"
+      ? { ...active, filters: active.filters.filter((_, i) => i !== index) }
+      : { ...active, sorts: active.sorts.filter((_, i) => i !== index) };
+    setBusy(true);
+    setRuleError("");
+    try {
+      await props.onCommit(views.map(view => view.id === active.id ? changed : view), active.id);
+    } catch (error) {
+      setRuleError(error instanceof Error ? error.message : t("structuredTable.saveError"));
+    } finally { setBusy(false); }
+  };
   const [dialogMode, setMode] = useState<Mode | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuTooltipOpen, setMenuTooltipOpen] = useState(false);
@@ -605,9 +616,11 @@ export function TableViewControls(props: Props) {
   };
   return (
     <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) close(); }}>
+      <div className="@container shrink-0 border-b border-border" data-testid="table-toolbar">
+      <div className="flex min-w-0 items-center gap-1 px-1.5 py-1">
       <div
         data-table-view-tabs=""
-        className="flex min-w-0 items-center gap-1 border-b border-[var(--workspace-memo-divider)] bg-transparent px-3 py-1 sm:px-4"
+        className="hidden min-w-0 flex-1 items-center gap-1 @[530px]:flex"
       >
         <div
           className="flex min-w-0 items-center gap-1 overflow-x-auto py-0.5"
@@ -683,53 +696,31 @@ export function TableViewControls(props: Props) {
           </div>
         )}
       </div>
-      <div
-        data-table-view-toolbar=""
-        className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--workspace-divider)] bg-transparent px-3 py-1 sm:px-4"
-      >
-        <div className="flex min-w-0 flex-wrap items-center gap-0.5 py-0.5">
-          {!readOnly && props.onAddRecord && (
-            <>
-              {props.recordLimitReached ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled
-                        aria-label={t("structuredTable.recordLimit")}
-                        className="h-7 gap-1 border-[var(--workspace-divider)] bg-card px-2.5 text-xs font-medium text-slate-400"
-                      >
-                        <Plus className="size-3.5 shrink-0" />
-                        {t("structuredTable.addRecord")}
-                      </Button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("structuredTable.recordLimit")}</TooltipContent>
-                </Tooltip>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={props.onAddRecord}
-                  className="h-7 gap-1 border-[var(--workspace-divider)] bg-card px-2.5 text-xs font-medium text-slate-800 hover:bg-workspace-hover hover:text-slate-950"
-                >
-                  <Plus className="size-3.5 shrink-0 text-slate-600" />
-                  {t("structuredTable.addRecord")}
-                </Button>
-              )}
-              <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-[var(--workspace-divider)]" />
-            </>
-          )}
-          {columnConfig}
+      <div className="flex min-w-0 flex-1 items-center @[530px]:hidden">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="ghost" className="min-w-0 shrink px-1">
+              <span className="truncate">{active.name || t("structuredTable.views.default")}</span>
+              <ChevronsUpDown className="size-3 shrink-0" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {views.map(view => <DropdownMenuItem key={view.id} onSelect={() => onSelect(view.id)}>
+              {view.name || t("structuredTable.views.default")}
+            </DropdownMenuItem>)}
+            {!readOnly && (["rename", "copy", "delete"] as const).map(action =>
+              <DropdownMenuItem key={action} disabled={action === "delete" && views.length === 1}
+                onSelect={() => open(action, null)}>{t(`structuredTable.views.${action}`)}</DropdownMenuItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {!readOnly && <AddViewPopover fields={props.fields} views={views} readOnly={readOnly} onCommit={props.onCommit} />}
+      </div>
+      <div data-table-view-toolbar="" className="flex shrink-0 items-center gap-0.5">
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            className={`h-7 gap-1.5 px-2 text-xs ${
+            className={`h-7 gap-1 px-1.5 text-xs ${
               active.filters.length
                 ? "bg-workspace-selection font-medium text-slate-950 hover:bg-workspace-selection/90 hover:text-slate-950"
                 : "font-normal text-slate-600 hover:bg-workspace-selection/55 hover:text-slate-900"
@@ -737,7 +728,7 @@ export function TableViewControls(props: Props) {
             onClick={(event) => open("filter", event.currentTarget)}
           >
             <Filter className={`size-3.5 ${active.filters.length ? "text-slate-700" : "text-slate-400"}`} />
-            {t("structuredTable.filter")}
+            <span className="sr-only @[765px]:not-sr-only">{t("structuredTable.filter")}</span>
             {active.filters.length > 0 && <span className="tabular-nums text-[11px] text-slate-500">{active.filters.length}</span>}
           </Button>
           {!readOnly && !active.layout && props.onGroupBy && (
@@ -747,16 +738,16 @@ export function TableViewControls(props: Props) {
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className={`h-7 gap-1.5 px-2 text-xs ${
+                  className={`h-7 gap-1 px-1.5 text-xs ${
                     active.groupBy
                       ? "bg-workspace-selection font-medium text-slate-950 hover:bg-workspace-selection/90 hover:text-slate-950"
                       : "font-normal text-slate-600 hover:bg-workspace-selection/55 hover:text-slate-900"
                   }`}
                 >
                   <Layers className={`size-3.5 ${active.groupBy ? "text-slate-700" : "text-slate-400"}`} />
-                  {t("structuredTable.group.label")}
+                  <span className="sr-only @[765px]:not-sr-only">{t("structuredTable.group.label")}</span>
                   {active.groupBy && (
-                    <span className="max-w-20 truncate text-[11px] text-slate-500">
+                    <span className="hidden">
                       · {props.fields.find((f) => f.id === active.groupBy?.fieldId)?.name ?? ""}
                     </span>
                   )}
@@ -798,7 +789,7 @@ export function TableViewControls(props: Props) {
             type="button"
             size="sm"
             variant="ghost"
-            className={`h-7 gap-1.5 px-2 text-xs ${
+            className={`h-7 gap-1 px-1.5 text-xs ${
               active.sorts.length
                 ? "bg-workspace-selection font-medium text-slate-950 hover:bg-workspace-selection/90 hover:text-slate-950"
                 : "font-normal text-slate-600 hover:bg-workspace-selection/55 hover:text-slate-900"
@@ -806,53 +797,71 @@ export function TableViewControls(props: Props) {
             onClick={(event) => open("sort", event.currentTarget)}
           >
             <ArrowDownUp className={`size-3.5 ${active.sorts.length ? "text-slate-700" : "text-slate-400"}`} />
-            {t("structuredTable.sort")}
+            <span className="sr-only @[765px]:not-sr-only">{t("structuredTable.sort")}</span>
             {active.sorts.length > 0 && <span className="tabular-nums text-[11px] text-slate-500">{active.sorts.length}</span>}
           </Button>
-          {!readOnly && !active.layout && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 gap-1.5 px-2 text-xs font-normal text-slate-600 hover:bg-workspace-selection/55 hover:text-slate-900"
-                >
-                  <ChevronsUpDown className="size-3.5 text-slate-400" />
+          <div className="hidden @[530px]:flex">{rightActions}</div>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" size="icon-sm" variant="ghost" aria-label={t("structuredTable.canvas.settings")} title={t("structuredTable.canvas.settings")}>
+                <Settings2 className="size-4" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="grid w-60 gap-1 p-2">
+              {columnConfig}
+              {!active.layout && <>
+                {!readOnly && <div className="flex items-center justify-between gap-1 px-2 text-xs">
                   {t("structuredTable.rowHeight.label")}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuLabel className="text-slate-500">{t("structuredTable.rowHeight.title")}</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={active.rowHeight ?? "low"}>
-                  {TABLE_ROW_HEIGHTS.map(height => {
-                    const Icon = heightIcons[height];
-                    return (
-                      <DropdownMenuRadioItem key={height} value={height}
-                        className="gap-2 data-[state=checked]:font-medium data-[state=checked]:text-slate-950"
-                        onSelect={() => {
-                          if (height !== (active.rowHeight ?? "low")) props.onRowHeight(height);
-                        }}>
-                        <Icon className="size-3.5 text-slate-400" />{t(`structuredTable.rowHeight.${height}`)}
-                      </DropdownMenuRadioItem>
-                    );
-                  })}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+                  <TableSelect className="h-7 w-auto gap-2 px-2" aria-label={t("structuredTable.rowHeight.label")}
+                    value={active.rowHeight ?? "low"} onValueChange={height => props.onRowHeight(height as typeof TABLE_ROW_HEIGHTS[number])}>
+                    {TABLE_ROW_HEIGHTS.map(height => <TableOption key={height} value={height}>{t(`structuredTable.rowHeight.${height}`)}</TableOption>)}
+                  </TableSelect>
+                </div>}
+                {active.rowHeight === "auto" && <p className="px-2 text-xs text-muted-foreground">{t("structuredTable.canvas.auto")}</p>}
+              </>}
+              <div className="flex @[530px]:hidden">{rightActions}</div>
+            </PopoverContent>
+          </Popover>
           {toolbarActions && (
             <>
               <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-[var(--workspace-divider)]" />
               {toolbarActions}
             </>
           )}
-        </div>
-        {(rightActions || props.onSearchQueryChange) && (
-          <div className="ml-auto flex shrink-0 items-center gap-0.5 py-0.5">
-            {rightActions}
-            {props.onSearchQueryChange && (
-              searchOpen ? (
+          {props.onSearchQueryChange && <Button size="icon-sm" variant="ghost" title={t("structuredTable.searchOpen")}
+            aria-label={t("structuredTable.searchOpen")} onClick={() => {
+              setSearchExpanded(true);
+              searchInputRef.current?.select();
+            }}><Search className="size-4" /></Button>}
+          {!readOnly && props.onAddRecord && <Button type="button" size="sm" variant="solid" className="h-7 px-2"
+            disabled={props.recordLimitReached} aria-label={t(props.recordLimitReached ? "structuredTable.recordLimit" : "structuredTable.addRecord")}
+            onClick={props.onAddRecord}>
+            <Plus className="size-3.5" /><span className="hidden @[650px]:inline">{t("structuredTable.addRecord")}</span>
+          </Button>}
+      </div>
+      </div>
+      {(active.filters.length > 0 || active.sorts.length > 0 || active.groupBy || searchOpen) && (
+        <div className="flex items-center gap-1 overflow-x-auto border-t border-border px-2 py-1">
+          {(["filter", "sort"] as const).flatMap(kind => (kind === "filter" ? active.filters : active.sorts).map((rule, index) => {
+            const name = props.fields.find(field => field.id === rule.fieldId)?.name;
+            const detail = "direction" in rule ? (rule.direction === "asc" ? "↑" : "↓")
+              : [t(`structuredTable.operators.${rule.operator}`), "values" in rule && rule.values ? rule.values.join(", ") :
+                typeof rule.value === "boolean" ? t(rule.value ? "structuredTable.views.checked" : "structuredTable.views.unchecked") : rule.value,
+                "endValue" in rule ? rule.endValue : undefined].filter(v => v != null).join(" ");
+            return <div key={kind + index} className="flex shrink-0 items-center rounded-md bg-muted">
+              <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 pl-2 pr-1" onClick={event => open(kind, event.currentTarget)}>
+                {kind === "filter" && <Filter className="size-3" />}{name}<span className="max-w-52 truncate">{detail}</span>
+              </Button>
+              {!readOnly && <Button type="button" size="icon-xs" variant="ghost" disabled={busy}
+                aria-label={[t("structuredTable.views.removeRule"), t(`structuredTable.${kind}`), name, detail].join(" ")}
+                onClick={() => void removeRule(kind, index)}><X className="size-3.5" /></Button>}
+            </div>;
+          }))}
+          {active.groupBy && <Button type="button" size="sm" variant="ghost" className="h-7 bg-muted" disabled={readOnly}
+            onClick={() => props.onGroupBy?.(undefined)}>
+            <Layers className="size-3" />{props.fields.find(f => f.id === active.groupBy?.fieldId)?.name}{!readOnly && <X className="size-3" />}
+          </Button>}
+          {searchOpen && props.onSearchQueryChange && (
                 <div className="relative flex items-center">
                   <Search className="pointer-events-none absolute left-2 size-3.5 text-slate-400" aria-hidden="true" />
                   <Input
@@ -884,7 +893,7 @@ export function TableViewControls(props: Props) {
                     className="h-7 w-36 rounded-md border-[var(--workspace-divider)] bg-card pl-7 pr-6 text-xs text-slate-800 placeholder:text-slate-400 focus-visible:border-slate-400 focus-visible:ring-slate-900/10 sm:w-44"
                   />
                   {props.searchQuery ? (
-                    <button
+                    <Button variant="ghost" size="icon-xs"
                       type="button"
                       aria-label={t("structuredTable.clearSearch")}
                       onMouseDown={(event) => event.preventDefault()}
@@ -895,31 +904,13 @@ export function TableViewControls(props: Props) {
                       className="absolute right-1.5 rounded p-0.5 text-slate-400 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
                     >
                       <X className="size-3" />
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("structuredTable.searchOpen")}
-                      className="size-7 text-slate-500 hover:bg-workspace-selection/55 hover:text-slate-900"
-                      onClick={() => {
-                        setSearchExpanded(true);
-                      }}
-                    >
-                      <Search className="size-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("structuredTable.searchOpen")}</TooltipContent>
-                </Tooltip>
-              )
-            )}
-          </div>
-        )}
+          )}
+        </div>
+      )}
+      {ruleError && <p role="alert">{ruleError}</p>}
       </div>
       {mode && <ViewDialog key={`${active.id}:${mode}`} {...props} mode={mode} close={close} focusOpener={() => opener.current?.focus()} />}
     </Dialog>

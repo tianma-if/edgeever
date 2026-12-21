@@ -44,6 +44,7 @@ const FIELD_ICONS = {
   select: List,
   multiSelect: ListChecks,
   url: Link2,
+  link: Link2, lookup: List,
   attachment: Paperclip,
 };
 const INLINE_INPUT_CLASS =
@@ -298,7 +299,7 @@ export function TableGhostRow({
         </td>
       )}
       {gridFields.map((field, fieldIndex) => {
-        const isComputed = Object.hasOwn(computed, field.id);
+        const isComputed = ["link", "lookup"].includes(field.type) || Object.hasOwn(computed, field.id);
         return (
           <td
             key={field.id}

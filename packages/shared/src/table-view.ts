@@ -94,6 +94,8 @@ export const TABLE_VIEW_OPERATORS = {
   multiSelect: MULTI_SELECT_OPERATORS,
   checkbox: ["eq"],
   attachment: EMPTY_OPERATORS,
+  link: EMPTY_OPERATORS,
+  lookup: EMPTY_OPERATORS,
 } as const;
 
 export type TableViewOperator = (typeof TABLE_VIEW_OPERATORS)[keyof typeof TABLE_VIEW_OPERATORS][number];

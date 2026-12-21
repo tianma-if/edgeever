@@ -232,6 +232,14 @@ export const setTablePageField = (document: TableDocument, fieldId: string | nul
   };
 };
 
+function fieldVersion(document: TableDocument, type: TableField["type"]): TableDocument {
+  if (type === "link" || type === "lookup") {
+    return { ...document, fieldModelVersion: 1, schemaVersion: TABLE_ENGINE_SCHEMA_VERSION, views: getTableViews(document) };
+  }
+  if (type !== "datetime" || document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION) return document;
+  return { ...document, schemaVersion: TABLE_LAYOUT_SCHEMA_VERSION, views: getTableViews(document) };
+}
+
 export const addTableField = (document: TableDocument, field: TableField): TableDocument => {
   if (document.fields.length >= TABLE_FIELD_LIMIT || document.fields.some((item) => item.id === field.id)) return document;
   const hasOptions = isSelectLikeFieldType(field.type);
@@ -251,15 +259,17 @@ export const addTableField = (document: TableDocument, field: TableField): Table
   if (nextField.type !== "text" || (nextField.page === true && getTablePageField(document))) delete nextField.page;
   if (!isDateLikeFieldType(nextField.type) || nextField.autoFillNow !== true) delete nextField.autoFillNow;
   return {
-    ...(field.type === "datetime" ? { ...document, schemaVersion: document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION, views: getTableViews(document) } : document),
+    ...fieldVersion(document, field.type),
     fields: [...document.fields, nextField],
     records: document.records.map((record) => ({ ...record, cells: { ...record.cells, [nextField.id]: emptyCell(nextField) } })),
   };
 };
 
-export const updateTableField = (document: TableDocument, fieldId: string, patch: Partial<Pick<TableField, "name" | "type" | "options" | "optionColors" | "autoFillNow">>): TableDocument => {
+export const updateTableField = (document: TableDocument, fieldId: string, patch: Partial<Pick<TableField, "name" | "type" | "options" | "optionColors" | "autoFillNow" | "link" | "lookup">>): TableDocument => {
   const current = document.fields.find((field) => field.id === fieldId);
   if (!current) return document;
+  if (current.link && ((patch.type && patch.type !== "link") || (patch.link && patch.link.targetMemoId !== current.link.targetMemoId))
+    && document.fields.some(field => field.lookup?.relationFieldId === fieldId)) throw new Error("Field used by a lookup");
   if (patch.type && patch.type !== current.type && calculationFields(document).has(fieldId)) {
     throw new Error(`Field used by a formula or automation: ${current.name}`);
   }
@@ -281,6 +291,10 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
     name: patch.name === undefined ? current.name : cleanName(patch.name, current.name),
     type: patch.type ?? current.type,
   };
+  for (const key of ["link", "lookup"] as const) {
+    if (next.type !== key) delete next[key];
+    else if (patch[key]) Object.assign(next, { [key]: patch[key] });
+  }
   if (isSelectLikeFieldType(next.type)) {
     next.options = cleanOptions(patch.options ?? current.options ?? []);
     const mergedColors = patch.optionColors !== undefined ? patch.optionColors : current.optionColors;
@@ -324,7 +338,7 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
     }) }
     : document;
   return {
-    ...(next.type === "datetime" ? { ...updated, schemaVersion: document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION, views: getTableViews(updated) } : updated),
+    ...fieldVersion(updated, next.type),
     fields: document.fields.map((field) => field.id === fieldId ? next : field),
     records: document.records.map((record) => ({
       ...record,
@@ -342,6 +356,7 @@ function remainingColumns(columns: TableViewColumn[], fieldId: string, count: nu
 }
 
 export const removeTableField = (document: TableDocument, fieldId: string): TableDocument => {
+  if (document.fields.some(field => field.lookup?.relationFieldId === fieldId)) throw new Error("Field used by a lookup");
   if (calculationFields(document).has(fieldId)) throw new Error(`Field used by a formula or automation: ${fieldId}`);
   if (getTableViews(document).some((view) => tableViewLayoutRequiredFieldIds(view.layout).includes(fieldId))) {
     throw new Error("Change the view layout before deleting this field");
@@ -450,7 +465,7 @@ export const updateTableCells = (document: TableDocument, recordId: string, valu
     const cells = { ...record.cells };
     for (const field of document.fields) {
       if (!Object.hasOwn(values, field.id)) continue;
-      if (Object.hasOwn(document.computed ?? {}, field.id)) throw new Error(`Formula field is read-only: ${field.name}`);
+      if (field.type === "lookup" || Object.hasOwn(document.computed ?? {}, field.id)) throw new Error(`Formula field is read-only: ${field.name}`);
       cells[field.id] = coerceDocumentCell(document, field, values[field.id]);
     }
     const result = editTableRecord(document, record, { ...record, cells }, operation);

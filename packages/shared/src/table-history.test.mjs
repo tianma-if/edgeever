@@ -34,7 +34,7 @@ test("history captures field options at the change and detects causal cycles", (
 });
 
 
-import { addTableRecord, defaultTableHistoryTracking, parseTableDocument, serializeTableDocument, setTableHistoryTracking, updateTableCell } from "./table";
+import { addTableRecord, defaultTableHistoryTracking, parseTableDocument, serializeTableDocument, setTableHistoryTracking, updateTableCell, updateTableField, removeTableField } from "./table";
 test("tracked edits preserve intermediate automation changes and replay without generating history", () => {
   let table = { schemaVersion: 3, fields: [{ id: "state", name: "State", type: "text" }], records: [],
     views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
@@ -47,6 +47,7 @@ test("tracked edits preserve intermediate automation changes and replay without 
   expect(events.slice(1).every(event => event.operationId === "edit" && event.occurredAt === "2026-12-15T10:00Z")).toBe(true);
   const restored = parseTableDocument(serializeTableDocument(changed));
   expect(restored).toEqual(changed);
+  expect(serializeTableDocument(restored)).toBe(serializeTableDocument(changed));
   const disabled = setTableHistoryTracking(restored, "state", false);
   expect(updateTableCell(disabled, "task", "state", "done").history).toEqual(changed.history);
   expect(parseTableDocument(serializeTableDocument({ ...changed, schemaVersion: 3 }))).toBeNull();
@@ -129,4 +130,26 @@ test("cascade is opt-in and a cycle rolls back both changes and history", () => 
   expect(() => updateTableCell(table, "row", "a", 1)).toThrow("#1 → #2 → #1");
   expect(table.records[0].cells).toEqual({ a: 0, b: 0, c: 0 });
   expect(table.history.events).toEqual([]);
+});
+
+test("renaming a trigger preserves its automation, computed result and history after reload", () => {
+  const table = setTableHistoryTracking({
+    schemaVersion: 3,
+    fields: [
+      { id: "state", name: "State", type: "text" },
+      { id: "note", name: "Note", type: "text" },
+      { id: "summary", name: "Summary", type: "text" },
+    ],
+    views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+    records: [{ id: "task", cells: { state: "new", note: "", summary: null } }],
+    rules: [{ trigger: { field: "state" }, condition: true, actions: [{ field: "note", value: { field: "state" } }] }],
+    computed: { summary: { field: "note" } },
+  }, "state", true);
+  const renamed = updateTableField(table, "state", { name: "Phase" });
+  const restored = parseTableDocument(serializeTableDocument(renamed));
+  const changed = updateTableCell(restored, "task", "state", "done");
+  expect(changed.history.events[0].fieldName).toBe("Phase");
+  expect(tableDisplayRecord(changed, changed.records[0]).cells).toMatchObject({ note: "done", summary: "done" });
+  expect(() => removeTableField(changed, "state")).toThrow();
+  expect(() => removeTableField(changed, "note")).toThrow();
 });

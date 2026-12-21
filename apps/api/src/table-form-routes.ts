@@ -86,14 +86,14 @@ const publicFields = (form: TableFormRow, document: Pick<TableDocument, "fields"
   const fields = new Map(document.fields.map((field) => [field.id, field]));
   return parseTableFormFields(form.fields_json).flatMap((setting) => {
     const field = fields.get(setting.fieldId);
-    if (!field) return [];
+    if (!field || field.type === "link" || field.type === "lookup") return [];
     const view: PublicTableFormField = {
       id: field.id,
       name: field.name,
       type: field.type,
       required: setting.required,
     };
-    if (field.type === "select") {
+    if (field.type === "select" || field.type === "multiSelect") {
       view.options = field.options ?? [];
       if (field.optionColors) view.optionColors = field.optionColors;
     }

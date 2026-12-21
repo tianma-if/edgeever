@@ -80,7 +80,7 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
   const original = source.fields.find(field => field.id === selectedId);
   const wasFormula = !!original && Object.hasOwn(source.computed ?? {}, selectedId);
   const [resultType, setResultType] = useState<TableField["type"]>(
-    original && original.type !== "attachment" && original.type !== "multiSelect" ? original.type : "text",
+    original && original.type !== "attachment" && original.type !== "multiSelect" && original.type !== "link" && original.type !== "lookup" ? original.type : "text",
   );
   const canRetype = useMemo(() => {
     if (!original) return true;
@@ -104,7 +104,15 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
   const validity = useCallback((_id: string, nextInvalid: boolean) => setInvalid(nextInvalid), []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const fields = document.fields.filter(field => field.type !== "attachment" && field.type !== "multiSelect");
+  const fields = document.fields.filter(field => field.type !== "attachment" && field.type !== "link" && field.type !== "lookup");
+
+  const preview = useMemo(() => {
+    const row = document.records[0];
+    if (!written || !row || invalid) return;
+    try {
+      return String(evaluateFormula({ field: selectedId }, row, { ...source.computed, [selectedId]: value }, undefined, source.history) ?? "—");
+    } catch { return; }
+  }, [document.records, invalid, selectedId, source.computed, source.history, value, written]);
 
   const save = async () => {
     if (!name.trim() || source.fields.some(field => field.id !== selectedId && field.name === name.trim())) {
@@ -143,7 +151,10 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
       const result = original && original.name !== name.trim() ? updateTableField(next, selectedId, { name: name.trim() }) : next;
       if (await commit(result)) close();
     } catch (failure) {
-      setError(String(failure));
+      const message = failure instanceof Error ? failure.message : String(failure);
+      setError(/circular/i.test(message) ? t("structuredTable.editorHints.cycle")
+        : /→|Invalid function|requires a stored field|Expected |Invalid result|^Formula|^Field/.test(message)
+          ? t("structuredTable.editorHints.type") : message);
     } finally {
       setBusy(false);
     }
@@ -175,8 +186,11 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
               }
             }}
           />
+          {preview !== undefined && <div className="break-words rounded-md bg-muted p-2 text-xs">
+            <span className="mr-2 text-muted-foreground">{t("structuredTable.fieldPanel.preview")}</span>{preview}
+          </div>}
           {error && (
-            <p role="alert" className="break-words rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
+            <p role="alert" className="break-words rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
               {error}
             </p>
           )}
@@ -258,8 +272,8 @@ export function TableCalculations({
     return next;
   }), []);
 
-  const fields = document.fields.filter(field => field.type !== "attachment" && field.type !== "multiSelect");
-  const targets = fields.filter(field => !Object.hasOwn(computed, field.id));
+  const fields = document.fields.filter(field => field.type !== "attachment" && field.type !== "link" && field.type !== "lookup");
+  const targets = fields.filter(field => field.type !== "multiSelect" && !Object.hasOwn(computed, field.id));
   const fieldById = useMemo(() => new Map(fields.map(field => [field.id, field])), [fields]);
   const views = getTableViews(document);
   const update = (index: number, rule: TableRule) => {

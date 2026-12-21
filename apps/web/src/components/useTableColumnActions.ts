@@ -1,3 +1,4 @@
+import type { FieldAnchor } from "./TableFieldPopover";
 import { useState, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -47,7 +48,7 @@ type UseTableColumnActionsOptions = {
   pendingUploadIdsRef: MutableRefObject<Set<string>>;
   setEditError: (message: string | null) => void;
   setFilterField: (field: TableField | undefined) => void;
-  setInsert: (target: { id: string; after: boolean } | undefined) => void;
+  setInsert: (target: { id: string; after: boolean }, anchor: FieldAnchor) => void;
 };
 
 const uniqueFieldName = (fields: readonly TableField[], baseName: string) => {
@@ -126,10 +127,10 @@ export function useTableColumnActions({
     return commitField(saveTableViews(next, nextViews), formula);
   };
 
-  const runColumnAction = async (action: ColumnAction, field: TableField, index: number) => {
+  const runColumnAction = async (action: ColumnAction, field: TableField, index: number, anchor: FieldAnchor) => {
     if (!document || !activeView) return;
     const id = field.id;
-    if (action === "insertLeft" || action === "insertRight") return setInsert({ id, after: action === "insertRight" });
+    if (action === "insertLeft" || action === "insertRight") return setInsert({ id, after: action === "insertRight" }, anchor);
     if (action === "filter") return setFilterField(field);
     if (action === "left" || action === "right") {
       const after = action === "right";

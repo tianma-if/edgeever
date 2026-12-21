@@ -138,7 +138,7 @@ export function MobileTableRecordModal({
     try {
       const normalized: Record<string, TableCellValue> = {};
       for (const field of document.fields) {
-        if (Object.hasOwn(document.computed ?? {}, field.id) || field.type === "attachment") continue;
+        if (Object.hasOwn(document.computed ?? {}, field.id) || field.type === "attachment" || field.type === "link" || field.type === "lookup") continue;
         const raw = draft[field.id];
         if (field.type === "number") {
           if (raw === null || raw === undefined || raw === "") normalized[field.id] = null;
@@ -204,7 +204,7 @@ export function MobileTableRecordModal({
 
   const renderFieldInput = (field: TableField) => {
     const isFormula = Object.hasOwn(document.computed ?? {}, field.id);
-    if (isFormula) {
+    if (isFormula || field.type === "link" || field.type === "lookup") {
       const val = displayed?.cells[field.id];
       const text = val === null || val === undefined || val === "" ? "—" : String(val);
       return (

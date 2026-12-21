@@ -1,3 +1,4 @@
+import { useRelations, withLookups } from "./TableRelations";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarClock,
@@ -60,6 +61,7 @@ const FIELD_ICONS: Record<TableFieldType | "formula", typeof Type> = {
   select: List,
   multiSelect: ListChecks,
   url: Link2,
+  link: Link2, lookup: List,
   attachment: Paperclip,
   formula: Sigma,
 };
@@ -385,9 +387,10 @@ export function TableRecordDetailDialog({
     setPreviewImage(null);
   }, [recordId]);
   const rawRecord = document.records.find((row) => row.id === recordId);
+  const { targets } = useRelations();
   const displayRecord = useMemo(
-    () => (rawRecord ? tableDisplayRecord(document, rawRecord) : null),
-    [document, rawRecord],
+    () => (rawRecord ? withLookups(document, [tableDisplayRecord(document, rawRecord)], targets)[0] : null),
+    [document, rawRecord, targets],
   );
   const orderedFields = useMemo(() => {
     const byId = new Map(document.fields.map((field) => [field.id, field]));
@@ -556,11 +559,17 @@ export function TableRecordDetailDialog({
           <div className="space-y-3.5">
             {orderedFields.map(({ field, hidden }) => {
               const isFormula = Object.hasOwn(document.computed ?? {}, field.id);
+              const derived = isFormula || field.type === "link" || field.type === "lookup";
               const Icon = FIELD_ICONS[isFormula ? "formula" : field.type];
-              const fieldReadOnly = readOnly || isFormula;
+              const fieldReadOnly = readOnly || derived;
               const rawValue = rawRecord.cells[field.id] ?? null;
-              const shownValue = isFormula ? (displayRecord.cells[field.id] ?? null) : rawValue;
-              const textValue = shownValue === null || shownValue === undefined ? "" : String(shownValue);
+              const shownValue = derived ? (displayRecord.cells[field.id] ?? null) : rawValue;
+              const target = field.link && targets.get(field.link.targetMemoId);
+              const displayId = field.link?.displayFieldId ?? target?.fields[0]?.id;
+              const textValue = Array.isArray(shownValue) ? shownValue.map(value => {
+                if (typeof value !== "string") return value.filename;
+                return field.link && displayId ? target?.rows.get(value)?.cells[displayId] ?? value : value;
+              }).join(", ") : String(shownValue ?? "");
 
               return (
                 <div key={field.id} className="grid gap-1.5">
@@ -578,7 +587,7 @@ export function TableRecordDetailDialog({
                       </span>
                     )}
                   </div>
-                  {isFormula ? (
+                  {derived ? (
                     <div className="rounded-md border border-slate-200/80 bg-slate-50/70 px-3 py-1.5 text-[13px] text-slate-800 dark:bg-slate-200/30">
                       {textValue || <span className="text-slate-400">—</span>}
                     </div>

@@ -131,11 +131,30 @@ function parseTableCalculations(value: Record<string, unknown>, fields: TableFie
   return config;
 }
 
+const cleanRelationConfig = (value: unknown): TableField["link"] | undefined => {
+  if (!isRecord(value) || typeof value.targetMemoId !== "string" || !value.targetMemoId.trim()) return undefined;
+  const targetMemoId = value.targetMemoId.trim().slice(0, 80);
+  const displayFieldId = typeof value.displayFieldId === "string" && value.displayFieldId.trim()
+    ? value.displayFieldId.trim().slice(0, 80)
+    : undefined;
+  return displayFieldId ? { targetMemoId, displayFieldId } : { targetMemoId };
+};
+
+const cleanLookupConfig = (value: unknown): TableField["lookup"] | undefined => {
+  if (!isRecord(value) || typeof value.relationFieldId !== "string" || typeof value.targetFieldId !== "string") return undefined;
+  const relationFieldId = value.relationFieldId.trim().slice(0, 80);
+  const targetFieldId = value.targetFieldId.trim().slice(0, 80);
+  if (!relationFieldId || !targetFieldId) return undefined;
+  return { relationFieldId, targetFieldId };
+};
+
 const parseField = (value: unknown): TableField | null => {
   if (!isRecord(value) || typeof value.id !== "string" || !value.id || value.id.length > 80) return null;
-  if (!TABLE_FIELD_TYPES.includes(value.type as TableFieldType)) return null;
   const type = value.type as TableFieldType;
+  if (!TABLE_FIELD_TYPES.includes(type)) return null;
   const field: TableField = { id: value.id, name: cleanName(value.name, "字段"), type };
+  if (type === "link") field.link = cleanRelationConfig(value.link);
+  if (type === "lookup") field.lookup = cleanLookupConfig(value.lookup);
   if (typeof value.trackHistory === "boolean") field.trackHistory = value.trackHistory;
   if (type === "text" && typeof value.page === "boolean") field.page = value.page;
   if (isDateLikeFieldType(type) && value.autoFillNow === true) field.autoFillNow = true;
@@ -366,6 +385,7 @@ function readTableDocumentJson(json: string | null, includeRecords: boolean): Ta
     const value = JSON.parse(json) as Record<string, unknown>;
     if ((value.schemaVersion !== TABLE_SCHEMA_VERSION && value.schemaVersion !== TABLE_VIEW_SCHEMA_VERSION && value.schemaVersion !== TABLE_LAYOUT_SCHEMA_VERSION && value.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION)
       || !Array.isArray(value.fields) || value.fields.length < 1) return null;
+    if (value.fieldModelVersion !== undefined && value.fieldModelVersion !== 1) return null;
     const fields: TableField[] = [];
     let hasPageField = false;
     for (const item of value.fields) {
@@ -379,6 +399,8 @@ function readTableDocumentJson(json: string | null, includeRecords: boolean): Ta
       if (field.trackHistory !== undefined && value.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION) return null;
       fields.push(field);
     }
+    if (fields.some(field => (field.type === "link" && !field.link) ||
+      (field.type === "lookup" && !fields.some(source => source.type === "link" && source.id === field.lookup?.relationFieldId)))) return null;
     if (!Array.isArray(value.records)) return null;
     const records: TableRecord[] | null = includeRecords ? [] : null;
     // A malformed JSON cell can shadow toString (including an escaped key)

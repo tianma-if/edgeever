@@ -141,6 +141,8 @@ const DEFAULT_MOBILE_COLUMN_WIDTHS: Record<TableField["type"], number> = {
   datetime: 138,
   select: 108,
   multiSelect: 146,
+  link: 146,
+  lookup: 146,
   url: 144,
   attachment: 120,
 };
@@ -263,7 +265,7 @@ export function formatCompactCellValue(
     if (!names.length) return "";
     return names.length === 1 ? names[0]! : `${names[0]} +${names.length - 1}`;
   }
-  if (field.type === "multiSelect" && Array.isArray(value)) {
+  if ((field.type === "multiSelect" || field.type === "link" || field.type === "lookup") && Array.isArray(value)) {
     return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).join(", ");
   }
   if (field.type === "datetime" && typeof value === "string") {
