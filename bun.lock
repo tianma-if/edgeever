@@ -252,6 +252,7 @@
         "@codemirror/lang-markdown": "^6.5.2",
         "@codemirror/search": "6.7.1",
         "@codemirror/state": "6.7.1",
+        "@edgeever/canvas-grid": "workspace:*",
         "@edgeever/client": "workspace:*",
         "@edgeever/connectors": "workspace:*",
         "@edgeever/image-host": "workspace:*",
@@ -286,9 +287,7 @@
         "fabric": "7.4.0",
         "highlight.js": "^11.11.1",
         "html-to-image": "^1.11.13",
-        "lodash": "4.18.1",
         "lowlight": "^3.3.0",
-        "lru-cache": "11.5.3",
         "lucide-react": "1.21.0",
         "mathlive": "0.111.1",
         "mediabunny": "^1.61.3",
@@ -299,20 +298,37 @@
         "pdf-lib": "1.17.1",
         "pinyin-pro": "^3.29.5",
         "react-day-picker": "9.14.0",
-        "react-hotkeys-hook": "4.5.0",
-        "react-textarea-autosize": "8.5.9",
-        "react-use": "17.6.1",
-        "scroller": "0.0.3",
         "streamdown": "^2.6.0",
-        "ts-key-enum": "2.0.12",
-        "ts-keycode-enum": "1.0.6",
         "use-stick-to-bottom": "^1.1.6",
         "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
       },
       "devDependencies": {
         "@types/d3-dsv": "3.0.7",
+      },
+    },
+    "packages/canvas-grid": {
+      "name": "@edgeever/canvas-grid",
+      "version": "0.1.0",
+      "dependencies": {
+        "lodash": "4.18.1",
+        "lru-cache": "11.5.3",
+        "react-hotkeys-hook": "4.5.0",
+        "react-textarea-autosize": "8.5.9",
+        "react-use": "17.6.1",
+        "scroller": "0.0.3",
+        "ts-key-enum": "2.0.12",
+        "ts-keycode-enum": "1.0.6",
+      },
+      "devDependencies": {
         "@types/lodash": "^4.17.16",
         "@types/scroller": "0.1.5",
+      },
+      "peerDependencies": {
+        "lucide-react": "1.21.0",
+        "react": "~19.2.7",
+        "react-dom": "~19.2.7",
+        "react-i18next": "^17.0.8",
+        "tailwindcss": "^4.3.2",
       },
     },
     "packages/client": {
@@ -881,6 +897,8 @@
     "@devicefarmer/adbkit-monkey": ["@devicefarmer/adbkit-monkey@1.2.1", "", {}, "sha512-ZzZY/b66W2Jd6NHbAhLyDWOEIBWC11VizGFk7Wx7M61JZRz7HR9Cq5P+65RKWUU7u6wgsE8Lmh9nE4Mz+U2eTg=="],
 
     "@edgeever/api": ["@edgeever/api@workspace:apps/api"],
+
+    "@edgeever/canvas-grid": ["@edgeever/canvas-grid@workspace:packages/canvas-grid"],
 
     "@edgeever/client": ["@edgeever/client@workspace:packages/client"],
 

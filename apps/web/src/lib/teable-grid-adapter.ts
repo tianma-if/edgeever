@@ -1,5 +1,5 @@
 import type { TableCellValue, TableField } from "@edgeever/shared";
-import type { IGridTheme, IInnerCell, CombinedSelection } from "@/components/teable-grid";
+import type { IGridTheme, IInnerCell, CombinedSelection } from "@edgeever/canvas-grid";
 
 export const parseCellEditValue = (field: TableField, cell: Pick<IInnerCell, "type" | "data">): TableCellValue => {
   switch (field.type) {

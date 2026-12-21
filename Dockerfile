@@ -12,6 +12,7 @@ COPY apps/extension/package.json apps/extension/package.json
 COPY apps/mobile/package.json apps/mobile/package.json
 COPY apps/site/package.json apps/site/package.json
 COPY apps/web/package.json apps/web/package.json
+COPY packages/canvas-grid/package.json packages/canvas-grid/package.json
 COPY packages/client/package.json packages/client/package.json
 COPY packages/connectors/package.json packages/connectors/package.json
 COPY packages/image-host/package.json packages/image-host/package.json

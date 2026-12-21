@@ -3,7 +3,6 @@ import { CanvasRecordMenu, type RecordMenuTarget } from "./CanvasRecordMenu";
 import { attachmentItems } from "./TableAttachmentCell";
 import { toDesktopResourceUrl } from "@/lib/desktop-resources";
 import { canvasFilter, canvasFill, moveCanvasRows } from "@/lib/table-canvas-actions";
-import { drawMultiLineText } from "./teable-grid/vendor/grid/renderers/base-renderer/baseRenderer";
 import { useTranslation } from "react-i18next";
 import {
   tableAttachmentUrl, type TableViewFilter, addTableRecord, computeTableColumnSummary, groupTableRecords, resolveTableSelectOptionColor,
@@ -11,17 +10,16 @@ import {
   type NamedTableView, type TableViewColumn, type TableSummaryType,
   type TableField, type TableRecordGroup, type TableViewGroup, type TableFieldType, type TableRecord,
 } from "@edgeever/shared";
-import { emptySelection, CellType, DraggableType, Grid, LinearRowType, RegionType, RowControlType, SelectableType, type ICell, type ICellItem,
+import { drawMultiLineText, useIsTouchDevice, emptySelection, CellType, DraggableType, Grid, LinearRowType, RegionType, RowControlType, SelectableType, type ICell, type ICellItem,
   type IEditorProps, type IEditorRef, type IGridRef, type IGroupPoint, type IGroupCollection, type ISpriteMap,
   type IGridColumn, type IColumnStatistics, type IInnerCell, type CombinedSelection,
-} from "./teable-grid";
+} from "@edgeever/canvas-grid";
 import { buildTeableGridTheme, parseCellEditValue, coercePastedText, parseTsvMatrix, selectionIndices, serializeMatrixToTsv } from "@/lib/teable-grid-adapter";
 import { SELECT_OPTION_THEME } from "@/lib/select-option-theme";
 import { resolveSafeTableUrl } from "@/lib/table-url";
 import { displayTableCell, type TableFieldEditorProps } from "./TableFieldEditor";
 import type { ColumnAction } from "./TableColumnMenu";
 import type { MoveColumn } from "./TableColumnOrder";
-import { useIsTouchDevice } from "./teable-grid/shims/teable-hooks";
 import { DatePicker } from "./ui/date-picker";
 import { TableFieldPopover, type FieldAnchor } from "./TableFieldPopover";
 

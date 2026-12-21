@@ -14,4 +14,5 @@
 @import "./globals/markdown-tables-dark.css";
 
 @source "../../node_modules/streamdown/dist";
+@source "../../../../packages/canvas-grid";
 @custom-variant dark (&:where(.dark, .dark *));
