@@ -1,0 +1,46 @@
+name: Canvas grid
+
+on:
+  pull_request:
+    paths: &canvas_paths
+      - ".github/workflows/canvas-grid.yml"
+      - "packages/canvas-grid/**"
+      - "packages/shared/src/**table**"
+      - "apps/web/src/components/**/*Table*"
+      - "apps/web/src/components/**/*Canvas*"
+      - "apps/web/src/components/ui/**"
+      - "apps/web/src/lib/*table*"
+      - "apps/web/src/lib/teable-grid*"
+      - "apps/web/src/styles/**"
+      - "tests/e2e/*table*"
+      - "tests/e2e/*canvas*"
+      - "playwright.config.ts"
+      - "apps/web/package.json"
+      - "package.json"
+      - "bun.lock"
+  push:
+    branches: [main]
+    paths: *canvas_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canvas-grid-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  canvas:
+    if: github.repository == 'tianma-if/edgeever'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun test apps/web/src/lib/table*.test.mjs apps/web/src/lib/teable-grid-adapter.test.mjs packages/shared/src/table*.test.mjs
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e:canvas

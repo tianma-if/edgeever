@@ -53,6 +53,7 @@
     "package:extension:firefox": "bun run --cwd apps/extension package:firefox",
     "test:extension": "bun run --cwd apps/extension test",
     "test:e2e": "playwright test",
+    "test:e2e:canvas": "playwright test --project=chromium --workers=1 --timeout=90000 teable-canvas-grid canvas-record-actions structured-table-cell-popover structured-table-virtual-grid table-automation table-column-menu table-condition-options table-ghost-row table-layout table-row-height table-row-pages table-search table-view-columns table-view-creation",
     "test:e2e:install": "playwright install chromium webkit",
     "dev:extension": "vite --config apps/extension/vite.config.ts",
     "prepare:poster:thumbnails": "bun scripts/prepare-poster-thumbnails.mjs",
