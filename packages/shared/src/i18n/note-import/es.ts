@@ -5,6 +5,11 @@ export const noteImportEs = {
   "fileSources": "Archivos locales",
   "appSources": "Aplicaciones de notas",
   "markdownImport": "Importar Markdown",
+  "yuqueHint": "Selecciona una exportación de Yuque (.lakebook).",
+  "yuqueScope": "Se omiten {{skipped}} elementos. {{external}} enlaces o recursos siguen siendo externos.",
+  "yuqueSheets": "Importar valores ({{selected}}/{{total}} hojas)",
+  "yuqueLoss": "Se omiten las hojas sin marcar. La primera fila se conserva como datos. Se pierden formatos, combinaciones, unidades y reglas de selección. Las fórmulas no se importan ni recalculan. La caché puede estar obsoleta. Los resultados ausentes, erróneos o incompatibles quedan en blanco.",
+  "yuqueValues": "{{rows}} filas × {{columns}} columnas · Fórmulas {{formulas}} · Ausentes o erróneos {{missing}} · Incompatibles {{unsupported}}",
   "docxHint": "Elige uno o varios archivos .docx. Cada archivo se convertirá en una nota editable con títulos, texto, imágenes incrustadas y tablas básicas. Los diseños complejos pueden cambiar.",
   "markdownHint": "Elige un archivo .md o .markdown, o una carpeta.",
   "chooseMarkdownFile": "Elegir archivo Markdown",
@@ -51,6 +56,10 @@ export const noteImportEs = {
   "siyuanHint": "Exporta Markdown con assets. No se admiten copias .sy ni se reconstruyen referencias a bloques.",
   "flomoHint": "Cada nueva importación crea notas nuevas, incluso con el mismo ZIP. Se usa la zona horaria del sistema.",
   "issues": {
+    "yuqueUnsupported": "Se omitió un elemento incompatible.",
+    "yuqueNoBody": "Sin contenido publicado. Se omitió.",
+    "yuqueInvalidSheet": "Se omitió una hoja sin datos, incompatible o demasiado grande.",
+    "yuqueCards": "Se perderán algunos elementos incrustados o formatos.",
     "invalidDocx": "No se pudo leer el documento de Word. Comprueba si está dañado o cifrado y guárdalo como .docx.",
     "invalidDocxImage": "No se pudo leer una imagen incrustada. Revísala o conviértela a PNG, JPEG, GIF, WebP o AVIF.",
     "docxExternalImage": "Se omitirán las imágenes externas. Incrústalas en Word antes de importar para conservarlas.",
@@ -88,6 +97,7 @@ export const noteImportEs = {
     "invalidArchive": "No se puede leer el archivo por completo."
   },
   "errors": {
+    "invalidLakebook": "Elige un archivo .lakebook completo y verifica su índice.",
     "chooseSingleMarkdownSource": "Elige un archivo Markdown o una carpeta.",
     "chooseMarkdownDestination": "Elige un cuaderno de destino.",
     "preflightErrors": "Corrige los errores de comprobación previa antes de importar.",

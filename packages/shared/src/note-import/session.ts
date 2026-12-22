@@ -91,7 +91,11 @@ export class NoteImportSession {
   private get skipInvalidAttachments() {
     return this.options.skipInvalidEvernoteAttachments !== false;
   }
-  async scan(signal?: AbortSignal, progress?: (path: string) => void): Promise<ImportSummary> {
+  async scan(signal?: AbortSignal, progress?: (path: string) => void, converted?: {
+    folders: string[];
+    notes: { path: string; entryKey: string; title: string; spreadsheet: boolean }[];
+    hasOptionalSheets: boolean;
+  }): Promise<ImportSummary> {
     try {
       if (this.format === "docx") {
         const { readDocx } = await import("./docx");
@@ -109,7 +113,14 @@ export class NoteImportSession {
       }
       if (this.format === "markdown" && !this.options.markdownRootName) await this.index.put("alias", MARKDOWN_DESTINATION_REQUIRED, true);
       await this.sources.scan(signal, progress, this.format === "notion");
-      for await (const entry of indexItems<SourceEntry>(this.index, "entry")) {
+      if (converted) {
+        for (const path of converted.folders) await this.notebook(path);
+        for (const { path, entryKey, title, spreadsheet } of converted.notes) {
+          signal?.throwIfAborted();
+          if (!await this.index.get("entry", entryKey)) throw new Error("missingNote");
+          await this.saveNote({ key: "", path, title, spreadsheet, entryKey, notebookKey: await this.notebook(dirname(path)), tags: [], resources: [] });
+        }
+      } else for await (const entry of indexItems<SourceEntry>(this.index, "entry")) {
         signal?.throwIfAborted(); progress?.(entry.path);
         if (this.format === "notion" && /\.csv$/i.test(entry.path)) await addIssue(this.index, "notionCsv", entry.path, "warning");
         if (this.format === "flomo") {
@@ -196,6 +207,7 @@ export class NoteImportSession {
       if (this.format !== "evernote" && this.format !== "flomo") {
         for await (const note of indexItems<ImportNote>(this.index, "note")) {
           signal?.throwIfAborted();
+          if (note.spreadsheet) continue;
           const doc = await this.readNote(note.key, signal);
           const refs = findImportReferences(doc.contentMarkdown);
           const resources = new Map<string, ImportResource>();
@@ -260,7 +272,7 @@ export class NoteImportSession {
           }
         }
       }
-      if (!await this.index.count("note")) await addIssue(this.index, "noNotes", "");
+      if (!converted?.hasOptionalSheets && !await this.index.count("note")) await addIssue(this.index, "noNotes", "");
     } catch (error) {
       signal?.throwIfAborted();
       await addIssue(this.index, "invalidArchive", "", "error", error instanceof Error ? error.message : String(error));
@@ -441,6 +453,7 @@ export class NoteImportSession {
       return this.prepared;
     }
     let text = await this.sources.text(entry, signal);
+    if (note.spreadsheet) return { note, contentMarkdown: text };
     const localImagesOnly = this.format === "markdown";
     const mediaTag = localImagesOnly ? /<img(?=[\s/>])/i : /<(?:img|audio|video|source)\b/i;
     if ((localImagesOnly || this.format === "notion" || this.format === "siyuan") && mediaTag.test(text)) {

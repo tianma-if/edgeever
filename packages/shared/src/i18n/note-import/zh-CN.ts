@@ -5,6 +5,11 @@ export const noteImportZhCN = {
   "fileSources": "本地文件",
   "appSources": "第三方应用",
   "markdownImport": "导入 Markdown",
+  "yuqueHint": "选择一个语雀知识库导出文件（.lakebook）。",
+  "yuqueScope": "跳过 {{skipped}} 项。{{external}} 个外部链接或资源仍依赖原地址。",
+  "yuqueSheets": "按值导入工作表（已选 {{selected}}/{{total}}）",
+  "yuqueLoss": "不选的工作表将跳过。首行作为数据保留。格式、合并、单位和选项规则不保留。公式不导入、不重算，缓存可能过期。缺失或错误的结果及不支持的值留空。",
+  "yuqueValues": "{{rows}} 行 × {{columns}} 列 · 公式 {{formulas}} · 缺失或错误 {{missing}} · 不支持 {{unsupported}}",
   "docxHint": "选择一个或多个 .docx 文件。每个文件导入为一篇可编辑笔记，保留标题层级、正文、内嵌图片和基本表格。复杂排版可能变化。",
   "markdownHint": "选择一个 .md 或 .markdown 文件，或选择文件夹。",
   "chooseMarkdownFile": "选择 Markdown 文件",
@@ -51,6 +56,10 @@ export const noteImportZhCN = {
   "siyuanHint": "请选择含 assets 附件的 Markdown 导出，不支持 .sy 备份，也不重建块引用。",
   "flomoHint": "每次新导入都会新增笔记，同一 ZIP 也保留多份。时间按系统时区解释。",
   "issues": {
+    "yuqueUnsupported": "已跳过不支持的目录项或文档。",
+    "yuqueNoBody": "未找到可导入的发布正文，已跳过。",
+    "yuqueInvalidSheet": "工作表无可用数据、格式不支持或超出导入限制，已跳过。",
+    "yuqueCards": "部分内嵌内容或格式无法保留。",
     "invalidDocx": "无法读取 Word 文档。请检查文件是否损坏或加密，并另存为 .docx 后重试。",
     "invalidDocxImage": "无法读取内嵌图片。请检查图片或将其转为 PNG、JPEG、GIF、WebP 或 AVIF 后重试。",
     "docxExternalImage": "外部图片不会下载或导入。请先在 Word 中嵌入需要保留的图片。",
@@ -88,6 +97,7 @@ export const noteImportZhCN = {
     "invalidArchive": "无法完整读取归档。"
   },
   "errors": {
+    "invalidLakebook": "无法读取知识库。请选择单个完整的 .lakebook 文件并检查目录结构。",
     "chooseSingleMarkdownSource": "请选择一个 Markdown 文件或一个文件夹。",
     "chooseMarkdownDestination": "请选择目标笔记本。",
     "preflightErrors": "请先修正预检错误。",

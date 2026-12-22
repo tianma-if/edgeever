@@ -1,4 +1,4 @@
-import type { ImportFormat } from "@edgeever/shared/note-import/types";
+import type { ImportSourceFormat } from "@edgeever/shared/note-import/types";
 
 export interface ImportPickerEnvironment {
   userAgent?: string;
@@ -6,7 +6,8 @@ export interface ImportPickerEnvironment {
   maxTouchPoints?: number;
 }
 
-const IMPORT_FILE_ACCEPT: Record<ImportFormat, string> = {
+const IMPORT_FILE_ACCEPT: Record<ImportSourceFormat, string> = {
+  yuque: ".lakebook",
   notion: ".md,.markdown,.csv,.zip",
   siyuan: ".md,.markdown,.zip",
   flomo: ".html,.htm,.zip",
@@ -18,7 +19,7 @@ const IMPORT_FILE_ACCEPT: Record<ImportFormat, string> = {
   markdown: ".md,.markdown",
 };
 
-const CUSTOM_EXTENSION_FORMATS = new Set<ImportFormat>(["evernote", "joplin"]);
+const CUSTOM_EXTENSION_FORMATS = new Set<ImportSourceFormat>(["evernote", "joplin", "yuque"]);
 
 function hasOmittedCustomExtensionAccept(env?: ImportPickerEnvironment): boolean {
   const target = env ?? (typeof navigator !== "undefined" ? navigator : undefined);
@@ -38,7 +39,7 @@ function hasOmittedCustomExtensionAccept(env?: ImportPickerEnvironment): boolean
  * Returns the `<input type="file" accept>` value for a third-party import source,
  * omitting `accept` on mobile platforms where custom extensions cannot be mapped to UTIs/MIME types.
  */
-export function getImportFileAccept(format: ImportFormat, env?: ImportPickerEnvironment): string | undefined {
+export function getImportFileAccept(format: ImportSourceFormat, env?: ImportPickerEnvironment): string | undefined {
   if (CUSTOM_EXTENSION_FORMATS.has(format) && hasOmittedCustomExtensionAccept(env)) {
     return undefined;
   }

@@ -5,6 +5,11 @@ export const noteImportDe = {
   "fileSources": "Lokale Dateien",
   "appSources": "Notiz-Apps",
   "markdownImport": "Markdown importieren",
+  "yuqueHint": "Einen Yuque-Export (.lakebook) auswählen.",
+  "yuqueScope": "{{skipped}} übersprungen. {{external}} externe Links oder Ressourcen bleiben abhängig von der Quelle.",
+  "yuqueSheets": "Blattwerte importieren ({{selected}}/{{total}} ausgewählt)",
+  "yuqueLoss": "Nicht ausgewählte Blätter werden übersprungen. Die erste Zeile bleibt erhalten. Formate, verbundene Zellen, Einheiten und Auswahlregeln gehen verloren. Formeln werden weder importiert noch neu berechnet. Gespeicherte Ergebnisse können veraltet sein. Fehlende, fehlerhafte oder nicht unterstützte Werte bleiben leer.",
+  "yuqueValues": "{{rows}} Zeilen × {{columns}} Spalten · Formeln {{formulas}} · Fehlend oder fehlerhaft {{missing}} · Nicht unterstützt {{unsupported}}",
   "docxHint": "Eine oder mehrere .docx-Dateien auswählen. Jede Datei wird zu einer bearbeitbaren Notiz mit Überschriften, Text, eingebetteten Bildern und einfachen Tabellen. Komplexe Layouts können sich ändern.",
   "markdownHint": "Wähle eine .md- oder .markdown-Datei oder einen Ordner.",
   "chooseMarkdownFile": "Markdown-Datei auswählen",
@@ -51,6 +56,10 @@ export const noteImportDe = {
   "siyuanHint": "Markdown mit assets exportieren. .sy-Sicherungen werden nicht unterstützt; Blockverweise werden nicht rekonstruiert.",
   "flomoHint": "Jeder neue Import erstellt neue Notizen, auch aus derselben ZIP. Zeiten verwenden die Systemzeitzone.",
   "issues": {
+    "yuqueUnsupported": "Nicht unterstützten Eintrag übersprungen.",
+    "yuqueNoBody": "Kein veröffentlichter Inhalt. Übersprungen.",
+    "yuqueInvalidSheet": "Blatt ohne Daten, mit unbekanntem Format oder über dem Limit übersprungen.",
+    "yuqueCards": "Einige Inhalte oder Formate gehen verloren.",
     "invalidDocx": "Das Word-Dokument ist nicht lesbar. Auf Schäden oder Verschlüsselung prüfen und als .docx speichern.",
     "invalidDocxImage": "Ein eingebettetes Bild ist nicht lesbar. Bild prüfen oder in PNG, JPEG, GIF, WebP oder AVIF konvertieren.",
     "docxExternalImage": "Externe Bilder werden ausgelassen. Um sie zu übernehmen, zuerst in Word einbetten.",
@@ -88,6 +97,7 @@ export const noteImportDe = {
     "invalidArchive": "Das Archiv kann nicht vollständig gelesen werden."
   },
   "errors": {
+    "invalidLakebook": "Eine vollständige .lakebook-Datei auswählen und das Inhaltsverzeichnis prüfen.",
     "chooseSingleMarkdownSource": "Wähle eine Markdown-Datei oder einen Ordner.",
     "chooseMarkdownDestination": "Wähle ein Zielnotizbuch.",
     "preflightErrors": "Behebe die Vorprüfungsfehler vor dem Importieren.",

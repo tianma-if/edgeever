@@ -5,6 +5,11 @@ export const noteImportEnUS = {
   "fileSources": "Local files",
   "appSources": "Note apps",
   "markdownImport": "Import Markdown",
+  "yuqueHint": "Choose one Yuque knowledge base export (.lakebook).",
+  "yuqueScope": "Skipped {{skipped}} items. {{external}} links or resources depend on external addresses.",
+  "yuqueSheets": "Import worksheet values ({{selected}}/{{total}} selected)",
+  "yuqueLoss": "Unchecked sheets are skipped. The first row is data. Formatting, merges, units and selection rules are lost. Formulas are neither imported nor recalculated. Cached results may be stale. Missing or erroneous results and unsupported values are left blank.",
+  "yuqueValues": "{{rows}} rows × {{columns}} columns · Formulas {{formulas}} · Missing or invalid {{missing}} · Unsupported {{unsupported}}",
   "docxHint": "Choose one or more .docx files. Each becomes an editable note with headings, body text, embedded images and basic tables. Complex layouts may change.",
   "markdownHint": "Choose a .md or .markdown file or a folder.",
   "chooseMarkdownFile": "Choose Markdown file",
@@ -51,6 +56,10 @@ export const noteImportEnUS = {
   "siyuanHint": "Export Markdown with assets. SiYuan .sy backups are not supported. Block references are not rebuilt.",
   "flomoHint": "Each new import creates new notes, even for the same ZIP. Times use your system timezone.",
   "issues": {
+    "yuqueUnsupported": "Skipped an unsupported entry or document.",
+    "yuqueNoBody": "No published content available. Skipped.",
+    "yuqueInvalidSheet": "Skipped a sheet with no usable data, unsupported format or exceeded limits.",
+    "yuqueCards": "Some embedded content or formatting could not be preserved.",
     "invalidDocx": "Cannot read this Word document. Check for damage or encryption and save it as a .docx file.",
     "invalidDocxImage": "Cannot read an embedded image. Check the image or convert it to PNG, JPEG, GIF, WebP or AVIF.",
     "docxExternalImage": "External images will be omitted. Embed them in Word first to include them.",
@@ -88,6 +97,7 @@ export const noteImportEnUS = {
     "invalidArchive": "The archive cannot be read completely."
   },
   "errors": {
+    "invalidLakebook": "Choose one complete .lakebook file and check its navigation structure.",
     "chooseSingleMarkdownSource": "Choose one Markdown file or one folder.",
     "chooseMarkdownDestination": "Choose a destination notebook.",
     "preflightErrors": "Fix the preflight errors before importing.",

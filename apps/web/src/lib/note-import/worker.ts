@@ -1,5 +1,5 @@
 import { NoteImportSession } from "@edgeever/shared/note-import";
-import type { ImportFile, ImportFormat, ImportNote, ImportOptions, ImportResource } from "@edgeever/shared/note-import/types";
+import type { ImportFile, ImportSourceFormat, ImportNote, ImportOptions, ImportResource } from "@edgeever/shared/note-import/types";
 import { BrowserImportIndex } from "./browser-index";
 
 const scope = globalThis as unknown as { onmessage: ((event: MessageEvent) => void) | null; postMessage: (value: unknown, transfer?: Transferable[]) => void };
@@ -22,10 +22,20 @@ scope.onmessage = ({ data }) => {
         case "scan": {
           abort = new AbortController();
           await closeSession();
-          const args = data.args as { id: string; format: ImportFormat; files: ImportFile[]; options?: ImportOptions };
+          const args = data.args as { id: string; format: ImportSourceFormat; files: ImportFile[]; options?: ImportOptions & { selectedSheets?: string[] } };
           const index = new BrowserImportIndex(args.id);
           const progress = (path: string) => scope.postMessage({ progress: path });
-          if (args.format === "spreadsheet") {
+          if (args.format === "yuque") {
+            const { scanYuque } = await import("./yuque");
+            try {
+              const scan = await scanYuque(args.files, index, args.id, args.options?.selectedSheets ?? [], abort.signal, progress);
+              session = scan.session;
+              result = scan.summary;
+            } catch {
+              abort.signal.throwIfAborted();
+              throw new Error("invalidLakebook");
+            }
+          } else if (args.format === "spreadsheet") {
             const { SpreadsheetSession } = await import("./spreadsheet-session");
             spreadsheet = new SpreadsheetSession(args.files, index, args.id);
             result = await spreadsheet.scan(abort.signal, progress);

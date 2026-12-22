@@ -5,6 +5,11 @@ export const noteImportPl = {
   "fileSources": "Pliki lokalne",
   "appSources": "Aplikacje do notatek",
   "markdownImport": "Importuj Markdown",
+  "yuqueHint": "Wybierz jeden eksport Yuque (.lakebook).",
+  "yuqueScope": "Pominięto {{skipped}}. Zewnętrzne odnośniki lub zasoby: {{external}}.",
+  "yuqueSheets": "Importuj wartości (wybrano {{selected}}/{{total}})",
+  "yuqueLoss": "Niezaznaczone arkusze zostaną pominięte. Pierwszy wiersz pozostaje danymi. Formatowanie, scalanie, jednostki i reguły wyboru zostaną utracone. Formuły nie będą importowane ani przeliczane. Wyniki mogą być nieaktualne. Brakujące, błędne i nieobsługiwane wartości pozostaną puste.",
+  "yuqueValues": "{{rows}} × {{columns}} · Formuły {{formulas}} · Braki lub błędy {{missing}} · Nieobsługiwane {{unsupported}}",
   "docxHint": "Wybierz jeden lub więcej plików .docx. Z każdego powstanie edytowalna notatka z nagłówkami, tekstem, osadzonymi obrazami i prostymi tabelami. Złożony układ może się zmienić.",
   "markdownHint": "Wybierz jeden plik .md lub .markdown albo folder.",
   "chooseMarkdownFile": "Wybierz plik Markdown",
@@ -51,6 +56,10 @@ export const noteImportPl = {
   "siyuanHint": "Wyeksportuj Markdown z assets. Kopie .sy i odtwarzanie odwołań do bloków nie są obsługiwane.",
   "flomoHint": "Każdy nowy import tworzy nowe notatki, także z tego samego ZIP. Czas używa strefy systemowej.",
   "issues": {
+    "yuqueUnsupported": "Pominięto nieobsługiwany element.",
+    "yuqueNoBody": "Brak opublikowanej treści. Pominięto.",
+    "yuqueInvalidSheet": "Pominięto pusty, nieobsługiwany lub zbyt duży arkusz.",
+    "yuqueCards": "Część zawartości lub formatowania zostanie utracona.",
     "invalidDocx": "Nie można odczytać dokumentu Word. Sprawdź, czy nie jest uszkodzony lub zaszyfrowany, i zapisz go jako .docx.",
     "invalidDocxImage": "Nie można odczytać osadzonego obrazu. Sprawdź obraz lub przekonwertuj go na PNG, JPEG, GIF, WebP lub AVIF.",
     "docxExternalImage": "Obrazy zewnętrzne zostaną pominięte. Aby je zachować, najpierw osadź je w programie Word.",
@@ -88,6 +97,7 @@ export const noteImportPl = {
     "invalidArchive": "Nie można odczytać całego archiwum."
   },
   "errors": {
+    "invalidLakebook": "Wybierz jeden pełny plik .lakebook i sprawdź spis treści.",
     "chooseSingleMarkdownSource": "Wybierz jeden plik Markdown albo jeden folder.",
     "chooseMarkdownDestination": "Wybierz notatnik docelowy.",
     "preflightErrors": "Najpierw popraw błędy skanowania.",
