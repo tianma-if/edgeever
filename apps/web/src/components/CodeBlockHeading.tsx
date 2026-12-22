@@ -9,6 +9,7 @@ import {
   getCodeBlockLanguageLabel,
   getCodeBlockLanguageValue,
   searchCodeBlockLanguages,
+  shouldUpdateCodeBlockLanguage,
 } from "@/lib/code-block";
 
 type CodeBlockHeadingProps = {
@@ -21,6 +22,7 @@ type CodeBlockHeadingProps = {
 
 type CodeBlockLanguageComboboxProps = {
   value: string;
+  rawLanguage: unknown;
   label: string;
   plainTextLabel: string;
   onValueChange: (language: string) => void;
@@ -30,6 +32,7 @@ const DESCRIPTION_TOOLTIP_CONTENT_CLASS = "max-w-[min(32rem,calc(100vw-2rem))] b
 
 const CodeBlockLanguageCombobox = ({
   value,
+  rawLanguage,
   label,
   plainTextLabel,
   onValueChange,
@@ -57,9 +60,16 @@ const CodeBlockLanguageCombobox = ({
   };
 
   const selectLanguage = (nextValue: string) => {
-    if (nextValue !== value) onValueChange(nextValue);
+    if (shouldUpdateCodeBlockLanguage(rawLanguage, nextValue)) onValueChange(nextValue);
     setOpen(false);
     setQuery("");
+  };
+
+  const handleQueryChange = (nextQuery: string) => {
+    setQuery(nextQuery);
+    // A new query changes the ranking: default to its top match rather than
+    // keeping a previous highlight such as the current language.
+    setActiveValue("");
   };
 
   return (
@@ -79,7 +89,7 @@ const CodeBlockLanguageCombobox = ({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="edgeever-code-language-popover w-56 max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border-slate-200 bg-card p-0 shadow-md"
+        className="edgeever-code-language-popover w-56 max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border-border bg-card p-0 shadow-md"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           inputRef.current?.focus();
@@ -96,7 +106,7 @@ const CodeBlockLanguageCombobox = ({
           <CommandInput
             ref={inputRef}
             value={query}
-            onValueChange={setQuery}
+            onValueChange={handleQueryChange}
             placeholder={t("editorToolbar.searchCodeLanguage")}
             aria-label={t("editorToolbar.searchCodeLanguage")}
             autoComplete="off"
@@ -149,6 +159,7 @@ export const CodeBlockHeading = ({
   const [titleDraft, setTitleDraft] = useState(normalizedTitle);
   const [descriptionTruncated, setDescriptionTruncated] = useState(false);
   const descriptionInputRef = useRef<HTMLInputElement>(null);
+  const descriptionTextRef = useRef<HTMLSpanElement>(null);
   const descriptionLimitId = useId();
 
   useEffect(() => {
@@ -156,32 +167,33 @@ export const CodeBlockHeading = ({
   }, [normalizedTitle]);
 
   useLayoutEffect(() => {
-    if (!editable) return;
-    const input = descriptionInputRef.current;
-    if (!input) return;
+    const element = editable ? descriptionInputRef.current : descriptionTextRef.current;
+    if (!element) {
+      setDescriptionTruncated(false);
+      return;
+    }
     let disposed = false;
     const measure = () => {
       if (disposed) return;
-      const next = input.scrollWidth > input.clientWidth;
+      const next = element.scrollWidth > element.clientWidth;
       setDescriptionTruncated((current) => (current === next ? current : next));
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(input);
+    observer.observe(element);
     document.fonts.ready.then(measure);
     return () => {
       disposed = true;
       observer.disconnect();
     };
-  }, [editable]);
+  }, [editable, normalizedTitle]);
 
   useLayoutEffect(() => {
-    if (!editable) return;
-    const input = descriptionInputRef.current;
-    if (!input) return;
-    const next = input.scrollWidth > input.clientWidth;
+    const element = editable ? descriptionInputRef.current : descriptionTextRef.current;
+    if (!element) return;
+    const next = element.scrollWidth > element.clientWidth;
     setDescriptionTruncated((current) => (current === next ? current : next));
-  }, [editable, titleDraft]);
+  }, [editable, titleDraft, normalizedTitle]);
 
   const commitTitle = () => {
     const nextTitle = normalizeCodeBlockTitle(titleDraft);
@@ -200,13 +212,19 @@ export const CodeBlockHeading = ({
           <TooltipProvider delayDuration={0} skipDelayDuration={0}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="edgeever-code-description" tabIndex={0}>
+                <span
+                  ref={descriptionTextRef}
+                  className="edgeever-code-description"
+                  tabIndex={descriptionTruncated ? 0 : undefined}
+                >
                   {normalizedTitle}
                 </span>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className={DESCRIPTION_TOOLTIP_CONTENT_CLASS}>
-                {normalizedTitle}
-              </TooltipContent>
+              {descriptionTruncated && (
+                <TooltipContent side="bottom" className={DESCRIPTION_TOOLTIP_CONTENT_CLASS}>
+                  {normalizedTitle}
+                </TooltipContent>
+              )}
             </Tooltip>
           </TooltipProvider>
         )}
@@ -220,6 +238,7 @@ export const CodeBlockHeading = ({
     <div className="edgeever-code-heading">
       <CodeBlockLanguageCombobox
         value={languageValue}
+        rawLanguage={language}
         label={languageLabel}
         plainTextLabel={plainTextLabel}
         onValueChange={(value) => onLanguageChange?.(value)}

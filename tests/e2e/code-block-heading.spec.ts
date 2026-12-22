@@ -64,6 +64,23 @@ test("switches a code block language and saves its description", async ({ page }
     await expect(languageSelect(editor)).toContainText("Python");
     await expect(descriptionInput(editor)).toHaveValue("demo.py");
 
+    await languageSelect(editor).click();
+    await languageSearch.fill("javascript");
+    await languageSearch.press("Enter");
+    await expect(languageSelect(editor)).toContainText("JavaScript");
+
+    await languageSelect(editor).click();
+    await languageSearch.fill("java");
+    // JavaScript still matches "java", but Enter must choose the top match Java.
+    await languageSearch.press("Enter");
+    await expect(languageSelect(editor)).toContainText("Java");
+    await expect(languageSelect(editor)).not.toContainText("JavaScript");
+
+    await languageSelect(editor).click();
+    await languageSearch.fill("py");
+    await languageSearch.press("Enter");
+    await expect(languageSelect(editor)).toContainText("Python");
+
     const longDescription = "超长代码块描述".repeat(20);
     await descriptionInput(editor).fill(longDescription);
     await descriptionInput(editor).press("Enter");
@@ -92,6 +109,29 @@ test("switches a code block language and saves its description", async ({ page }
     editor = await openMemo(page, memo);
     await expect(languageSelect(editor)).toContainText("Python");
     await expect(descriptionInput(editor)).toHaveValue("互动示例.py");
+  } finally {
+    await deleteMemo(page, memo.id);
+  }
+});
+
+test("resets an unknown raw code block language to plain text", async ({ page }) => {
+  test.setTimeout(60_000);
+  const title = `Unknown code language ${Date.now()}`;
+  const memo = await createMemo(
+    page,
+    title,
+    '```unknown-lang\nprint("hello")\n```',
+  );
+
+  try {
+    const editor = await openMemo(page, memo);
+    await expect(languageSelect(editor)).toContainText("unknown-lang");
+
+    await languageSelect(editor).click();
+    const languageSearch = page.getByRole("combobox", { name: "搜索语言" });
+    await languageSearch.fill("纯文本");
+    await page.getByRole("option", { name: "纯文本", exact: true }).click();
+    await expect(languageSelect(editor)).toContainText("纯文本");
   } finally {
     await deleteMemo(page, memo.id);
   }

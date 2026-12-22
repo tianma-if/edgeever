@@ -267,6 +267,15 @@ export const getNotebookSiteCodeBlockKind = (language: unknown): NotebookSiteCod
   return getCodeBlockLanguageValue(language) === "mermaid" ? "mermaid" : "code";
 };
 
+export const shouldUpdateCodeBlockLanguage = (currentLanguage: unknown, nextLanguage: string): boolean => {
+  const normalizedCurrent = getCodeBlockLanguageValue(currentLanguage);
+  const normalizedNext = getCodeBlockLanguageValue(nextLanguage);
+  if (normalizedNext !== normalizedCurrent) return true;
+  if (normalizedNext !== "plaintext") return false;
+  const rawCurrent = typeof currentLanguage === "string" ? currentLanguage.trim().toLowerCase() : "";
+  return rawCurrent !== "" && rawCurrent !== "plaintext";
+};
+
 export type CodeBlockLanguageOption = (typeof CODE_BLOCK_LANGUAGES)[number];
 
 type CodeBlockLanguageSearchEntry = {

@@ -14,6 +14,7 @@ import {
   insertCodeBlockIndentedNewline,
   searchCodeBlockLanguages,
   selectCurrentCodeBlockContent,
+  shouldUpdateCodeBlockLanguage,
   syncNoteCodeBlockLanguages,
 } from "./code-block.ts";
 
@@ -230,6 +231,7 @@ describe("searchCodeBlockLanguages", () => {
     expect(searchCodeBlockLanguages("c")[0]?.value).toBe("c");
     expect(searchCodeBlockLanguages("java").map((option) => option.value)).toContain("javascript");
     expect(searchCodeBlockLanguages("java")[0]?.value).toBe("java");
+    expect(searchCodeBlockLanguages("java")[1]?.value).toBe("javascript");
     expect(searchCodeBlockLanguages("json")[0]?.value).toBe("json");
   });
 });
@@ -291,6 +293,17 @@ describe("code block language catalog", () => {
     expect(getCodeBlockLanguageLabel("txt", "纯文本")).toBe("纯文本");
     expect(getCodeBlockLanguageLabel("unknown", "纯文本")).toBe("unknown");
     expect(getCodeBlockLanguageLabel("  ", "纯文本")).toBe("纯文本");
+  });
+
+  test("allows clearing an unrecognized raw language to plain text", () => {
+    expect(shouldUpdateCodeBlockLanguage("unknown-lang", "plaintext")).toBe(true);
+    expect(shouldUpdateCodeBlockLanguage("text", "plaintext")).toBe(true);
+    expect(shouldUpdateCodeBlockLanguage("plaintext", "plaintext")).toBe(false);
+    expect(shouldUpdateCodeBlockLanguage("", "plaintext")).toBe(false);
+    expect(shouldUpdateCodeBlockLanguage(null, "plaintext")).toBe(false);
+    expect(shouldUpdateCodeBlockLanguage("javascript", "java")).toBe(true);
+    expect(shouldUpdateCodeBlockLanguage("javascript", "javascript")).toBe(false);
+    expect(shouldUpdateCodeBlockLanguage("js", "javascript")).toBe(false);
   });
 
   test("registers every catalog language and resolves every alias", () => {

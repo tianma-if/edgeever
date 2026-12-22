@@ -10,6 +10,9 @@ describe("code block heading", () => {
   test("filters synchronously so an immediate Enter uses the current query", () => {
     expect(headingSource).not.toContain("useDeferredValue");
     expect(headingSource).toContain("searchCodeBlockLanguages(query, plainTextLabel)");
+    expect(headingSource).toContain('setActiveValue("");');
+    expect(headingSource).toContain("onValueChange={handleQueryChange}");
+    expect(headingSource).toContain("shouldUpdateCodeBlockLanguage(rawLanguage, nextValue)");
   });
 
   test("uses the same bounded tooltip content for editable and read-only descriptions", () => {
@@ -17,6 +20,9 @@ describe("code block heading", () => {
       'const DESCRIPTION_TOOLTIP_CONTENT_CLASS = "max-w-[min(32rem,calc(100vw-2rem))] break-words"',
     );
     expect(headingSource.match(/className=\{DESCRIPTION_TOOLTIP_CONTENT_CLASS\}/g)).toHaveLength(2);
+    expect(headingSource).toContain("tabIndex={descriptionTruncated ? 0 : undefined}");
+    expect(headingSource).toContain("border-border bg-card");
+    expect(headingSource).not.toContain("border-slate-200");
   });
 
   test("keeps raw language for front matter dispatch and unknown language labels", () => {
