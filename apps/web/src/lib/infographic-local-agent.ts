@@ -112,6 +112,8 @@ export const infographicLocalAgentErrorKey = (message: string, adapterId: string
   }
   if (message === "node_missing" && adapterId === "codebuddy") return "aiAssistant.agentSource.codebuddyNodeMissingHint";
   if (message === "agent_refused") return "aiAssistant.sidebar.agentRefused";
+  if (message === "connection_timeout") return "aiAssistant.sidebar.localConnectionTimeout";
+  if (message === "connection_failed") return "aiAssistant.sidebar.localConnectionFailed";
   const noteAccessErrorKey = desktopAcpNoteAccessErrorKey(message);
   if (noteAccessErrorKey) return noteAccessErrorKey;
   if (message === "not_installed" || message === "desktop_acp_unavailable") return "aiAssistant.sidebar.localMissing";

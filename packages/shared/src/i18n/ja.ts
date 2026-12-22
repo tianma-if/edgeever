@@ -1384,7 +1384,12 @@ export const ja = {
     restoreFailed: "一部のプラグインまたはテーマを復元できませんでした。以下のエラーを確認して再試行してください。",
     installing: "インストール中…",
     empty: "このワークスペースには、まだプラグインやテーマがありません。",
-    syncDescription: "インストール一覧はこのワークスペースに従い、Web とデスクトップで共有されます。設定とシークレットはこの端末に残ります。",
+    syncDescription: "インストール済みプラグイン一覧は端末間で同期されます。プラグインの AI 機能は現在の Agent モード（内蔵またはローカル Agent）に従います。",
+    aiMode: {
+      builtin: "プラグイン AI は現在の Agent モードに従います：内蔵 Agent",
+      local: "プラグイン AI は現在の Agent モードに従います：ローカル Agent (ACP) · {{agent}}",
+      configure: "切り替える",
+    },
     permissions: {
       publicNetwork: "任意の公開ウェブサイトの内容を読む",
     },
@@ -2063,6 +2068,8 @@ export const ja = {
       localLoginRequired: "ローカル Agent へのログインが必要です。「設定 → モデルとエージェント」でログインしてから再試行してください。",
       workbuddyLoginRequired: "WorkBuddy ACP は保存済みのログインを利用できませんでした。「設定 → モデルとエージェント」で ACP のログイン方法を選び、再試行してください。",
       agentRefused: "ローカル Agent がこのリクエストを拒否しました。ログイン状態またはモデル設定を確認して再試行してください。",
+      localConnectionTimeout: "ローカル Agent への接続がタイムアウトしました。Agent の状態やネットワーク・プロキシ設定を確認するか、内蔵アシスタントに切り替えて再試行してください。",
+      localConnectionFailed: "ローカル Agent に接続できませんでした。「設定 → モデルとエージェント」で状態を確認するか、内蔵アシスタントに切り替えて再試行してください。",
       unavailable: "送信するには個人アカウントでサインインしてください。デモモードや未ログインでは内蔵アシスタントを使えません。",
       proposalConfirm: "ノートに適用",
       proposalReject: "適用しない",

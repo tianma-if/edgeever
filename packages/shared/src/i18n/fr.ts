@@ -1537,7 +1537,12 @@ export const fr = {
     restoreFailed: "Certains plugins ou thèmes n’ont pas pu être restaurés. Consultez les erreurs ci-dessous et réessayez.",
     installing: "Installation en cours…",
     empty: "Cet espace de travail n'a encore aucun plugin ni thème installé.",
-    syncDescription: "La liste d'installation suit cet espace de travail sur le Web et l'ordinateur. Les paramètres et les secrets restent sur cet appareil.",
+    syncDescription: "La liste des plugins installés se synchronise entre vos appareils. L'IA des plugins suit le mode Agent actuel (Agent intégré ou local).",
+    aiMode: {
+      builtin: "L'IA du plugin suit le mode Agent actuel : Agent intégré.",
+      local: "L'IA du plugin suit le mode Agent actuel : Agent local (ACP) · {{agent}}.",
+      configure: "Modifier",
+    },
     permissions: {
       publicNetwork: "Lire le contenu de n'importe quel site web public"
     },
@@ -2225,6 +2230,8 @@ export const fr = {
       localLoginRequired: "Cet agent local nécessite une connexion. Connectez-vous sous Paramètres → Modèles et agents, puis réessayez.",
       workbuddyLoginRequired: "WorkBuddy ACP n'a pas pu utiliser une session enregistrée. Choisissez une méthode de connexion ACP sous Paramètres → Modèles et agents, puis réessayez.",
       agentRefused: "L'agent local a refusé cette requête. Vérifiez son état de connexion ou les paramètres du modèle, puis réessayez.",
+      localConnectionTimeout: "Délai d'attente dépassé lors de la connexion à l'agent local. Vérifiez son état, votre réseau ou proxy, ou passez à l'assistant intégré puis réessayez.",
+      localConnectionFailed: "Impossible de se connecter à l'agent local. Vérifiez son état sous Paramètres → Modèles et agents, ou passez à l'assistant intégré puis réessayez.",
       unavailable: "Connectez-vous à un compte personnel pour envoyer. Le mode démo et les sessions déconnectées ne peuvent pas utiliser l'assistant intégré.",
       proposalConfirm: "Appliquer à la note",
       proposalReject: "Ne pas appliquer",

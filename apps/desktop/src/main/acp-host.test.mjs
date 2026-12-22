@@ -91,7 +91,7 @@ const collector = () => {
   };
 };
 
-const fakeAgentSource = ({ reportPath, secretPath, allowImage, allowEmbedded, hold, requireAuth, advertiseAuth, promptRefusal, hangAuth, hangSession, failSessionBeforeLogin, workBuddyAccountApi, workBuddyLoginFailure, workBuddyUnreadable, workBuddyUnreadableAfterLogin, authMethodId = "browser", authStatusKind, advertiseAuthStatus = false, authStatusDelay = 20, stderrText, promptAuthStatusKind, codeBuddy, initialConfigOptions, legacyModels, modelEffortMap, setConfigDelayMs = 0 }) => `#!/usr/bin/env bun
+const fakeAgentSource = ({ reportPath, secretPath, allowImage, allowEmbedded, hold, requireAuth, advertiseAuth, promptRefusal, hangAuth, hangSession, sessionDelayMs = 0, failSessionBeforeLogin, workBuddyAccountApi, workBuddyLoginFailure, workBuddyUnreadable, workBuddyUnreadableAfterLogin, authMethodId = "browser", authStatusKind, advertiseAuthStatus = false, authStatusDelay = 20, stderrText, promptAuthStatusKind, codeBuddy, initialConfigOptions, legacyModels, modelEffortMap, setConfigDelayMs = 0 }) => `#!/usr/bin/env bun
 import * as acp from ${JSON.stringify(sdkHref)};
 import { writeFileSync, readFileSync, appendFileSync, existsSync } from "node:fs";
 
@@ -213,7 +213,7 @@ acp.agent({ name: "edgeever-fake-agent" })
     save();
     return {};
   })
-  .onRequest("session/new", (ctx) => {
+  .onRequest("session/new", async (ctx) => {
     if (${failSessionBeforeLogin ? "true" : "false"} && !authenticated) throw new acp.RequestError(-32603, "connection_failed");
     if (requireAuth && !authenticated) throw new acp.RequestError(-32000, "auth_required");
     report.sessionCount = (report.sessionCount ?? 0) + 1;
@@ -221,6 +221,7 @@ acp.agent({ name: "edgeever-fake-agent" })
     report.newSession = { cwd: ctx.params.cwd, mcpServers: ctx.params.mcpServers };
     save();
     if (${hangSession ? "true" : "false"}) return new Promise(() => {});
+    if (${sessionDelayMs > 0 ? String(sessionDelayMs) : "0"} > 0) await new Promise((resolve) => setTimeout(resolve, ${sessionDelayMs > 0 ? String(sessionDelayMs) : "0"}));
     return {
       sessionId: "sess-1",
       ...(sessionConfigOptions ? { configOptions: sessionConfigOptions } : {}),
@@ -1596,6 +1597,32 @@ describe("ACP stdio session", () => {
       }
     }, 15_000);
   }
+
+  sessionTest("uses the relaxed prompt handshake timeout for cold-start prompts without slowing probes", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-prompt-handshake-"));
+    try {
+      const scriptPath = await writeFakeAgent(directory, {
+        reportPath: path.join(directory, "report.json"),
+        secretPath: path.join(directory, "secret.txt"),
+        sessionDelayMs: 900,
+      });
+      const runtime = createAcpHostRuntime({
+        handshakeTimeoutMs: 400,
+        promptHandshakeTimeoutMs: 3_000,
+        adapterManager: { get: (id) => id === "codex" ? { version: "2.1.1", command: { command: process.execPath, args: [scriptPath] } } : null },
+        pathEnv: "",
+      });
+      const probed = await runtime.probeAdapter({ id: "codex" });
+      expect(probed).toMatchObject({ state: "failed", detail: "connection_timeout" });
+
+      const oneShotEvents = collector();
+      await runtime.prompt({ adapterId: "codex", prompt: "Hello one-shot", noteAccess: false }, oneShotEvents.emit);
+      await oneShotEvents.waitFor((event) => event.type === "done");
+      expect(runtime.listAdapters().find((adapter) => adapter.id === "codex")?.state).toBe("available");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
 
   sessionTest("an EdgeEver MCP setup failure does not mark a healthy Agent as disconnected", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-mcp-status-"));

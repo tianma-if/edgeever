@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import type { EdgeEverPluginHost, InstalledExtension, RegisteredPluginCommand } from "@/lib/plugins/plugin-host";
 import { PluginCatalogCard } from "@/components/plugins/PluginCatalogCard";
+import { PluginAiRuntimeNotice } from "@/components/plugins/PluginAiRuntimeNotice";
 import { communityRegistryInstanceKey, loadDisplayPluginMarketplace } from "@/lib/plugins/community-registry";
 import {
   PLUGIN_MARKETPLACE_REFRESH_INTERVAL_MS,
@@ -312,6 +313,8 @@ const PluginDetailView = ({
           ) : null}
         </nav>
       ) : null}
+
+      {page !== "logs" ? <PluginAiRuntimeNotice manifest={manifest} /> : null}
 
       {page === "settings" && manifest?.type === "plugin" ? (
         <PluginSettingsSection key={`${id}:${manifest.version}`} host={host} manifest={manifest} />

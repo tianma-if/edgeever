@@ -1395,7 +1395,12 @@ export const zhCN = {
     restoreFailed: "部分插件或主题未能恢复，请查看错误原因后重试。",
     installing: "安装中…",
     empty: "这个工作区还没有安装插件或主题。",
-    syncDescription: "安装清单会随这个工作区在 Web 和桌面端之间同步。设置和密钥仍只保存在当前设备。",
+    syncDescription: "已安装插件清单支持跨设备同步。插件的 AI 能力跟随当前 Agent 运行模式（内置 Agent 或本机 Agent）。",
+    aiMode: {
+      builtin: "插件 AI 跟随当前运行模式：内置 Agent",
+      local: "插件 AI 跟随当前运行模式：本机 Agent (ACP) · {{agent}}",
+      configure: "切换",
+    },
     permissions: {
       publicNetwork: "读取任意公开网站内容",
     },
@@ -2074,6 +2079,8 @@ export const zhCN = {
       localLoginRequired: "本地 Agent 需要登录。请在“设置 → 模型与代理”中完成登录后重试。",
       workbuddyLoginRequired: "WorkBuddy ACP 未能使用已有登录。请在“设置 → 模型与代理”中选择 ACP 登录方式，完成后重试。",
       agentRefused: "本地 Agent 拒绝了这次请求。请检查代理的登录状态或模型配置后重试。",
+      localConnectionTimeout: "连接本地 Agent 超时。请检查本地 Agent 状态及网络或代理设置，或切回内置助手后重试。",
+      localConnectionFailed: "无法连接本地 Agent。请在“设置 → 模型与代理”中检查其状态，或切回内置助手后重试。",
       unavailable: "需要登录个人账户后才能发送。演示模式或未登录时不能使用内置助手。",
       proposalConfirm: "应用到笔记",
       proposalReject: "不采用",

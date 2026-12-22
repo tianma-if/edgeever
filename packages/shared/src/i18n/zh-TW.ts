@@ -1395,7 +1395,12 @@ export const zhTW = {
     restoreFailed: "部分外掛或佈景主題未能還原，請查看錯誤原因後重試。",
     installing: "安裝中…",
     empty: "這個工作區還沒有安裝外掛或主題。",
-    syncDescription: "安裝清單會隨這個工作區在 Web 和桌面端之間同步。設定和金鑰仍只儲存在當前裝置。",
+    syncDescription: "已安裝外掛清單支援跨裝置同步。外掛的 AI 能力跟隨目前 Agent 執行模式（內建 Agent 或本機 Agent）。",
+    aiMode: {
+      builtin: "外掛 AI 跟隨目前執行模式：內建 Agent",
+      local: "外掛 AI 跟隨目前執行模式：本機 Agent (ACP) · {{agent}}",
+      configure: "切換",
+    },
     permissions: {
       publicNetwork: "讀取任意公開網站內容",
     },
@@ -2074,6 +2079,8 @@ export const zhTW = {
       localLoginRequired: "本地 Agent 需要登入。請在“設定 → 模型與代理”中完成登入後重試。",
       workbuddyLoginRequired: "WorkBuddy ACP 未能使用已有登入。請在“設定 → 模型與代理”中選擇 ACP 登入方式，完成後重試。",
       agentRefused: "本地 Agent 拒絕了這次請求。請檢查代理的登入狀態或模型配置後重試。",
+      localConnectionTimeout: "連線本地 Agent 逾時。請檢查本地 Agent 狀態及網路或代理設定，或切回內建助手後重試。",
+      localConnectionFailed: "無法連線本地 Agent。請在“設定 → 模型與代理”中檢查其狀態，或切回內建助手後重試。",
       unavailable: "需要登入個人賬戶後才能傳送。演示模式或未登入時不能使用內建助手。",
       proposalConfirm: "應用到筆記",
       proposalReject: "不採用",

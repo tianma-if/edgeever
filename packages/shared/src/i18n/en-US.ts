@@ -1370,7 +1370,12 @@ export const enUS = {
     restoreFailed: "Some plugins or themes could not be restored. Check the errors below and retry.",
     installing: "Installing…",
     empty: "This workspace has no plugins or themes installed yet.",
-    syncDescription: "The install list follows this workspace on Web and desktop. Settings and secrets stay on this device.",
+    syncDescription: "Installed plugins sync across devices. Plugin AI features follow your current Agent mode (Built-in or Local Agent).",
+    aiMode: {
+      builtin: "Plugin AI uses your current Agent mode: Built-in Agent.",
+      local: "Plugin AI uses your current Agent mode: Local Agent (ACP) · {{agent}}.",
+      configure: "Change",
+    },
     permissions: {
       publicNetwork: "Read content from any public website",
     },
@@ -2049,6 +2054,8 @@ export const enUS = {
       localLoginRequired: "This local agent needs sign-in. Sign in under Settings → Models & Agents, then try again.",
       workbuddyLoginRequired: "WorkBuddy ACP could not use a saved sign-in. Choose an ACP sign-in method under Settings → Models & Agents, then try again.",
       agentRefused: "The local agent refused this request. Check its sign-in status or model settings, then try again.",
+      localConnectionTimeout: "Timed out connecting to the local agent. Check its status, network or proxy, or switch to the built-in assistant and try again.",
+      localConnectionFailed: "Could not connect to the local agent. Check its status under Settings → Models & Agents, or switch to the built-in assistant and try again.",
       unavailable: "Sign in to a personal account to send. Demo mode and signed-out sessions cannot use the built-in assistant.",
       proposalConfirm: "Apply to note",
       proposalReject: "Don't apply",

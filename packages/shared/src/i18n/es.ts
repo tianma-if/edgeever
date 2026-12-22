@@ -1537,7 +1537,12 @@ export const es = {
     restoreFailed: "No se pudieron restaurar algunos complementos o temas. Revisa los errores e inténtalo de nuevo.",
     "installing": "Instalando…",
     "empty": "Este espacio de trabajo aún no tiene plugins ni temas instalados.",
-    "syncDescription": "La lista de instalación sigue a este espacio de trabajo en la web y en escritorio. Los ajustes y secretos se mantienen en este dispositivo.",
+    "syncDescription": "La lista de plugins instalados se sincroniza entre dispositivos. La IA de los plugins sigue el modo de agente actual (agente integrado o local).",
+    "aiMode": {
+      "builtin": "La IA del plugin sigue el modo de agente actual: Agente integrado.",
+      "local": "La IA del plugin sigue el modo de agente actual: Agente local (ACP) · {{agent}}.",
+      "configure": "Cambiar",
+    },
     "permissions": {
       "publicNetwork": "Leer contenido de cualquier sitio web público"
     },
@@ -2225,6 +2230,8 @@ export const es = {
       "localLoginRequired": "Este agente local requiere iniciar sesión. Inicia sesión en Ajustes → Modelos y agentes, luego inténtalo de nuevo.",
       "workbuddyLoginRequired": "WorkBuddy ACP no pudo usar una sesión guardada. Elige un método de inicio de sesión ACP en Ajustes → Modelos y agentes, luego inténtalo de nuevo.",
       "agentRefused": "El agente local rechazó esta solicitud. Comprueba su estado de inicio de sesión o la configuración del modelo, luego inténtalo de nuevo.",
+      "localConnectionTimeout": "Se agotó el tiempo de espera al conectar con el agente local. Comprueba su estado, la red o el proxy, o cambia al asistente integrado e inténtalo de nuevo.",
+      "localConnectionFailed": "No se pudo conectar con el agente local. Comprueba su estado en Ajustes → Modelos y agentes, o cambia al asistente integrado e inténtalo de nuevo.",
       "unavailable": "Inicia sesión en una cuenta personal para enviar mensajes. El modo de demostración y las sesiones desconectadas no pueden usar el asistente integrado.",
       "proposalConfirm": "Aplicar a la nota",
       "proposalReject": "No aplicar",

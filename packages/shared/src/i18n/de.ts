@@ -1537,7 +1537,12 @@ export const de = {
     restoreFailed: "Einige Plugins oder Designs konnten nicht wiederhergestellt werden. Prüfe die folgenden Fehler und versuche es erneut.",
     "installing": "Wird installiert…",
     "empty": "In diesem Arbeitsbereich sind noch keine Plugins oder Designs installiert.",
-    "syncDescription": "Die Installationsliste folgt diesem Arbeitsbereich im Web und auf dem Desktop. Einstellungen und Geheimnisse verbleiben auf diesem Gerät.",
+    "syncDescription": "Die Liste installierter Plugins wird geräteübergreifend synchronisiert. Plugin-KI folgt dem aktuellen Agent-Modus (integrierter oder lokaler Agent).",
+    "aiMode": {
+      "builtin": "Plugin-KI folgt dem aktuellen Agent-Modus: Integrierter Agent.",
+      "local": "Plugin-KI folgt dem aktuellen Agent-Modus: Lokaler Agent (ACP) · {{agent}}.",
+      "configure": "Ändern",
+    },
     "permissions": {
       "publicNetwork": "Inhalte von beliebigen öffentlichen Websites lesen"
     },
@@ -2225,6 +2230,8 @@ export const de = {
       "localLoginRequired": "Dieser lokale Agent erfordert eine Anmeldung. Melden Sie sich unter Einstellungen → Modelle & Agenten an und versuchen Sie es erneut.",
       "workbuddyLoginRequired": "WorkBuddy ACP konnte keine gespeicherte Anmeldung verwenden. Wählen Sie unter Einstellungen → Modelle & Agenten eine ACP-Anmeldemethode und versuchen Sie es erneut.",
       "agentRefused": "Der lokale Agent hat diese Anfrage abgelehnt. Überprüfen Sie seinen Anmeldestatus oder die Modelleinstellungen und versuchen Sie es erneut.",
+      "localConnectionTimeout": "Zeitüberschreitung beim Verbinden mit dem lokalen Agenten. Überprüfen Sie seinen Status sowie Netzwerk- oder Proxy-Einstellungen oder wechseln Sie zum integrierten Assistenten und versuchen Sie es erneut.",
+      "localConnectionFailed": "Verbindung zum lokalen Agenten fehlgeschlagen. Überprüfen Sie seinen Status unter Einstellungen → Modelle & Agenten oder wechseln Sie zum integrierten Assistenten und versuchen Sie es erneut.",
       "unavailable": "Melden Sie sich mit einem persönlichen Konto an, um Nachrichten zu senden. Im Demo-Modus und ohne Anmeldung kann der integrierte Assistent nicht genutzt werden.",
       "proposalConfirm": "In Notiz übernehmen",
       "proposalReject": "Nicht übernehmen",

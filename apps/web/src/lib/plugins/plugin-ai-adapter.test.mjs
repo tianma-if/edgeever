@@ -256,12 +256,97 @@ describe("plugin AI adapter", () => {
     expect(cancelled).toEqual(["req-hang"]);
   });
 
+  test("retries once when a local agent hits connection_timeout before producing output", async () => {
+    const listeners = new Set();
+    let attempts = 0;
+    const adapter = createPluginAiAdapter(
+      {
+        status: async () => ({ configured: false }),
+        generate: async () => ({ text: "" }),
+      },
+      {
+        readSource: () => "local",
+        readAdapter: () => ({ id: "antigravity" }),
+        subscribe: (callback) => {
+          listeners.add(callback);
+          return () => listeners.delete(callback);
+        },
+        prompt: async () => {
+          attempts += 1;
+          const requestId = `req-retry-${attempts}`;
+          queueMicrotask(() => {
+            for (const listener of listeners) {
+              if (attempts === 1) {
+                listener({ requestId, type: "error", message: "connection_timeout" });
+              } else {
+                listener({ requestId, type: "text-delta", text: "recovered memory summary" });
+                listener({ requestId, type: "done" });
+              }
+            }
+          });
+          return { requestId };
+        },
+        cancel: async () => ({ ok: true }),
+      },
+    );
+
+    expect(await adapter.generate({ prompt: "consolidate" })).toEqual({ text: "recovered memory summary" });
+    expect(attempts).toBe(2);
+  });
+
+  test("stops after one connection_timeout retry and does not retry after partial output", async () => {
+    const listeners = new Set();
+    let mode = "always-timeout";
+    let attempts = 0;
+    const adapter = createPluginAiAdapter(
+      {
+        status: async () => ({ configured: false }),
+        generate: async () => ({ text: "" }),
+      },
+      {
+        readSource: () => "local",
+        readAdapter: () => ({ id: "antigravity" }),
+        subscribe: (callback) => {
+          listeners.add(callback);
+          return () => listeners.delete(callback);
+        },
+        prompt: async () => {
+          attempts += 1;
+          const requestId = `req-fail-${attempts}`;
+          queueMicrotask(() => {
+            for (const listener of listeners) {
+              if (mode === "partial-then-timeout") {
+                listener({ requestId, type: "text-delta", text: "partial" });
+              }
+              listener({ requestId, type: "error", message: "connection_timeout" });
+            }
+          });
+          return { requestId };
+        },
+        cancel: async () => ({ ok: true }),
+        formatError: (code, adapterId) => formatPluginLocalAgentError(code, adapterId, (key) => `i18n:${key}`),
+      },
+    );
+
+    await expect(adapter.generate({ prompt: "first" })).rejects.toThrow("i18n:aiAssistant.sidebar.localConnectionTimeout");
+    expect(attempts).toBe(2);
+
+    attempts = 0;
+    mode = "partial-then-timeout";
+    await expect(adapter.generate({ prompt: "second" })).rejects.toThrow("i18n:aiAssistant.sidebar.localConnectionTimeout");
+    expect(attempts).toBe(1);
+  });
+
   test("maps known local agent error codes to i18n keys and builds concise context", () => {
     expect(pluginLocalAgentErrorKey("needs_login", "codex")).toBe("aiAssistant.sidebar.localLoginRequired");
     expect(pluginLocalAgentErrorKey("needs_login", "workbuddyCn")).toBe("aiAssistant.sidebar.workbuddyLoginRequired");
     expect(pluginLocalAgentErrorKey("node_missing", "codebuddy")).toBe("aiAssistant.agentSource.codebuddyNodeMissingHint");
     expect(pluginLocalAgentErrorKey("not_installed", "codex")).toBe("aiAssistant.sidebar.localMissing");
     expect(pluginLocalAgentErrorKey("agent_refused", "codex")).toBe("aiAssistant.sidebar.agentRefused");
+    expect(pluginLocalAgentErrorKey("connection_timeout", "antigravity")).toBe("aiAssistant.sidebar.localConnectionTimeout");
+    expect(pluginLocalAgentErrorKey("connection_failed", "antigravity")).toBe("aiAssistant.sidebar.localConnectionFailed");
+    expect(formatPluginLocalAgentError("connection_timeout", "antigravity")).toContain("antigravity");
+    expect(formatPluginLocalAgentError("connection_failed", "antigravity")).toContain("antigravity");
     expect(buildPluginLocalAgentContext({ system: "Be concise." })).toContain("System instructions:\nBe concise.");
   });
 });

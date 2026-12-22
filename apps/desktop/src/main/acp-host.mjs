@@ -79,6 +79,7 @@ export {
 };
 
 const HANDSHAKE_TIMEOUT_MS = 20_000;
+const PROMPT_HANDSHAKE_TIMEOUT_MS = 45_000;
 const WARM_SESSION_LIMIT = 2;
 const WARM_IDLE_MS = 10 * 60_000;
 const WARM_CANCEL_GRACE_MS = 5_000;
@@ -96,6 +97,7 @@ export function createAcpHostRuntime(options = {}) {
   });
   const version = options.clientVersion ?? clientVersion();
   const handshakeTimeoutMs = options.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS;
+  const promptHandshakeTimeoutMs = options.promptHandshakeTimeoutMs ?? options.handshakeTimeoutMs ?? PROMPT_HANDSHAKE_TIMEOUT_MS;
   const authenticationTimeoutMs = options.authenticationTimeoutMs ?? 5 * 60_000;
   const commandDeps = options;
   const manager = options.adapterManager ?? (options.adapterStore ? createAcpAdapterManager({ root: options.adapterStore, executablePath: options.executablePath, fetchImpl: options.adapterFetchImpl }) : null);
@@ -285,7 +287,7 @@ export function createAcpHostRuntime(options = {}) {
             ...spec.latestStatus?.(),
             ...(nextConfig.length ? { configOptions: nextConfig } : {}),
           }),
-        ));
+        ), promptHandshakeTimeoutMs);
         spec.rememberPromptStatus({
           state: "available",
           authMethods: connected.authMethods,
@@ -627,7 +629,7 @@ export function createAcpHostRuntime(options = {}) {
             resolved.command, () => spawnedRequest.id, sink, signal, undefined,
             mcpBridge ? [mcpServerFor(mcpBridge)] : [], allowPermissions, null, accountCheck,
             null, configValues,
-          ));
+          ), promptHandshakeTimeoutMs);
           rememberPromptStatus({
             state: "available",
             authMethods: connected.authMethods,
