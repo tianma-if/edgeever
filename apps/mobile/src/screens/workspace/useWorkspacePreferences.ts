@@ -7,6 +7,7 @@ import {
   type StartupNotebookPreference,
 } from "@edgeever/shared/mobile-native";
 import {
+  readMobileClipboardUrlDetectionEnabled,
   readMobileImageCompressionEnabled,
   readMobileMemoListDensity,
   readMobileShowDescendantNotes,
@@ -14,6 +15,7 @@ import {
   readMobileTapBodyToEdit,
   rememberMobileNotebook,
   saveMobileShowDescendantNotes,
+  writeMobileClipboardUrlDetectionEnabled,
   writeMobileImageCompressionEnabled,
   writeMobileMemoListDensity,
   writeMobileStartupNotebookPreference,
@@ -62,6 +64,8 @@ export function useWorkspacePreferences({
   const [showDescendantNotes, setShowDescendantNotes] = useState<boolean | null>(null);
   const [showDescendantNotesSaveFailed, setShowDescendantNotesSaveFailed] = useState(false);
   const [tapBodyToEditEnabled, setTapBodyToEditEnabled] = useState(false);
+  const [clipboardUrlDetectionEnabled, setClipboardUrlDetectionEnabled] = useState(false);
+  const [clipboardUrlDetectionLoaded, setClipboardUrlDetectionLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -144,6 +148,12 @@ export function useWorkspacePreferences({
         setMemoListDensity(density);
       }
     });
+    readMobileClipboardUrlDetectionEnabled().then((enabled) => {
+      if (mounted) {
+        setClipboardUrlDetectionEnabled(enabled);
+        setClipboardUrlDetectionLoaded(true);
+      }
+    });
 
     return () => {
       mounted = false;
@@ -171,6 +181,11 @@ export function useWorkspacePreferences({
     void writeMobileTapBodyToEdit(enabled).catch(() => undefined);
   };
 
+  const handleClipboardUrlDetectionChange = (enabled: boolean) => {
+    setClipboardUrlDetectionEnabled(enabled);
+    void writeMobileClipboardUrlDetectionEnabled(enabled).catch(() => undefined);
+  };
+
   return {
     startupNotebookPreference,
     startupNotebookPending,
@@ -183,9 +198,12 @@ export function useWorkspacePreferences({
     showDescendantNotes,
     showDescendantNotesSaveFailed,
     tapBodyToEditEnabled,
+    clipboardUrlDetectionEnabled,
+    clipboardUrlDetectionLoaded,
     handleMemoListDensityChange,
     handleImageCompressionChange,
     handleShowDescendantNotesChange,
     handleTapBodyToEditChange,
+    handleClipboardUrlDetectionChange,
   };
 }

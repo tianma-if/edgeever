@@ -495,6 +495,62 @@ const baseWorkspaceStyles = StyleSheet.create({
   mobileListConstraintActionFilter: {
     color: "#475569",
   },
+  clipboardPromptBanner: {
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    borderColor: "#cbd5e1",
+    borderLeftColor: "#334155",
+    borderLeftWidth: 3,
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  clipboardPromptCopy: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0,
+  },
+  clipboardPromptTitle: {
+    color: "#0f172a",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  clipboardPromptUrl: {
+    color: "#64748b",
+    fontSize: 12,
+  },
+  clipboardPromptActions: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6,
+  },
+  clipboardPromptButton: {
+    backgroundColor: "#334155",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  clipboardPromptButtonText: {
+    color: "#ffffff",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  clipboardPromptDismissButton: {
+    borderColor: "#e2e8f0",
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  clipboardPromptDismissText: {
+    color: "#475569",
+    fontSize: 12,
+    fontWeight: "600",
+  },
   mobileFilterButton: {
     alignItems: "center",
     backgroundColor: "#ffffff",

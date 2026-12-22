@@ -99,9 +99,11 @@ type MobileSyncDiagnostics = Awaited<ReturnType<typeof loadMobileSyncQueueSummar
 const KEYBOARD_CLEARANCE = 16;
 
 export const SettingsView = ({
+  clipboardUrlDetectionEnabled,
   currentUser,
   imageCompressionEnabled,
   localePreference,
+  onClipboardUrlDetectionChange,
   onClose,
   onImageCompressionChange,
   onLocalePreferenceChange,
@@ -113,9 +115,11 @@ export const SettingsView = ({
   startupNotebook,
   tapBodyToEditEnabled,
 }: {
+  clipboardUrlDetectionEnabled: boolean;
   currentUser: AuthUser | null;
   imageCompressionEnabled: boolean;
   localePreference: MobileLocaleMode;
+  onClipboardUrlDetectionChange: (enabled: boolean) => void;
   onClose: () => void;
   onImageCompressionChange: (enabled: boolean) => void;
   onLocalePreferenceChange: (locale: MobileLocaleMode) => void;
@@ -344,6 +348,17 @@ export const SettingsView = ({
                 </View>
                 <View style={styles.settingsSwitchStart}>
                   <Switch accessibilityLabel={translate("是否在阅读页点击正文直接进入编辑")} onValueChange={onTapBodyToEditChange} value={tapBodyToEditEnabled} />
+                </View>
+              </View>
+            </View>
+            <View style={styles.settingsContentRow}>
+              <View style={styles.preferenceStack}>
+                <View style={styles.preferenceText}>
+                  <Text style={styles.settingsRowTitle}>切回应用时识别剪贴板链接</Text>
+                  <Text style={styles.settingsRowDescription}>开启后，切换回 EdgeEver 时会读取剪贴板中的网页链接并提示剪藏；关闭可避免系统弹出读取剪贴板提示。</Text>
+                </View>
+                <View style={styles.settingsSwitchStart}>
+                  <Switch accessibilityLabel={translate("是否在切回应用时识别剪贴板链接")} onValueChange={onClipboardUrlDetectionChange} value={clipboardUrlDetectionEnabled} />
                 </View>
               </View>
             </View>

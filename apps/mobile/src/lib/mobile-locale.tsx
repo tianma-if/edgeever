@@ -292,6 +292,18 @@ const mobileOnlyTranslations = new Map<string, string>([
   ["已缓存 {{size}}（上限 500 MB）", "Cached {{size}} (limit 500 MB)"],
   ["清理附件缓存", "Clear attachment cache"],
   ["附件缓存已清理", "Attachment cache cleared"],
+  ["从剪贴板剪藏", "Clip from clipboard"],
+  ["识别剪贴板中的链接或文本并创建笔记", "Detect a link or text from your clipboard to create a note"],
+  ["剪贴板为空", "Clipboard is empty"],
+  ["请先复制网页链接或文本后再试。", "Copy a web link or some text first and try again."],
+  ["无法读取剪贴板", "Could not read clipboard"],
+  ["请检查系统剪贴板权限后再试。", "Check your system clipboard permissions and try again."],
+  ["检测到剪贴板链接", "Clipboard link detected"],
+  ["剪藏", "Clip"],
+  ["忽略", "Dismiss"],
+  ["切回应用时识别剪贴板链接", "Detect clipboard links on return"],
+  ["开启后，切换回 EdgeEver 时会读取剪贴板中的网页链接并提示剪藏；关闭可避免系统弹出读取剪贴板提示。", "Check the clipboard for a web link and offer to clip it when returning to EdgeEver. Turn off to avoid system clipboard access prompts."],
+  ["是否在切回应用时识别剪贴板链接", "Detect clipboard links when returning to the app"],
 ]);
 
 const mobileOnlyZhTW = new Map<string, string>([
@@ -548,6 +560,18 @@ const mobileOnlyZhTW = new Map<string, string>([
   ["已缓存 {{size}}（上限 500 MB）", "已快取 {{size}}（上限 500 MB）"],
   ["清理附件缓存", "清理附件快取"],
   ["附件缓存已清理", "附件快取已清理"],
+  ["从剪贴板剪藏", "從剪貼簿擷取"],
+  ["识别剪贴板中的链接或文本并创建笔记", "識別剪貼簿中的連結或文字並建立筆記"],
+  ["剪贴板为空", "剪貼簿為空"],
+  ["请先复制网页链接或文本后再试。", "請先複製網頁連結或文字後再試。"],
+  ["无法读取剪贴板", "無法讀取剪貼簿"],
+  ["请检查系统剪贴板权限后再试。", "請檢查系統剪貼簿權限後再試。"],
+  ["检测到剪贴板链接", "偵測到剪貼簿連結"],
+  ["剪藏", "擷取"],
+  ["忽略", "略過"],
+  ["切回应用时识别剪贴板链接", "切回應用時識別剪貼簿連結"],
+  ["开启后，切换回 EdgeEver 时会读取剪贴板中的网页链接并提示剪藏；关闭可避免系统弹出读取剪贴板提示。", "開啟後，切換回 EdgeEver 時會讀取剪貼簿中的網頁連結並提示擷取；關閉可避免系統彈出讀取剪貼簿提示。"],
+  ["是否在切回应用时识别剪贴板链接", "是否在切回應用時識別剪貼簿連結"],
 ]);
 
 const mobileOnlyJapanese = new Map<string, string>([
@@ -803,6 +827,18 @@ const mobileOnlyJapanese = new Map<string, string>([
   ["已缓存 {{size}}（上限 500 MB）", "キャッシュ済み {{size}}（上限 500 MB）"],
   ["清理附件缓存", "添付キャッシュを削除"],
   ["附件缓存已清理", "添付キャッシュを削除しました"],
+  ["从剪贴板剪藏", "クリップボードから取り込む"],
+  ["识别剪贴板中的链接或文本并创建笔记", "クリップボードのリンクやテキストからノートを作成"],
+  ["剪贴板为空", "クリップボードが空です"],
+  ["请先复制网页链接或文本后再试。", "先にウェブリンクまたはテキストをコピーしてからお試しください。"],
+  ["无法读取剪贴板", "クリップボードを読み取れません"],
+  ["请检查系统剪贴板权限后再试。", "システムのクリップボード権限を確認してから再試行してください。"],
+  ["检测到剪贴板链接", "クリップボードのリンクを検出"],
+  ["剪藏", "取り込む"],
+  ["忽略", "無視"],
+  ["切回应用时识别剪贴板链接", "アプリ復帰時にクリップボードのリンクを検出"],
+  ["开启后，切换回 EdgeEver 时会读取剪贴板中的网页链接并提示剪藏；关闭可避免系统弹出读取剪贴板提示。", "有効にすると、EdgeEver に戻ったときにクリップボードのウェブリンクを読み取って取り込みを提案します。オフにするとシステムのクリップボード読み取り通知を避けられます。"],
+  ["是否在切回应用时识别剪贴板链接", "アプリ復帰時にクリップボードのリンクを検出するかどうか"],
 ]);
 
 const mobileOnlyPolish = new Map<string, string>([
@@ -1058,6 +1094,18 @@ const mobileOnlyPolish = new Map<string, string>([
   ["已缓存 {{size}}（上限 500 MB）", "W pamięci podręcznej: {{size}} (limit 500 MB)"],
   ["清理附件缓存", "Wyczyść pamięć podręczną załączników"],
   ["附件缓存已清理", "Wyczyszczono pamięć podręczną załączników"],
+  ["从剪贴板剪藏", "Zapisz ze schowka"],
+  ["识别剪贴板中的链接或文本并创建笔记", "Wykryj link lub tekst ze schowka, aby utworzyć notatkę"],
+  ["剪贴板为空", "Schowek jest pusty"],
+  ["请先复制网页链接或文本后再试。", "Najpierw skopiuj link lub tekst i spróbuj ponownie."],
+  ["无法读取剪贴板", "Nie można odczytać schowka"],
+  ["请检查系统剪贴板权限后再试。", "Sprawdź uprawnienia schowka systemowego i spróbuj ponownie."],
+  ["检测到剪贴板链接", "Wykryto link w schowku"],
+  ["剪藏", "Zapisz"],
+  ["忽略", "Pomiń"],
+  ["切回应用时识别剪贴板链接", "Wykrywaj linki ze schowka po powrocie"],
+  ["开启后，切换回 EdgeEver 时会读取剪贴板中的网页链接并提示剪藏；关闭可避免系统弹出读取剪贴板提示。", "Po włączeniu EdgeEver sprawdzi schowek po powrocie do aplikacji i zaproponuje zapisanie linku. Wyłącz, aby uniknąć komunikatów systemu o odczycie schowka."],
+  ["是否在切回应用时识别剪贴板链接", "Czy wykrywać linki ze schowka po powrocie do aplikacji"],
 ]);
 
 const flattenStrings = (value: unknown, prefix = "", output = new Map<string, string>()) => {

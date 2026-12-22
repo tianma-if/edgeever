@@ -38,6 +38,7 @@ export const ChevronDown = createIcon("chevron-down");
 export const ChevronUp = createIcon("chevron-up");
 export const ChevronLeft = createIcon("chevron-left");
 export const ChevronRight = createIcon("chevron-right");
+export const Clipboard = createIcon("clipboard");
 export const ChevronsDownUp = ({ color, size = 20, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
   const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";

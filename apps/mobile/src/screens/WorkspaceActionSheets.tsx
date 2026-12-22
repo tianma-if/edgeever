@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { MemoSortMode } from "@edgeever/client/mobile";
 import { Modal, ScrollView, View } from "react-native";
-import { Check, CheckSquare, FileText, Folder, Image, List, MoreVertical, Share2, Sparkles, Tag, Trash2, X } from "../components/icons";
+import { Check, CheckSquare, Clipboard, FileText, Folder, Image, List, MoreVertical, Share2, Sparkles, Tag, Trash2, X } from "../components/icons";
 import { Pressable, Text } from "../components/LocalizedText";
 import type { MobileMemoListDensity } from "../lib/preferences";
 import { styles } from "./workspace-styles";
@@ -71,11 +71,13 @@ const SheetOptionRow = ({
 
 export const NotesActionsModal = ({
   bottomOffset,
+  canClipFromClipboard = false,
   canEnterSelection,
   listDescription,
   listTitle,
   memoListDensity,
   memoSortMode,
+  onClipFromClipboard,
   onClose,
   onEnterSelection,
   onMemoListDensityChange,
@@ -85,11 +87,13 @@ export const NotesActionsModal = ({
   visible,
 }: {
   bottomOffset: number;
+  canClipFromClipboard?: boolean;
   canEnterSelection: boolean;
   listDescription: string;
   listTitle: string;
   memoListDensity: MobileMemoListDensity;
   memoSortMode: MemoSortMode;
+  onClipFromClipboard?: () => void;
   onClose: () => void;
   onEnterSelection: () => void;
   onMemoListDensityChange: (density: MobileMemoListDensity) => void;
@@ -114,6 +118,15 @@ export const NotesActionsModal = ({
         <ScrollView contentContainerStyle={styles.listActionSheetContent} style={styles.listActionSheetScroll}>
           {!selectionMode ? (
             <>
+              {onClipFromClipboard ? (
+                <ActionSheetItem
+                  compact
+                  disabled={!canClipFromClipboard}
+                  icon={<Clipboard color={canClipFromClipboard ? "#0f172a" : "#cbd5e1"} size={18} />}
+                  label="从剪贴板剪藏"
+                  onPress={onClipFromClipboard}
+                />
+              ) : null}
               <ActionSheetItem
                 compact
                 disabled={!canEnterSelection}

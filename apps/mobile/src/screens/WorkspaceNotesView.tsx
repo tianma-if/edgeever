@@ -19,6 +19,7 @@ type MemoView = "notebook" | "trash";
 
 export const NotesView = ({
   activeNotebook,
+  detectedClipboardUrl = null,
   error,
   initialSyncProgress,
   isError,
@@ -35,6 +36,8 @@ export const NotesView = ({
   onCreateFromTemplate,
   onClearTag,
   onClearSelection,
+  onClipDetectedClipboardUrl,
+  onDismissDetectedClipboardUrl,
   onFilterModeChange,
   canSwipeOpenNotebookDrawer = false,
   onNotebookDrawerDragEnd,
@@ -58,6 +61,7 @@ export const NotesView = ({
   selectionMode,
 }: {
   activeNotebook: Notebook | null;
+  detectedClipboardUrl?: string | null;
   error: unknown;
   initialSyncProgress: MobileBootstrapProgress | null;
   isError: boolean;
@@ -74,6 +78,8 @@ export const NotesView = ({
   onCreateFromTemplate?: () => void;
   onClearTag: () => void;
   onClearSelection: () => void;
+  onClipDetectedClipboardUrl?: (url: string) => void;
+  onDismissDetectedClipboardUrl?: (url: string) => void;
   onFilterModeChange: (filterMode: MemoFilterMode) => void;
   canSwipeOpenNotebookDrawer?: boolean;
   onNotebookDrawerDragEnd?: (translationX: number, velocityX: number) => void;
@@ -260,6 +266,32 @@ export const NotesView = ({
                   {searchActive ? exitSearchLabel : resetFilterLabel}
                 </Text>
               </Pressable>
+            </View>
+          ) : null}
+          {detectedClipboardUrl && memoView === "notebook" && !selectionMode && onClipDetectedClipboardUrl && onDismissDetectedClipboardUrl ? (
+            <View accessibilityLiveRegion="polite" style={styles.clipboardPromptBanner}>
+              <View style={styles.clipboardPromptCopy}>
+                <Text style={styles.clipboardPromptTitle}>检测到剪贴板链接</Text>
+                <Text numberOfLines={1} style={styles.clipboardPromptUrl}>{detectedClipboardUrl}</Text>
+              </View>
+              <View style={styles.clipboardPromptActions}>
+                <Pressable
+                  accessibilityLabel="剪藏"
+                  accessibilityRole="button"
+                  onPress={() => onClipDetectedClipboardUrl(detectedClipboardUrl)}
+                  style={styles.clipboardPromptButton}
+                >
+                  <Text style={styles.clipboardPromptButtonText}>剪藏</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityLabel="忽略"
+                  accessibilityRole="button"
+                  onPress={() => onDismissDetectedClipboardUrl(detectedClipboardUrl)}
+                  style={styles.clipboardPromptDismissButton}
+                >
+                  <Text style={styles.clipboardPromptDismissText}>忽略</Text>
+                </Pressable>
+              </View>
             </View>
           ) : null}
         </>

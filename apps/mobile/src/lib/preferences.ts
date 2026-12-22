@@ -14,6 +14,8 @@ const MEMO_LIST_DENSITY_KEY = "edgeever.mobile.memoListDensity";
 const IMAGE_COMPRESSION_KEY = "edgeever.mobile.imageCompressionEnabled";
 const SHOW_DESCENDANT_NOTES_KEY = "edgeever.mobile.showDescendantNotes";
 const TAP_BODY_TO_EDIT_KEY = "edgeever.mobile.tapBodyToEdit";
+const CLIPBOARD_URL_DETECTION_KEY = "edgeever.mobile.clipboardUrlDetection";
+const LAST_HANDLED_CLIPBOARD_URL_KEY = "edgeever.mobile.lastHandledClipboardUrl";
 const LOCALE_PREFERENCE_KEY = "edgeever.mobile.localePreference";
 const THEME_PREFERENCE_KEY = "edgeever.mobile.themePreference";
 const LAST_INSTANCE_URL_KEY = "edgeever.mobile.lastInstanceUrl";
@@ -60,6 +62,31 @@ export const readMobileTapBodyToEdit = async (): Promise<boolean> => {
 
 export const writeMobileTapBodyToEdit = (enabled: boolean) =>
   AsyncStorage.setItem(TAP_BODY_TO_EDIT_KEY, enabled ? "true" : "false");
+
+export const readMobileClipboardUrlDetectionEnabled = async (): Promise<boolean> => {
+  try {
+    const value = await AsyncStorage.getItem(CLIPBOARD_URL_DETECTION_KEY);
+    return value === "true";
+  } catch {
+    return false;
+  }
+};
+
+export const writeMobileClipboardUrlDetectionEnabled = (enabled: boolean) =>
+  AsyncStorage.setItem(CLIPBOARD_URL_DETECTION_KEY, enabled ? "true" : "false");
+
+export const readMobileLastHandledClipboardUrl = async (): Promise<string | null> => {
+  try {
+    const value = await AsyncStorage.getItem(LAST_HANDLED_CLIPBOARD_URL_KEY);
+    const trimmed = value?.trim();
+    return trimmed ? trimmed : null;
+  } catch {
+    return null;
+  }
+};
+
+export const writeMobileLastHandledClipboardUrl = (url: string) =>
+  AsyncStorage.setItem(LAST_HANDLED_CLIPBOARD_URL_KEY, url).catch(() => undefined);
 
 // Resolves to the value that is actually stored, so the list never shows a scope
 // that would silently revert on the next launch.

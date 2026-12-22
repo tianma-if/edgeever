@@ -137,6 +137,7 @@ export const WorkspaceModalsAndSheets = ({
   onCloseSelectionMove,
   onCloseTagFilter,
   onCloseTemplatePicker,
+  onClipFromClipboard,
   onCreateBlank,
   onCreateFromTemplate,
   onCreateWithSeed,
@@ -198,6 +199,7 @@ export const WorkspaceModalsAndSheets = ({
   onCloseSelectionMove: () => void;
   onCloseTagFilter: () => void;
   onCloseTemplatePicker: () => void;
+  onClipFromClipboard: () => void;
   onCreateBlank: () => void;
   onCreateFromTemplate: () => void;
   onCreateWithSeed: (seed: MobileCreateMemoSeed) => void;
@@ -251,6 +253,7 @@ export const WorkspaceModalsAndSheets = ({
       bottomOffset={58 + safeAreaBottom}
       canCreate={canCreateMemo}
       onBlank={onCreateBlank}
+      onClipboard={onClipFromClipboard}
       onClose={onCloseCreateChoice}
       onTemplate={onCreateFromTemplate}
       visible={createChoiceOpen}
@@ -301,11 +304,16 @@ export const WorkspaceModalsAndSheets = ({
     {notesActionsOpen ? (
       <NotesActionsModal
         bottomOffset={52 + safeAreaBottom}
+        canClipFromClipboard={canCreateMemo}
         canEnterSelection={visibleMemos.length > 0}
         memoListDensity={memoListDensity}
         memoSortMode={memoSortMode}
         listDescription={listDescription}
         listTitle={memoView === "trash" ? "回收站" : selectedTag ? `#${selectedTag}` : activeNotebook?.name ?? "全部笔记"}
+        onClipFromClipboard={() => {
+          onCloseNotesActions();
+          onClipFromClipboard();
+        }}
         onClose={onCloseNotesActions}
         onEnterSelection={() => {
           onCloseNotesActions();
