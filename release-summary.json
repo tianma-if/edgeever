@@ -1,49 +1,52 @@
 {
-  "version": "2.71.0",
+  "version": "2.72.0",
   "changes": {
     "en-US": [
-      "Add default notebook setting for new structured table row notes so clicking a row title creates the linked note directly in the chosen notebook (requires database migration 0124). Thanks to @sivdead (#1167).",
-      "Add client-local PDF text extraction and audio attachment reading/transcription to the built-in AI assistant, and support audio attachment reading in MCP.",
-      "Fix desktop file association creating duplicate notes when reopening the same local Markdown file, reusing the existing note and prompting when the file has changed.",
-      "Add custom plugin sidebar views and an activity bar to the plugin system so plugins can provide dedicated panels in the workspace sidebar.",
-      "Add a read-only desktop AI agent session scanning API (context.agentSessions) so authorized plugins can safely inspect local coding assistant sessions.",
-      "List EdgeEver AI Memory (v0.2.0) in the official plugin marketplace to scan local AI coding sessions and maintain User Profile and Long-Term Memory notes.",
-      "Save exported note images and downloaded attachments directly to Download/EdgeEver via MediaStore on Android.",
-      "Fix mid-word English line wrapping on the poster canvas and adjust demo poster text layout and template previews to prevent overlap."
+      "Add Yuque .lakebook knowledge base import on Web and Desktop, preserving notebook hierarchy, embedded tables, internal links, and bundled attachments, with opt-in value import for standalone sheets as structured tables. Thanks to @sivdead (#1209).",
+      "Add a Save Bookmark mode to the Web Clipper toolbar to save the active tab's title and URL with web-clip and bookmark tags, with an option to set it as the default action. Thanks to @sivdead (#1208).",
+      "Add a manual Clip from Clipboard entry and opt-in foreground URL detection on Android, making it easy to clip links or text copied from apps that do not support the system share sheet.",
+      "Add progress reporting API, command loading states, structured plugin logs, and declarative setting groups with field icons to the plugin system; fix the sidebar selection token and add sidebar text and activity bar color tokens to the theme API.",
+      "Improve local ACP agent handshake resilience on Desktop and clarify the active plugin AI runtime mode in plugin settings.",
+      "Update EdgeEver AI Memory in the official plugin marketplace to v0.2.2.",
+      "Encrypt stored API and MCP token values at rest on the server (requires database migration 0125).",
+      "Add general server instance policy hooks supporting custom share origins, quota limits, read-only mode, and S3 storage keyPrefix.",
+      "Fix Desktop sidecar RPC calls failing after locally created notes or notebooks are remapped from temporary IDs to synced server IDs.",
+      "Fix non-demo instances automatically selecting the demo notebook on startup."
     ],
     "zh-CN": [
-      "多维表格支持为新行笔记设置默认笔记本，点击行标题创建独立笔记时将自动保存到指定笔记本（需先应用数据库迁移 0124）。感谢 @sivdead（#1167）。",
-      "内置 AI 助手新增客户端本地 PDF 文本提取与音频附件读取/转写能力，MCP 新增音频附件读取支持。",
-      "修复桌面端通过文件关联重复打开同一个本地 Markdown 文档时会反复创建重复笔记的问题，改为复用已有笔记并在文件内容变化时提示确认。",
-      "插件系统新增自定义侧边栏视图与活动栏切换能力，支持插件在工作区左侧提供独立的交互面板。",
-      "桌面端插件 API 新增只读的本机 AI Agent 会话扫描能力（context.agentSessions），供授权插件安全读取常见编程助手的历史会话。",
-      "官方插件市场上架「EdgeEver AI 记忆（v0.2.0）」插件，支持定时扫描本机 AI 编程助手会话并维护用户画像与长期记忆笔记。",
-      "Android 端导出笔记图片与下载附件现支持通过系统 MediaStore 直接保存到 Download/EdgeEver 目录。",
-      "修复海报画布中英文单词在词中被截断换行的问题，并优化示例海报与模板预览的文字排布避免重叠。"
+      "Web 与桌面端新增语雀 .lakebook 知识库导入，支持按目录结构导入文档、内嵌表格、同库链接与包内附件，并支持勾选独立工作表按值导入为多维表格。感谢 @sivdead（#1209）。",
+      "浏览器剪藏扩展工具栏新增「保存书签」模式，一键仅保存当前网页标题与链接（默认附带 web-clip 与 bookmark 标签），并可在设置中设为默认保存方式。感谢 @sivdead（#1208）。",
+      "Android 端新增「从剪贴板剪藏」手动入口及可选的前台链接检测提示，方便从不支持系统分享菜单的应用中识别链接或文本并剪藏为笔记。",
+      "插件系统新增进度条 API、命令执行加载态、结构化插件日志面板以及声明式设置分组与字段图标；主题 API 修复侧边栏选中态 token 并补充侧边栏文字与活动栏配色 token。",
+      "提升桌面端本地 ACP Agent 握手容错能力，并在插件设置中明确展示当前插件 AI 运行模式说明。",
+      "官方插件市场中的「EdgeEver AI 记忆」插件更新至 v0.2.2。",
+      "服务端现支持对已存储的 API / MCP 访问令牌进行静态加密保护（需先应用数据库迁移 0125）。",
+      "服务端新增通用实例策略钩子，支持配置分享站点 Origin、配额限制、只读模式与 S3 存储 keyPrefix。",
+      "修复桌面端离线创建的笔记或笔记本在同步映射为正式 ID 后，Sidecar RPC 仍使用旧临时 ID 导致操作失败的问题。",
+      "修复非 Demo 实例启动时自动选中示例笔记本的问题。"
     ],
     "ja": [
-      "構造化テーブルで行ノートを新規作成する際のデフォルトノートブック設定に対応しました（データベース移行 0124 が必要です）。@sivdead さんに感謝します（#1167）。",
-      "内蔵 AI アシスタントにクライアント側での PDF テキスト抽出および音声添付ファイルの読み取り・文字起こし機能を追加し、MCP でも音声添付ファイルの読み取りに対応しました。",
-      "デスクトップのファイル関連付けから同じローカル Markdown ファイルを再度開いた際にノートが重複作成される問題を修正し、既存ノートを再利用してファイル変更時に確認ダイアログを表示するようにしました。",
-      "プラグインシステムにカスタムサイドバービューとアクティビティバーを追加し、プラグインがワークスペースのサイドバーに専用パネルを提供できるようにしました。",
-      "デスクトップ版プラグイン API に読み取り専用のローカル AI エージェントセッションスキャン機能（context.agentSessions）を追加しました。",
-      "公式プラグインマーケットプレイスに「EdgeEver AI Memory（v0.2.0）」を追加し、ローカル AI セッションからユーザープロフィールと長期記憶ノートを維持できるようにしました。",
-      "Android でエクスポートしたノート画像や添付ファイルを MediaStore 経由で Download/EdgeEver フォルダへ直接保存できるようになりました。",
-      "ポスターキャンバスで英単語が途中で改行される不具合を修正し、デモポスターおよびテンプレートプレビューの文字重なりを解消しました。"
+      "Web とデスクトップで Yuque（.lakebook）ナレッジベースのインポートに対応し、ディレクトリ構造、埋め込み表、内部リンク、添付ファイルを保持したまま取り込めるようにしました。独立したシートは値のみを選択して構造化テーブルとして取り込めます（@sivdead、#1209）。",
+      "Web Clipper のツールバーに「ブックマークを保存」モードを追加し、現在のページのタイトルと URL のみを web-clip・bookmark タグ付きで素早く保存できるようにしました。設定からデフォルト動作にも指定できます（@sivdead、#1208）。",
+      "Android 版に「クリップボードからクリップ」手動入口とオプトインのフォアグラウンド URL 検出を追加し、共有メニュー非対応アプリからコピーしたリンクやテキストも簡単にノート化できるようにしました。",
+      "プラグインシステムに進捗 API、コマンド読み込み状態、構造化ログ表示、宣言的な設定グループとフィールドアイコンを追加しました。テーマ API ではサイドバー選択トークンを修正し、サイドバーテキストとアクティビティバーのカラートークンを追加しました。",
+      "デスクトップ版のローカル ACP エージェントのハンドシェイク安定性を改善し、プラグイン設定で現在のプラグイン AI 実行モードを分かりやすく表示するようにしました。",
+      "公式プラグインマーケットプレイスの「EdgeEver AI Memory」を v0.2.2 に更新しました。",
+      "サーバー側に保存される API / MCP アクセストークンの保存時暗号化に対応しました（データベースマイグレーション 0125 の適用が必要です）。",
+      "サーバーに汎用インスタンスポリシーフックを追加し、共有オリジン、クォータ制限、読み取り専用モード、S3 keyPrefix の設定に対応しました。",
+      "デスクトップ版でオフライン作成したノートやノートブックが同期後に正式 ID へ再マップされた際、Sidecar RPC が古い一時 ID を参照して失敗する問題を修正しました。",
+      "非デモインスタンスの起動時にデモ用ノートブックが自動選択される問題を修正しました。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Support default notebook settings for structured table row notes and sync updated shared models and localizations.",
-      "Sync built-in AI assistant PDF/audio attachment capabilities and poster text layout improvements across shared packages."
+      "Fix non-demo instances automatically selecting the demo notebook on startup, and sync updated localizations and server security improvements."
     ],
     "zh-CN": [
-      "同步支持多维表格新行笔记默认笔记本相关数据结构，并更新共享模块与多语言文案。",
-      "同步内置 AI 助手附件读取能力及海报排版相关的共享模块更新与稳定性改进。"
+      "修复非演示实例启动时自动选中示例笔记本的问题，并同步最新多语言文案与服务端安全更新。"
     ],
     "ja": [
-      "構造化テーブルの行ノート用デフォルトノートブック設定に対応するデータモデルおよび多言語文言を更新しました。",
-      "内蔵 AI アシスタントの添付ファイル読み取り機能およびポスター描画に関する共有パッケージの更新と安定性改善を反映しました。"
+      "非デモインスタンスの起動時にデモ用ノートブックが自動選択される問題を修正し、最新の多言語リソースとサーバーセキュリティ改善を同期しました。"
     ]
   }
 }
