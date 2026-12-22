@@ -1,0 +1,28 @@
+# Yuque knowledge base import
+
+[简体中文](2026-12-22-yuque-import.zh-CN.md) · [#1197](https://github.com/tianma-if/edgeever/issues/1197) · upstream f1cb1a44
+
+Markdown import requires prior conversion. Generic conversion drops code and tables stored in empty card elements. Add a Yuque source in Web and desktop settings for one local Lakebook. A native archive confirmed tar, nested metadata, YAML navigation, Lake cards and compressed sheets. Formula objects have only public implementation and synthetic evidence.
+
+## Scope and acceptance
+
+- Use the ordered navigation tree and parent relationships, independent of archive order. Groups become notebooks. Parent documents retain their content and children. The app controls list sorting. Handle duplicate names, code, inline tables, resolvable internal links and packaged resources. Report external dependencies, unsupported items, missing bodies and conversion losses before import. Do not fetch links, run imported content or substitute drafts for published content.
+- Separate worksheets are opt-in. Import values into individual tables with generic field names, retaining the first row, interior gaps, zeros and selected labels. Preview selected and skipped items, format, merge and unit losses, formula and cache limitations. Never calculate formulas, guess unsupported types or create a blank table for missing data. Refresh counts and the write set on selection, including archives with only sheets.
+- Validate the container, navigation and references. Structural errors, cancellation and preview leave the destination unchanged. Reuse Markdown and spreadsheet protocols, destination selection, results and same-task retries. New tasks can duplicate data and failures can leave partial writes. No server, authentication or migration changes. Worst cases are omissions and duplicates. Revert the client adapter and reconcile prior writes against the results.
+- Verify selection, failures, attachment bytes, links, table values and retries with synthetic fixtures and a real API backed by a temporary database. Check preview, cancellation, both selection modes, confirmation, reopening and failures in Web with default Service Worker behavior and in an isolated real Electron app. Review screenshots individually. Only aggregate in-memory statistics from private material. Run targeted regressions, type checking, builds and review correctness, simplicity and design fit.
+
+## Implementation and local verification
+
+The client converts published Lake bodies to Markdown and names the root notebook after the archive file. It maps unambiguous links to notes and matches resources relative to the archive root. Changing a worksheet selection rescans the archive and disables confirmation until the scan finishes. To bound memory, decompressed workbook text is limited to 64 × 1024² UTF-16 code units. Oversized sheets, sheets without usable values and sheets beyond target capacity are skipped with a warning. Only explicit cell ranges are retained. Style-only regions, display formats, choice rules and formulas are lost. Only recognized scalar caches are read. Their freshness cannot be determined.
+
+The initial 193 targeted import and locale tests passed. Web with the default Service Worker and the real Electron development entry each used a separate SQLite database and local API. Invalid trees, toggles and cancellation left destination counts unchanged. The default imported two notes. Selecting one sheet imported three notes and five records. Links and tables reopened after reload. Individual review of 14 screenshots confirmed readable previews, results and content. The earlier XLSX scan stall did not recur and its cause remains unknown. Native formula archives, very large real archives, packaged clients and version upgrades remain unverified.
+
+## Review follow-up
+
+Synthetic archives exposed three issues. Drive-like title prefixes and names matching ignored directories failed file validation. Root-relative links within a book were mistaken for attachments. Unselected sparse sheets materialized entire target tables. Separate display paths from internal file keys, retain file validation and resolve links against the book path. Compute mappings and counts in preview and build tables only for selected worksheets. Keep decompression bounded to avoid unbounded expansion.
+
+Verify duplicate and special titles, relative links, resources, sparse and oversized sheets. Exercise cancellation during scanning, reselection, stale preview prevention, interrupted writes and duplicate-free retries in both clients. Run existing import regressions. Ensure asynchronous cleanup of a previous task cannot reset a new task.
+
+Immediately dismissing after choosing to import another file reopened the dialog when cleanup finished. Detach the previous reader synchronously and clean up only that reader so dismissal and new selections take precedence.
+
+All 196 tests passed after review. Web with the default Service Worker and Electron passed scan cancellation, immediate reselection, invalid navigation, sheet-only confirmation gating, document import, interrupted table insertion and same-task retry. An isolated SQLite trigger stopped the table insert after two documents persisted. Retrying after removing the trigger added only one table note and five records. Individual review of 18 screenshots confirmed readable previews, errors, results and content. Synthetic cases covered a sparse 2000 × 40 preview, oversize skips, truncation and duplicate archive members. Lost network responses, resumption after process termination and native formula encoding variants remain unverified.

@@ -37,6 +37,7 @@ export const executeNoteImport = async (input: {
   signal?.throwIfAborted();
   const capabilities = await client.getImportCapabilities();
   if (capabilities.protocolVersion !== 1 || !capabilities.formats.includes(reader.format)) throw new Error("unsupportedImportServer");
+  if (reader.format === "markdown" && !capabilities.formats.includes("spreadsheet") && await index.get("alias", "yuque:hasSheets")) throw new Error("unsupportedImportServer");
   const directToNotebook = importsIntoNotebook(reader.format);
   if (directToNotebook && !input.parentId && (reader.format !== "markdown" || await index.get("alias", MARKDOWN_DESTINATION_REQUIRED))) throw new Error("chooseMarkdownDestination");
   if (input.parentId && !(await client.listNotebooks()).notebooks.some(nb => nb.id === input.parentId)) throw new Error("missingParent");
@@ -123,6 +124,7 @@ export const executeNoteImport = async (input: {
         signal?.throwIfAborted();
         const doc = await reader.readNote(descriptor.key, signal);
         note = doc.note;
+        const format = note.spreadsheet ? "spreadsheet" : reader.format;
         const linksPending = note.references?.some(ref => ref.noteKey !== undefined) ?? false;
         let original = doc.enml !== undefined ? input.convertEnml(doc.enml, note.resources) : doc.contentMarkdown;
         if (doc.enml !== undefined) {
@@ -140,19 +142,19 @@ export const executeNoteImport = async (input: {
           const notebookId = await ensureFolder(note.notebookKey);
           await bindDestination();
           createAttempted = true; writesStarted = true;
-          const imported = await client.importMemos({ importId: reader.id, format: reader.format, notebookId, items: [{ externalId: note.key, title: note.title, tags: note.tags, contentMarkdown: original, createdAt: note.createdAt, updatedAt: note.updatedAt }] });
+          const imported = await client.importMemos({ importId: reader.id, format, notebookId, items: [{ externalId: note.key, title: note.title, tags: note.tags, contentMarkdown: original, createdAt: note.createdAt, updatedAt: note.updatedAt }] });
           const item = imported.results[0];
           if (!item?.memo || item.status === "failed") {
             createBodyRejected = item?.status === "failed" && /^D1_ERROR:.*\bSQLITE_TOOBIG\b/.test(item.error ?? "");
             throw new Error(createBodyRejected ? "noteBodyTooLarge" : item?.error || "createFailed");
           }
-          if (reader.format !== "spreadsheet" && item.status === "skipped" && (item.memo.contentMarkdown !== original || item.memo.title !== (note.title.trim() || DEFAULT_MEMO_TITLE) || JSON.stringify(item.memo.tags) !== JSON.stringify(note.tags))) throw conflict();
+          if (format !== "spreadsheet" && item.status === "skipped" && (item.memo.contentMarkdown !== original || item.memo.title !== (note.title.trim() || DEFAULT_MEMO_TITLE) || JSON.stringify(item.memo.tags) !== JSON.stringify(note.tags))) throw conflict();
           state = { key: note.key, path: note.path, memo: memoBaseline(item.memo), urls: {}, complete: false };
-          if (reader.format !== "spreadsheet") await index.put("result", note.key, state);
+          if (format !== "spreadsheet") await index.put("result", note.key, state);
         }
         // The creation receipt covers the whole worksheet, including on retry.
         // Its hydrated shared-record projection can differ from the input Markdown.
-        if (reader.format === "spreadsheet") {
+        if (format === "spreadsheet") {
           await recordCompletion(state, false);
           notesProcessed++;
           onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });

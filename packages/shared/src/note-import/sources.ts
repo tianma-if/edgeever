@@ -131,7 +131,7 @@ export class ImportSources {
       progress?.(input.path);
       if (input.expandArchive !== false && /\.zip$/i.test(input.path)) {
         await this.scanZip(new BlobReader(input.file), fileIndex, signal, expandNotionParts);
-      } else if (input.expandArchive !== false && /\.jex$/i.test(input.path)) {
+      } else if (input.expandArchive !== false && (input.tar || /\.jex$/i.test(input.path))) {
         // Feed 512-byte records until it-tar has decoded the header and
         // prefetched its first 512 payload bytes. Then drain the body in large,
         // record-aligned chunks. The cursor gives a lazy Blob range without

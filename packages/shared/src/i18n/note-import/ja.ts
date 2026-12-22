@@ -5,6 +5,11 @@ export const noteImportJa = {
   "fileSources": "ローカルファイル",
   "appSources": "ノートアプリ",
   "markdownImport": "Markdown をインポート",
+  "yuqueHint": "語雀のエクスポートファイル（.lakebook）を1つ選択します。",
+  "yuqueScope": "{{skipped}} 件をスキップ。{{external}} 件のリンクやリソースは外部に依存します。",
+  "yuqueSheets": "シートの値を取り込む（{{selected}}/{{total}} 選択）",
+  "yuqueLoss": "未選択のシートは除外します。先頭行はデータです。書式、結合、単位、選択ルールは失われます。数式は取り込みも再計算もしません。キャッシュは古い可能性があります。欠損、エラー、非対応値は空欄になります。",
+  "yuqueValues": "{{rows}} 行 × {{columns}} 列 · 数式 {{formulas}} · 欠損・エラー {{missing}} · 非対応 {{unsupported}}",
   "docxHint": ".docx ファイルを選択します。複数選択も可能です。見出し、本文、埋め込み画像、基本的な表を含む編集可能なノートをファイルごとに作成します。複雑なレイアウトは変わることがあります。",
   "markdownHint": ".md または .markdown ファイルを1つ選ぶか、フォルダーを選んでください。",
   "chooseMarkdownFile": "Markdown ファイルを選択",
@@ -51,6 +56,10 @@ export const noteImportJa = {
   "siyuanHint": "assets を含む Markdown をエクスポートしてください。.sy バックアップとブロック参照の再構築には対応していません。",
   "flomoHint": "同じ ZIP でも、新しいインポートでは新しいノートを作成します。日時はシステムのタイムゾーンで解釈します。",
   "issues": {
+    "yuqueUnsupported": "非対応の項目または文書をスキップしました。",
+    "yuqueNoBody": "公開済みの本文がないためスキップしました。",
+    "yuqueInvalidSheet": "データなし、非対応、または制限超過のシートをスキップしました。",
+    "yuqueCards": "一部の埋め込みコンテンツや書式は保持できません。",
     "invalidDocx": "Word 文書を読み込めません。破損や暗号化の有無を確認し、.docx として保存し直してください。",
     "invalidDocxImage": "埋め込み画像を読み込めません。画像を確認するか、PNG、JPEG、GIF、WebP、AVIF のいずれかに変換してください。",
     "docxExternalImage": "外部画像は取り込まれません。必要な画像は先に Word で文書に埋め込んでください。",
@@ -88,6 +97,7 @@ export const noteImportJa = {
     "invalidArchive": "アーカイブを完全に読み取れません。"
   },
   "errors": {
+    "invalidLakebook": "完全な .lakebook を1つ選択し、目次の構造を確認してください。",
     "chooseSingleMarkdownSource": "Markdown ファイルまたはフォルダーを1つ選んでください。",
     "chooseMarkdownDestination": "インポート先のノートブックを選んでください。",
     "preflightErrors": "事前確認のエラーを修正してください。",

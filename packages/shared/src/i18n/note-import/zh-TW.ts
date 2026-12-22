@@ -5,6 +5,11 @@ export const noteImportZhTW = {
   "fileSources": "本機檔案",
   "appSources": "第三方應用程式",
   "markdownImport": "匯入 Markdown",
+  "yuqueHint": "選擇一個語雀知識庫匯出檔（.lakebook）。",
+  "yuqueScope": "略過 {{skipped}} 項。{{external}} 個外部連結或資源仍依賴原網址。",
+  "yuqueSheets": "依值匯入工作表（已選 {{selected}}/{{total}}）",
+  "yuqueLoss": "未選取的工作表將略過。首列保留為資料。格式、合併、單位與選項規則不保留。公式不匯入、不重算，快取可能過期。缺少或錯誤的結果與不支援的值留空。",
+  "yuqueValues": "{{rows}} 列 × {{columns}} 欄 · 公式 {{formulas}} · 缺少或錯誤 {{missing}} · 不支援 {{unsupported}}",
   "docxHint": "選擇一個或多個 .docx 檔案。每個檔案匯入為一篇可編輯的筆記，保留標題層級、內文、內嵌圖片和基本表格。複雜排版可能變更。",
   "markdownHint": "選擇一個 .md 或 .markdown 檔案，或選擇資料夾。",
   "chooseMarkdownFile": "選擇 Markdown 檔案",
@@ -51,6 +56,10 @@ export const noteImportZhTW = {
   "siyuanHint": "請選擇含 assets 附件的 Markdown 匯出，不支援 .sy 備份，也不重建區塊參照。",
   "flomoHint": "每次新匯入都會新增筆記，同一 ZIP 也保留多份。時間按系統時區解釋。",
   "issues": {
+    "yuqueUnsupported": "已略過不支援的目錄項或文件。",
+    "yuqueNoBody": "找不到已發佈的內容，已略過。",
+    "yuqueInvalidSheet": "工作表無可用資料、格式不支援或超出限制，已略過。",
+    "yuqueCards": "部分內嵌內容或格式無法保留。",
     "invalidDocx": "無法讀取 Word 文件。請檢查檔案是否損毀或加密，另存為 .docx 後再試。",
     "invalidDocxImage": "無法讀取內嵌圖片。請檢查圖片或將其轉為 PNG、JPEG、GIF、WebP 或 AVIF 後再試。",
     "docxExternalImage": "不會下載或匯入外部圖片。請先在 Word 中嵌入要保留的圖片。",
@@ -88,6 +97,7 @@ export const noteImportZhTW = {
     "invalidArchive": "無法完整讀取歸檔。"
   },
   "errors": {
+    "invalidLakebook": "請選擇單一完整的 .lakebook 檔並檢查目錄結構。",
     "chooseSingleMarkdownSource": "請選擇一個 Markdown 檔案或一個資料夾。",
     "chooseMarkdownDestination": "請選擇目標筆記本。",
     "preflightErrors": "請先修正預檢錯誤。",
