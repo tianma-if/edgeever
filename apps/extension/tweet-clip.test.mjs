@@ -1,3 +1,4 @@
+import { markdownToDoc } from "../../packages/shared/src/content.ts";
 import { clipDateTimeText } from "./src/clip-time.ts";
 import { readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
@@ -129,6 +130,90 @@ describe("capture-tweet DOM image collection", () => {
   const status = `/user_1/status/${detailId}`;
   const photo = (position, src) => `<a data-engagement-action="media" href="${status}/photo/${position}"><img src="https://pbs.twimg.com/media/${src}"></a>`;
   const detail = (content) => `<article><div class="@container/post">${content}</div></article>`;
+
+  const articlePost = (content) => detail(`
+    <a href="/user_1">Alice</a><div class="whitespace-pre-wrap" dir="auto" lang="en">Teaser</div>
+    ${content}<a href="${status}">Dec 21</a>`);
+
+  test("clips the selected article with its cover, formatted body and inline media", async () => {
+    const result = await runCaptureTweet(articlePost(`
+      <div data-article-part="cover"><img src="https://pbs.twimg.com/media/cover"></div>
+      <h1 data-article-part="title">An article</h1>
+      <div data-article-part="body"><style>ignored</style><h2>First</h2>
+        <p>前<b><strong>“重点”</strong></b>后 <a href="/other">link</a></p>
+        <figure><a href="/user_1/article/123/media/1"><img src="https://pbs.twimg.com/media/inline"></a><figcaption>Caption</figcaption></figure>
+        <blockquote>Quote</blockquote><ol><li>Step</li></ol>
+        <table><tr><th>Key</th></tr><tr><td>Value</td></tr></table>
+        <div class="x-article-code" data-language="js"><button>Copy</button><pre><code>let x = 1;</code></pre></div>
+      </div>`), detailId);
+    expect(result).toMatchObject({ ok: true, articleTitle: "An article", datetime: "Dec 21", handle: "user_1" });
+    expect(result.text).not.toMatch(/Teaser|ignored|Copy/);
+    expect(result.text).not.toContain("/article/123/media/");
+    expect(result.text).toContain("[link](https://x.com/other)");
+    expect(result.text).toMatch(/media\/cover[\s\S]*First[\s\S]*media\/inline[\s\S]*Caption/);
+    const doc = markdownToDoc(result.text);
+    const content = node => node.text ?? (node.content ?? []).map(content).join("");
+    expect(content(doc)).toContain("前“重点”后");
+    expect(doc.content.map(node => node.type)).toEqual(expect.arrayContaining(["heading", "blockquote", "orderedList", "table", "codeBlock"]));
+  });
+
+  test("does not save an introduction while an article is loading or empty", async () => {
+    for (const partial of [
+      '<div aria-hidden="true"><div class="motion-safe:x-skeleton-shimmer aspect-5/2"></div></div>',
+      '<h1 data-article-part="title">Title</h1>',
+      '<h1 data-article-part="title">Title</h1><div data-article-part="body"><style>css</style></div>',
+    ]) {
+      expect(await runCaptureTweet(articlePost(partial), detailId)).toEqual({ ok: false, reason: "article-unreadable" });
+    }
+  });
+
+  test("keeps quoted articles out of ordinary posts and supports articles without covers", async () => {
+    const article = '<h1 data-article-part="title">Title</h1><div data-article-part="body"><p>Body only</p></div>';
+    expect(await runCaptureTweet(articlePost(article), detailId)).toMatchObject({ articleTitle: "Title", text: "Body only" });
+    const ordinary = await runCaptureTweet(articlePost(`<div role="link">${article}</div>`), detailId);
+    expect(ordinary.text).toBe("Teaser");
+    expect(ordinary.articleTitle).toBeUndefined();
+  });
+
+  test("uses the marked post permalink even when the article cites another post first", async () => {
+    const html = articlePost(`
+      <h1 data-article-part="title">Source</h1>
+      <div data-article-part="body"><a href="/other/status/777">Citation</a></div>
+    `).replace("<article>", '<article data-edgeever-tweet-target="1">');
+    const result = await runCaptureTweet(html, detailId);
+    expect(result).toMatchObject({ statusUrl: `https://x.com${status}`, handle: "user_1", datetime: "Dec 21" });
+    expect(result.text).toContain("[Citation](https://x.com/other/status/777)");
+  });
+
+  test("retains linked images and prose alongside code", async () => {
+    const result = await runCaptureTweet(articlePost(`
+      <h1 data-article-part="title">Guide</h1>
+      <div data-article-part="body">
+        <div data-language="en"><p>Before</p><pre>one</pre><pre>two</pre><p>After</p></div>
+        <figure><a href="https://example.org/read"><img src="https://pbs.twimg.com/media/photo"></a></figure>
+      </div>`), detailId);
+    expect(result.text).toMatch(/Before[\s\S]*one[\s\S]*two[\s\S]*After/);
+    const image = markdownToDoc(result.text).content.find(node => node.type === "image");
+    expect(image.attrs.link.href).toBe("https://example.org/read");
+  });
+
+  test("reads the loaded article without expanding the teaser", async () => {
+    const html = articlePost('<h1 data-article-part="title">Full</h1><div data-article-part="body"><p>Complete</p></div>')
+      .replace("Teaser", 'Teaser<button lang="en" class="text-brand">Show more</button>');
+    expect(await runCaptureTweet(html, detailId)).toMatchObject({ articleTitle: "Full", text: "Complete" });
+  });
+
+  test("keeps classic article metadata separate from timestamps inside the body", async () => {
+    const result = await runCaptureTweet(`<article data-testid="tweet">
+      <div data-testid="User-Name"><a href="/alice">Alice</a><a href="/alice">@alice</a></div>
+      <h1 data-article-part="title">News</h1>
+      <div data-article-part="body"><a href="/other/status/123"><time>Earlier</time></a></div>
+      <a href="/alice/status/123"><time datetime="2026-12-21">Dec 21</time></a>
+    </article>`);
+    expect(result).toMatchObject({
+      articleTitle: "News", handle: "alice", datetime: "2026-12-21", statusUrl: "https://x.com/alice/status/123",
+    });
+  });
 
   test("reads an X detail without test IDs or time, preserving carousel order and ignoring the composer", async () => {
     const images = Array.from({ length: 7 }, (_, i) => photo(i + 1, `image_${i + 1}?name=large`));
