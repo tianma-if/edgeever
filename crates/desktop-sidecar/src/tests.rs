@@ -159,3 +159,135 @@ fn offline_notebook_trash_saves_subtree_to_trash_and_persists_outbox_across_reop
     drop(reopened);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn rpc_resolves_remapped_temporary_notebook_and_memo_ids() {
+    let unique = format!(
+        "edgeever-sidecar-remap-rpc-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    );
+    let root = std::env::temp_dir().join(unique);
+    let migrations = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("migrations");
+    let mut db = database::open_database(&root, &migrations).unwrap();
+
+    let call = |db: &mut Connection, method: &str, params: Value| -> Result<Value, String> {
+        let req: rpc::RpcRequest =
+            serde_json::from_value(json!({ "id": 1, "method": method, "params": params })).unwrap();
+        rpc::handle(req, db, &root, &migrations)
+    };
+
+    // 1. Create a local notebook, then sync/ack it to a remote ID.
+    let created_nb = call(&mut db, "notebook.create", json!({ "name": "AI Memory" })).unwrap();
+    let local_nb_id = created_nb["notebook"]["id"].as_str().unwrap().to_owned();
+    assert!(local_nb_id.starts_with("nb_local_"));
+
+    let mut remote_nb = created_nb["notebook"].clone();
+    remote_nb["id"] = json!("nb_remote_ai_memory");
+    call(
+        &mut db,
+        "sync.apply",
+        json!({
+            "changes": [{
+                "entityType": "notebook",
+                "entityId": "nb_remote_ai_memory",
+                "operation": "upsert",
+                "notebook": remote_nb
+            }]
+        }),
+    )
+    .unwrap();
+    let nb_outbox_id: i64 = db
+        .query_row(
+            "SELECT id FROM _edgeever_sidecar_outbox WHERE kind = 'notebook.create'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    call(
+        &mut db,
+        "sync.outbox.ack",
+        json!({ "id": nb_outbox_id, "remoteNotebook": remote_nb }),
+    )
+    .unwrap();
+
+    // 2. Caller still holding the stale nb_local_* ID creates a memo.
+    // Previously this failed with SQLite FOREIGN KEY constraint failed.
+    let created_memo = call(
+        &mut db,
+        "memo.create",
+        json!({
+            "notebookId": local_nb_id,
+            "title": "AI User Profile",
+            "contentMarkdown": "# Profile",
+            "tags": ["ai-memory-user"]
+        }),
+    )
+    .unwrap();
+    let local_memo_id = created_memo["memo"]["id"].as_str().unwrap().to_owned();
+    assert!(local_memo_id.starts_with("memo_local_"));
+    assert_eq!(created_memo["memo"]["notebookId"], "nb_remote_ai_memory");
+
+    let outbox = call(&mut db, "sync.outbox.list", json!({ "limit": 10 })).unwrap();
+    let memo_create_item = outbox["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["kind"] == "memo.create")
+        .expect("memo.create outbox item should exist");
+    assert_eq!(
+        memo_create_item["payload"]["notebookId"],
+        "nb_remote_ai_memory"
+    );
+
+    // 3. Sync/ack the created memo to a remote ID, then read & update via stale memo_local_*.
+    let mut remote_memo = created_memo["memo"].clone();
+    remote_memo["id"] = json!("memo_remote_profile");
+    remote_memo["revision"] = json!(1);
+    let memo_outbox_id = memo_create_item["id"].as_i64().unwrap();
+    call(
+        &mut db,
+        "sync.outbox.ack",
+        json!({ "id": memo_outbox_id, "remoteMemo": remote_memo }),
+    )
+    .unwrap();
+
+    let fetched = call(&mut db, "memo.get", json!({ "memoId": local_memo_id })).unwrap();
+    assert_eq!(fetched["memo"]["id"], "memo_remote_profile");
+    assert_eq!(fetched["memo"]["title"], "AI User Profile");
+
+    let updated = call(
+        &mut db,
+        "memo.update",
+        json!({
+            "memoId": local_memo_id,
+            "expectedRevision": 0,
+            "expectedContentHash": created_memo["memo"]["contentHash"],
+            "title": "AI User Profile v2",
+            "contentMarkdown": "# Profile v2",
+            "tags": ["ai-memory-user"]
+        }),
+    )
+    .unwrap();
+    assert_eq!(updated["memo"]["id"], "memo_remote_profile");
+    assert_eq!(updated["memo"]["title"], "AI User Profile v2");
+
+    // 4. Resetting sync mirror clears remap metadata keys.
+    call(&mut db, "sync.bootstrap.prepare", json!({ "reset": true })).unwrap();
+    assert_eq!(
+        meta_value(&db, &id_remap_key("notebook", &local_nb_id)),
+        None
+    );
+    assert_eq!(meta_value(&db, &id_remap_key("memo", &local_memo_id)), None);
+
+    drop(db);
+    let _ = std::fs::remove_dir_all(&root);
+}

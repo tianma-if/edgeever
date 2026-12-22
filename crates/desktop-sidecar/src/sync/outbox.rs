@@ -2,7 +2,9 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 
 use crate::memo::{create_memo, memo_value};
-use crate::{bool_param, enqueue_change, memo_remap_base_key, set_meta, string_param};
+use crate::{
+    bool_param, enqueue_change, memo_remap_base_key, record_id_remap, set_meta, string_param,
+};
 
 use super::apply::{apply_one_sync_change, apply_sync_changes};
 
@@ -280,14 +282,19 @@ pub(crate) fn sync_outbox_ack(database: &Connection, params: &Value) -> Result<V
                 .map_err(|e| e.to_string())?;
                 tx.execute("DELETE FROM memos WHERE id = ?1", [&entity_id])
                     .map_err(|e| e.to_string())?;
+                record_id_remap(&tx, "memo", &entity_id, &remote_id)?;
                 tx.commit().map_err(|e| e.to_string())?;
             } else {
-                database
-                    .execute(
-                        "UPDATE memos SET id = ?1 WHERE id = ?2",
-                        rusqlite::params![remote_id, entity_id],
-                    )
+                let tx = database
+                    .unchecked_transaction()
                     .map_err(|e| e.to_string())?;
+                tx.execute(
+                    "UPDATE memos SET id = ?1 WHERE id = ?2",
+                    rusqlite::params![remote_id, entity_id],
+                )
+                .map_err(|e| e.to_string())?;
+                record_id_remap(&tx, "memo", &entity_id, &remote_id)?;
+                tx.commit().map_err(|e| e.to_string())?;
             }
             let mut pending = database.prepare("SELECT id, entity_id, payload_json FROM _edgeever_sidecar_outbox WHERE id <> ?1").map_err(|e| e.to_string())?;
             let rows: Vec<(i64, String, String)> = pending
@@ -444,6 +451,7 @@ pub(crate) fn sync_outbox_ack(database: &Connection, params: &Value) -> Result<V
             drop(pending);
             // Commit the remap and acknowledgement together. Otherwise a crash
             // can leave an already-created notebook queued for another create.
+            record_id_remap(&tx, "notebook", &entity_id, &remote_id)?;
             let deleted = tx.execute(
                 "DELETE FROM _edgeever_sidecar_outbox WHERE id = ?1 AND (?2 IS NULL OR version = ?2)",
                 rusqlite::params![id, requested_version],
@@ -469,16 +477,24 @@ pub(crate) fn sync_outbox_ack(database: &Connection, params: &Value) -> Result<V
                 )
                 .map_err(|e| e.to_string())?;
             if remote_exists {
-                database
-                    .execute("DELETE FROM memo_templates WHERE id = ?1", [&entity_id])
+                let tx = database
+                    .unchecked_transaction()
                     .map_err(|e| e.to_string())?;
+                tx.execute("DELETE FROM memo_templates WHERE id = ?1", [&entity_id])
+                    .map_err(|e| e.to_string())?;
+                record_id_remap(&tx, "template", &entity_id, &remote_id)?;
+                tx.commit().map_err(|e| e.to_string())?;
             } else {
-                database
-                    .execute(
-                        "UPDATE memo_templates SET id = ?1 WHERE id = ?2",
-                        rusqlite::params![remote_id, entity_id],
-                    )
+                let tx = database
+                    .unchecked_transaction()
                     .map_err(|e| e.to_string())?;
+                tx.execute(
+                    "UPDATE memo_templates SET id = ?1 WHERE id = ?2",
+                    rusqlite::params![remote_id, entity_id],
+                )
+                .map_err(|e| e.to_string())?;
+                record_id_remap(&tx, "template", &entity_id, &remote_id)?;
+                tx.commit().map_err(|e| e.to_string())?;
             }
             let mut pending = database.prepare("SELECT id, entity_id, payload_json FROM _edgeever_sidecar_outbox WHERE id <> ?1").map_err(|e| e.to_string())?;
             let rows: Vec<(i64, String, String)> = pending
