@@ -82,6 +82,8 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 ### 3. 宿主托管设置（`settings` Schema）
 
 - 字段类型：`text`、`secret`（本地加密不明文回显，禁止 `default`）、`number`（`min`/`max`/`step`）、`boolean`、`select`（1–100 项）。
+- 可选父级设置分组：声明 `settings.groups: [{ id, label, description?, locales? }]`，即可把相邻相关字段作为同一父配置项下的子项列表渲染（按同点前缀如 `sources.*` 自动归组，或通过 `field.group` 显式指定）。
+- 可选宿主托管字段图标：通过 `field.icon` 声明 `PLUGIN_SETTING_ICONS` 白名单内的图标 token（如 `"agent:claude-code"`、`"agent:codex"`、`"agent:antigravity"`）；遇到旧宿主未内置的合法 token 会自动忽略降级。
 - 任意字段支持 `locales`（覆盖文案）与只读 `list: { title?, actionLabel?, items }`（1–100 项，弹窗展示）。
 - 宿主全权控制布局与样式，剥离任意自定义 HTML/CSS 属性。
 

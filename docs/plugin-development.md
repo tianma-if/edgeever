@@ -82,6 +82,8 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 ### 3. Host-Rendered Settings (`settings` Schema)
 
 - Field types: `text`, `secret` (encrypted locally, never echoed, `default` forbidden), `number` (`min`/`max`/`step`), `boolean`, `select` (1–100 options).
+- Optional parent setting groups: declare `settings.groups: [{ id, label, description?, locales? }]` to render related consecutive fields as sub-items under one parent setting row (bound automatically via matching dot-namespace prefix such as `sources.*`, or explicitly via `field.group`).
+- Optional host-managed field icons: declare `field.icon` using an allowlisted token from `PLUGIN_SETTING_ICONS` (such as `"agent:claude-code"`, `"agent:codex"`, `"agent:antigravity"`); unknown valid tokens are ignored gracefully for cross-version compatibility.
 - Any field supports `locales` (localized copy) and read-only `list: { title?, actionLabel?, items }` (1–100 items shown in a host popover).
 - Host owns layout and styling; custom HTML/CSS properties are stripped.
 

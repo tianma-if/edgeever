@@ -30,6 +30,17 @@ export interface PluginSettingList {
     actionLabel?: string;
     items: PluginSettingListItem[];
 }
+export declare const PLUGIN_SETTING_ICONS: readonly ["agent:claude-code", "agent:codex", "agent:antigravity", "agent:openclaw", "agent:opencode", "agent:hermes-agent", "agent:grok-build", "agent:deepseek-harness", "agent:pi-agent", "agent:workbuddy", "agent:codebuddy"];
+export type PluginSettingIcon = (typeof PLUGIN_SETTING_ICONS)[number];
+export interface PluginSettingGroup {
+    id: string;
+    label: string;
+    description?: string;
+    locales?: Record<string, {
+        label?: string;
+        description?: string;
+    }>;
+}
 /**
  * Declarative setting metadata. EdgeEver owns the layout, controls, validation,
  * state feedback, and responsive behavior; plugins cannot supply presentation code or styles.
@@ -38,6 +49,10 @@ interface PluginSettingBase {
     key: string;
     label: string;
     description?: string;
+    /** Optional group ID from settings.groups. When omitted, a matching dot-namespace prefix binds automatically. */
+    group?: string;
+    /** Optional host-managed icon token from PLUGIN_SETTING_ICONS. */
+    icon?: PluginSettingIcon;
     locales?: Record<string, {
         label?: string;
         description?: string;
@@ -73,6 +88,8 @@ export type PluginSettingField = (PluginSettingBase & {
     }>;
 });
 export interface PluginSettingsSchema {
+    /** Optional host-rendered parent setting groups for related fields. */
+    groups?: PluginSettingGroup[];
     /** Host-rendered fields in display order. Arbitrary UI markup and styling are intentionally unsupported. */
     fields: PluginSettingField[];
 }

@@ -283,6 +283,19 @@ var PLUGIN_PERMISSIONS = [
   "ui:panels",
   "ui:embeds"
 ];
+var PLUGIN_SETTING_ICONS = [
+  "agent:claude-code",
+  "agent:codex",
+  "agent:antigravity",
+  "agent:openclaw",
+  "agent:opencode",
+  "agent:hermes-agent",
+  "agent:grok-build",
+  "agent:deepseek-harness",
+  "agent:pi-agent",
+  "agent:workbuddy",
+  "agent:codebuddy"
+];
 var assertCommonManifest = (value) => {
   if (typeof value.id !== "string" || !ID_PATTERN.test(value.id)) {
     throw new Error("Extension id must be a reverse-domain style identifier using lowercase letters, numbers, dots, dashes, or underscores.");
@@ -295,6 +308,81 @@ var assertCommonManifest = (value) => {
   }
 };
 var SETTING_KEY_PATTERN = /^[a-z][a-z0-9._-]*$/;
+var SETTING_GROUP_ID_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/;
+var SETTING_ICON_PATTERN = /^[a-z][a-z0-9:_-]{0,63}$/;
+var ALLOWED_SETTING_ICONS = new Set(PLUGIN_SETTING_ICONS);
+var normalizeSettingGroupLocales = (value, groupId) => {
+  if (value === undefined)
+    return;
+  if (!isRecord(value) || Object.keys(value).length > 50)
+    throw new Error(`Plugin setting group ${groupId} locales must be an object with at most 50 entries.`);
+  const locales = {};
+  for (const [rawLocale, copy] of Object.entries(value)) {
+    let locale;
+    try {
+      locale = Intl.getCanonicalLocales(rawLocale.trim().replaceAll("_", "-"))[0] ?? "";
+    } catch {
+      locale = "";
+    }
+    if (!locale || Object.keys(locales).some((existing) => existing.toLocaleLowerCase() === locale.toLocaleLowerCase())) {
+      throw new Error(`Plugin setting group ${groupId} has an invalid or duplicate locale: ${rawLocale}.`);
+    }
+    if (!isRecord(copy))
+      throw new Error(`Plugin setting group ${groupId} locale ${locale} must be an object.`);
+    const localized = {};
+    for (const property of ["label", "description"]) {
+      if (copy[property] === undefined)
+        continue;
+      const limit = property === "description" ? 1000 : 200;
+      if (typeof copy[property] !== "string" || !copy[property].trim() || copy[property].length > limit) {
+        throw new Error(`Plugin setting group ${groupId} locale ${locale} has an invalid ${property}.`);
+      }
+      localized[property] = copy[property].trim();
+    }
+    if (Object.keys(localized).length === 0)
+      throw new Error(`Plugin setting group ${groupId} locale ${locale} must include translated copy.`);
+    locales[locale] = localized;
+  }
+  return locales;
+};
+var normalizeSettingGroups = (value) => {
+  if (value === undefined)
+    return;
+  if (!Array.isArray(value) || value.length > 20) {
+    throw new Error("Plugin setting groups must be an array with at most 20 items.");
+  }
+  const ids = new Set;
+  const groups = value.map((group) => {
+    if (!isRecord(group) || typeof group.id !== "string" || !SETTING_GROUP_ID_PATTERN.test(group.id)) {
+      throw new Error("Plugin setting group ids must start with a lowercase letter and contain only lowercase letters, numbers, dashes, or underscores.");
+    }
+    if (ids.has(group.id))
+      throw new Error(`Duplicate plugin setting group id: ${group.id}`);
+    ids.add(group.id);
+    if (typeof group.label !== "string" || !group.label.trim() || group.label.length > 200) {
+      throw new Error(`Plugin setting group ${group.id} requires a label of at most 200 characters.`);
+    }
+    if (group.description !== undefined && (typeof group.description !== "string" || group.description.length > 1000)) {
+      throw new Error(`Plugin setting group ${group.id} description is too long.`);
+    }
+    const locales = normalizeSettingGroupLocales(group.locales, group.id);
+    return {
+      id: group.id,
+      label: group.label.trim(),
+      ...typeof group.description === "string" && group.description.trim() ? { description: group.description.trim() } : {},
+      ...locales ? { locales } : {}
+    };
+  });
+  return groups.length > 0 ? groups : undefined;
+};
+var normalizeSettingIcon = (value, key) => {
+  if (value === undefined)
+    return;
+  if (typeof value !== "string" || !SETTING_ICON_PATTERN.test(value)) {
+    throw new Error(`Plugin setting ${key} icon must be a valid icon token.`);
+  }
+  return ALLOWED_SETTING_ICONS.has(value) ? value : undefined;
+};
 var normalizeSettingLocales = (value, key, type, optionValues) => {
   if (value === undefined)
     return;
@@ -376,6 +464,8 @@ var normalizePluginSettings = (value) => {
     throw new Error("Plugin settings must contain a fields array.");
   if (value.fields.length > 50)
     throw new Error("Plugin settings cannot contain more than 50 fields.");
+  const groups = normalizeSettingGroups(value.groups);
+  const groupIds = new Set(groups?.map((group) => group.id) ?? []);
   const keys = new Set;
   const fields = value.fields.map((field) => {
     if (!isRecord(field) || typeof field.key !== "string" || !SETTING_KEY_PATTERN.test(field.key)) {
@@ -388,12 +478,20 @@ var normalizePluginSettings = (value) => {
       throw new Error(`Plugin setting ${field.key} requires a label of at most 200 characters.`);
     if (typeof field.description === "string" && field.description.length > 1000)
       throw new Error(`Plugin setting ${field.key} description is too long.`);
+    if (field.group !== undefined) {
+      if (typeof field.group !== "string" || !SETTING_GROUP_ID_PATTERN.test(field.group) || !groupIds.has(field.group)) {
+        throw new Error(`Plugin setting ${field.key} references unknown group: ${String(field.group)}.`);
+      }
+    }
+    const icon = normalizeSettingIcon(field.icon, field.key);
     const list = normalizeSettingList(field, field.key);
     const optionValues = field.type === "select" && Array.isArray(field.options) ? field.options.filter(isRecord).map((option) => String(option.value)) : [];
     const locales = normalizeSettingLocales(field.locales, field.key, String(field.type), optionValues);
     const common = {
       key: field.key,
       label: field.label.trim(),
+      ...typeof field.group === "string" ? { group: field.group } : {},
+      ...icon ? { icon } : {},
       ...locales ? { locales } : {},
       ...typeof field.description === "string" && field.description.trim() ? { description: field.description.trim() } : {},
       ...field.required === true ? { required: true } : {},
@@ -452,7 +550,10 @@ var normalizePluginSettings = (value) => {
     }
     throw new Error(`Plugin setting ${field.key} has an unsupported type.`);
   });
-  return { fields };
+  return {
+    ...groups ? { groups } : {},
+    fields
+  };
 };
 var parseExtensionManifest = (value, options) => {
   if (!isRecord(value))
@@ -863,6 +964,7 @@ export {
   THEME_API_VERSION,
   PLUGIN_WINDOW_MATERIALS,
   PLUGIN_SIDEBAR_ICONS,
+  PLUGIN_SETTING_ICONS,
   PLUGIN_PERMISSIONS,
   PLUGIN_LOG_LEVELS,
   PLUGIN_EDITOR_ACTION_ICONS,

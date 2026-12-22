@@ -28,9 +28,12 @@ export type {
 export {
   PLUGIN_API_VERSION,
   PLUGIN_PERMISSIONS,
+  PLUGIN_SETTING_ICONS,
   parseExtensionManifest,
   type PluginPermission,
   type PluginManifest,
+  type PluginSettingIcon,
+  type PluginSettingGroup,
   type PluginSettingListItem,
   type PluginSettingList,
   type PluginSettingField,
