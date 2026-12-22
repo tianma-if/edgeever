@@ -14,6 +14,15 @@
   "platformZhihu": {
     "message": "Zhihu"
   },
+  "saveBookmark": {
+    "message": "Zapisz zakładkę"
+  },
+  "defaultCaptureMode": {
+    "message": "Domyślna metoda zapisu"
+  },
+  "savingBookmark": {
+    "message": "Zapisywanie zakładki…"
+  },
   "saveCurrentPage": {
     "message": "Przechwyć bieżącą stronę"
   },

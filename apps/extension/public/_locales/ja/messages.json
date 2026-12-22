@@ -14,6 +14,15 @@
   "platformZhihu": {
     "message": "知乎"
   },
+  "saveBookmark": {
+    "message": "ブックマークを保存"
+  },
+  "defaultCaptureMode": {
+    "message": "既定の保存方法"
+  },
+  "savingBookmark": {
+    "message": "ブックマークを保存中…"
+  },
   "saveCurrentPage": {
     "message": "このページを取り込む"
   },

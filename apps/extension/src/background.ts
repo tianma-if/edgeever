@@ -38,6 +38,7 @@ import {
   REDDIT_LINK_MENU_ID,
   REDDIT_MENU_ID,
   SELECTION_MENU_ID,
+  saveBookmark,
   showFeedback,
   TWEET_MENU_ID,
   TWEET_WINDOW_KEY,
@@ -254,7 +255,7 @@ chrome.windows?.onRemoved.addListener((windowId: number) => {
   }).catch(() => undefined);
 });
 
-chrome.runtime.onMessage.addListener((message: { type?: string; clip?: SavedClip; page?: unknown; requestId?: string; result?: unknown }, _sender: { id?: string; tab?: { id?: number }; frameId?: number; url?: string }, sendResponse: (response: unknown) => void) => {
+chrome.runtime.onMessage.addListener((message: { type?: string; instanceUrl?: string; clip?: SavedClip; page?: unknown; requestId?: string; result?: unknown }, _sender: { id?: string; tab?: { id?: number }; frameId?: number; url?: string }, sendResponse: (response: unknown) => void) => {
   if (message.type === "organizeClip" && _sender.id === chrome.runtime.id && message.clip) {
     const fragment = encodeURIComponent(JSON.stringify(message.clip));
     void chrome.windows.create({ url: chrome.runtime.getURL(`popup.html#${fragment}`), type: "popup", width: 400, height: 420 })
@@ -487,6 +488,14 @@ chrome.runtime.onMessage.addListener((message: { type?: string; clip?: SavedClip
         sendResponse({ ok: false, message: error instanceof Error ? error.message : t("connectionFailed") });
       }
     })();
+    return true;
+  }
+
+  if (message.type === "saveBookmark" && _sender.url === chrome.runtime.getURL("popup.html") && message.instanceUrl) {
+    void saveBookmark(message.instanceUrl).then(
+      clip => sendResponse({ ok: true, clip }),
+      error => sendResponse({ ok: false, message: describeSaveError(error) }),
+    );
     return true;
   }
 

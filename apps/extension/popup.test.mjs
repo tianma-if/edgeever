@@ -40,7 +40,7 @@ test("popup requests instance permission synchronously within the click before c
     } },
   }, async () => {
     insideClick = true;
-    const saving = captureCurrentPage(settings);
+    const saving = captureCurrentPage(settings, "clip");
     insideClick = false;
     expect(captures).toBe(0);
     resolvePermission(true);
@@ -52,7 +52,7 @@ test("popup requests instance permission synchronously within the click before c
 test("denied permission prevents popup capture", async () => {
   let captures = 0;
   await withChrome({ permissions: { request: async () => false }, runtime: { sendMessage: async () => { captures++; } } }, async () => {
-    await expect(captureCurrentPage(settings)).rejects.toThrow("instancePermissionRequired");
+    await expect(captureCurrentPage(settings, "clip")).rejects.toThrow("instancePermissionRequired");
     expect(captures).toBe(0);
   });
 });
@@ -84,15 +84,15 @@ test("instance permission omits nonstandard ports while connection keeps the con
 
 test("missing configuration never requests permissions or capture", async () => {
   await withChrome({}, async () => {
-    await expect(captureCurrentPage({ ...settings, token: "" })).rejects.toThrow("completePluginConfiguration");
+    await expect(captureCurrentPage({ ...settings, token: "" }, "clip")).rejects.toThrow("completePluginConfiguration");
   });
 });
 
 test("popup retains background failures and localized success fallback", async () => {
   await withChrome({ permissions: { request: async () => true }, runtime: { sendMessage: async () => ({ ok: false, message: "Unreadable page" }) } }, async () => {
-    await expect(captureCurrentPage(settings)).rejects.toThrow("Unreadable page");
+    await expect(captureCurrentPage(settings, "clip")).rejects.toThrow("Unreadable page");
     chrome.runtime.sendMessage = async () => ({ ok: true });
-    expect((await captureCurrentPage(settings)).message).toBe("savedToEdgeEver");
+    expect((await captureCurrentPage(settings, "clip")).message).toBe("savedToEdgeEver");
   });
 });
 
@@ -181,4 +181,25 @@ test("organizing a clip patches only the changed metadata on that memo", async (
     expect(calls).toEqual([{ notebookId: "research" }, { tags: ["web-clip", "new"] }, { tags: [] }]
       .map(body => ["https://example.com/api/v1/memos/memo%2F7", "PATCH", body]));
   } finally { globalThis.fetch = original; }
+});
+
+test("old settings keep page clipping and saved bookmarks stay primary", async () => {
+  const { DEFAULT_SETTINGS, readSettings } = await import("./src/extension");
+  expect(DEFAULT_SETTINGS.defaultCaptureMode).toBe("clip");
+  expect(readSettings(settings)).toEqual({ ...settings, defaultCaptureMode: "clip" });
+  expect(readSettings({ ...settings, defaultCaptureMode: "unknown" }).defaultCaptureMode).toBe("clip");
+  const saved = { ...settings, defaultCaptureMode: "bookmark" };
+  expect(readSettings(saved)).toEqual(saved);
+});
+
+test("bookmarks store only tab metadata and keep URL punctuation in a Markdown autolink", async () => {
+  const { bookmarkMemo } = await import("./src/bookmark");
+  const url = "https://example.org/a_(b)?q=1&n=2#section";
+  expect(bookmarkMemo({ title: "  A\nB ", url })).toEqual({
+    title: "A B", contentMarkdown: `<${url}>`, tags: ["web-clip", "bookmark"],
+  });
+  expect(bookmarkMemo({ url: "http://example.org/" }).title).toBe("http://example.org/");
+  for (const url of [undefined, "chrome://settings", "edge://newtab", "file:///tmp/a", "https://"]) {
+    expect(bookmarkMemo({ url })).toBeNull();
+  }
 });
