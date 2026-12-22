@@ -1,3 +1,4 @@
+import { migratePlaintextApiTokensBatch } from "../apps/api/src/api-token-encryption.ts";
 import { backfillMemoTitleFeed } from "../apps/api/src/memo-title-backfill.ts";
 import { runOnlineTableMigration } from "../apps/api/src/table-storage-migration.ts";
 import { backfillSearchDocumentsBatch } from "../apps/api/src/memo-search-index.ts";
@@ -177,8 +178,12 @@ const migrateTables = () => {
   );
 };
 const backfillSearchIndex = () => {
-  searchBackfillTick = Promise.all([backfillSearchDocumentsBatch(storage.db), backfillMemoTitleFeed(storage.db)]).then(
-    ([state, pendingTitles]) => { if (!shuttingDown && (state.remaining || pendingTitles)) searchBackfillTimer = setTimeout(backfillSearchIndex, 1000); },
+  searchBackfillTick = Promise.all([
+    backfillSearchDocumentsBatch(storage.db),
+    backfillMemoTitleFeed(storage.db),
+    migratePlaintextApiTokensBatch(storage.db, env),
+  ]).then(
+    ([state, pendingTitles, pendingTokens]) => { if (!shuttingDown && (state.remaining || pendingTitles || pendingTokens)) searchBackfillTimer = setTimeout(backfillSearchIndex, 1000); },
     (error) => {
       console.warn("[self-hosted] search segmentation backfill paused", error);
       if (!shuttingDown) searchBackfillTimer = setTimeout(backfillSearchIndex, 60_000);

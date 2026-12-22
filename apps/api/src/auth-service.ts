@@ -10,6 +10,7 @@ import {
   resolveInstanceAuthMode,
   type InstanceAuthMode,
 } from "./auth-state";
+import { upgradeAuthenticatedApiTokenPlaintext } from "./api-token-encryption";
 import type { ApiTokenRow } from "./api-token-routes";
 import type { AppContext, AuthContext, Bindings } from "./api-context";
 import { AppError } from "./app-error";
@@ -343,7 +344,7 @@ const authenticateBearerToken = async (c: AppContext, touch: boolean): Promise<A
   }
 
   const row = await c.env.storage.db.prepare(
-    `SELECT t.id, t.name, t.token_value, t.scopes_json, t.notebook_access_json, t.notebook_access_level, t.last_used_at, t.expires_at, t.is_revoked, t.created_at, t.workspace_id
+    `SELECT t.id, t.name, t.token_hash, t.token_value, t.token_value_encrypted, t.scopes_json, t.notebook_access_json, t.notebook_access_level, t.last_used_at, t.expires_at, t.is_revoked, t.created_at, t.workspace_id
      FROM api_tokens t
      WHERE t.token_hash = ?
        AND t.is_revoked = 0
@@ -355,6 +356,12 @@ const authenticateBearerToken = async (c: AppContext, touch: boolean): Promise<A
 
   if (!row) {
     return null;
+  }
+
+  if (row.token_value !== null) {
+    await bestEffort("api token plaintext migration", () =>
+      upgradeAuthenticatedApiTokenPlaintext(c.env.storage.db, c.env, row, token, sha256)
+    );
   }
 
   const lastUsedAt = row.last_used_at ? Date.parse(row.last_used_at) : Number.NaN;

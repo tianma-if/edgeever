@@ -1,3 +1,4 @@
+import { migratePlaintextApiTokensBatch } from "./api-token-encryption";
 import { backfillMemoTitleFeed } from "./memo-title-backfill";
 import { D1_MIGRATION_DAILY_ALLOWANCE, runOnlineTableMigration } from "./table-storage-migration";
 import { readSharedMemoMarkdown } from "./table-memo-storage";
@@ -588,6 +589,9 @@ const worker = {
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(runOnlineTableMigration(runtimeEnv.storage.db, 4, D1_MIGRATION_DAILY_ALLOWANCE));
       ctx.waitUntil(backfillMemoTitleFeed(runtimeEnv.storage.db));
+      ctx.waitUntil(migratePlaintextApiTokensBatch(runtimeEnv.storage.db, runtimeEnv).catch((error) => {
+        console.warn("[api-tokens] scheduled plaintext token migration failed", error);
+      }));
       ctx.waitUntil(backfillSearchDocumentsBatch(runtimeEnv.storage.db).catch((error) => {
         console.warn("[search] scheduled segmentation backfill failed", error);
       }));

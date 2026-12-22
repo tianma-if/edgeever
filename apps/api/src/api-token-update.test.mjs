@@ -72,7 +72,10 @@ const createFixture = (auth = userAuth) => {
     await next();
   });
   registerApiTokenRoutes(app, { sha256 });
-  const environment = { storage: { db: new SqliteD1Database(sqlite), resources: {} } };
+  const environment = {
+    EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY: "test-api-token-update-key",
+    storage: { db: new SqliteD1Database(sqlite), resources: {} },
+  };
   return { sqlite, app, environment };
 };
 

@@ -303,22 +303,23 @@ interface TokenListProps {
   availableScopes: string[];
   notebooksById: ReadonlyMap<string, Notebook>;
   newlyCreatedTokenId: string | null;
+  newlyCreatedTokens: Record<string, string>;
   isLoading: boolean;
   isDeleting: boolean;
   onDelete: (token: ApiToken) => void;
   onEdit: (token: ApiToken) => void;
 }
 
-const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId, isLoading, isDeleting, onDelete, onEdit }: TokenListProps) => {
+const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId, newlyCreatedTokens, isLoading, isDeleting, onDelete, onEdit }: TokenListProps) => {
   const { t } = useTranslation();
   const [copiedAction, setCopiedAction] = useState<{ tokenId: string; action: "token" | "config" } | null>(null);
 
-  const handleCopy = async (token: ApiToken, action: "token" | "config") => {
-    if (!token.token) {
+  const handleCopy = async (token: ApiToken, copyableToken: string | null, action: "token" | "config") => {
+    if (!copyableToken) {
       return;
     }
 
-    const value = action === "token" ? token.token : buildMcpRemoteConfig(token.token);
+    const value = action === "token" ? copyableToken : buildMcpRemoteConfig(copyableToken);
     if (!(await copyTextToClipboard(value))) {
       return;
     }
@@ -346,6 +347,7 @@ const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 divide-y divide-slate-100 bg-card">
       {tokens.map((token) => {
+        const copyableToken = token.token ?? newlyCreatedTokens[token.id] ?? null;
         const accessLevel = getStoredTokenAccessLevel(token.scopes, availableScopes, token.notebookAccess);
         const accessLabel = accessLevel === "legacy-custom"
           ? t("mcp.accessLevels.legacy-custom.label")
@@ -403,7 +405,7 @@ const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId
                 {token.notebookAccess && token.notebookAccess.length > 0 ? (
                   <span className="text-slate-500">· {t("mcp.notebookAccessLevelSummary", { access: t(`mcp.notebookAccessLevel.${token.notebookAccessLevel}.label`) })}</span>
                 ) : null}
-                {!token.token ? (
+                {!copyableToken ? (
                   <span className="text-amber-600">· {t("mcp.legacyTokenHint")}</span>
                 ) : null}
               </div>
@@ -417,9 +419,9 @@ const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId
                       size="sm"
                       variant="outline"
                       className="h-8 gap-1.5 border-slate-200 bg-card px-2.5 text-xs font-normal text-slate-700 hover:bg-slate-50 hover:text-slate-900"
-                      aria-label={token.token ? t("mcp.copyToken") : t("mcp.legacyTokenCannotCopy")}
-                      disabled={token.isRevoked || !token.token}
-                      onClick={() => void handleCopy(token, "token")}
+                      aria-label={copyableToken ? t("mcp.copyToken") : t("mcp.legacyTokenCannotCopy")}
+                      disabled={token.isRevoked || !copyableToken}
+                      onClick={() => void handleCopy(token, copyableToken, "token")}
                     >
                       {copiedAction?.tokenId === token.id && copiedAction.action === "token" ? (
                         <>
@@ -434,7 +436,7 @@ const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId
                       )}
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent side="bottom">{token.token ? t("mcp.copyToken") : t("mcp.legacyTokenCannotCopy")}</TooltipContent>
+                  <TooltipContent side="bottom">{copyableToken ? t("mcp.copyToken") : t("mcp.legacyTokenCannotCopy")}</TooltipContent>
                 </Tooltip>
 
                 <Tooltip>
@@ -443,9 +445,9 @@ const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId
                       size="sm"
                       variant="outline"
                       className="h-8 gap-1.5 border-slate-200 bg-card px-2.5 text-xs font-normal text-slate-700 hover:bg-slate-50 hover:text-slate-900"
-                      aria-label={token.token ? t("mcp.copyConfig") : t("mcp.legacyConfigCannotCopy")}
-                      disabled={token.isRevoked || !token.token}
-                      onClick={() => void handleCopy(token, "config")}
+                      aria-label={copyableToken ? t("mcp.copyConfig") : t("mcp.legacyConfigCannotCopy")}
+                      disabled={token.isRevoked || !copyableToken}
+                      onClick={() => void handleCopy(token, copyableToken, "config")}
                     >
                       {copiedAction?.tokenId === token.id && copiedAction.action === "config" ? (
                         <>
@@ -460,7 +462,7 @@ const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId
                       )}
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent side="bottom">{token.token ? t("mcp.copyConfig") : t("mcp.legacyConfigCannotCopy")}</TooltipContent>
+                  <TooltipContent side="bottom">{copyableToken ? t("mcp.copyConfig") : t("mcp.legacyConfigCannotCopy")}</TooltipContent>
                 </Tooltip>
 
                 <Tooltip>
@@ -633,6 +635,7 @@ export const McpConfigCard = () => {
   const [accessLevel, setAccessLevel] = useState<TokenAccessLevel>(DEFAULT_TOKEN_ACCESS_LEVEL);
   const [grantDraft, setGrantDraft] = useState<NotebookGrantDraft>(() => ({ mode: "selected", grantedIds: [], level: "read" }));
   const [newlyCreatedTokenId, setNewlyCreatedTokenId] = useState<string | null>(null);
+  const [newlyCreatedTokens, setNewlyCreatedTokens] = useState<Record<string, string>>({});
   const [tokenDeleteConfirmation, setTokenDeleteConfirmation] = useState<ApiToken | null>(null);
   const [tokenToEdit, setTokenToEdit] = useState<ApiToken | null>(null);
 
@@ -656,6 +659,7 @@ export const McpConfigCard = () => {
     mutationFn: api.createApiToken,
     onSuccess: async (data) => {
       setNewlyCreatedTokenId(data.apiToken.id);
+      setNewlyCreatedTokens((current) => ({ ...current, [data.apiToken.id]: data.token }));
       setName(createDefaultTokenName());
       setAccessLevel(DEFAULT_TOKEN_ACCESS_LEVEL);
       setGrantDraft({ mode: "selected", grantedIds: [], level: "read" });
@@ -767,6 +771,7 @@ export const McpConfigCard = () => {
               availableScopes={availableScopes}
               notebooksById={notebooksById}
               newlyCreatedTokenId={newlyCreatedTokenId}
+              newlyCreatedTokens={newlyCreatedTokens}
               isLoading={tokensQuery.isLoading}
               isDeleting={deleteTokenMutation.isPending}
               onDelete={setTokenDeleteConfirmation}
