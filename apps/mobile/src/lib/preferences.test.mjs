@@ -118,3 +118,10 @@ test("last instance URL preference persists non-empty values and degrades safely
   `], { stdout: "pipe", stderr: "pipe" });
   expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toEqual({ exitCode: 0, stderr: "" });
 });
+
+test("mobile startup preferences never auto-select seeded demo notebooks in default all-notes mode", async () => {
+  const source = await Bun.file(new URL("../screens/workspace/useWorkspacePreferences.ts", import.meta.url)).text();
+  expect(source).not.toContain("demo-features");
+  expect(source).not.toContain("feature-demos");
+  expect(source).not.toContain("nb_demo_features");
+});

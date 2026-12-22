@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { readStartupNotebookState, rememberWorkspaceNotebook, saveStartupNotebookPreference } from "./startup-notebook-preference.ts";
+import {
+  readStartupNotebookState,
+  rememberWorkspaceNotebook,
+  resolveDemoStartupNotebookId,
+  saveStartupNotebookPreference,
+} from "./startup-notebook-preference.ts";
 
 test("stores the fixed target and last selection independently for each Web workspace", () => {
   const prior = globalThis.window;
@@ -23,4 +28,18 @@ test("stores the fixed target and last selection independently for each Web work
     if (prior === undefined) delete globalThis.window;
     else globalThis.window = prior;
   }
+});
+
+test("only auto-selects seeded demo notebooks in demo mode", () => {
+  const notebooks = [
+    { id: "nb_inbox", slug: "inbox" },
+    { id: "ws_1_nb_demo_features", slug: "demo-features" },
+    { id: "ws_1_nb_demo_features_en", slug: "feature-demos" },
+  ];
+
+  expect(resolveDemoStartupNotebookId({ demoMode: false, prefersChinese: true, notebooks })).toBeNull();
+  expect(resolveDemoStartupNotebookId({ demoMode: false, prefersChinese: false, notebooks })).toBeNull();
+  expect(resolveDemoStartupNotebookId({ demoMode: true, prefersChinese: true, notebooks })).toBe("ws_1_nb_demo_features");
+  expect(resolveDemoStartupNotebookId({ demoMode: true, prefersChinese: false, notebooks })).toBe("ws_1_nb_demo_features_en");
+  expect(resolveDemoStartupNotebookId({ demoMode: true, prefersChinese: true, notebooks: [{ id: "nb_inbox", slug: "inbox" }] })).toBeNull();
 });

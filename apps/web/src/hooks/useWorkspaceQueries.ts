@@ -47,7 +47,7 @@ import type { MobileEditorReturnPreview } from "@/lib/mobile-editor";
 import { classifyNoteLinkLookupError } from "@/lib/note-link-validation";
 import { clearRendererRecoveryRequired } from "@/lib/renderer-recovery";
 import type { EdgeEverRepository } from "@/lib/repository";
-import { rememberWorkspaceNotebook } from "@/lib/startup-notebook-preference";
+import { rememberWorkspaceNotebook, resolveDemoStartupNotebookId } from "@/lib/startup-notebook-preference";
 import {
   cacheMemoDetail,
   evictIdleMemoDetails,
@@ -63,6 +63,7 @@ const findInboxNotebookId = (notebooks: Notebook[]) =>
 
 type UseWorkspaceQueriesParams = {
   authRequired: boolean;
+  demoMode: boolean;
   user: AuthUser | null;
   isLoggingOut: boolean;
   isOnline: boolean;
@@ -105,6 +106,7 @@ type UseWorkspaceQueriesParams = {
 
 export function useWorkspaceQueries({
   authRequired,
+  demoMode,
   user,
   isLoggingOut,
   isOnline,
@@ -194,14 +196,12 @@ export function useWorkspaceQueries({
   }, [memoView, notebooks, preferenceScope, selectedNotebookId, selectedTag]);
 
   useEffect(() => {
-    // Seeded demo notebooks exist only in Chinese and English (stored slugs/ids).
-    const demoNotebook = prefersChineseContent(i18n.resolvedLanguage)
-      ? { slug: "demo-features", id: "nb_demo_features" }
-      : { slug: "feature-demos", id: "nb_demo_features_en" };
-    const preferredNotebookId = notebooks.find((notebook) => notebook.slug === demoNotebook.slug)?.id
-      ?? demoNotebook.id;
-
-    if (!notebooks.some((notebook) => notebook.id === preferredNotebookId)) {
+    const preferredNotebookId = resolveDemoStartupNotebookId({
+      demoMode,
+      prefersChinese: prefersChineseContent(i18n.resolvedLanguage),
+      notebooks,
+    });
+    if (!preferredNotebookId) {
       return;
     }
 
@@ -209,7 +209,7 @@ export function useWorkspaceQueries({
       demoNotebookAutoSelectionHandledRef.current = true;
       setSelectedNotebookId(preferredNotebookId);
     }
-  }, [demoNotebookAutoSelectionHandledRef, i18n.resolvedLanguage, notebooks, selectedNotebookId, selectedTag, setSelectedNotebookId]);
+  }, [demoMode, demoNotebookAutoSelectionHandledRef, i18n.resolvedLanguage, notebooks, selectedNotebookId, selectedTag, setSelectedNotebookId]);
 
   const defaultMemoNotebookId = findInboxNotebookId(notebooks);
   const createMemoNotebookId = getCreateMemoNotebookId(selectedNotebookId, notebooks, defaultMemoNotebookId);

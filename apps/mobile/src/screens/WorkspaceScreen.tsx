@@ -202,7 +202,6 @@ export const WorkspaceScreen = ({
     activeNotebookId,
     dataScope,
     isInitialNotebookRefreshPending,
-    localePreference,
     memoView,
     notebooks,
     notebooksQueryIsError: notebooksQuery.isError,
@@ -612,7 +611,6 @@ export const WorkspaceScreen = ({
 
   const nav = useWorkspaceNavigationAndEditors({
     activeView,
-    autoSelectedDemoNotebookRef: preferences.autoSelectedDemoNotebookRef,
     clearSelection,
     client,
     dataScope,
@@ -918,9 +916,8 @@ export const WorkspaceScreen = ({
         onRegisterBackHandler={notebookDrawer.registerBackHandler}
         onSelect={(notebookId) => {
           preferences.setStartupNotebookPending(false);
-          if (notebookId === ALL_NOTES_ID) {
-            preferences.autoSelectedDemoNotebookRef.current = true;
-            if (memoView === "notebook") void rememberMobileNotebook(dataScope, null);
+          if (notebookId === ALL_NOTES_ID && memoView === "notebook") {
+            void rememberMobileNotebook(dataScope, null);
           }
           setSelectedTag(null);
           setActiveNotebookId(notebookId);
