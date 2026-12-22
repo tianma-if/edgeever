@@ -846,6 +846,7 @@ var PLUGIN_EDITOR_ACTION_ICONS = [
   "sparkles",
   "puzzle"
 ];
+var PLUGIN_LOG_LEVELS = ["debug", "info", "warn", "error"];
 var definePlugin = (plugin) => plugin;
 export {
   resolveThemeTokens,
@@ -863,6 +864,7 @@ export {
   PLUGIN_WINDOW_MATERIALS,
   PLUGIN_SIDEBAR_ICONS,
   PLUGIN_PERMISSIONS,
+  PLUGIN_LOG_LEVELS,
   PLUGIN_EDITOR_ACTION_ICONS,
   PLUGIN_API_VERSION,
   PLUGIN_API_ERROR_CODES,

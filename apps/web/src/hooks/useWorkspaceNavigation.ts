@@ -18,6 +18,7 @@ import {
   type Pane,
 } from "@/lib/app-helpers";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
+import { getPluginDetailPath } from "@/lib/plugins/plugin-navigation";
 import type { useWorkspacePluginHost } from "./useWorkspacePluginHost";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { rememberWorkspaceNotebook } from "@/lib/startup-notebook-preference";
@@ -565,6 +566,14 @@ export function useWorkspaceNavigation({
     setActivePane("editor");
   };
 
+  const handleOpenPluginLogs = useCallback((pluginId: string) => {
+    clearHiddenMobileSearch();
+    navigateToolRoute(getPluginDetailPath(pluginId, "logs"));
+    setRightView("plugins");
+    setMobileBottomNavActive("home");
+    setActivePane("editor");
+  }, [clearHiddenMobileSearch, navigateToolRoute, setActivePane, setMobileBottomNavActive, setRightView]);
+
   const handleOpenExecutionCenter = () => {
     clearHiddenMobileSearch();
     navigateToolRoute(WORKSPACE_EXECUTION_CENTER_PATH);
@@ -642,6 +651,7 @@ export function useWorkspaceNavigation({
     handleOpenAiPrompts,
     handleOpenSettings,
     handleOpenPluginManager,
+    handleOpenPluginLogs,
     handleOpenExecutionCenter,
     handleCloseExecutionCenter,
     handleCloseAssets,

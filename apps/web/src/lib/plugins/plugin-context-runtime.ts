@@ -23,6 +23,8 @@ import type { EdgeEverRepository } from "@/lib/repository";
 import type { PluginSecretStorage } from "@/lib/plugins/plugin-secret-store";
 import { assertPluginMarkdownNote, structuredApiError } from "./structured-note-api";
 import type { PluginWindowMaterialRegistry } from "./plugin-window-material-adapter";
+import type { PluginLogManager } from "./plugin-log-store";
+import type { PluginProgressManager } from "./plugin-progress";
 import {
   EVENT_PERMISSIONS,
   MAX_EDITOR_ACTIONS_PER_PLUGIN,
@@ -88,6 +90,9 @@ export interface PluginRuntimeContextDeps {
   editorActions: Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>;
   inlineFieldActions: Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>;
   windowMaterialRegistry: PluginWindowMaterialRegistry;
+  logManager: PluginLogManager;
+  progressManager: PluginProgressManager;
+  markErrorLogged: (error: unknown) => void;
   eventListeners: Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>;
   refreshSnapshot: () => void;
 }
@@ -96,7 +101,7 @@ export const createPluginRuntimeContext = (
   deps: PluginRuntimeContextDeps,
 ): Pick<
   PluginContext,
-  "ai" | "agentSessions" | "commands" | "schedules" | "events" | "storage" | "secrets" | "editor" | "settings" | "network" | "ui"
+  "logger" | "ai" | "agentSessions" | "commands" | "schedules" | "events" | "storage" | "secrets" | "editor" | "settings" | "network" | "ui"
 > => {
   const {
     manifest,
@@ -128,6 +133,9 @@ export const createPluginRuntimeContext = (
     editorActions,
     inlineFieldActions,
     windowMaterialRegistry,
+    logManager,
+    progressManager,
+    markErrorLogged,
     eventListeners,
     refreshSnapshot,
   } = deps;
@@ -150,6 +158,24 @@ export const createPluginRuntimeContext = (
   };
 
   return {
+    logger: {
+      debug: (message, detail) => {
+        if (lifetime.signal.aborted) return;
+        logManager.record(manifest.id, { level: "debug", source: "plugin", message, detail });
+      },
+      info: (message, detail) => {
+        if (lifetime.signal.aborted) return;
+        logManager.record(manifest.id, { level: "info", source: "plugin", message, detail });
+      },
+      warn: (message, detail) => {
+        if (lifetime.signal.aborted) return;
+        logManager.record(manifest.id, { level: "warn", source: "plugin", message, detail });
+      },
+      error: (message, detail) => {
+        if (lifetime.signal.aborted) return;
+        logManager.record(manifest.id, { level: "error", source: "plugin", message, detail });
+      },
+    },
     ai: {
       status: async () => {
         assertPermission(manifest, "ai:generate"); lifetime.signal.throwIfAborted();
@@ -478,6 +504,66 @@ export const createPluginRuntimeContext = (
       showNotice: (message) => {
         assertPermission(manifest, "ui:notices");
         onNotice?.(message);
+      },
+      withProgress: async (options, task) => {
+        lifetime.signal.throwIfAborted();
+        if (typeof task !== "function") throw new Error("Plugin progress requires a task function.");
+        const title = typeof options?.title === "string" ? options.title.trim() : "";
+        const initialMessage = typeof options?.message === "string" ? options.message.trim() : "";
+        const handle = progressManager.startExplicit({
+          pluginId: manifest.id,
+          pluginName: manifest.name,
+          options,
+          lifetimeSignal: lifetime.signal,
+          onMessageChange: (message, percent) => {
+            logManager.record(manifest.id, {
+              level: "info",
+              source: "plugin",
+              message: percent !== null ? `${title}: ${message} (${percent}%)` : `${title}: ${message}`,
+            });
+          },
+        });
+        logManager.record(manifest.id, {
+          level: "info",
+          source: "host",
+          message: initialMessage
+            ? `Progress started: ${title} — ${initialMessage}`
+            : `Progress started: ${title}`,
+        });
+        try {
+          const result = await task({ report: handle.report }, handle.signal);
+          if (handle.signal.aborted && !lifetime.signal.aborted) {
+            handle.markCancelled();
+            logManager.record(manifest.id, {
+              level: "warn",
+              source: "host",
+              message: `Progress cancelled: ${title}`,
+            });
+          } else {
+            handle.succeed();
+          }
+          return result;
+        } catch (error) {
+          if (handle.signal.aborted && !lifetime.signal.aborted) {
+            handle.markCancelled();
+            logManager.record(manifest.id, {
+              level: "warn",
+              source: "host",
+              message: `Progress cancelled: ${title}`,
+            });
+          } else {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            handle.fail(errorMessage);
+            markErrorLogged(error);
+            logManager.record(manifest.id, {
+              level: "error",
+              source: "host",
+              message: `Progress failed: ${title} — ${errorMessage}`,
+              detail: error,
+            });
+          }
+          throw error;
+        }
       },
       openNote: async (noteId, options) => {
         assertPermission(manifest, "ui:navigation");

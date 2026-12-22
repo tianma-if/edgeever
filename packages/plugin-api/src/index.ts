@@ -528,8 +528,41 @@ export interface PluginInlineFieldAction {
   onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void>;
 }
 
+export interface PluginProgressUpdate {
+  /** Current step or status message. */
+  message?: string;
+  /** Optional determinate completion percentage in the range 0-100. Pass null to switch back to indeterminate. */
+  percent?: number | null;
+}
+
+export interface PluginProgressReporter {
+  report(update: PluginProgressUpdate): void;
+}
+
+export interface PluginProgressOptions {
+  /** Short title describing the running operation. */
+  title: string;
+  /** Optional initial step message. */
+  message?: string;
+  /** Optional initial completion percentage (0-100). */
+  percent?: number | null;
+  /** When true, shows a Cancel button wired to the AbortSignal passed to the task. Defaults to false. */
+  cancellable?: boolean;
+}
+
+export const PLUGIN_LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
+export type PluginLogLevel = (typeof PLUGIN_LOG_LEVELS)[number];
+
+export interface PluginLogger {
+  debug(message: string, detail?: unknown): void;
+  info(message: string, detail?: unknown): void;
+  warn(message: string, detail?: unknown): void;
+  error(message: string, detail?: unknown): void;
+}
+
 export interface PluginContext {
   pluginId: string;
+  logger: PluginLogger;
   ai: {
     status(): Promise<{ configured: boolean; modelName?: string }>;
     generate(input: { system: string; prompt: string; maxOutputTokens?: number; signal?: AbortSignal }): Promise<{ text: string }>;
@@ -648,6 +681,10 @@ export interface PluginContext {
   };
   ui: {
     showNotice(message: string): void;
+    withProgress<T>(
+      options: PluginProgressOptions,
+      task: (progress: PluginProgressReporter, signal: AbortSignal) => Promise<T> | T,
+    ): Promise<T>;
     openNote(noteId: string, options?: PluginOpenNoteOptions): Promise<void>;
     openNotebook(notebookId: string): Promise<void>;
     openTag(tag: string): Promise<void>;

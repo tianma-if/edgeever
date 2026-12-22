@@ -391,6 +391,7 @@ export const useWorkspacePluginHost = ({
     setActiveWorkspacePluginPanel,
     activePluginNotification,
     setActivePluginNotification,
+    activePluginProgress: pluginHostSnapshot.activeProgress,
     pluginNavigationRequestIdRef,
     pluginNavigationRequest,
     setPluginNavigationRequest,

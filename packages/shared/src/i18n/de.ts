@@ -1578,6 +1578,40 @@ export const de = {
       "category": "Kategorie",
       "networkHosts": "Deklarierte Websites (Legacy-Metadaten)"
     },
+    "progress": {
+      "regionLabel": "Fortschritt von Plugin-Aufgaben",
+      "running": "{{plugin}} wird ausgeführt…",
+      "succeeded": "Abgeschlossen",
+      "failed": "Ausführung fehlgeschlagen",
+      "cancelling": "Wird abgebrochen…",
+      "cancelled": "Abgebrochen"
+    },
+    "logs": {
+      "title": "Protokolle",
+      "description": "Erfasst Plugin-Aktivierung, Befehlsausführungen, Fortschrittsschritte und vollständige Fehlerdetails (lokal gespeichert, bis zu 300 Einträge).",
+      "viewLogs": "Protokolle ansehen",
+      "filterLabel": "Protokolle nach Stufe filtern",
+      "filterAll": "Alle",
+      "copyAll": "Alle kopieren",
+      "copyEntry": "Kopieren",
+      "copied": "Kopiert",
+      "clear": "Leeren",
+      "showDetails": "Details anzeigen",
+      "hideDetails": "Details ausblenden",
+      "detailData": "Zusätzliche Daten",
+      "empty": "Noch keine Protokolle. Einträge erscheinen, sobald das Plugin Befehle ausführt oder protokolliert.",
+      "emptyFiltered": "Keine Protokolle für die gewählte Stufe.",
+      "levels": {
+        "error": "Fehler",
+        "warn": "Warnung",
+        "info": "Info",
+        "debug": "Debug"
+      },
+      "source": {
+        "host": "Host",
+        "plugin": "Plugin"
+      }
+    },
     "updates": {
       "check": "Nach Updates suchen",
       "found": "Gefundene Updates: {{count}}",

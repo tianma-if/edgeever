@@ -28,6 +28,17 @@ import type { CommunityRegistryStorage } from "@/lib/plugins/community-registry-
 import type { PluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
 import type { PluginAgentSessionsAdapter } from "./plugin-agent-sessions-adapter";
 import type { PluginWindowMaterialAdapter } from "./plugin-window-material-adapter";
+import type { PluginLogEntry, PluginLogErrorDetail, PluginLogSource, PluginLogStorage } from "./plugin-log-store";
+import type { ActivePluginProgress, PluginProgressStatus } from "./plugin-progress";
+
+export type { ActivePluginProgress, PluginLogEntry, PluginLogErrorDetail, PluginLogSource, PluginLogStorage, PluginProgressStatus };
+
+export interface RunningPluginCommand {
+  pluginId: string;
+  commandId: string;
+  title: string;
+  startedAt: string;
+}
 
 export interface InstalledExtension {
   manifestUrl: string;
@@ -146,6 +157,8 @@ export interface PluginHostSnapshot {
   catalogErrors: { extensionId: string | null; message: string }[];
   extensions: InstalledExtension[];
   commands: RegisteredPluginCommand[];
+  runningCommands: RunningPluginCommand[];
+  activeProgress: ActivePluginProgress[];
   panels: RegisteredPluginPanel[];
   embeds: RegisteredPluginEmbed[];
   sidebarItems: RegisteredPluginSidebarItem[];
@@ -170,6 +183,8 @@ export interface PluginHostOptions {
   onNotice?: (message: string) => void;
   secretStorage?: PluginSecretStorage;
   packageStorage?: PluginPackageStorage;
+  logStorage?: PluginLogStorage;
+  progressImplicitDelayMs?: number;
   communityRegistryStorage?: CommunityRegistryStorage;
   scheduleAdapter?: PluginScheduleAdapter;
   catalogAdapter?: PluginCatalogAdapter;

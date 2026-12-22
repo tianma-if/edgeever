@@ -1578,6 +1578,40 @@ export const es = {
       "category": "Categoría",
       "networkHosts": "Sitios web declarados (metadatos heredados)"
     },
+    "progress": {
+      "regionLabel": "Progreso de tareas de plugins",
+      "running": "Ejecutando {{plugin}}…",
+      "succeeded": "Completado",
+      "failed": "Error en la ejecución",
+      "cancelling": "Cancelando…",
+      "cancelled": "Cancelado"
+    },
+    "logs": {
+      "title": "Registros",
+      "description": "Registra la activación del plugin, ejecución de comandos, pasos de progreso y detalles completos de errores (guardados localmente, hasta las últimas 300 entradas).",
+      "viewLogs": "Ver registros",
+      "filterLabel": "Filtrar registros por nivel",
+      "filterAll": "Todos",
+      "copyAll": "Copiar todo",
+      "copyEntry": "Copiar",
+      "copied": "Copiado",
+      "clear": "Limpiar",
+      "showDetails": "Mostrar detalles",
+      "hideDetails": "Ocultar detalles",
+      "detailData": "Datos adicionales",
+      "empty": "Todavía no hay registros. Aparecerán cuando el plugin ejecute comandos o escriba registros.",
+      "emptyFiltered": "No hay registros para el nivel seleccionado.",
+      "levels": {
+        "error": "Error",
+        "warn": "Aviso",
+        "info": "Info",
+        "debug": "Depuración"
+      },
+      "source": {
+        "host": "Anfitrión",
+        "plugin": "Plugin"
+      }
+    },
     "updates": {
       "check": "Buscar actualizaciones",
       "found": "Actualizaciones encontradas: {{count}}",

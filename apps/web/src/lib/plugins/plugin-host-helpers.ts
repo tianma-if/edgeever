@@ -30,12 +30,14 @@ import type { RepositoryMutationEvent } from "@/lib/repository-events";
 import { extensionManifestsEqual } from "@/lib/plugins/github-plugin-distribution";
 import { pluginNoteKind } from "./structured-note-api";
 import type {
+  ActivePluginProgress,
   ExtensionInstallSource,
   InstalledExtension,
   PluginHostSnapshot,
   RegisteredPluginEditorAction,
   RegisteredPluginSidebarItem,
   RegisteredPluginSidebarView,
+  RunningPluginCommand,
 } from "./plugin-host-types";
 import type {
   PluginCommand,
@@ -416,10 +418,28 @@ export const emitRepositoryMutationEvent = (
   emit("workspace.synced", { bootstrapped: event.bootstrapped, changed: event.changed });
 };
 
+export const createEmptyPluginHostSnapshot = (): PluginHostSnapshot => ({
+  catalogErrors: [],
+  extensions: [],
+  commands: [],
+  runningCommands: [],
+  activeProgress: [],
+  panels: [],
+  embeds: [],
+  sidebarItems: [],
+  sidebarViews: [],
+  editorActions: [],
+  inlineFieldActionKeys: [],
+  activeThemeId: null,
+  themeState: { appearance: "light", activeThemeId: null, applied: false, tokens: {} },
+});
+
 export const createPluginHostSnapshot = (input: {
   catalogErrors: PluginHostSnapshot["catalogErrors"];
   extensions: InstalledExtension[];
   commands: Map<string, PluginCommand & { pluginId: string }>;
+  runningCommands: Map<string, RunningPluginCommand>;
+  activeProgress: ActivePluginProgress[];
   panels: Map<string, PluginPanel & { pluginId: string }>;
   embeds: Map<string, PluginEmbedRenderer & { pluginId: string }>;
   sidebarItems: Map<string, RegisteredPluginSidebarItem & { onClick: () => void | Promise<void> }>;
@@ -438,6 +458,8 @@ export const createPluginHostSnapshot = (input: {
     listed: listed === false ? false : undefined,
     menu: menu === false ? false : undefined,
   })),
+  runningCommands: [...input.runningCommands.values()].map((item) => ({ ...item })),
+  activeProgress: input.activeProgress.map((item) => ({ ...item })),
   panels: [...input.panels.values()].map(({ pluginId, id, title, purpose, presentation }) => ({
     pluginId,
     id,

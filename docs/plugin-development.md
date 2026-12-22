@@ -21,6 +21,7 @@ EdgeEver supports **client plugins (JavaScript)** and **code-free themes (declar
   - [7. Events (`PluginEventMap`)](#7-events-plugineventmap)
   - [8. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)](#8-standard-error-codes-plugin_api_error_codes)
   - [9. Local AI Agent Session Scanning (`agentSessions`)](#9-local-ai-agent-session-scanning-agentsessions)
+  - [10. Execution Progress & Logging (`ui.withProgress` + `logger`)](#10-execution-progress--logging-uiwithprogress--logger)
 - [Code-Free Themes (Theme Manifest)](#code-free-themes-theme-manifest)
 - [Packaging, Distribution & Local Testing](#packaging-distribution--local-testing)
 
@@ -66,7 +67,8 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 | **`context.templates`** | `templates:read/write` | `list`, `create`, `update`, `delete`, `use` | `create` takes content or `noteId`; `use(templateId, notebookId)` creates a note |
 | **`context.resources`** | `resources:read/write` | `list`, `read`, `upload`, `update`, `rename`, `delete` | 100 MiB file limit; `update` requires `expectedContentHash` |
 | **`context.editor`** | `editor:read/write`, `ui:embeds` | `getSelection`, `replaceSelection`, `insertAtCursor`, `getDocument`, `editMarkdown`, `insertEmbed`, `embeds.register` | Live edits preserve unsaved drafts; `insertEmbed` **requires `resourceId`**, optional `previewResourceId`, `data` ≤ 64 KiB, serialized as `edgeever-plugin-embed` |
-| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `sidebar.{registerItem,registerView,openView,closeView}`, `notifications`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}` | `openNote(id, { search?, exitSidebarView? })` reveals matches (stays in any active plugin sidebar view by default; pass `exitSidebarView: true` to return to notebooks); `openNotebook(id)` / `openTag(tag)` (strips `#`) jump to views; combine `sidebar.registerItem` / `sidebar.registerView` + `panels` to build opt-in custom sidebars and workbenches/dashboards (see Section 4; `panels` **require `purpose`**: `"workflow" \| "dashboard" \| "preview" \| "onboarding"`, custom settings pages forbidden, `presentation`: `"dialog" \| "fullscreen" \| "workspace"`); use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec; `theme.get()` is read-only (no permission); `window` see Section 5 |
+| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `withProgress`, `openNote`, `openNotebook`, `openTag`, `sidebar.{registerItem,registerView,openView,closeView}`, `notifications`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}` | `withProgress(options, task)` renders a host-managed non-blocking progress card with optional cancellation (no extra permission; see Section 10); `openNote(id, { search?, exitSidebarView? })` reveals matches (stays in any active plugin sidebar view by default; pass `exitSidebarView: true` to return to notebooks); `openNotebook(id)` / `openTag(tag)` (strips `#`) jump to views; combine `sidebar.registerItem` / `sidebar.registerView` + `panels` to build opt-in custom sidebars and workbenches/dashboards (see Section 4; `panels` **require `purpose`**: `"workflow" \| "dashboard" \| "preview" \| "onboarding"`, custom settings pages forbidden, `presentation`: `"dialog" \| "fullscreen" \| "workspace"`); use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec; `theme.get()` is read-only (no permission); `window` see Section 5 |
+| **`context.logger`** | *(None)* | `debug`, `info`, `warn`, `error` | Writes device-local plugin logs (up to 300 entries per plugin, automatic secret redaction and `Error` stack/code extraction; viewable and copyable in Plugin Details → Logs; see Section 10) |
 | **`context.commands`** | `ui:commands` | `register` | `listed?: boolean` (marketplace card) and `menu?: boolean` (toolbar menu) default to `true` |
 | **`context.settings`** | *(None)* | `get`, `set`, `remove` | Current plugin's host-rendered settings; `get(key)` takes **no type parameter** and returns `Promise<string \| number \| boolean \| null>`; device-local (not synced) |
 | **`context.storage`** | `storage` | `get<T>`, `set`, `remove` | Device-local KV store isolated per workspace + plugin ID |
@@ -226,6 +228,32 @@ const { scannedAt, sessions } = await context.agentSessions.scan({
   since: lastSyncedAt,
   maxSessions: 40,
 });
+```
+
+### 10. Execution Progress & Logging (`ui.withProgress` + `logger`)
+
+- **Host default fallback**: Running commands share live state across the plugin detail view and toolbar menu with spinner feedback. Any command running longer than 600ms without calling `withProgress` automatically surfaces a subtle bottom-right progress card, and failures include a direct "View logs" shortcut.
+- **Structured progress & cancellation (`context.ui.withProgress`)**: Requires no extra permission (max 3 concurrent explicit progress tasks per plugin) and cleans up automatically when the returned Promise settles or the plugin deactivates. `progress.report({ message?, percent? })` supports both indeterminate messages and determinate `0–100` bars; `cancellable: true` exposes a Cancel button wired to the `AbortSignal` passed to your task (compatible directly with `context.ai.generate`, `transcribeMedia`, and `network.fetch`).
+- **Structured logs & error details (`context.logger`)**: Requires no extra permission and provides `debug`, `info`, `warn`, and `error(message, detail?)`. Passing an `Error` instance (or an object containing an `error` field) automatically extracts error name, `code`, `stack`, and `cause` chains with built-in secret redaction. The host also records activation, command lifecycle, progress steps, and uncaught errors automatically. Logs stay device-local in IndexedDB (capped at 300 entries per plugin) and are inspectable/copyable under **Plugin Details → Logs**.
+- **Progressive enhancement**: Guard with `context.ui.withProgress ? ... : ...` and `context.logger?.info(...)` to stay compatible with older EdgeEver hosts.
+
+```ts
+await context.ui.withProgress(
+  { title: "Scan & consolidate", message: "Preparing…", cancellable: true },
+  async (progress, signal) => {
+    context.logger.info("Starting scan", { trigger: "manual" });
+    progress.report({ message: "Scanning sessions…", percent: 25 });
+    const scan = await context.agentSessions.scan({ maxSessions: 40 });
+    if (signal.aborted) return;
+    progress.report({ message: `Summarizing ${scan.sessions.length} sessions…`, percent: 70 });
+    try {
+      await context.ai.generate({ system: "...", prompt: "...", signal });
+    } catch (error) {
+      context.logger.error("AI consolidation failed", { sessionCount: scan.sessions.length, error });
+      throw error;
+    }
+  },
+);
 ```
 
 ---

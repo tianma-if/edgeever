@@ -1,16 +1,22 @@
 import { Bell, RefreshCw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { PluginProgressOverlay } from "@/components/plugins/PluginProgressOverlay";
 import type { Pane } from "@/lib/app-helpers";
 import type { useWorkspacePluginHost } from "@/hooks/useWorkspacePluginHost";
 import { cn } from "@/lib/utils";
+
+type WorkspacePluginOverlayHandle = Pick<
+  ReturnType<typeof useWorkspacePluginHost>,
+  "activePluginNotification" | "setActivePluginNotification" | "activePluginProgress" | "pluginHost"
+>;
 
 type WorkspaceStatusOverlaysProps = {
   sharedFileImportsInProgress: number;
   wechatImportOverlayActive: boolean;
   visibleActivePane: Pane;
-  activePluginNotification: ReturnType<typeof useWorkspacePluginHost>["activePluginNotification"];
-  onDismissPluginNotification: () => void;
+  plugin: WorkspacePluginOverlayHandle;
+  onOpenPluginLogs?: (pluginId: string) => void;
   pullToRefreshVisible: boolean;
   pullToRefreshDistance: number;
   isPullRefreshing: boolean;
@@ -22,8 +28,8 @@ export const WorkspaceStatusOverlays = ({
   sharedFileImportsInProgress,
   wechatImportOverlayActive,
   visibleActivePane,
-  activePluginNotification,
-  onDismissPluginNotification,
+  plugin,
+  onOpenPluginLogs,
   pullToRefreshVisible,
   pullToRefreshDistance,
   isPullRefreshing,
@@ -31,6 +37,8 @@ export const WorkspaceStatusOverlays = ({
   pullToRefreshLabel,
 }: WorkspaceStatusOverlaysProps) => {
   const { t } = useTranslation();
+  const { activePluginNotification, activePluginProgress, pluginHost, setActivePluginNotification } = plugin;
+  const onDismissPluginNotification = () => setActivePluginNotification(null);
 
   return (
     <>
@@ -48,63 +56,73 @@ export const WorkspaceStatusOverlays = ({
           </div>
         </div>
       )}
-      {activePluginNotification && (
-        <div className="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-emerald-200 bg-card p-3.5 shadow-xl" role="status" aria-live="polite">
-          <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-              <Bell className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-slate-900">
-                {activePluginNotification.input.title}
-              </div>
-              <div className="mt-0.5 truncate text-xs text-slate-700">
-                {activePluginNotification.input.body}
-              </div>
-              {activePluginNotification.input.subtitle && (
-                <div className="mt-0.5 text-[11px] text-slate-500">
-                  {activePluginNotification.input.subtitle}
+      {(activePluginProgress.length > 0 || activePluginNotification) && (
+        <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+          <PluginProgressOverlay
+            items={activePluginProgress}
+            onCancel={(progressId) => { pluginHost.cancelProgress(progressId); }}
+            onDismiss={(progressId) => { pluginHost.dismissProgress(progressId); }}
+            onOpenLogs={onOpenPluginLogs}
+          />
+          {activePluginNotification && (
+            <div className="w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-emerald-200 bg-card p-3.5 shadow-xl" role="status" aria-live="polite">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                  <Bell className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-slate-900">
+                    {activePluginNotification.input.title}
+                  </div>
+                  <div className="mt-0.5 truncate text-xs text-slate-700">
+                    {activePluginNotification.input.body}
+                  </div>
+                  {activePluginNotification.input.subtitle && (
+                    <div className="mt-0.5 text-[11px] text-slate-500">
+                      {activePluginNotification.input.subtitle}
+                    </div>
+                  )}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    {(activePluginNotification.input.actions ?? []).map((action) => (
+                      <Button
+                        key={action.id}
+                        type="button"
+                        size="sm"
+                        variant={action.variant === "primary" ? "solid" : action.variant === "ghost" ? "ghost" : "outline"}
+                        className="h-7 px-2.5 text-xs"
+                        onClick={() => {
+                          const current = activePluginNotification.input;
+                          onDismissPluginNotification();
+                          void Promise.resolve(current.onAction?.(action.id)).catch((error) => {
+                            console.error("Plugin notification action failed", error);
+                          });
+                        }}
+                      >
+                        {action.label}
+                      </Button>
+                    ))}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs text-slate-500"
+                      onClick={onDismissPluginNotification}
+                    >
+                      {t("common.close")}
+                    </Button>
+                  </div>
                 </div>
-              )}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                {(activePluginNotification.input.actions ?? []).map((action) => (
-                  <Button
-                    key={action.id}
-                    type="button"
-                    size="sm"
-                    variant={action.variant === "primary" ? "solid" : action.variant === "ghost" ? "ghost" : "outline"}
-                    className="h-7 px-2.5 text-xs"
-                    onClick={() => {
-                      const current = activePluginNotification.input;
-                      onDismissPluginNotification();
-                      void Promise.resolve(current.onAction?.(action.id)).catch((error) => {
-                        console.error("Plugin notification action failed", error);
-                      });
-                    }}
-                  >
-                    {action.label}
-                  </Button>
-                ))}
-                <Button
+                <button
                   type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 px-2 text-xs text-slate-500"
+                  aria-label={t("common.close")}
                   onClick={onDismissPluginNotification}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 >
-                  {t("common.close")}
-                </Button>
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </div>
             </div>
-            <button
-              type="button"
-              aria-label={t("common.close")}
-              onClick={onDismissPluginNotification}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          )}
         </div>
       )}
       {pullToRefreshVisible && (

@@ -1,20 +1,25 @@
 import { describe, expect, test } from "bun:test";
-import { getPluginDetailPage, getPluginDetailPath, getPluginToolbarGroups, hasPluginSettings, isPluginCardCommand, isPluginMenuCommand, isPluginMenuPanel } from "./plugin-navigation.ts";
+import { getPluginDetailPage, getPluginDetailPath, getPluginToolbarGroups, hasPluginLogs, hasPluginSettings, isPluginCardCommand, isPluginMenuCommand, isPluginMenuPanel } from "./plugin-navigation.ts";
 
 const plugin = { type: "plugin", id: "example", settings: { fields: [{ key: "token", type: "secret", label: "Token" }] } };
 
 describe("plugin settings navigation", () => {
-  test("links directly to settings while preserving the existing overview URL", () => {
+  test("links directly to settings and logs while preserving the existing overview URL", () => {
     expect(getPluginDetailPath("example")).toBe("/plugins/example");
     expect(getPluginDetailPath("example", "settings")).toBe("/plugins/example?view=settings");
+    expect(getPluginDetailPath("example", "logs")).toBe("/plugins/example?view=logs");
     expect(getPluginDetailPath("scope/name?", "settings")).toBe("/plugins/scope%2Fname%3F?view=settings");
+    expect(getPluginDetailPath("scope/name?", "logs")).toBe("/plugins/scope%2Fname%3F?view=logs");
   });
 
-  test("shows settings only for plugins with declared fields", () => {
+  test("shows settings only for plugins with declared fields and logs for all plugins", () => {
     expect(hasPluginSettings(plugin)).toBe(true);
     expect(hasPluginSettings({ type: "plugin" })).toBe(false);
     expect(hasPluginSettings({ type: "plugin", settings: { fields: [] } })).toBe(false);
     expect(hasPluginSettings({ type: "theme" })).toBe(false);
+    expect(hasPluginLogs(plugin)).toBe(true);
+    expect(hasPluginLogs({ type: "plugin" })).toBe(true);
+    expect(hasPluginLogs({ type: "theme" })).toBe(false);
   });
 
   test("omits unlisted commands from marketplace cards but keeps them in the toolbar menu", () => {
@@ -86,8 +91,11 @@ describe("plugin settings navigation", () => {
     expect(groups[0].actions.map((action) => action.type)).toEqual(["command", "panel"]);
   });
 
-  test("resolves deep links and safely falls back for unsupported settings pages", () => {
+  test("resolves deep links and safely falls back for unsupported settings or logs pages", () => {
     expect(getPluginDetailPage(plugin, "settings")).toBe("settings");
+    expect(getPluginDetailPage(plugin, "logs")).toBe("logs");
+    expect(getPluginDetailPage({ type: "plugin" }, "logs")).toBe("logs");
+    expect(getPluginDetailPage({ type: "theme" }, "logs")).toBe("overview");
     expect(getPluginDetailPage(plugin, null)).toBe("overview");
     expect(getPluginDetailPage(plugin, "invalid")).toBe("overview");
     expect(getPluginDetailPage({ type: "plugin" }, "settings")).toBe("overview");

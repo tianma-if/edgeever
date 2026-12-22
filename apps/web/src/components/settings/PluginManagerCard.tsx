@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ArrowUpDown, BookOpen, CalendarClock, Download, ExternalLink, History, Link2, Play, Puzzle, RefreshCw, Search, Settings2, Trash2, Upload } from "lucide-react";
+import { ArrowUpDown, BookOpen, CalendarClock, Download, ExternalLink, History, Link2, LoaderCircle, Play, Puzzle, RefreshCw, ScrollText, Search, Settings2, Trash2, Upload } from "lucide-react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -35,6 +35,7 @@ import { GitHubMark } from "@/components/GitHubRepositoryLink";
 import { applyPluginUpdate, checkPluginUpdates, type PluginUpdateInfo } from "@/lib/plugins/plugin-updates";
 import { PluginUpdateDialog } from "@/components/plugins/PluginUpdateDialog";
 import { PluginSettingsSection } from "@/components/plugins/PluginSettingsSection";
+import { PluginLogsSection } from "@/components/plugins/PluginLogsSection";
 import {
   buildPluginCatalogItems,
   canReplaceWithVerifiedMarketplace,
@@ -56,7 +57,7 @@ import {
   type PluginStatsEntry,
 } from "@/lib/plugins/plugin-stats";
 import type { MarketplaceRevocation } from "@edgeever/plugin-api";
-import { getPluginDetailPage, getPluginDetailPath, hasPluginSettings, isPluginCardCommand, type PluginDetailPage } from "@/lib/plugins/plugin-navigation";
+import { getPluginDetailPage, getPluginDetailPath, hasPluginLogs, hasPluginSettings, isPluginCardCommand, type PluginDetailPage } from "@/lib/plugins/plugin-navigation";
 import type { ScheduledTask } from "@edgeever/shared";
 import { api, getOrCreateClientDeviceId } from "@/lib/api";
 import { BETA_BADGE_CLASSNAME } from "@/lib/workspace-ui";
@@ -179,6 +180,7 @@ const LegacyManualScheduledTasksSection = () => {
 const PluginDetailView = ({
   page,
   commands,
+  runningCommandIds,
   item,
   stats,
   host,
@@ -193,6 +195,7 @@ const PluginDetailView = ({
 }: {
   page: PluginDetailPage;
   commands: RegisteredPluginCommand[];
+  runningCommandIds: ReadonlySet<string>;
   item: PluginCatalogItem;
   stats?: PluginStatsEntry;
   host: EdgeEverPluginHost;
@@ -208,6 +211,12 @@ const PluginDetailView = ({
   const { t, i18n } = useTranslation();
   const { id, extension, marketplaceEntry } = item;
   const manifest = extension?.manifest;
+  const logEntries = useSyncExternalStore(
+    host.subscribeLogs,
+    () => host.getPluginLogs(id),
+    () => host.getPluginLogs(id),
+  );
+  const errorLogCount = logEntries.reduce((count, entry) => (entry.level === "error" ? count + 1 : count), 0);
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const name = getPluginCatalogName(item, locale);
   const description = getPluginCatalogDescription(item, locale);
@@ -275,22 +284,39 @@ const PluginDetailView = ({
         ) : null}
       </div>
 
-      {manifest && hasPluginSettings(manifest) ? (
-        <nav className="flex gap-2 border-b border-slate-200 pb-3" aria-label={t("plugins.details.navigation")}>
+      {manifest && (hasPluginSettings(manifest) || hasPluginLogs(manifest)) ? (
+        <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label={t("plugins.details.navigation")}>
           <Button asChild size="sm" variant={page === "overview" ? "soft" : "ghost"}>
             <Link to={getPluginDetailPath(id)} aria-current={page === "overview" ? "page" : undefined}>{t("plugins.details.overview")}</Link>
           </Button>
-          <Button asChild size="sm" variant={page === "settings" ? "soft" : "ghost"} className="gap-1.5">
-            <Link to={getPluginDetailPath(id, "settings")} aria-current={page === "settings" ? "page" : undefined}>
-              <Settings2 className="h-3.5 w-3.5" />
-              {t("plugins.settings.title")}
-            </Link>
-          </Button>
+          {hasPluginSettings(manifest) ? (
+            <Button asChild size="sm" variant={page === "settings" ? "soft" : "ghost"} className="gap-1.5">
+              <Link to={getPluginDetailPath(id, "settings")} aria-current={page === "settings" ? "page" : undefined}>
+                <Settings2 className="h-3.5 w-3.5" />
+                {t("plugins.settings.title")}
+              </Link>
+            </Button>
+          ) : null}
+          {hasPluginLogs(manifest) ? (
+            <Button asChild size="sm" variant={page === "logs" ? "soft" : "ghost"} className="gap-1.5">
+              <Link to={getPluginDetailPath(id, "logs")} aria-current={page === "logs" ? "page" : undefined}>
+                <ScrollText className="h-3.5 w-3.5" />
+                <span>{t("plugins.logs.title")}</span>
+                {errorLogCount > 0 ? (
+                  <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-rose-700">
+                    {errorLogCount}
+                  </span>
+                ) : null}
+              </Link>
+            </Button>
+          ) : null}
         </nav>
       ) : null}
 
       {page === "settings" && manifest?.type === "plugin" ? (
         <PluginSettingsSection key={`${id}:${manifest.version}`} host={host} manifest={manifest} />
+      ) : page === "logs" && manifest?.type === "plugin" ? (
+        <PluginLogsSection key={`${id}:logs`} host={host} pluginId={id} pluginName={name} />
       ) : (
         <>
           <dl className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-400">
@@ -326,7 +352,19 @@ const PluginDetailView = ({
               {t("plugins.marketplace.revoked", { reason: revocation.reason })}
             </div>
           ) : null}
-          {extension?.error ? <div className="text-xs leading-5 text-rose-600">{extension.error}</div> : null}
+          {extension?.error ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-700">
+              <span className="min-w-0 flex-1 break-words">{extension.error}</span>
+              {manifest && hasPluginLogs(manifest) ? (
+                <Button asChild size="sm" variant="outline" className="h-7 shrink-0 gap-1.5 bg-card px-2 text-xs text-slate-700">
+                  <Link to={getPluginDetailPath(id, "logs")}>
+                    <ScrollText className="h-3.5 w-3.5" />
+                    {t("plugins.logs.viewLogs")}
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
 
           {extension ? (
             <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
@@ -342,12 +380,19 @@ const PluginDetailView = ({
                   {pendingId === marketplaceActionId ? t("plugins.installing") : t("plugins.marketplace.installVerified")}
                 </Button>
               ) : null}
-              {commands.filter(isPluginCardCommand).map((command) => (
-                <Button key={command.id} size="sm" variant="outline" className="gap-1.5" disabled={pendingId === `${id}:${command.id}`} onClick={() => onRunCommand(command)}>
-                  <Play className="h-3.5 w-3.5" />
-                  {command.title}
-                </Button>
-              ))}
+              {commands.filter(isPluginCardCommand).map((command) => {
+                const isRunning = pendingId === `${id}:${command.id}` || runningCommandIds.has(command.id);
+                return (
+                  <Button key={command.id} size="sm" variant="outline" className="gap-1.5" disabled={isRunning} onClick={() => onRunCommand(command)}>
+                    {isRunning ? (
+                      <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Play className="h-3.5 w-3.5" />
+                    )}
+                    {command.title}
+                  </Button>
+                );
+              })}
               <Button size="sm" variant="ghost" className="ml-auto gap-1.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700" disabled={pendingId === `remove:${id}`} onClick={onUninstall}>
                 <Trash2 className="h-3.5 w-3.5" />
                 {t("plugins.uninstall")}
@@ -656,7 +701,19 @@ export const PluginManagerCard = ({
         )}
       </CardHeader>
       <CardContent className="grid gap-4 p-4 pt-0 sm:px-5 sm:pb-5">
-        {error ? <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</div> : null}
+        {error ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+            <span className="min-w-0 flex-1 break-words">{error}</span>
+            {selectedItem?.extension && hasPluginLogs(selectedItem.extension.manifest) && requestedPage !== "logs" ? (
+              <Button asChild size="sm" variant="outline" className="h-7 shrink-0 gap-1.5 bg-card px-2 text-xs text-slate-700">
+                <Link to={getPluginDetailPath(selectedItem.id, "logs")}>
+                  <ScrollText className="h-3.5 w-3.5" />
+                  {t("plugins.logs.viewLogs")}
+                </Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
         {!globalThis.crypto?.subtle ? (
           <p role="status" className="text-xs leading-5 text-slate-500">{t("plugins.secureFeaturesUnavailable")}</p>
@@ -704,6 +761,11 @@ export const PluginManagerCard = ({
               update={updateQuery.data?.updates.find((update) => update.pluginId === selectedItem.id)}
               revocation={(marketplaceQuery.data?.revocations ?? []).find((entry) => entry.id === selectedItem.id)}
               commands={snapshot.commands.filter((command) => command.pluginId === selectedItem.id)}
+              runningCommandIds={new Set(
+                snapshot.runningCommands
+                  .filter((running) => running.pluginId === selectedItem.id)
+                  .map((running) => running.commandId),
+              )}
               pendingId={pendingId}
               onToggle={(enabled) => {
                 if (selectedItem.extension) toggleExtension(selectedItem.extension, enabled);

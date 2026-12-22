@@ -780,8 +780,8 @@ export const WorkspaceApp = ({
           sharedFileImportsInProgress={sharedFileImportsInProgress}
           wechatImportOverlayActive={wechatImportOverlayActive}
           visibleActivePane={visibleActivePane}
-          activePluginNotification={plugin.activePluginNotification}
-          onDismissPluginNotification={() => plugin.setActivePluginNotification(null)}
+          plugin={plugin}
+          onOpenPluginLogs={nav.handleOpenPluginLogs}
           pullToRefreshVisible={pullToRefresh.pullToRefreshVisible}
           pullToRefreshDistance={pullToRefresh.pullToRefreshDistance}
           isPullRefreshing={pullToRefresh.isPullRefreshing}
