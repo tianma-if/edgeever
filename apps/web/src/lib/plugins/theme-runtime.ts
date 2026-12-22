@@ -10,6 +10,9 @@ export const THEME_TOKEN_CSS_VARIABLES: Record<Exclude<ThemeTokenName, "editor.c
   "color.surface": "--edgeever-theme-surface",
   "color.surfaceMuted": "--edgeever-theme-surface-muted",
   "color.sidebar": "--edgeever-theme-sidebar",
+  "color.sidebarText": "--edgeever-theme-sidebar-text",
+  "color.sidebarTextMuted": "--edgeever-theme-sidebar-text-muted",
+  "color.activityBar": "--edgeever-theme-activity-bar",
   "color.memoList": "--edgeever-theme-memo-list",
   "color.editorBackground": "--edgeever-theme-editor-background",
   "color.selection": "--edgeever-theme-selection",
@@ -65,11 +68,13 @@ const HOST_SEMANTIC_THEME_VARIABLES = [
   "--editor-body-line-height",
   "--workspace-canvas",
   "--workspace-sidebar",
+  "--workspace-activity-bar",
   "--workspace-memo-list",
   "--workspace-editor",
   "--workspace-divider",
   "--workspace-memo-divider",
   "--workspace-selection",
+  "--workspace-sidebar-selection",
   "--workspace-hover",
   "--brand-green",
   "--brand-green-hover",
@@ -114,6 +119,19 @@ const HOST_SEMANTIC_THEME_VARIABLES = [
   "--edgeever-theme-create-memo-button-start",
   "--edgeever-theme-create-memo-button-end",
   "--edgeever-theme-create-memo-button-rgb",
+  "--edgeever-theme-sidebar-foreground",
+  "--edgeever-theme-sidebar-muted-foreground",
+  "--edgeever-theme-sidebar-card",
+  "--edgeever-theme-sidebar-surface-rgb",
+  "--edgeever-theme-sidebar-hover-rgb",
+  "--edgeever-theme-sidebar-border-rgb",
+  "--edgeever-theme-sidebar-slate-400-rgb",
+  "--edgeever-theme-sidebar-slate-500-rgb",
+  "--edgeever-theme-sidebar-slate-600-rgb",
+  "--edgeever-theme-sidebar-slate-700-rgb",
+  "--edgeever-theme-sidebar-slate-800-rgb",
+  "--edgeever-theme-sidebar-slate-900-rgb",
+  "--edgeever-theme-sidebar-slate-950-rgb",
 ] as const;
 
 type Rgb = { r: number; g: number; b: number };
@@ -190,10 +208,14 @@ export const clearExtensionThemeFromRoot = (root: HTMLElement) => {
   root.removeAttribute("data-edgeever-theme-has-density");
   root.removeAttribute("data-edgeever-theme-has-link");
   root.removeAttribute("data-edgeever-theme-has-inline-code");
+  root.removeAttribute("data-edgeever-theme-has-sidebar-text");
+  root.removeAttribute("data-edgeever-theme-has-sidebar-text-muted");
   delete root.dataset.edgeeverThemeHasSurface;
   delete root.dataset.edgeeverThemeHasDensity;
   delete root.dataset.edgeeverThemeHasLink;
   delete root.dataset.edgeeverThemeHasInlineCode;
+  delete root.dataset.edgeeverThemeHasSidebarText;
+  delete root.dataset.edgeeverThemeHasSidebarTextMuted;
   delete root.dataset.edgeeverCodeHighlight;
 };
 
@@ -223,6 +245,9 @@ export const applyExtensionThemeToRoot = (
   const bgRgb = parseHexRgb(resolvedTokens["color.background"]);
   const surfaceRgb = parseHexRgb(resolvedTokens["color.surface"]);
   const surfaceMutedRgb = parseHexRgb(resolvedTokens["color.surfaceMuted"]);
+  const sidebarRgb = parseHexRgb(resolvedTokens["color.sidebar"]);
+  const sidebarTextRgb = parseHexRgb(resolvedTokens["color.sidebarText"]);
+  const sidebarTextMutedRgb = parseHexRgb(resolvedTokens["color.sidebarTextMuted"]);
   const textRgb = parseHexRgb(resolvedTokens["color.text"]);
   const textMutedRgb = parseHexRgb(resolvedTokens["color.textMuted"]);
   const borderRgb = parseHexRgb(resolvedTokens["color.border"]);
@@ -259,7 +284,9 @@ export const applyExtensionThemeToRoot = (
     set("--muted", hsl);
     set("--accent", hsl);
     set("--workspace-sidebar", resolvedTokens["color.sidebar"] ?? resolvedTokens["color.surfaceMuted"]);
-    set("--workspace-selection", resolvedTokens["color.selection"] ?? resolvedTokens["color.surfaceMuted"]);
+    const resolvedSelection = resolvedTokens["color.selection"] ?? resolvedTokens["color.surfaceMuted"];
+    set("--workspace-selection", resolvedSelection);
+    set("--workspace-sidebar-selection", resolvedSelection);
     set(
       "--workspace-hover",
       resolvedTokens["color.hover"]
@@ -268,8 +295,41 @@ export const applyExtensionThemeToRoot = (
     set("--slate-100-rgb", rgbTriplet(surfaceMutedRgb));
   } else {
     if (resolvedTokens["color.sidebar"]) set("--workspace-sidebar", resolvedTokens["color.sidebar"]);
-    if (resolvedTokens["color.selection"]) set("--workspace-selection", resolvedTokens["color.selection"]);
+    if (resolvedTokens["color.selection"]) {
+      set("--workspace-selection", resolvedTokens["color.selection"]);
+      set("--workspace-sidebar-selection", resolvedTokens["color.selection"]);
+    }
     if (resolvedTokens["color.hover"]) set("--workspace-hover", resolvedTokens["color.hover"]);
+  }
+
+  if (resolvedTokens["color.activityBar"]) {
+    set("--workspace-activity-bar", resolvedTokens["color.activityBar"]);
+  }
+
+  const sidebarBaseRgb = sidebarRgb ?? surfaceMutedRgb ?? baseSurfaceForMix;
+  if (resolvedTokens["color.sidebarText"] && sidebarTextRgb) {
+    root.dataset.edgeeverThemeHasSidebarText = "true";
+    const effectiveSidebarMutedRgb = sidebarTextMutedRgb ?? mixRgb(sidebarTextRgb, sidebarBaseRgb, 0.72);
+    const sidebarCardRgb = mixRgb(sidebarTextRgb, sidebarBaseRgb, 0.08);
+    set("--edgeever-theme-sidebar-foreground", rgbToHslTriplet(sidebarTextRgb));
+    set("--edgeever-theme-sidebar-muted-foreground", rgbToHslTriplet(effectiveSidebarMutedRgb));
+    set("--edgeever-theme-sidebar-card", rgbToHslTriplet(sidebarCardRgb));
+    set("--edgeever-theme-sidebar-surface-rgb", rgbTriplet(sidebarCardRgb));
+    set("--edgeever-theme-sidebar-hover-rgb", rgbTriplet(mixRgb(sidebarTextRgb, sidebarBaseRgb, 0.14)));
+    set("--edgeever-theme-sidebar-border-rgb", rgbTriplet(mixRgb(sidebarTextRgb, sidebarBaseRgb, 0.18)));
+    set("--edgeever-theme-sidebar-slate-700-rgb", rgbTriplet(mixRgb(sidebarTextRgb, effectiveSidebarMutedRgb, 0.65)));
+    set("--edgeever-theme-sidebar-slate-800-rgb", rgbTriplet(mixRgb(sidebarTextRgb, effectiveSidebarMutedRgb, 0.85)));
+    set("--edgeever-theme-sidebar-slate-900-rgb", rgbTriplet(sidebarTextRgb));
+    set("--edgeever-theme-sidebar-slate-950-rgb", rgbTriplet(sidebarTextRgb));
+    set("--edgeever-theme-sidebar-slate-400-rgb", rgbTriplet(mixRgb(effectiveSidebarMutedRgb, sidebarBaseRgb, 0.75)));
+    set("--edgeever-theme-sidebar-slate-500-rgb", rgbTriplet(effectiveSidebarMutedRgb));
+    set("--edgeever-theme-sidebar-slate-600-rgb", rgbTriplet(mixRgb(effectiveSidebarMutedRgb, sidebarTextRgb, 0.7)));
+  } else if (resolvedTokens["color.sidebarTextMuted"] && sidebarTextMutedRgb) {
+    root.dataset.edgeeverThemeHasSidebarTextMuted = "true";
+    set("--edgeever-theme-sidebar-muted-foreground", rgbToHslTriplet(sidebarTextMutedRgb));
+    set("--edgeever-theme-sidebar-slate-400-rgb", rgbTriplet(mixRgb(sidebarTextMutedRgb, sidebarBaseRgb, 0.75)));
+    set("--edgeever-theme-sidebar-slate-500-rgb", rgbTriplet(sidebarTextMutedRgb));
+    set("--edgeever-theme-sidebar-slate-600-rgb", rgbTriplet(textRgb ? mixRgb(sidebarTextMutedRgb, textRgb, 0.7) : sidebarTextMutedRgb));
   }
 
   if (resolvedTokens["color.text"] && textRgb) {

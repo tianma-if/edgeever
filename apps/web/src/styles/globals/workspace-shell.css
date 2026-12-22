@@ -94,7 +94,32 @@ html[data-edgeever-extension-theme] body {
 .edgeever-activity-bar {
   --workspace-selection: var(--workspace-sidebar-selection);
   border-color: var(--workspace-divider);
-  background: var(--workspace-sidebar);
+  background: var(--workspace-activity-bar, var(--workspace-sidebar));
+}
+
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-sidebar-text="true"] :is(.edgeever-workspace-sidebar, .edgeever-activity-bar) {
+  --foreground: var(--edgeever-theme-sidebar-foreground);
+  --muted-foreground: var(--edgeever-theme-sidebar-muted-foreground);
+  --card: var(--edgeever-theme-sidebar-card);
+  --card-foreground: var(--edgeever-theme-sidebar-foreground);
+  --slate-50-rgb: var(--edgeever-theme-sidebar-surface-rgb);
+  --slate-100-rgb: var(--edgeever-theme-sidebar-hover-rgb);
+  --slate-200-rgb: var(--edgeever-theme-sidebar-border-rgb);
+  --slate-400-rgb: var(--edgeever-theme-sidebar-slate-400-rgb);
+  --slate-500-rgb: var(--edgeever-theme-sidebar-slate-500-rgb);
+  --slate-600-rgb: var(--edgeever-theme-sidebar-slate-600-rgb);
+  --slate-700-rgb: var(--edgeever-theme-sidebar-slate-700-rgb);
+  --slate-800-rgb: var(--edgeever-theme-sidebar-slate-800-rgb);
+  --slate-900-rgb: var(--edgeever-theme-sidebar-slate-900-rgb);
+  --slate-950-rgb: var(--edgeever-theme-sidebar-slate-950-rgb);
+  color: var(--edgeever-theme-sidebar-text);
+}
+
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-sidebar-text-muted="true"] :is(.edgeever-workspace-sidebar, .edgeever-activity-bar) {
+  --muted-foreground: var(--edgeever-theme-sidebar-muted-foreground);
+  --slate-400-rgb: var(--edgeever-theme-sidebar-slate-400-rgb);
+  --slate-500-rgb: var(--edgeever-theme-sidebar-slate-500-rgb);
+  --slate-600-rgb: var(--edgeever-theme-sidebar-slate-600-rgb);
 }
 
 .edgeever-create-memo-split {

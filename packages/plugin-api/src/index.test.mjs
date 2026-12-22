@@ -218,6 +218,10 @@ describe("extension manifests", () => {
       "color.background": "#ffffff",
       "color.surface": "#ffffff",
       "color.text": "#cccccc",
+      "color.sidebar": "#1d1a33",
+      "color.sidebarText": "#2b2747",
+      "color.sidebarTextMuted": "#332e52",
+      "color.activityBar": "#171429",
       "color.accent": "#22c55e",
       "color.accentForeground": "#ffffff",
       "color.createMemoButton": "#fef08a",
@@ -228,6 +232,9 @@ describe("extension manifests", () => {
     expect(warnings.map((item) => item.pair)).toEqual([
       "text-on-background",
       "text-on-surface",
+      "sidebarText-on-sidebar",
+      "sidebarTextMuted-on-sidebar",
+      "sidebarText-on-activityBar",
       "accentForeground-on-accent",
       "createMemoButtonForeground-on-createMemoButton",
     ]);

@@ -1,6 +1,6 @@
 import { type ExtensionLocales, type ExtensionPlatform } from "./extension-common";
 export declare const THEME_API_VERSION: "1";
-export declare const THEME_TOKEN_NAMES: readonly ["color.background", "color.surface", "color.surfaceMuted", "color.sidebar", "color.memoList", "color.editorBackground", "color.selection", "color.hover", "color.text", "color.textMuted", "color.border", "color.accent", "color.accentForeground", "color.createMemoButton", "color.createMemoButtonForeground", "color.success", "color.warning", "color.danger", "color.link", "color.codeBlockBackground", "color.codeBlockText", "color.codeBlockBorder", "color.inlineCodeBackground", "color.inlineCodeText", "color.blockquoteBackground", "color.blockquoteText", "font.body", "font.mono", "font.size", "lineHeight.body", "radius.medium", "density.scale", "editor.contentWidth", "editor.codeBlockHighlight"];
+export declare const THEME_TOKEN_NAMES: readonly ["color.background", "color.surface", "color.surfaceMuted", "color.sidebar", "color.sidebarText", "color.sidebarTextMuted", "color.activityBar", "color.memoList", "color.editorBackground", "color.selection", "color.hover", "color.text", "color.textMuted", "color.border", "color.accent", "color.accentForeground", "color.createMemoButton", "color.createMemoButtonForeground", "color.success", "color.warning", "color.danger", "color.link", "color.codeBlockBackground", "color.codeBlockText", "color.codeBlockBorder", "color.inlineCodeBackground", "color.inlineCodeText", "color.blockquoteBackground", "color.blockquoteText", "font.body", "font.mono", "font.size", "lineHeight.body", "radius.medium", "density.scale", "editor.contentWidth", "editor.codeBlockHighlight"];
 export type ThemeTokenName = (typeof THEME_TOKEN_NAMES)[number];
 export type ThemeTokens = Partial<Record<ThemeTokenName, string>>;
 export interface ThemeManifest {
@@ -28,7 +28,7 @@ export interface PluginThemeState {
     tokens: ThemeTokens;
 }
 export interface ThemeContrastWarning {
-    pair: "text-on-background" | "text-on-surface" | "textMuted-on-surface" | "accentForeground-on-accent" | "createMemoButtonForeground-on-createMemoButton" | "codeBlockText-on-codeBlockBackground" | "inlineCodeText-on-inlineCodeBackground" | "blockquoteText-on-blockquoteBackground" | "link-on-editorBackground";
+    pair: "text-on-background" | "text-on-surface" | "textMuted-on-surface" | "sidebarText-on-sidebar" | "sidebarTextMuted-on-sidebar" | "sidebarText-on-activityBar" | "accentForeground-on-accent" | "createMemoButtonForeground-on-createMemoButton" | "codeBlockText-on-codeBlockBackground" | "inlineCodeText-on-inlineCodeBackground" | "blockquoteText-on-blockquoteBackground" | "link-on-editorBackground";
     foregroundToken: ThemeTokenName;
     backgroundToken: ThemeTokenName;
     ratio: number;
