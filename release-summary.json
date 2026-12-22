@@ -1,5 +1,5 @@
 {
-  "version": "2.72.0",
+  "version": "2.73.0",
   "changes": {
     "en-US": [
       "Add Yuque .lakebook knowledge base import on Web and Desktop, preserving notebook hierarchy, embedded tables, internal links, and bundled attachments, with opt-in value import for standalone sheets as structured tables. Thanks to @sivdead (#1209).",
