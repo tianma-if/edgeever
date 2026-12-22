@@ -10,6 +10,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { normalizeCodeBlockTitle } from "@edgeever/shared";
+import { CodeBlockHeading } from "./CodeBlockHeading";
 import { isAppleShortcutPlatform } from "@/lib/app-helpers";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { useCodeBlockCollapsePreference } from "@/lib/code-block-collapse-preference";
@@ -23,12 +25,16 @@ const MermaidViewer = lazyWithRetry(() =>
   import("./MermaidViewer").then((module) => ({ default: module.MermaidViewer })),
 );
 
-export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
+export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: NodeViewProps) => {
   const { t } = useTranslation();
   const { mermaidTheme } = useMermaidTheme();
-  const language = getCodeBlockLanguageValue(node.attrs.language);
+  const rawLanguage = typeof node.attrs.language === "string" ? node.attrs.language : null;
+  const language = getCodeBlockLanguageValue(rawLanguage);
+  const title = normalizeCodeBlockTitle(node.attrs.title);
   const source = node.textContent.trim();
   const isMermaid = language === "mermaid";
+  const changeLanguage = (nextLanguage: string) => updateAttributes({ language: nextLanguage });
+  const changeTitle = (nextTitle: string | null) => updateAttributes({ title: nextTitle });
   // setEditable() does not re-render React node views, so reading editor.isEditable during
   // render leaves these controls stuck on the value captured when the view was created.
   const isEditable = useEditorState({
@@ -251,75 +257,84 @@ export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
     >
       {isMermaid ? (
         <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-          <div className="edgeever-mermaid-toolbar" contentEditable={false}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="edgeever-mermaid-tool-button"
-                  data-state={copyState}
-                  aria-label={t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode")}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    void handleCopy();
-                  }}
-                  onMouseDown={(event) => event.preventDefault()}
-                >
-                  {copyState === "copied"
-                    ? <Check aria-hidden="true" />
-                    : copyState === "error"
-                      ? <CircleAlert aria-hidden="true" />
-                      : <Copy aria-hidden="true" />}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode")}
-              </TooltipContent>
-            </Tooltip>
-            {isEditable && (
+          <div className="edgeever-mermaid-header" contentEditable={false}>
+            <CodeBlockHeading
+              language={rawLanguage}
+              description={title}
+              editable={isEditable}
+              onLanguageChange={changeLanguage}
+              onTitleChange={changeTitle}
+            />
+            <div className="edgeever-mermaid-toolbar">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
                     className="edgeever-mermaid-tool-button"
-                    aria-label={t(sourceVisible ? "editorToolbar.mermaidHideSource" : "editorToolbar.mermaidShowSource")}
-                    aria-pressed={sourceVisible}
+                    data-state={copyState}
+                    aria-label={t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode")}
                     onClick={(event) => {
                       event.preventDefault();
                       event.stopPropagation();
-                      setSourceVisible((visible) => !visible);
+                      void handleCopy();
                     }}
                     onMouseDown={(event) => event.preventDefault()}
                   >
-                    <Code2 aria-hidden="true" />
+                    {copyState === "copied"
+                      ? <Check aria-hidden="true" />
+                      : copyState === "error"
+                        ? <CircleAlert aria-hidden="true" />
+                        : <Copy aria-hidden="true" />}
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                  {t(sourceVisible ? "editorToolbar.mermaidHideSource" : "editorToolbar.mermaidShowSource")}
+                  {t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode")}
                 </TooltipContent>
               </Tooltip>
-            )}
-            {svg && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className="edgeever-mermaid-tool-button"
-                    aria-label={t("editorToolbar.mermaidOpenViewer")}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setViewerOpen(true);
-                    }}
-                    onMouseDown={(event) => event.preventDefault()}
-                  >
-                    <Maximize2 aria-hidden="true" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{t("editorToolbar.mermaidOpenViewer")}</TooltipContent>
-              </Tooltip>
-            )}
+              {isEditable && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="edgeever-mermaid-tool-button"
+                      aria-label={t(sourceVisible ? "editorToolbar.mermaidHideSource" : "editorToolbar.mermaidShowSource")}
+                      aria-pressed={sourceVisible}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setSourceVisible((visible) => !visible);
+                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                    >
+                      <Code2 aria-hidden="true" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t(sourceVisible ? "editorToolbar.mermaidHideSource" : "editorToolbar.mermaidShowSource")}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+              {svg && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="edgeever-mermaid-tool-button"
+                      aria-label={t("editorToolbar.mermaidOpenViewer")}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setViewerOpen(true);
+                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                    >
+                      <Maximize2 aria-hidden="true" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t("editorToolbar.mermaidOpenViewer")}</TooltipContent>
+                </Tooltip>
+              )}
+            </div>
           </div>
         </TooltipProvider>
       ) : (
@@ -327,7 +342,13 @@ export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
           {/* Same bar the notebook site renders: the language plus the actions. It is
               what keeps a collapsed block on screen, so it never collapses itself. */}
           <div className="edgeever-code-header" contentEditable={false}>
-            <span aria-label={t("notebookSite.language")}>{language}</span>
+            <CodeBlockHeading
+              language={rawLanguage}
+              description={title}
+              editable={isEditable}
+              onLanguageChange={changeLanguage}
+              onTitleChange={changeTitle}
+            />
             <div className="edgeever-code-actions">
               {collapsible && (
                 <Tooltip>

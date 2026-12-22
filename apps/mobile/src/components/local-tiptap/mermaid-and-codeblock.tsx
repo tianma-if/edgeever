@@ -1,7 +1,7 @@
 import { Graph } from "@antv/x6";
-import CodeBlock from "@tiptap/extension-code-block";
 import * as Clipboard from "expo-clipboard";
 import {
+  EdgeEverCodeBlockNode,
   MIND_MAP_CONNECTOR_NAME,
   attachDiagramReader,
   diagramDocumentToX6Cells,
@@ -268,7 +268,7 @@ export const createMobileCodeBlockExtension = (
   locale: MobileEditorLocale,
   theme: "light" | "dark",
   hideCopyForVisualDiagram = false,
-) => CodeBlock.extend({
+) => EdgeEverCodeBlockNode.extend({
   addNodeView() {
     return ({ node }) => {
       const wrapper = document.createElement("div");
