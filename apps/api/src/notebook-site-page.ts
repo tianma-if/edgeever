@@ -1,6 +1,7 @@
 import { getMemoDisplayTitle } from "@edgeever/shared/memo-title";
 import { PUBLIC_PAGE_HEADERS, PUBLIC_PAGE_ROBOTS } from "@edgeever/shared/public-page-headers";
 import type { DatabaseAdapter } from "./storage-contract";
+import { buildPublicShareReportHref, normalizeHttpOrigin } from "./instance-policy";
 import { getNotebookSite, publicTreeSql, resolveNotebookSiteToken } from "./notebook-site-service";
 
 export const isNotebookSitePagePath = (path: string) => /^\/(?:share\/notebook|s)\/[^/]+(?:\/[^/]+)?\/?$/.test(path);
@@ -11,10 +12,24 @@ export const renderNotebookSitePage = async (
   request: Request,
   db: DatabaseAdapter,
   loadTemplate: () => Promise<Response>,
-  options?: { demoMode?: boolean },
+  options?: {
+    demoMode?: boolean;
+    publicShareOrigin?: string | null;
+    publicSharingEnabled?: boolean;
+    reportAbuseUrl?: string | null;
+  },
 ): Promise<Response | null> => {
   const url = new URL(request.url);
   if (!isNotebookSitePagePath(url.pathname)) return null;
+  if (options?.publicSharingEnabled === false) {
+    const headers = new Headers(PUBLIC_PAGE_HEADERS);
+    headers.set("Content-Type", "application/json; charset=utf-8");
+    return new Response(
+      request.method === "HEAD" ? null : JSON.stringify({ error: { code: "public_sharing_disabled", message: "Public sharing is disabled on this instance." } }),
+      { status: 403, headers },
+    );
+  }
+  const shareOrigin = normalizeHttpOrigin(options?.publicShareOrigin) ?? url.origin;
   const alias = url.pathname.startsWith("/s/");
   const parts = url.pathname.split("/");
   const identity = parts[alias ? 2 : 3];
@@ -25,8 +40,8 @@ export const renderNotebookSitePage = async (
   let title = "Shared notebook · EdgeEver";
   let description = "Read a shared notebook on EdgeEver.";
   let indexable = false;
-  let canonical = `${url.origin}${url.pathname}`;
-  let image = new URL("/apple-touch-icon.png", url).href;
+  let canonical = `${shareOrigin}${url.pathname}`;
+  let image = new URL("/apple-touch-icon.png", shareOrigin).href;
   if (site && !site.password_hash) {
     const selected = memoId || site.settings.homeMemoId;
     const note = selected ? await db.prepare(`${publicTreeSql} SELECT title, excerpt FROM visible_memos WHERE id = ?`)
@@ -37,10 +52,11 @@ export const renderNotebookSitePage = async (
       description = note?.excerpt || site.name;
       indexable = alias && site.settings.allowIndexing;
       const base = site.site_slug ? `/s/${encodeURIComponent(site.site_slug)}` : `/share/notebook/${encodeURIComponent(site.token)}`;
-      canonical = `${url.origin}${base}${memoId ? `/${encodeURIComponent(memoId)}` : ""}`;
+      canonical = `${shareOrigin}${base}${memoId ? `/${encodeURIComponent(memoId)}` : ""}`;
       image = site.settings.logoUrl || image;
     }
   }
+  const reportHref = buildPublicShareReportHref(options?.reportAbuseUrl, canonical);
   const robots = indexable ? "index, follow" : PUBLIC_PAGE_ROBOTS;
   const metadata = `<title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
@@ -57,11 +73,15 @@ export const renderNotebookSitePage = async (
 <meta name="twitter:image" content="${escapeHtml(image)}">`;
   const template = await loadTemplate();
   if (!template.ok) return template;
-  const html = (await template.text())
+  let html = (await template.text())
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, "")
     .replace(/<meta\b[^>]*(?:name|property)=["'](?:description|robots|og:[^"']+|twitter:[^"']+)["'][^>]*>/gi, "")
     .replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi, "")
     .replace(/<\/head>/i, () => `${metadata}</head>`);
+  if (reportHref && /<\/body>/i.test(html)) {
+    const reportBar = `<div id="edgeever-report-abuse" lang="en" style="text-align:center;font-size:.75rem;color:#64748b;padding:0.75rem 1rem"><a href="${escapeHtml(reportHref)}" rel="nofollow noopener noreferrer" style="color:inherit">Report abuse</a></div>`;
+    html = html.replace(/<\/body>/i, () => `${reportBar}</body>`);
+  }
   const headers = new Headers(template.headers);
   headers.delete("Content-Length");
   headers.delete("ETag");

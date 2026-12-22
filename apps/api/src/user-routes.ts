@@ -7,7 +7,8 @@ import { hashPassword } from "./auth-crypto";
 import { hashPasswordForUser } from "./auth-totp";
 import { isProtectedDemoAccount } from "./demo-mode";
 import { createId, isoNow } from "./entity-utils";
-import { badRequest, conflict, forbidden, notFound, unauthorized } from "./http-errors";
+import { apiError, badRequest, conflict, forbidden, notFound, unauthorized } from "./http-errors";
+import { getMaxUsers } from "./instance-policy";
 import { deleteStoredObjects } from "./object-storage";
 import { requireOwner } from "./request-auth";
 import { mapResourceStorageSummary, type ResourceStatsRow } from "./resource-service";
@@ -115,6 +116,20 @@ export const registerUserRoutes = (
     if (denied) return denied;
 
     const input = context.req.valid("json");
+    const maxUsers = getMaxUsers(context.env);
+    if (maxUsers !== null) {
+      const userCount = await context.env.storage.db
+        .prepare(`SELECT COUNT(*) AS count FROM users`)
+        .first<{ count: number }>();
+      if ((userCount?.count ?? 0) >= maxUsers) {
+        return apiError(
+          context,
+          "max_users_exceeded",
+          `This instance has reached its maximum limit of ${maxUsers} user(s).`,
+          403,
+        );
+      }
+    }
     const existing = await context.env.storage.db.prepare(`SELECT id FROM users WHERE username = ?`)
       .bind(input.username)
       .first();

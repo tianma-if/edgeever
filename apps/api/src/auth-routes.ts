@@ -30,6 +30,12 @@ import { registerTotpRoutes, type FinishLoginOptions } from "./auth-totp-routes"
 import { createLoginChallenge, getUserTotp, hashPasswordForUser, isTotpEnabled } from "./auth-totp";
 import { isoNow } from "./entity-utils";
 import {
+  getPublicShareOrigin,
+  isExternalObjectStorageAllowed,
+  isInstanceReadOnly,
+  isPublicSharingEnabled,
+} from "./instance-policy";
+import {
   apiError,
   authNotConfigured,
   forbidden,
@@ -168,6 +174,12 @@ export const registerAuthRoutes = (
 
   app.get("/api/v1/auth/session", async (context) => {
     const authMode = await dependencies.getInstanceAuthMode(context.env);
+    const policy = {
+      publicShareOrigin: getPublicShareOrigin(context.env),
+      publicSharingEnabled: isPublicSharingEnabled(context.env),
+      readOnly: isInstanceReadOnly(context.env),
+      allowExternalObjectStorage: isExternalObjectStorageAllowed(context.env),
+    };
 
     if (authMode === "unconfigured") return authNotConfigured(context);
     if (authMode === "disabled") {
@@ -175,6 +187,7 @@ export const registerAuthRoutes = (
         authRequired: false,
         authenticated: true,
         demoMode: dependencies.isDemoEnvironment(context.env),
+        ...policy,
         user: {
           id: "local",
           username: "owner",
@@ -189,6 +202,7 @@ export const registerAuthRoutes = (
       authRequired: true,
       authenticated: Boolean(auth && auth.kind === "user"),
       demoMode: dependencies.isDemoEnvironment(context.env),
+      ...policy,
       user: auth?.kind === "user" ? {
         id: auth.actorId,
         username: auth.username,

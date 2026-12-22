@@ -66,6 +66,12 @@ import {
   unauthorized,
 } from "./http-errors";
 import { clampNumber } from "./entity-utils";
+import {
+  getPublicShareOrigin,
+  getPublicShareReportUrl,
+  isInstanceReadOnly,
+  isPublicSharingEnabled,
+} from "./instance-policy";
 import { acquireMaintenanceLease } from "./maintenance-lease";
 import {
   backfillSearchDocumentsBatch,
@@ -332,6 +338,32 @@ registerUserRoutes(app, {
   getInstanceUser: (...args) => getInstanceUser(...args),
 });
 
+// Global read-only mode guard: preserves sign-in/sign-out, reads, search, and
+// full ZIP/JSON/Markdown exports while rejecting all business mutations.
+const READ_ONLY_ALLOWED_MUTATION_PATHS = new Set([
+  "/api/v1/auth/login",
+  "/api/v1/auth/logout",
+  "/api/v1/auth/totp/verify",
+]);
+
+app.use("/api/v1/*", async (c, next) => {
+  if (
+    isInstanceReadOnly(c.env)
+    && c.req.method !== "GET"
+    && c.req.method !== "HEAD"
+    && c.req.method !== "OPTIONS"
+    && !READ_ONLY_ALLOWED_MUTATION_PATHS.has(c.req.path)
+  ) {
+    return apiError(
+      c,
+      "instance_read_only",
+      "This instance is in read-only mode. You can still browse and export your data.",
+      403,
+    );
+  }
+  await next();
+});
+
 app.use("/api/v1/*", async (c, next) => {
   if (c.req.path.startsWith("/api/v1/auth/")) {
     await next();
@@ -549,8 +581,14 @@ const worker = {
     return servePublicDemoRequest(request, async () => {
       const { pathname } = new URL(request.url);
       const loadAppShell = () => env.ASSETS.fetch(new Request(new URL("/", request.url), { method: "GET" }));
+      const sharePageOptions = {
+        demoMode: isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE),
+        publicShareOrigin: getPublicShareOrigin(env),
+        publicSharingEnabled: isPublicSharingEnabled(env),
+        reportAbuseUrl: getPublicShareReportUrl(env),
+      };
       if (isNotebookSitePagePath(pathname)) {
-        return (await renderNotebookSitePage(request, createCloudflareStorageAdapter(env).db, loadAppShell, { demoMode: isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE) }))!;
+        return (await renderNotebookSitePage(request, createCloudflareStorageAdapter(env).db, loadAppShell, sharePageOptions))!;
       }
       // `/share/*` runs the worker first. Unknown share paths still fall through
       // to the asset shell so a typo does not become a JSON 404.
@@ -561,7 +599,7 @@ const worker = {
             createCloudflareStorageAdapter(env).db,
             loadAppShell,
             readSharedMemoMarkdown,
-            { demoMode: isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE) },
+            sharePageOptions,
           );
           if (page) return page;
         }

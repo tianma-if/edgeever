@@ -28,6 +28,7 @@ import type { AppEnv, Bindings } from "./api-context";
 import { hashPassword, verifyPassword, randomToken } from "./auth-crypto";
 import { audit } from "./audit";
 import { isDemoModeEnabled } from "./demo-mode";
+import { isPublicSharingEnabled } from "./instance-policy";
 import { createId, isoNow, parseJsonArray } from "./entity-utils";
 import { apiError, notFound } from "./http-errors";
 import { getAuditActor, getWorkspaceId, requireUser } from "./request-auth";
@@ -176,6 +177,9 @@ export const registerNotebookShareRoutes = (
     if (checkDemoMode(c.env)) {
       return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
     }
+    if (!isPublicSharingEnabled(c.env)) {
+      return apiError(c, "public_sharing_disabled", "Public sharing is disabled on this instance.", 403);
+    }
     const db = c.env.storage.db;
     const existing = await db.prepare(`${selectShareSql} AND ns.notebook_id = ?`)
       .bind(getWorkspaceId(c), c.req.param("id")).first<ShareRow>();
@@ -277,6 +281,9 @@ export const registerNotebookShareRoutes = (
     if (checkDemoMode(c.env)) {
       return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
     }
+    if (!isPublicSharingEnabled(c.env)) {
+      return apiError(c, "public_sharing_disabled", "Public sharing is disabled on this instance.", 403);
+    }
     const workspaceId = getWorkspaceId(c);
     const notebookId = c.req.param("id");
     const notebook = await c.env.storage.db
@@ -326,6 +333,9 @@ export const registerNotebookShareRoutes = (
     if (denied) return denied;
     if (checkDemoMode(c.env)) {
       return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
+    }
+    if (!isPublicSharingEnabled(c.env)) {
+      return apiError(c, "public_sharing_disabled", "Public sharing is disabled on this instance.", 403);
     }
     const workspaceId = getWorkspaceId(c);
     const notebookId = c.req.param("id");
@@ -379,6 +389,9 @@ export const registerPublicNotebookShareRoutes = (
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
     if (checkDemoMode(c.env)) return notFound(c, "Shared notebook not found");
+    if (!isPublicSharingEnabled(c.env)) {
+      return apiError(c, "public_sharing_disabled", "Public sharing is disabled on this instance.", 403);
+    }
     const identity = await resolveNotebookSiteToken(c.env.storage.db, c.req.param("slug"));
     return identity ? c.json(identity) : notFound(c, "Shared notebook not found");
   });
@@ -386,6 +399,9 @@ export const registerPublicNotebookShareRoutes = (
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
     if (checkDemoMode(c.env)) return notFound(c, "Shared notebook not found");
+    if (!isPublicSharingEnabled(c.env)) {
+      return apiError(c, "public_sharing_disabled", "Public sharing is disabled on this instance.", 403);
+    }
     const token = c.req.path.split("/")[4] ?? "";
     if (!validToken(token)) return notFound(c, "Shared notebook not found");
     const gate = await c.env.storage.db.prepare(`SELECT ns.workspace_id, ns.password_hash FROM notebook_shares ns

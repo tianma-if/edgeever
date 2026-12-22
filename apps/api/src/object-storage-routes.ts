@@ -9,6 +9,7 @@ import type { AppContext, AppEnv, Bindings } from "./api-context";
 import { AppError } from "./app-error";
 import { isoNow } from "./entity-utils";
 import { apiError, forbidden, notFound } from "./http-errors";
+import { isExternalObjectStorageAllowed } from "./instance-policy";
 import {
   BUILTIN_STORAGE_CONFIG_ID,
   S3_STORAGE_CONFIG_ID,
@@ -67,6 +68,14 @@ export const registerObjectStorageRoutes = (
     async (context) => {
       const denied = requireOwner(context);
       if (denied) return denied;
+      if (!isExternalObjectStorageAllowed(context.env)) {
+        return apiError(
+          context,
+          "external_object_storage_disabled",
+          "External object storage is disabled on this instance.",
+          403,
+        );
+      }
       const input = context.req.valid("json");
 
       try {
@@ -125,6 +134,14 @@ export const registerObjectStorageRoutes = (
           ),
         ]);
       } else {
+        if (!isExternalObjectStorageAllowed(context.env)) {
+          return apiError(
+            context,
+            "external_object_storage_disabled",
+            "External object storage is disabled on this instance.",
+            403,
+          );
+        }
         const encryptionKey = resolvePrimaryObjectStorageEncryptionKey(context.env);
         if (!encryptionKey) {
           return apiError(

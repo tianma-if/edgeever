@@ -2,6 +2,7 @@ import { getMemoDisplayTitle } from "@edgeever/shared/memo-title";
 import { isValidMemoShareSlug } from "@edgeever/shared/share-slug";
 import { PUBLIC_PAGE_HEADERS, PUBLIC_PAGE_ROBOTS } from "@edgeever/shared/public-page-headers";
 import { isMemoShareExpired, recordMemoShareView } from "./memo-share-access";
+import { buildPublicShareReportHref, normalizeHttpOrigin } from "./instance-policy";
 import type { DatabaseAdapter } from "./storage-contract";
 
 const SHARE_PAGE_PATH = /^\/share\/([^/]+?)(\.md)?\/?$/;
@@ -140,12 +141,24 @@ export const renderPublicMemoSharePage = async (
   db: DatabaseAdapter,
   loadTemplate: () => Promise<Response>,
   readSharedMarkdown?: (db: DatabaseAdapter, workspaceId: string, memoId: string, revision: number) => Promise<string>,
-  options?: { demoMode?: boolean },
+  options?: {
+    demoMode?: boolean;
+    publicShareOrigin?: string | null;
+    publicSharingEnabled?: boolean;
+    reportAbuseUrl?: string | null;
+  },
 ): Promise<Response | null> => {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const url = new URL(request.url);
   const target = parsePublicMemoSharePagePath(url.pathname);
   if (!target) return null;
+  if (options?.publicSharingEnabled === false) {
+    const headers = pageHeaders("application/json; charset=utf-8");
+    return new Response(
+      request.method === "HEAD" ? null : JSON.stringify({ error: { code: "public_sharing_disabled", message: "Public sharing is disabled on this instance." } }),
+      { status: 403, headers },
+    );
+  }
 
   const token = options?.demoMode ? null : await resolveMemoShareToken(db, target.segment);
   const row = token ? await loadShare(db, token) : null;
@@ -156,8 +169,9 @@ export const renderPublicMemoSharePage = async (
   if (row && readable && row.shared_table_revision != null && readSharedMarkdown) {
     body = await readSharedMarkdown(db, row.workspace_id, row.memo_id, row.shared_table_revision);
   }
-  const markdownUrl = `${url.origin}/share/${encodeURIComponent(target.segment)}.md`;
-  const canonical = `${url.origin}/share/${encodeURIComponent(target.segment)}`;
+  const shareOrigin = normalizeHttpOrigin(options?.publicShareOrigin) ?? url.origin;
+  const markdownUrl = `${shareOrigin}/share/${encodeURIComponent(target.segment)}.md`;
+  const canonical = `${shareOrigin}/share/${encodeURIComponent(target.segment)}`;
 
   if (prefersMarkdown(request.headers.get("accept"), target.markdown)) {
     const headers = pageHeaders("text/markdown; charset=utf-8");
@@ -188,8 +202,12 @@ export const renderPublicMemoSharePage = async (
   const updatedTime = readable && row && row.show_updated_at !== 0
     ? `<p lang="en" style="font-size:.75rem;color:#64748b">Updated <time datetime="${escapeHtml(row.updated_at)}">${escapeHtml(new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(row.updated_at)))} UTC</time></p>`
     : "";
-  const branding = readable && row && row.show_branding !== 0
-    ? `<footer lang="en" style="margin-top:2rem;font-size:.75rem;text-align:center;color:#64748b"><a href="https://edgeever.org/" style="color:inherit">Powered by EdgeEver</a> · Content is hosted independently by this site</footer>`
+  const reportHref = buildPublicShareReportHref(options?.reportAbuseUrl, canonical);
+  const reportLink = reportHref
+    ? ` · <a href="${escapeHtml(reportHref)}" rel="nofollow noopener noreferrer" style="color:inherit">Report abuse</a>`
+    : "";
+  const branding = readable && row && (row.show_branding !== 0 || reportLink)
+    ? `<footer lang="en" style="margin-top:2rem;font-size:.75rem;text-align:center;color:#64748b">${row.show_branding !== 0 ? `<a href="https://edgeever.org/" style="color:inherit">Powered by EdgeEver</a> · Content is hosted independently by this site` : ""}${reportLink}</footer>`
     : "";
   // The page inherits the app shell's language, which says nothing about the note.
   // The note's own title and body are marked as unknown; text generated here is English.

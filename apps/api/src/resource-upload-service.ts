@@ -8,6 +8,7 @@ import { auditStatement } from "./audit";
 import type { AppContext, AuditActor } from "./api-context";
 import { AppError } from "./app-error";
 import { createId, isoNow } from "./entity-utils";
+import { assertInstanceUploadAllowed } from "./instance-policy";
 import { resolveObjectStorage } from "./object-storage";
 import {
   SUPPORTED_IMAGE_MIME_TYPES,
@@ -139,6 +140,11 @@ export const initiateResourceUpload = async (
   const kind = SUPPORTED_IMAGE_MIME_TYPES.has(input.mimeType) ? "image" : "attachment";
   if (kind === "image") validateImageUpload(input.mimeType, input.byteSize);
   else validateAttachmentUpload(input.byteSize);
+  await assertInstanceUploadAllowed(
+    context.env,
+    input.byteSize,
+    kind === "image" ? MAX_IMAGE_UPLOAD_BYTES : MAX_ATTACHMENT_UPLOAD_BYTES,
+  );
 
   const uploadId = createId("upload");
   const resourceId = createId("res");
@@ -211,6 +217,7 @@ export const initiateResourceRestoreUpload = async (
   if (!Number.isSafeInteger(metadata.byteSize) || metadata.byteSize <= 0 || metadata.byteSize > maxBytes) {
     throw new AppError("upload_too_large", "Backup resource size is invalid.", 413);
   }
+  await assertInstanceUploadAllowed(context.env, metadata.byteSize, maxBytes);
   const mimeType = metadata.mimeType?.trim() || "application/octet-stream";
   validateRestoredResourceMimeType(metadata.kind, metadata.mimeType ?? mimeType, metadata.byteSize);
 
