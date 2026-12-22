@@ -14,6 +14,15 @@
   "platformZhihu": {
     "message": "知乎"
   },
+  "saveBookmark": {
+    "message": "保存书签"
+  },
+  "defaultCaptureMode": {
+    "message": "默认收藏方式"
+  },
+  "savingBookmark": {
+    "message": "正在保存书签…"
+  },
   "saveCurrentPage": {
     "message": "剪藏当前网页"
   },

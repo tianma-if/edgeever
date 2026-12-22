@@ -4,6 +4,7 @@ export type ExtensionSettings = {
   instanceUrl: string;
   token: string;
   notebookId: string;
+  defaultCaptureMode: "clip" | "bookmark";
 };
 
 export type Notebook = {
@@ -16,6 +17,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   instanceUrl: "",
   token: "",
   notebookId: "",
+  defaultCaptureMode: "clip",
 };
 
 const isInboxNotebook = (notebook: { id: string; slug?: string | null }) =>
@@ -28,14 +30,16 @@ export const clipNotebookId = (savedId: string, notebooks: { id: string; slug?: 
   return notebooks.find((notebook) => notebook.id.trim() && isInboxNotebook(notebook))?.id ?? "";
 };
 
-export const getSettings = async (): Promise<ExtensionSettings> => {
-  const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
+export const readSettings = (stored: Record<string, unknown>): ExtensionSettings => {
   return {
     instanceUrl: typeof stored.instanceUrl === "string" ? stored.instanceUrl : "",
     token: typeof stored.token === "string" ? stored.token : "",
+    defaultCaptureMode: stored.defaultCaptureMode === "bookmark" ? "bookmark" : "clip",
     notebookId: typeof stored.notebookId === "string" ? stored.notebookId : "",
   };
 };
+
+export const getSettings = async () => readSettings(await chrome.storage.local.get(DEFAULT_SETTINGS));
 
 export const saveSettings = async (settings: ExtensionSettings) => {
   await chrome.storage.local.set(settings);
@@ -56,6 +60,8 @@ export const getInstancePermissionPattern = (instanceUrl: string) => {
   // Firefox match patterns do not support ports; requests retain the configured URL.
   return `${url.protocol}//${url.hostname}/*`;
 };
+
+export const bookmarkPermissionInBackground = () => Boolean(chrome.runtime.getManifest().background.service_worker);
 
 export const requestInstancePermission = async (instanceUrl: string) => {
   const pattern = getInstancePermissionPattern(instanceUrl);

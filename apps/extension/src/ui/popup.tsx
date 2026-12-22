@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, LockKeyhole, MousePointer2, Save, Settings } from "lucide-react";
+import { Bookmark, Check, LockKeyhole, MousePointer2, Save, Settings } from "lucide-react";
 import { getSettings, type ExtensionSettings, type SavedClip } from "../extension";
 import { captureCurrentPage, startRegionClip } from "../popup";
 import { t } from "../i18n";
@@ -39,14 +39,14 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
     : mode.kind === "social-feed" ? t("pageCaptureSelectPost")
     : mode.platform ? t("pageCaptureAdapted", mode.platform) : t("pageCaptureGeneric");
   const hint = access === "login-required" ? t("pageCaptureLoginHint") : access === "content-restricted" ? t("pageCaptureRestrictedHint") : "";
-  async function save() {
+  async function save(action: ExtensionSettings["defaultCaptureMode"]) {
     if (!settings || busy || mode?.kind === "unavailable") return;
     setBusy(true);
-    setFeedback({ message: t("readingAndSaving") });
+    setFeedback({ message: action === "bookmark" ? t("savingBookmark") : t("readingAndSaving") });
     setImageUpdate(null);
     setClip(undefined);
     try {
-      const result = await captureCurrentPage(settings);
+      const result = await captureCurrentPage(settings, action);
       setClip(result.clip);
       setFeedback({ message: result.message, kind: "success" });
     }
@@ -61,14 +61,23 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
     finally { setBusy(false); }
   }
   const captureDisabled = !settings || !mode || busy || mode.kind === "unavailable";
-  const captureActions = !initialClip && <div className={clip ? "mt-4 flex gap-2 border-t border-border pt-3" : "mt-4 flex gap-2"}>
-    <Button id="save" variant={clip ? "ghost" : "solid"} size={clip ? "sm" : "md"}
-      className={clip ? "text-muted-foreground" : "min-h-10 flex-1 rounded-lg border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800 hover:text-white"}
-      disabled={captureDisabled} onClick={() => void save()}>
-      <Save aria-hidden="true" className="size-4" />{t("saveCurrentPage")}
-    </Button>
+  const primary = settings?.defaultCaptureMode ?? "clip";
+  function saveButton(action: ExtensionSettings["defaultCaptureMode"]) {
+    const bookmark = action === "bookmark";
+    const Icon = bookmark ? Bookmark : Save;
+    const main = action === primary;
+    return <Button id={bookmark ? "save-bookmark" : "save"} variant={clip ? "ghost" : main ? "solid" : "outline"} size={clip ? "sm" : "md"}
+      className={`h-auto whitespace-normal rounded-lg px-2 ${main ? "col-span-2" : ""} ${clip ? "text-muted-foreground" : main
+        ? "min-h-10 border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800 hover:text-white" : "min-h-10 border-border"}`}
+      disabled={captureDisabled} onClick={() => void save(action)}>
+      <Icon aria-hidden="true" className="size-4" />{bookmark ? t("saveBookmark") : t("saveCurrentPage")}
+    </Button>;
+  }
+  const captureActions = !initialClip && <div className={`mt-4 grid grid-cols-2 gap-2 ${clip ? "border-t border-border pt-3" : ""}`}>
+    {saveButton(primary)}
+    {saveButton(primary === "clip" ? "bookmark" : "clip")}
     <Button id="select-region" variant={clip ? "ghost" : "outline"} size={clip ? "sm" : "md"}
-      className={clip ? "text-muted-foreground" : "min-h-10 rounded-lg border-border"}
+      className={`h-auto whitespace-normal px-2 ${clip ? "text-muted-foreground" : "min-h-10 rounded-lg border-border"}`}
       disabled={captureDisabled} onClick={() => void selectRegion()}>
       <MousePointer2 aria-hidden="true" className="size-4" />{t("regionSelect")}
     </Button>

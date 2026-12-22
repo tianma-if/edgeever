@@ -1,12 +1,15 @@
+import { bookmarkMemo } from "../bookmark";
 import { clipMemoTitle } from "../clip-title";
 import { ClipperError, clipperErrorMessage, needsClipperSettings } from "../clipper-errors";
 import {
+  bookmarkPermissionInBackground,
   clipNotebookId,
   edgeEverFormRequest,
   edgeEverRequest,
   getInstancePermissionPattern,
   getSettings,
   listNotebooks,
+  requestInstancePermission,
   uploadMemoImage,
   type ExtensionSettings,
   type SavedClip,
@@ -178,6 +181,39 @@ export const savedClip = (
   tags = ["web-clip"],
 ): SavedClip | undefined =>
   memoId ? { memoId, notebookId, tags, instanceUrl: settings.instanceUrl } : undefined;
+
+export const saveBookmark = async (instanceUrl: string) => {
+  // Chrome closes the popup during its prompt. Start the request in the same
+  // user gesture and retain the tab and settings from before the decision.
+  const worker = bookmarkPermissionInBackground();
+  const [[tab], settings, hadAccess] = await Promise.all([
+    chrome.tabs.query({ active: true, currentWindow: true }),
+    getSettings(),
+    worker ? chrome.permissions.contains({ origins: [getInstancePermissionPattern(instanceUrl)] }) : true,
+    worker ? requestInstancePermission(instanceUrl) : undefined,
+  ]);
+  if (!tab?.id) throw new Error(t("currentPageNotFound"));
+  if (settings.instanceUrl !== instanceUrl) throw new Error(t("clipInstanceChanged"));
+  if (hadAccess) return createBookmarkMemo(settings, tab);
+
+  const clip = await createBookmarkMemo(settings, tab).catch(async error => {
+    await showFeedback(tab.id, 0, describeSaveError(error), "error");
+    throw error;
+  });
+  await showFeedback(tab.id, 0, t("savedToEdgeEver"), "success", clip);
+  return clip;
+};
+
+const createBookmarkMemo = async (settings: ExtensionSettings, tab: { title?: string; url?: string }) => {
+  const bookmark = bookmarkMemo(tab);
+  if (!bookmark) throw new Error(t("pageCaptureUnavailable"));
+  const notebookId = await notebookForClip(settings);
+  const created = await edgeEverRequest<{ memo: CreatedClipMemo }>(settings, "/api/v1/memos", {
+    method: "POST",
+    body: JSON.stringify({ notebookId, ...bookmark }),
+  });
+  return savedClip(settings, created.memo.id, notebookId, bookmark.tags);
+};
 
 export const createGithubRepoMemo = async (settings: ExtensionSettings, facts: GithubRepoFacts) => {
   const notebookId = await notebookForClip(settings);
