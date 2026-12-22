@@ -11,12 +11,15 @@ import {
   getCodeBlockLanguageLabel,
   getCodeBlockLanguageValue,
   getNotebookSiteCodeBlockKind,
+  getPreferredCodeBlockLanguage,
   insertCodeBlockIndentedNewline,
+  rememberCodeBlockLanguage,
   searchCodeBlockLanguages,
   selectCurrentCodeBlockContent,
   shouldUpdateCodeBlockLanguage,
   syncNoteCodeBlockLanguages,
 } from "./code-block.ts";
+import { resetRememberedCodeBlockLanguage } from "./code-block-language-memory.ts";
 
 const createEditor = (source = "flowchart TD\n  A --> B") => new Editor({
   extensions: [
@@ -208,6 +211,25 @@ describe("getCodeBlockLanguageValue", () => {
     expect(getNotebookSiteCodeBlockKind("mmd")).toBe("mermaid");
     expect(getNotebookSiteCodeBlockKind("python")).toBe("code");
     expect(getNotebookSiteCodeBlockKind(null)).toBe("code");
+  });
+});
+
+describe("code block language memory", () => {
+  test("falls back to plaintext, remembers canonical languages, and resets", () => {
+    resetRememberedCodeBlockLanguage();
+    expect(getPreferredCodeBlockLanguage()).toBe("plaintext");
+
+    rememberCodeBlockLanguage("py");
+    expect(getPreferredCodeBlockLanguage()).toBe("python");
+
+    rememberCodeBlockLanguage("unknown-lang");
+    expect(getPreferredCodeBlockLanguage()).toBe("plaintext");
+
+    rememberCodeBlockLanguage("ts");
+    expect(getPreferredCodeBlockLanguage()).toBe("typescript");
+
+    resetRememberedCodeBlockLanguage();
+    expect(getPreferredCodeBlockLanguage()).toBe("plaintext");
   });
 });
 

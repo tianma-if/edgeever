@@ -17,7 +17,7 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { useCodeBlockCollapsePreference } from "@/lib/code-block-collapse-preference";
 import { AllCodeBlocksCollapseContext } from "@/lib/all-code-blocks-collapse";
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
-import { getCodeBlockLanguageValue, syncNoteCodeBlockLanguages } from "@/lib/code-block";
+import { getCodeBlockLanguageValue, rememberCodeBlockLanguage, syncNoteCodeBlockLanguages } from "@/lib/code-block";
 import { mermaidDisplayScale } from "@/lib/mermaid-svg";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
@@ -33,7 +33,10 @@ export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: Nod
   const title = normalizeCodeBlockTitle(node.attrs.title);
   const source = node.textContent.trim();
   const isMermaid = language === "mermaid";
-  const changeLanguage = (nextLanguage: string) => updateAttributes({ language: nextLanguage });
+  const changeLanguage = (nextLanguage: string) => {
+    rememberCodeBlockLanguage(nextLanguage);
+    updateAttributes({ language: nextLanguage });
+  };
   const changeTitle = (nextTitle: string | null) => updateAttributes({ title: nextTitle });
   // setEditable() does not re-render React node views, so reading editor.isEditable during
   // render leaves these controls stuck on the value captured when the view was created.

@@ -136,3 +136,72 @@ test("resets an unknown raw code block language to plain text", async ({ page })
     await deleteMemo(page, memo.id);
   }
 });
+
+test("reuses the last selected code block language within the editing session", async ({ page }) => {
+  test.setTimeout(60_000);
+  const title = `Code block language memory ${Date.now()}`;
+  const memo = await createMemo(
+    page,
+    title,
+    '```plaintext\nprint(1)\n```\n\nfirst target\n\nsecond target',
+  );
+
+  try {
+    let editor = await openMemo(page, memo);
+    const firstLanguage = editor.getByRole("combobox", { name: "代码语言" }).first();
+    await firstLanguage.click();
+    const languageSearch = page.getByRole("combobox", { name: "搜索语言" });
+    await languageSearch.fill("py");
+    await languageSearch.press("Enter");
+    await expect(firstLanguage).toContainText("Python");
+
+    await editor.getByText("first target", { exact: true }).click();
+    await page.keyboard.press("Control+Alt+c");
+    await expect(editor.getByRole("combobox", { name: "代码语言" }).last()).toContainText("Python");
+
+    // A full reload starts a new editing session, so the memory must be gone.
+    editor = await openMemo(page, memo);
+    await editor.getByText("second target", { exact: true }).click();
+    await page.keyboard.press("Control+Alt+c");
+    await expect(editor.getByRole("combobox", { name: "代码语言" }).last()).toContainText("纯文本");
+  } finally {
+    await deleteMemo(page, memo.id);
+  }
+});
+
+test("records a toolbar language selection and reuses it for slash-created blocks", async ({ page }) => {
+  test.setTimeout(60_000);
+  const title = `Code block toolbar memory ${Date.now()}`;
+  const memo = await createMemo(
+    page,
+    title,
+    '```plaintext\nprint(1)\n```\n\ncreate here',
+  );
+
+  try {
+    const editor = await openMemo(page, memo);
+    await editor.locator(".edgeever-code-source").first().click();
+    const expandTools = page.getByRole("button", { name: "显示更多编辑工具", exact: true });
+    if (await expandTools.isVisible().catch(() => false)) {
+      await expandTools.click();
+    }
+    const toolbarLanguage = page
+      .getByRole("toolbar", { name: "编辑器工具栏" })
+      .getByRole("combobox", { name: "代码语言" });
+    await expect(toolbarLanguage).toBeVisible();
+    await toolbarLanguage.click();
+    await page.getByRole("option", { name: "Ruby", exact: true }).click();
+    await expect(editor.getByRole("combobox", { name: "代码语言" }).first()).toContainText("Ruby");
+
+    await editor.getByText("create here", { exact: true }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/");
+    const slashMenu = page.getByLabel("插入功能菜单");
+    await expect(slashMenu).toBeVisible();
+    await slashMenu.getByText("代码块", { exact: true }).click();
+    await expect(editor.getByRole("combobox", { name: "代码语言" }).last()).toContainText("Ruby");
+  } finally {
+    await deleteMemo(page, memo.id);
+  }
+});

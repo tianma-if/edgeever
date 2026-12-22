@@ -1,4 +1,8 @@
 import { CODE_BLOCK_LANGUAGE_ALIASES, createCodeBlockLowlight } from "./code-block-highlighting";
+import {
+  getRememberedCodeBlockLanguage,
+  setRememberedCodeBlockLanguage,
+} from "./code-block-language-memory";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import type { Editor } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
@@ -109,6 +113,9 @@ export const EdgeEverCodeBlock = CodeBlockLowlight.extend({
         }
         return insertCodeBlockIndentedNewline(props.editor);
       },
+      "Mod-Alt-c": () => this.editor.commands.toggleCodeBlock({
+        language: getPreferredCodeBlockLanguage(),
+      }),
       "Mod-a": () => selectCurrentCodeBlockContent(this.editor),
     };
   },
@@ -248,6 +255,15 @@ const resolveKnownCodeBlockLanguage = (language: unknown): string | null => {
 
 export const getCodeBlockLanguageValue = (language: unknown): string =>
   resolveKnownCodeBlockLanguage(language) ?? "plaintext";
+
+export const DEFAULT_CODE_BLOCK_LANGUAGE = "plaintext";
+
+export const getPreferredCodeBlockLanguage = (): string =>
+  getCodeBlockLanguageValue(getRememberedCodeBlockLanguage() ?? DEFAULT_CODE_BLOCK_LANGUAGE);
+
+export const rememberCodeBlockLanguage = (language: unknown): void => {
+  setRememberedCodeBlockLanguage(getCodeBlockLanguageValue(language));
+};
 
 export const getCodeBlockLanguageLabel = (language: unknown, plainTextLabel = "Plain text"): string => {
   const value = resolveKnownCodeBlockLanguage(language);
