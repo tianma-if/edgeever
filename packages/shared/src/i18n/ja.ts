@@ -1382,6 +1382,10 @@ export const ja = {
     sourcePlaceholder: "https://github.com/owner/edgeever-plugin",
     install: "インストール",
     restoreFailed: "一部のプラグインまたはテーマを復元できませんでした。以下のエラーを確認して再試行してください。",
+    platform: {
+      desktopOnly: "デスクトップ版のみ対応",
+      unsupported: "現在のプラットフォームには未対応です",
+    },
     installing: "インストール中…",
     empty: "このワークスペースには、まだプラグインやテーマがありません。",
     syncDescription: "インストール済みプラグイン一覧は端末間で同期されます。プラグインの AI 機能は現在の Agent モード（内蔵またはローカル Agent）に従います。",

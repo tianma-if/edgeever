@@ -3,6 +3,7 @@ import {
   PLUGIN_SIDEBAR_ICONS,
   parseExtensionManifest,
   type ExtensionManifest,
+  type ExtensionPlatform,
   type MarketplaceRevocation,
   type PluginApiErrorCode,
   type PluginEditorActionIcon,
@@ -559,3 +560,28 @@ export const trackMountedContribution = (
   mounted.add(dispose);
   return dispose;
 };
+
+export const getCurrentExtensionPlatform = (): ExtensionPlatform => (
+  typeof window !== "undefined" && window.edgeeverDesktop?.isAvailable ? "desktop" : "web"
+);
+
+export const isExtensionSupportedOnPlatform = (
+  manifest: Pick<ExtensionManifest, "platforms">,
+  platform: ExtensionPlatform = getCurrentExtensionPlatform(),
+): boolean => !manifest.platforms?.length || manifest.platforms.includes(platform);
+
+export const getUnsupportedExtensionPlatformNoticeKey = (
+  manifest: Pick<ExtensionManifest, "platforms">,
+  platform: ExtensionPlatform = getCurrentExtensionPlatform(),
+): "plugins.platform.desktopOnly" | "plugins.platform.unsupported" | null => {
+  if (isExtensionSupportedOnPlatform(manifest, platform)) return null;
+  return manifest.platforms?.length === 1 && manifest.platforms[0] === "desktop"
+    ? "plugins.platform.desktopOnly"
+    : "plugins.platform.unsupported";
+};
+
+const PLATFORM_MISMATCH_ERROR_PATTERN = / does not support the (?:web|desktop|android|ios) platform\.$/;
+
+export const isPlatformMismatchErrorMessage = (message: string | null | undefined): boolean => (
+  typeof message === "string" && PLATFORM_MISMATCH_ERROR_PATTERN.test(message)
+);

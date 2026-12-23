@@ -1382,6 +1382,10 @@ export const pl = {
     sourcePlaceholder: "https://github.com/owner/edgeever-plugin",
     install: "Zainstaluj",
     restoreFailed: "Nie udało się przywrócić niektórych wtyczek lub motywów. Sprawdź poniższe błędy i spróbuj ponownie.",
+    platform: {
+      desktopOnly: "Tylko w wersji na komputer",
+      unsupported: "Niedostępne na tej platformie",
+    },
     installing: "Instalowanie…",
     empty: "W tym obszarze roboczym nie zainstalowano jeszcze wtyczek ani motywów.",
     syncDescription: "Lista zainstalowanych wtyczek synchronizuje się między urządzeniami. AI wtyczek podąża za bieżącym trybem Agenta (wbudowany lub lokalny agent).",

@@ -1535,6 +1535,10 @@ export const fr = {
     sourcePlaceholder: "https://github.com/owner/edgeever-plugin",
     install: "Installer",
     restoreFailed: "Certains plugins ou thèmes n’ont pas pu être restaurés. Consultez les erreurs ci-dessous et réessayez.",
+    platform: {
+      desktopOnly: "Uniquement sur ordinateur",
+      unsupported: "Non disponible sur cette plateforme",
+    },
     installing: "Installation en cours…",
     empty: "Cet espace de travail n'a encore aucun plugin ni thème installé.",
     syncDescription: "La liste des plugins installés se synchronise entre vos appareils. L'IA des plugins suit le mode Agent actuel (Agent intégré ou local).",

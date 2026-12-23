@@ -1393,6 +1393,10 @@ export const zhTW = {
     sourcePlaceholder: "https://github.com/owner/edgeever-plugin",
     install: "安裝",
     restoreFailed: "部分外掛或佈景主題未能還原，請查看錯誤原因後重試。",
+    platform: {
+      desktopOnly: "僅桌面版可用",
+      unsupported: "不支援目前平台",
+    },
     installing: "安裝中…",
     empty: "這個工作區還沒有安裝外掛或主題。",
     syncDescription: "已安裝外掛清單支援跨裝置同步。外掛的 AI 能力跟隨目前 Agent 執行模式（內建 Agent 或本機 Agent）。",

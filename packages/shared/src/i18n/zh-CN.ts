@@ -1393,6 +1393,10 @@ export const zhCN = {
     sourcePlaceholder: "https://github.com/owner/edgeever-plugin",
     install: "安装",
     restoreFailed: "部分插件或主题未能恢复，请查看错误原因后重试。",
+    platform: {
+      desktopOnly: "仅桌面版可用",
+      unsupported: "不支持当前平台",
+    },
     installing: "安装中…",
     empty: "这个工作区还没有安装插件或主题。",
     syncDescription: "已安装插件清单支持跨设备同步。插件的 AI 能力跟随当前 Agent 运行模式（内置 Agent 或本机 Agent）。",

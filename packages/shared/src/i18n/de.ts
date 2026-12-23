@@ -1535,6 +1535,10 @@ export const de = {
     "sourcePlaceholder": "https://github.com/owner/edgeever-plugin",
     "install": "Installieren",
     restoreFailed: "Einige Plugins oder Designs konnten nicht wiederhergestellt werden. Prüfe die folgenden Fehler und versuche es erneut.",
+    "platform": {
+      "desktopOnly": "Nur für Desktop",
+      "unsupported": "Auf dieser Plattform nicht verfügbar",
+    },
     "installing": "Wird installiert…",
     "empty": "In diesem Arbeitsbereich sind noch keine Plugins oder Designs installiert.",
     "syncDescription": "Die Liste installierter Plugins wird geräteübergreifend synchronisiert. Plugin-KI folgt dem aktuellen Agent-Modus (integrierter oder lokaler Agent).",

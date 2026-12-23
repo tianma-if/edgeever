@@ -60,6 +60,8 @@ import {
   emitRepositoryMutationEvent,
   formatRevocationError,
   getErrorMessage,
+  isExtensionSupportedOnPlatform,
+  isPlatformMismatchErrorMessage,
   normalizePanelState,
   readInstalledExtensions,
   readStorageItem,
@@ -264,8 +266,10 @@ export class EdgeEverPluginHost {
       this.start();
       const pendingTrustPluginIds = await this.syncFromCatalogOnce();
       await this.enforceRevocationsOnce();
+      this.clearStalePlatformMismatchErrors();
       for (const extension of this.extensions) {
         if (!extension.enabled || extension.manifest.type !== "plugin") continue;
+        if (!isExtensionSupportedOnPlatform(extension.manifest)) continue;
         await this.activatePlugin(extension.manifest.id).catch(() => undefined);
       }
       this.applyActiveTheme();
@@ -375,7 +379,9 @@ export class EdgeEverPluginHost {
     if (wasActive) await this.deactivatePlugin(manifest.id);
     const installed = this.installManifest(manifest, manifestUrl, source);
     try {
-      if (installed.enabled && installed.manifest.type === "plugin") await this.activatePlugin(installed.manifest.id);
+      if (installed.enabled && installed.manifest.type === "plugin" && isExtensionSupportedOnPlatform(installed.manifest)) {
+        await this.activatePlugin(installed.manifest.id);
+      }
       if (installed.manifest.type === "theme" && (installed.enabled || this.activeThemeId === installed.manifest.id)) {
         this.applyActiveTheme();
       }
@@ -465,7 +471,9 @@ export class EdgeEverPluginHost {
       this.persist();
       this.markCatalogDirty(extensionId);
       await this.pushCatalog(this.requireExtension(extensionId));
-      await this.activatePlugin(extensionId);
+      if (isExtensionSupportedOnPlatform(extension.manifest)) {
+        await this.activatePlugin(extensionId);
+      }
       return;
     }
 
@@ -763,16 +771,18 @@ export class EdgeEverPluginHost {
     if (this.activePlugins.has(pluginId)) return;
     const extension = this.requireExtension(pluginId);
     if (extension.manifest.type !== "plugin") return;
+    if (!isExtensionSupportedOnPlatform(extension.manifest)) {
+      if (isPlatformMismatchErrorMessage(extension.error)) {
+        this.setExtensionError(pluginId, null);
+      }
+      return;
+    }
 
     const disposers: Array<() => void> = [];
     try {
       const revocation = await getPluginRevocation(pluginId, this.registryStorage);
       if (revocation) {
         throw new Error(formatRevocationError(pluginId, revocation));
-      }
-      const platform = window.edgeeverDesktop?.isAvailable ? "desktop" : "web";
-      if (extension.manifest.platforms?.length && !extension.manifest.platforms.includes(platform)) {
-        throw new Error(`${extension.manifest.name} does not support the ${platform} platform.`);
       }
       const plugin = await loadPluginEntryModule(extension.manifest, extension.manifestUrl, this.packageStorage, disposers);
       const context = this.createContext(extension.manifest, disposers);
@@ -933,7 +943,12 @@ export class EdgeEverPluginHost {
   private applyActiveTheme() {
     if (typeof document === "undefined") return;
     const extension = this.activeThemeId
-      ? this.extensions.find((item) => item.enabled && item.manifest.id === this.activeThemeId && item.manifest.type === "theme")
+      ? this.extensions.find((item) => (
+        item.enabled
+        && item.manifest.id === this.activeThemeId
+        && item.manifest.type === "theme"
+        && isExtensionSupportedOnPlatform(item.manifest)
+      ))
       : undefined;
     const theme = extension ? (extension.manifest as ThemeManifest) : null;
     const nextState = applyExtensionThemeToRoot(document.documentElement, theme);
@@ -947,6 +962,18 @@ export class EdgeEverPluginHost {
       this.refreshSnapshot();
       this.emit("theme.changed", this.getThemeState());
     }
+  }
+
+  private clearStalePlatformMismatchErrors() {
+    let changed = false;
+    this.extensions = this.extensions.map((item) => {
+      if (!isExtensionSupportedOnPlatform(item.manifest) && isPlatformMismatchErrorMessage(item.error)) {
+        changed = true;
+        return { ...item, error: null };
+      }
+      return item;
+    });
+    if (changed) this.persist();
   }
 
   private setExtensionError(extensionId: string, error: string | null) {

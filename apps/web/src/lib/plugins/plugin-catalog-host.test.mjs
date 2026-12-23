@@ -243,3 +243,98 @@ test("failed restore is visible, preserves existing installs, and retries on LAN
     stubWindow.location.href = oldHref;
   }
 });
+
+test("skips activating desktop-only plugins on web without catalogErrors or disabling remote state", async () => {
+  values.clear();
+  const oldFetch = stubWindow.fetch;
+  const oldHref = stubWindow.location.href;
+  const desktopOnlyId = "org.edgeever.plugins.ai-memory";
+  const upserts = [];
+  let entryLoadCount = 0;
+  stubWindow.location.href = "https://example.test";
+  stubWindow.fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith("manifest.json")) {
+      return Response.json({
+        ...pluginManifest(desktopOnlyId),
+        name: "EdgeEver AI Memory",
+        platforms: ["desktop"],
+        entry: "./main.js",
+      });
+    }
+    if (url.endsWith("main.js")) {
+      entryLoadCount += 1;
+      return new Response("export default { activate() { throw new Error('must not activate on web'); } }");
+    }
+    return new Response(null, { status: 404 });
+  };
+  const remote = [{
+    ...catalogEntry(desktopOnlyId),
+    enabled: true,
+    publisher: "edgeever",
+    manifestUrl: `https://example.test/${desktopOnlyId}/manifest.json`,
+  }];
+  const host = new EdgeEverPluginHost({
+    scope: "desktop-only-on-web",
+    secretStorage,
+    repository: {},
+    packageStorage: { get: async () => null, put: async () => {}, remove: async () => {} },
+    catalogAdapter: {
+      list: async () => remote,
+      upsert: async (extensionId, input) => {
+        upserts.push({ extensionId, input });
+        return {
+          extensionId,
+          ...input,
+          repositoryUrl: input.repositoryUrl ?? null,
+          releaseTag: input.releaseTag ?? null,
+          publisher: input.publisher ?? null,
+          updatedAt: "2026-09-14T11:00:00.000Z",
+          deletedAt: null,
+        };
+      },
+      remove: async () => { throw new Error("unexpected remove"); },
+    },
+  });
+  try {
+    await host.activateEnabled();
+    expect(host.getSnapshot().catalogErrors).toEqual([]);
+    const installed = host.getSnapshot().extensions.find((item) => item.manifest.id === desktopOnlyId);
+    expect(installed).toBeDefined();
+    expect(installed.enabled).toBe(true);
+    expect(installed.error).toBeNull();
+    expect(upserts).toEqual([]);
+    expect(host.getPluginLogs(desktopOnlyId).filter((entry) => entry.level === "error")).toEqual([]);
+    expect(entryLoadCount).toBe(1); // downloaded to package cache during catalog install, never executed
+
+    // Subsequent syncs stay clean and do not re-trigger activation or catalogErrors.
+    await host.syncFromCatalog();
+    expect(host.getSnapshot().catalogErrors).toEqual([]);
+    expect(upserts).toEqual([]);
+
+    // Legacy v2.73.0 persisted platform-mismatch error is healed on activateEnabled.
+    const saved = JSON.parse(values.get("edgeever.extensions.installed.v1"));
+    saved[0].error = "EdgeEver AI Memory does not support the web platform.";
+    values.set("edgeever.extensions.installed.v1", JSON.stringify(saved));
+    await host.dispose();
+
+    const healedHost = new EdgeEverPluginHost({
+      scope: "desktop-only-on-web",
+      secretStorage,
+      repository: {},
+      packageStorage: { get: async () => null, put: async () => {}, remove: async () => {} },
+    });
+    try {
+      await healedHost.activateEnabled();
+      const healed = healedHost.getSnapshot().extensions.find((item) => item.manifest.id === desktopOnlyId);
+      expect(healed.enabled).toBe(true);
+      expect(healed.error).toBeNull();
+    } finally {
+      await healedHost.dispose();
+    }
+  } finally {
+    await host.dispose();
+    stubWindow.fetch = oldFetch;
+    stubWindow.location.href = oldHref;
+  }
+});

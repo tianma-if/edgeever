@@ -15,6 +15,10 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { EdgeEverPluginHost, InstalledExtension, RegisteredPluginCommand } from "@/lib/plugins/plugin-host";
+import {
+  getUnsupportedExtensionPlatformNoticeKey,
+  isPlatformMismatchErrorMessage,
+} from "@/lib/plugins/plugin-host-helpers";
 import { PluginCatalogCard } from "@/components/plugins/PluginCatalogCard";
 import { PluginAiRuntimeNotice } from "@/components/plugins/PluginAiRuntimeNotice";
 import { communityRegistryInstanceKey, loadDisplayPluginMarketplace } from "@/lib/plugins/community-registry";
@@ -229,6 +233,11 @@ const PluginDetailView = ({
   const updatedAt = formatPluginUpdatedAt(stats?.updatedAt, locale);
   const marketplaceActionId = `marketplace:${id}`;
   const replaceWithVerified = canReplaceWithVerifiedMarketplace(item);
+  const platformNoticeKey = manifest ? getUnsupportedExtensionPlatformNoticeKey(manifest) : null;
+  const platformNotice = platformNoticeKey ? t(platformNoticeKey) : null;
+  const visibleError = extension?.error && !(platformNotice && isPlatformMismatchErrorMessage(extension.error))
+    ? extension.error
+    : null;
 
   const metadataRows = [
     author ? [t("plugins.details.author"), author] : null,
@@ -350,14 +359,19 @@ const PluginDetailView = ({
             </section>
           ) : null}
 
+          {!revocation && platformNotice ? (
+            <div role="status" className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
+              {platformNotice}
+            </div>
+          ) : null}
           {revocation ? (
             <div role="status" className="text-xs leading-5 text-rose-700">
               {t("plugins.marketplace.revoked", { reason: revocation.reason })}
             </div>
           ) : null}
-          {extension?.error ? (
+          {visibleError ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-700">
-              <span className="min-w-0 flex-1 break-words">{extension.error}</span>
+              <span className="min-w-0 flex-1 break-words">{visibleError}</span>
               {manifest && hasPluginLogs(manifest) ? (
                 <Button asChild size="sm" variant="outline" className="h-7 shrink-0 gap-1.5 bg-card px-2 text-xs text-slate-700">
                   <Link to={getPluginDetailPath(id, "logs")}>
