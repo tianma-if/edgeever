@@ -28,7 +28,7 @@ import type { AppEnv, Bindings } from "./api-context";
 import { hashPassword, verifyPassword, randomToken } from "./auth-crypto";
 import { audit } from "./audit";
 import { isDemoModeEnabled } from "./demo-mode";
-import { isPublicSharingEnabled } from "./instance-policy";
+import { getPublicShareReportUrl, isPublicSharingEnabled } from "./instance-policy";
 import { createId, isoNow, parseJsonArray } from "./entity-utils";
 import { apiError, notFound } from "./http-errors";
 import { getAuditActor, getWorkspaceId, requireUser } from "./request-auth";
@@ -606,6 +606,7 @@ export const registerPublicNotebookShareRoutes = (
       notebooks.results.sort((left, right) => direction * compareNotebookSiteTitles(left, right));
       memos.results.sort((left, right) => direction * compareNotebookSiteTitles(left, right));
     }
+    const reportAbuseUrl = getPublicShareReportUrl(c.env);
     const share: PublicNotebookShare = {
       notebookId: root.notebook_id,
       siteSlug: root.site_slug,
@@ -616,6 +617,7 @@ export const registerPublicNotebookShareRoutes = (
         parentId: n.id === root.notebook_id ? null : n.parentId,
       })),
       memos: memos.results,
+      ...(reportAbuseUrl ? { reportAbuseUrl } : {}),
     };
     return c.json({ share });
   });

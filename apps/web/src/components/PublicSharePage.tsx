@@ -19,6 +19,7 @@ import { AllCodeBlocksCollapseContext, type AllCodeBlocksCollapse } from "@/lib/
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
 import { sanitizeAndScopeCss } from "@/lib/css-sandbox";
 import {
+  buildPublicShareReportLink,
   parseImageWidth,
   getImageReferrerPolicy,
   createEdgeEverDocumentExtensions,
@@ -368,6 +369,16 @@ export const PublicShareArticle = ({
   const publishedBodyFont = parsePublishedNoteBodyFont(share.bodyFont);
   const showUpdatedAt = layout === "site" || share.showUpdatedAt !== false;
   const showBranding = layout === "standalone" && share.showBranding !== false;
+  const reportHref = layout === "standalone"
+    ? buildPublicShareReportLink(
+        share.reportAbuseUrl,
+        share.reportAbuseUrl?.includes("url=")
+          ? undefined
+          : typeof window !== "undefined"
+            ? window.location.href
+            : undefined,
+      )
+    : null;
 
   useEffect(() => {
     if (publishedBodyFont === undefined) return undefined;
@@ -523,18 +534,35 @@ export const PublicShareArticle = ({
             </CodeCollapseMinLinesContext.Provider>
           </AllCodeBlocksCollapseContext.Provider>
         </div>
-        {showBranding ? (
+        {showBranding || reportHref ? (
           <footer className="px-5 pb-6 pt-2 text-center text-xs text-slate-500 sm:px-10 sm:pb-8">
-            <a
-              href="https://edgeever.org/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-sm transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-            >
-              {t("sharing.publishedWith")}
-            </a>
-            <span aria-hidden="true"> · </span>
-            <span>{t("sharing.independentHostingNotice")}</span>
+            {showBranding ? (
+              <>
+                <a
+                  href="https://edgeever.org/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-sm transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                >
+                  {t("sharing.publishedWith")}
+                </a>
+                <span aria-hidden="true"> · </span>
+              </>
+            ) : null}
+            <span>{t(reportHref ? "sharing.userContentDisclaimer" : "sharing.independentHostingNotice")}</span>
+            {reportHref ? (
+              <>
+                <span aria-hidden="true"> · </span>
+                <a
+                  href={reportHref}
+                  target="_blank"
+                  rel="nofollow noopener noreferrer"
+                  className="rounded-sm underline underline-offset-2 transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                >
+                  {t("sharing.reportAbuse")}
+                </a>
+              </>
+            ) : null}
           </footer>
         ) : null}
       </article>

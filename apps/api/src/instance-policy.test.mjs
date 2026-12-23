@@ -150,7 +150,41 @@ describe("instance policy hooks (P0/P1)", () => {
       expect(htmlRes?.status).toBe(200);
       const html = await htmlRes.text();
       expect(html).toContain(`https://alice.edgeever.link/share/${share.token}`);
+      expect(html).toContain("User-published content, not endorsed by EdgeEver");
       expect(html).toContain("https://cloud.edgeever.org/report?url=");
+
+      // Public share JSON API also exposes reportAbuseUrl for the hydrated React footer,
+      // and SSR still enforces disclaimer + report link even when show_branding = 0.
+      env.EDGE_EVER_PUBLIC_SHARE_ORIGIN = "https://alice.edgeever.link";
+      env.EDGE_EVER_PUBLIC_SHARE_REPORT_URL = "https://cloud.edgeever.org/report";
+      const jsonRes = await fetchEdgeEverApp(
+        new Request(`https://alice.edgeever.link/api/public/shares/${share.token}`),
+        env,
+        ctx,
+      );
+      expect(jsonRes.status).toBe(200);
+      const jsonPayload = await jsonRes.json();
+      expect(jsonPayload.share.reportAbuseUrl).toBe(
+        `https://cloud.edgeever.org/report?url=${encodeURIComponent(`https://alice.edgeever.link/share/${share.token}`)}`,
+      );
+
+      await env.storage.db.prepare("UPDATE memo_shares SET show_branding = 0 WHERE token = ?").bind(share.token).run();
+      const noBrandRes = await renderPublicMemoSharePage(
+        new Request(`https://alice.edgeever.link/share/${share.token}`),
+        env.storage.db,
+        async () => new Response("<!doctype html><html><head></head><body><div id=\"root\"></div></body></html>"),
+        undefined,
+        {
+          publicShareOrigin: "https://alice.edgeever.link",
+          publicSharingEnabled: true,
+          reportAbuseUrl: "https://cloud.edgeever.org/report",
+        },
+      );
+      const noBrandHtml = await noBrandRes.text();
+      expect(noBrandHtml).not.toContain("Powered by EdgeEver");
+      expect(noBrandHtml).toContain("User-published content, not endorsed by EdgeEver");
+      expect(noBrandHtml).toContain("https://cloud.edgeever.org/report?url=");
+      expect(noBrandHtml).not.toContain("> · <a");
     } finally {
       cleanup();
     }

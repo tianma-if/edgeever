@@ -342,6 +342,10 @@ export const ShareMemoDialog = ({
               <ShareQrCode key={`qr-${share.token}`} url={shareUrl} hint={t("sharing.qrCodeHint")} />
             )}
 
+            <p className="text-[11px] leading-4 text-slate-500">
+              {t("sharing.publicContentPolicyNotice")}
+            </p>
+
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <Button variant="danger" disabled={isWorking} onClick={() => revokeMutation.mutate(memoId, { onSuccess: () => onOpenChange(false) })}>
                 <Trash2 className="h-4 w-4" />

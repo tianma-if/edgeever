@@ -1,9 +1,8 @@
-import type { PublicNotebookShare } from "@edgeever/shared";
+import { buildPublicShareReportLink, getMemoDisplayTitle, type PublicNotebookShare } from "@edgeever/shared";
 import { NotebookSiteSearch, NotebookSiteSearchContext } from "./NotebookSiteSearch";
 import { useAppearanceTheme, type ThemePreference } from "./ThemeProvider";
 import { ButtonTooltip } from "./ui/button-tooltip";
 import "./notebook-site.css";
-import { getMemoDisplayTitle } from "@edgeever/shared";
 import {
   ArrowLeft,
   ArrowRight,
@@ -235,7 +234,7 @@ export const PublicNotebookSite = ({ share, token, selectedId, children }: {
   share: PublicNotebookShare; token: string; selectedId?: string; children?: ReactNode;
 }) => {
   const { t } = useTranslation();
-  const { hash } = useLocation();
+  const { hash, pathname } = useLocation();
   const { preference, setPreference } = useAppearanceTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -287,6 +286,10 @@ export const PublicNotebookSite = ({ share, token, selectedId, children }: {
       try { document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: "start", behavior: "instant" }); } catch { /* Ignore malformed fragments. */ }
     } else if (!hash) window.scrollTo({ top: 0, behavior: "instant" });
   }, [selectedId, token, hash]);
+  const reportHref = buildPublicShareReportLink(
+    share.reportAbuseUrl,
+    typeof window !== "undefined" ? `${window.location.origin}${pathname}` : undefined,
+  );
   const contents = <div className="flex min-h-0 flex-1 flex-col">
     <div className="px-6 pb-4"><Button variant="outline" className="w-full justify-start text-xs" onClick={() => setSearchOpen(true)}><Search className="size-4" />{t("sharing.siteSearch")}</Button></div>
     <nav aria-label={t("sharing.notebookContents")} className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
@@ -294,7 +297,7 @@ export const PublicNotebookSite = ({ share, token, selectedId, children }: {
       {share.settings?.homeMemoId && <Link to={directory} onClick={navigate} className={`${linkClass} block px-3 py-2 text-sm`}>{t("notebookSite.directory")}</Link>}
       {sections[0] && <NavigationNotes memos={sections[0].memos} selectedId={selectedId} href={href} onNavigate={navigate} />}
       {sections.slice(1).filter((section) => section.memos.length).map((section) => <NavigationSection key={section.notebook.id} section={section} selectedId={selectedId} containsSelection={section.memos.some((memo) => memo.id === selectedId)} href={href} onNavigate={navigate} />)}
-    </nav><div className="px-8 py-5 text-[11px] leading-4 text-muted-foreground"><div>{t("sharing.sitePoweredBy")}</div><div className="mt-0.5 text-[10px] opacity-80">{t("sharing.independentHostingNotice")}</div></div>
+    </nav><div className="px-8 py-5 text-[11px] leading-4 text-muted-foreground"><div>{t("sharing.sitePoweredBy")}</div><div className="mt-0.5 text-[10px] opacity-80">{t(reportHref ? "sharing.userContentDisclaimer" : "sharing.independentHostingNotice")}</div>{reportHref ? <div className="mt-1 text-[10px]"><a href={reportHref} target="_blank" rel="nofollow noopener noreferrer" className="underline underline-offset-2 transition-colors hover:text-foreground">{t("sharing.reportAbuse")}</a></div> : null}</div>
   </div>;
   return <NotebookSiteSearchContext.Provider value={(selectedTag) => { setTag(selectedTag ?? ""); setSearchOpen(true); }}><TooltipProvider delayDuration={400}>
     <div data-site-theme="default" data-public-share-scroll className="edgeever-notebook-site flex flex-col bg-card text-foreground">
@@ -320,6 +323,20 @@ export const PublicNotebookSite = ({ share, token, selectedId, children }: {
             </nav>}
           </>}
           {share.settings?.footerText && <footer className="whitespace-pre-wrap border-t px-5 py-6 text-sm text-muted-foreground">{share.settings.footerText}</footer>}
+          {reportHref && (
+            <footer className="border-t px-5 py-4 text-center text-xs text-muted-foreground">
+              <span>{t("sharing.userContentDisclaimer")}</span>
+              <span aria-hidden="true"> · </span>
+              <a
+                href={reportHref}
+                target="_blank"
+                rel="nofollow noopener noreferrer"
+                className="underline underline-offset-2 transition-colors hover:text-foreground"
+              >
+                {t("sharing.reportAbuse")}
+              </a>
+            </footer>
+          )}
         </main>
       </div>
     </div>

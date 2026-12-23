@@ -247,6 +247,10 @@ export const ShareNotebookDialog = ({
               </CollapsibleContent>
             </Collapsible>}
 
+            <p className="text-[11px] leading-4 text-slate-500">
+              {t("sharing.publicContentPolicyNotice")}
+            </p>
+
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <Button
                 variant="danger"
@@ -271,6 +275,7 @@ export const ShareNotebookDialog = ({
         ) : !query.isError ? (
           <div className="space-y-3">
             <p className="text-xs leading-6 text-slate-600">{t(inherited ? "sharing.notebookInheritedOnlyHint" : "sharing.notebookScopeHint")}</p>
+            <p className="text-[11px] leading-4 text-slate-500">{t("sharing.publicContentPolicyNotice")}</p>
             <Button className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`} variant="solid" disabled={busy} onClick={() => create.mutate()}>
               {create.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
               {t(inherited ? "sharing.notebookCreateIndependent" : "sharing.create")}

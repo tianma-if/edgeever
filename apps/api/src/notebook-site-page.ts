@@ -78,9 +78,16 @@ export const renderNotebookSitePage = async (
     .replace(/<meta\b[^>]*(?:name|property)=["'](?:description|robots|og:[^"']+|twitter:[^"']+)["'][^>]*>/gi, "")
     .replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi, "")
     .replace(/<\/head>/i, () => `${metadata}</head>`);
-  if (reportHref && /<\/body>/i.test(html)) {
-    const reportBar = `<div id="edgeever-report-abuse" lang="en" style="text-align:center;font-size:.75rem;color:#64748b;padding:0.75rem 1rem"><a href="${escapeHtml(reportHref)}" rel="nofollow noopener noreferrer" style="color:inherit">Report abuse</a></div>`;
-    html = html.replace(/<\/body>/i, () => `${reportBar}</body>`);
+  if (reportHref) {
+    const reportBar = `<footer id="edgeever-report-abuse" lang="en" style="text-align:center;font-size:.75rem;color:#64748b;padding:0.75rem 1rem">User-published content, not endorsed by EdgeEver · <a href="${escapeHtml(reportHref)}" rel="nofollow noopener noreferrer" style="color:inherit">Report abuse</a></footer>`;
+    if (/<div\b[^>]*\bid=["']root["'][^>]*>\s*<\/div>/i.test(html)) {
+      html = html.replace(
+        /<div\b([^>]*\bid=["']root["'][^>]*)>\s*<\/div>/i,
+        (_match, attrs: string) => `<div${attrs}>${reportBar}</div>`,
+      );
+    } else if (/<\/body>/i.test(html)) {
+      html = html.replace(/<\/body>/i, () => `${reportBar}</body>`);
+    }
   }
   const headers = new Headers(template.headers);
   headers.delete("Content-Length");

@@ -203,11 +203,22 @@ export const renderPublicMemoSharePage = async (
     ? `<p lang="en" style="font-size:.75rem;color:#64748b">Updated <time datetime="${escapeHtml(row.updated_at)}">${escapeHtml(new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(row.updated_at)))} UTC</time></p>`
     : "";
   const reportHref = buildPublicShareReportHref(options?.reportAbuseUrl, canonical);
-  const reportLink = reportHref
-    ? ` · <a href="${escapeHtml(reportHref)}" rel="nofollow noopener noreferrer" style="color:inherit">Report abuse</a>`
-    : "";
-  const branding = readable && row && (row.show_branding !== 0 || reportLink)
-    ? `<footer lang="en" style="margin-top:2rem;font-size:.75rem;text-align:center;color:#64748b">${row.show_branding !== 0 ? `<a href="https://edgeever.org/" style="color:inherit">Powered by EdgeEver</a> · Content is hosted independently by this site` : ""}${reportLink}</footer>`
+  const footerParts: string[] = [];
+  if (readable && row) {
+    if (row.show_branding !== 0) {
+      footerParts.push(`<a href="https://edgeever.org/" style="color:inherit">Powered by EdgeEver</a>`);
+    }
+    if (reportHref) {
+      footerParts.push("User-published content, not endorsed by EdgeEver");
+      footerParts.push(
+        `<a href="${escapeHtml(reportHref)}" rel="nofollow noopener noreferrer" style="color:inherit">Report abuse</a>`,
+      );
+    } else if (row.show_branding !== 0) {
+      footerParts.push("Content is hosted independently by this site");
+    }
+  }
+  const branding = footerParts.length > 0
+    ? `<footer lang="en" style="margin-top:2rem;font-size:.75rem;text-align:center;color:#64748b">${footerParts.join(" · ")}</footer>`
     : "";
   // The page inherits the app shell's language, which says nothing about the note.
   // The note's own title and body are marked as unknown; text generated here is English.
