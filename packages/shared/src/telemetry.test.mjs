@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test";
 import {
   buildInstallPingPayload,
   buildInstancePingPayload,
+  classifyDeploymentTarget,
   computeTelemetryFingerprint,
   normalizeTelemetryLocale,
   normalizeTelemetryOsVersion,
   normalizeWindowsVersion,
   parseBrowserOsAndVersion,
+  parseServerRuntimeFromHealthPayload,
   sendTelemetryPing,
   shouldSendDailyTelemetry,
 } from "./telemetry.ts";
@@ -53,6 +55,45 @@ describe("shared zero-PII telemetry helpers", () => {
     ).toEqual({ os: "android", osVersion: "15", arch: "unknown" });
   });
 
+  test("classifies cloud, public self-hosted, LAN self-hosted, local, and health runtimes", () => {
+    expect(classifyDeploymentTarget("https://app.edgeever.app")).toMatchObject({
+      deployment: "cloud",
+      inferredRuntime: "cloud",
+    });
+    expect(classifyDeploymentTarget("https://alice.edgeever.app")).toMatchObject({
+      deployment: "cloud",
+      inferredRuntime: "cloud",
+    });
+    expect(classifyDeploymentTarget("https://notes.mycompany.com")).toMatchObject({
+      deployment: "self_hosted",
+      inferredRuntime: "unknown",
+    });
+    expect(classifyDeploymentTarget("https://my-notes.alice.workers.dev")).toMatchObject({
+      deployment: "self_hosted",
+      inferredRuntime: "cloudflare",
+    });
+    expect(classifyDeploymentTarget("http://192.168.1.50:8787")).toMatchObject({
+      deployment: "self_hosted_lan",
+      inferredRuntime: "unknown",
+    });
+    expect(classifyDeploymentTarget("http://100.88.12.5:8787")).toMatchObject({
+      deployment: "self_hosted_lan",
+      inferredRuntime: "unknown",
+    });
+    expect(classifyDeploymentTarget("http://nas.local:8787")).toMatchObject({
+      deployment: "self_hosted_lan",
+      inferredRuntime: "unknown",
+    });
+    expect(classifyDeploymentTarget("")).toMatchObject({
+      deployment: "local",
+      inferredRuntime: "local",
+    });
+
+    expect(parseServerRuntimeFromHealthPayload({ deploymentRuntime: "docker", runtime: "self-hosted-bun" })).toBe("docker");
+    expect(parseServerRuntimeFromHealthPayload({ runtime: "cloudflare-workers" })).toBe("cloudflare");
+    expect(parseServerRuntimeFromHealthPayload({ runtime: "self-hosted-bun", containerImageSource: "official-ghcr" })).toBe("docker");
+  });
+
   test("builds strict whitelist payloads and enforces daily dedup", async () => {
     const install = buildInstallPingPayload({
       installId: "desk_12345678",
@@ -62,6 +103,8 @@ describe("shared zero-PII telemetry helpers", () => {
       arch: "arm64",
       appVersion: "v2.73.0",
       locale: "zh_CN",
+      deployment: "self_hosted_lan",
+      serverRuntime: "docker",
     });
     expect(install).toEqual({
       kind: "install",
@@ -73,6 +116,8 @@ describe("shared zero-PII telemetry helpers", () => {
       arch: "arm64",
       app_version: "2.73.0",
       locale: "zh-CN",
+      deployment: "self_hosted_lan",
+      server_runtime: "docker",
     });
 
     const fp = computeTelemetryFingerprint(install);

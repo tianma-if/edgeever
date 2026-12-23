@@ -20,11 +20,12 @@ interface InstanceTelemetryRow {
 
 export interface InstanceTelemetryEnv {
   EDGE_EVER_RUNTIME?: string;
+  EDGE_EVER_DEPLOYMENT_RUNTIME?: string;
   EDGE_EVER_CONTAINER_IMAGE?: string;
   EDGE_EVER_DEMO_MODE?: string;
   EDGE_EVER_LOCAL_DEMO_SEED?: string;
   EDGE_EVER_APP_VERSION?: string;
-  storage: {
+  storage?: {
     db: DatabaseAdapter;
   };
 }
@@ -32,7 +33,19 @@ export interface InstanceTelemetryEnv {
 // Per-DB-instance in-isolate memoization so 5-minute Worker crons do 0 DB reads after today's ping.
 const lastReportedDayByDb = new WeakMap<object, string>();
 
-const resolveInstanceRuntime = (env: InstanceTelemetryEnv): TelemetryRuntimeType => {
+export const resolveInstanceRuntime = (env: {
+  EDGE_EVER_RUNTIME?: string;
+  EDGE_EVER_DEPLOYMENT_RUNTIME?: string;
+  EDGE_EVER_CONTAINER_IMAGE?: string;
+}): TelemetryRuntimeType => {
+  const explicit = (env.EDGE_EVER_DEPLOYMENT_RUNTIME ?? "").trim().toLowerCase();
+  if (explicit === "docker") return "docker";
+  if (explicit === "cloudflare" || explicit === "cloudflare-workers") return "cloudflare";
+  if (explicit === "kubernetes" || explicit === "k8s") return "kubernetes";
+  if (explicit === "node") return "node";
+  if (explicit === "bun") return "bun";
+  if (explicit === "binary") return "binary";
+
   const raw = (env.EDGE_EVER_RUNTIME ?? "").trim().toLowerCase();
   if (raw === "self-hosted-bun") {
     return env.EDGE_EVER_CONTAINER_IMAGE?.trim() ? "docker" : "bun";

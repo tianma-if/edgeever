@@ -1,16 +1,20 @@
 import {
   buildInstallPingPayload,
+  classifyDeploymentTarget,
   computeTelemetryFingerprint,
   createAnonymousTelemetryId,
   isValidTelemetryId,
   normalizeTelemetryArch,
   parseBrowserOsAndVersion,
+  probeServerRuntimeFromHealth,
   sendTelemetryPing,
   shouldSendDailyTelemetry,
   utcTelemetryDay,
   type BrowserUserAgentDataLike,
   type PersistedTelemetryState,
+  type TelemetryDeploymentType,
   type TelemetryOsType,
+  type TelemetryServerRuntimeType,
 } from "@edgeever/shared/telemetry";
 
 const STORAGE_KEY = "edgeever.telemetry.v1";
@@ -53,18 +57,37 @@ const mapChromeOs = (os?: string): TelemetryOsType | null => {
   }
 };
 
-const readExtensionStorage = async (chromeApi: typeof chrome): Promise<PersistedTelemetryState | null> => {
+const readExtensionStorage = async (
+  chromeApi: typeof chrome,
+): Promise<{ state: PersistedTelemetryState | null; instanceUrl: string }> => {
   try {
-    const result = await chromeApi?.storage?.local?.get?.([STORAGE_KEY]);
+    const result = await chromeApi?.storage?.local?.get?.([STORAGE_KEY, "instanceUrl"]);
+    const instanceUrl = typeof result?.instanceUrl === "string" ? result.instanceUrl.trim() : "";
     const raw = result?.[STORAGE_KEY];
-    if (!raw || typeof raw !== "object") return null;
+    if (!raw || typeof raw !== "object") return { state: null, instanceUrl };
     return {
-      installId: isValidTelemetryId(raw.installId) ? raw.installId : "",
-      lastSentDay: typeof raw.lastSentDay === "string" ? raw.lastSentDay : "",
-      lastFingerprint: typeof raw.lastFingerprint === "string" ? raw.lastFingerprint : "",
+      instanceUrl,
+      state: {
+        installId: isValidTelemetryId(raw.installId) ? raw.installId : "",
+        lastSentDay: typeof raw.lastSentDay === "string" ? raw.lastSentDay : "",
+        lastFingerprint: typeof raw.lastFingerprint === "string" ? raw.lastFingerprint : "",
+        lastDeployment: typeof raw.lastDeployment === "string" ? (raw.lastDeployment as TelemetryDeploymentType) : undefined,
+        lastServerRuntime: typeof raw.lastServerRuntime === "string" ? (raw.lastServerRuntime as TelemetryServerRuntimeType) : undefined,
+      },
     };
   } catch {
-    return null;
+    return { state: null, instanceUrl: "" };
+  }
+};
+
+const hasOriginPermission = async (chromeApi: typeof chrome, origin: string): Promise<boolean> => {
+  const contains = chromeApi?.permissions?.contains;
+  if (typeof contains !== "function") return true;
+  try {
+    const parsed = new URL(origin);
+    return Boolean(await contains({ origins: [`${parsed.protocol}//${parsed.hostname}/*`] }));
+  } catch {
+    return false;
   }
 };
 
@@ -130,13 +153,15 @@ export async function reportExtensionTelemetry(options?: {
   if (inFlight && !options?.fetchImpl) return inFlight;
 
   const run = (async () => {
-    const existing = await readExtensionStorage(chromeApi);
+    const { state: existing, instanceUrl } = await readExtensionStorage(chromeApi);
     const installId = existing?.installId || createAnonymousTelemetryId("ext");
     if (!existing?.installId) {
       await writeExtensionStorage(chromeApi, {
         installId,
         lastSentDay: existing?.lastSentDay ?? "",
         lastFingerprint: existing?.lastFingerprint ?? "",
+        lastDeployment: existing?.lastDeployment,
+        lastServerRuntime: existing?.lastServerRuntime,
       });
     }
 
@@ -156,6 +181,26 @@ export async function reportExtensionTelemetry(options?: {
     const appVersion = chromeApi.runtime.getManifest?.()?.version ?? "unknown";
     const locale = chromeApi.i18n?.getUILanguage?.() || nav?.language || "unknown";
 
+    const target = instanceUrl
+      ? classifyDeploymentTarget(instanceUrl)
+      : { deployment: "unknown" as TelemetryDeploymentType, inferredRuntime: "unknown" as TelemetryServerRuntimeType, origin: null };
+    let serverRuntime: TelemetryServerRuntimeType = target.inferredRuntime;
+    if (
+      target.origin &&
+      (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan") &&
+      serverRuntime === "unknown"
+    ) {
+      if (await hasOriginPermission(chromeApi, target.origin)) {
+        const probed = await probeServerRuntimeFromHealth(target.origin, {
+          fetchImpl: options?.fetchImpl,
+        });
+        if (probed !== "unknown") serverRuntime = probed;
+      }
+      if (serverRuntime === "unknown" && existing?.lastDeployment === target.deployment && existing.lastServerRuntime) {
+        serverRuntime = existing.lastServerRuntime;
+      }
+    }
+
     const payload = buildInstallPingPayload({
       installId,
       client: "extension",
@@ -164,6 +209,8 @@ export async function reportExtensionTelemetry(options?: {
       arch,
       appVersion,
       locale,
+      deployment: target.deployment,
+      serverRuntime,
     });
 
     const today = utcTelemetryDay(options?.now);
@@ -178,6 +225,16 @@ export async function reportExtensionTelemetry(options?: {
         installId,
         lastSentDay: today,
         lastFingerprint: fingerprint,
+        lastDeployment: payload.deployment,
+        lastServerRuntime: payload.server_runtime,
+      });
+    } else if (serverRuntime !== "unknown") {
+      await writeExtensionStorage(chromeApi, {
+        installId,
+        lastSentDay: existing?.lastSentDay ?? "",
+        lastFingerprint: existing?.lastFingerprint ?? "",
+        lastDeployment: payload.deployment,
+        lastServerRuntime: serverRuntime,
       });
     }
     return ok;

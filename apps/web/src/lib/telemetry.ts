@@ -1,14 +1,18 @@
 import {
   buildInstallPingPayload,
+  classifyDeploymentTarget,
   computeTelemetryFingerprint,
   createAnonymousTelemetryId,
   isValidTelemetryId,
   parseBrowserOsAndVersion,
+  probeServerRuntimeFromHealth,
   sendTelemetryPing,
   shouldSendDailyTelemetry,
   utcTelemetryDay,
   type BrowserUserAgentDataLike,
   type PersistedTelemetryState,
+  type TelemetryDeploymentType,
+  type TelemetryServerRuntimeType,
 } from "@edgeever/shared/telemetry";
 
 const STORAGE_KEY = "edgeever.telemetry.v1";
@@ -40,6 +44,8 @@ const readState = (storage: Pick<Storage, "getItem">): PersistedTelemetryState |
       installId: isValidTelemetryId(parsed.installId) ? parsed.installId : "",
       lastSentDay: typeof parsed.lastSentDay === "string" ? parsed.lastSentDay : "",
       lastFingerprint: typeof parsed.lastFingerprint === "string" ? parsed.lastFingerprint : "",
+      lastDeployment: typeof parsed.lastDeployment === "string" ? (parsed.lastDeployment as TelemetryDeploymentType) : undefined,
+      lastServerRuntime: typeof parsed.lastServerRuntime === "string" ? (parsed.lastServerRuntime as TelemetryServerRuntimeType) : undefined,
     };
   } catch {
     return null;
@@ -81,6 +87,7 @@ const resolveUaData = async (nav: NavigatorWithUaData | undefined): Promise<Brow
 export async function reportWebTelemetry(options?: {
   appVersion?: string;
   locale?: string;
+  originUrl?: string;
   storage?: Pick<Storage, "getItem" | "setItem">;
   navigatorObj?: NavigatorWithUaData;
   fetchImpl?: typeof fetch;
@@ -120,6 +127,26 @@ export async function reportWebTelemetry(options?: {
       options?.appVersion ??
       (typeof __EDGEEVER_APP_VERSION__ !== "undefined" ? __EDGEEVER_APP_VERSION__ : "unknown");
 
+    const originUrl =
+      options?.originUrl ??
+      (typeof window !== "undefined" ? window.location.origin : "");
+    const target = classifyDeploymentTarget(originUrl);
+    let serverRuntime: TelemetryServerRuntimeType = target.inferredRuntime;
+    if (
+      target.origin &&
+      (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan") &&
+      serverRuntime === "unknown"
+    ) {
+      const probed = await probeServerRuntimeFromHealth(target.origin, {
+        fetchImpl: options?.fetchImpl,
+      });
+      if (probed !== "unknown") {
+        serverRuntime = probed;
+      } else if (existing?.lastDeployment === target.deployment && existing.lastServerRuntime) {
+        serverRuntime = existing.lastServerRuntime;
+      }
+    }
+
     const payload = buildInstallPingPayload({
       installId,
       client: "web",
@@ -128,6 +155,8 @@ export async function reportWebTelemetry(options?: {
       arch: parsed.arch,
       appVersion,
       locale,
+      deployment: target.deployment,
+      serverRuntime,
     });
 
     const today = utcTelemetryDay(options?.now);
@@ -138,7 +167,21 @@ export async function reportWebTelemetry(options?: {
 
     const ok = await sendTelemetryPing(payload, { fetchImpl: options?.fetchImpl });
     if (ok) {
-      writeState(storage, { installId, lastSentDay: today, lastFingerprint: fingerprint });
+      writeState(storage, {
+        installId,
+        lastSentDay: today,
+        lastFingerprint: fingerprint,
+        lastDeployment: payload.deployment,
+        lastServerRuntime: payload.server_runtime,
+      });
+    } else if (serverRuntime !== "unknown") {
+      writeState(storage, {
+        installId,
+        lastSentDay: existing?.lastSentDay ?? "",
+        lastFingerprint: existing?.lastFingerprint ?? "",
+        lastDeployment: payload.deployment,
+        lastServerRuntime: serverRuntime,
+      });
     }
     return ok;
   })();

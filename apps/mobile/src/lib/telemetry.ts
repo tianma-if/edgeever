@@ -3,15 +3,20 @@ import Constants from "expo-constants";
 import { AppState, Platform } from "react-native";
 import {
   buildInstallPingPayload,
+  classifyDeploymentTarget,
   computeTelemetryFingerprint,
   createAnonymousTelemetryId,
   isValidTelemetryId,
   normalizeTelemetryOsVersion,
+  probeServerRuntimeFromHealth,
   sendTelemetryPing,
   shouldSendDailyTelemetry,
   utcTelemetryDay,
   type PersistedTelemetryState,
+  type TelemetryDeploymentType,
+  type TelemetryServerRuntimeType,
 } from "@edgeever/shared/telemetry";
+import { readMobileLastInstanceUrl } from "./preferences";
 
 const STORAGE_KEY = "edgeever.telemetry.v1";
 
@@ -63,6 +68,8 @@ const readState = async (storage: AsyncStorageLike): Promise<PersistedTelemetryS
       installId: isValidTelemetryId(parsed.installId) ? parsed.installId : "",
       lastSentDay: typeof parsed.lastSentDay === "string" ? parsed.lastSentDay : "",
       lastFingerprint: typeof parsed.lastFingerprint === "string" ? parsed.lastFingerprint : "",
+      lastDeployment: typeof parsed.lastDeployment === "string" ? (parsed.lastDeployment as TelemetryDeploymentType) : undefined,
+      lastServerRuntime: typeof parsed.lastServerRuntime === "string" ? (parsed.lastServerRuntime as TelemetryServerRuntimeType) : undefined,
     };
   } catch {
     return null;
@@ -79,6 +86,7 @@ const writeState = async (storage: AsyncStorageLike, state: PersistedTelemetrySt
 
 export async function reportMobileTelemetry(options?: {
   storage?: AsyncStorageLike;
+  baseUrl?: string;
   platformOs?: string;
   platformVersion?: string | number;
   platformConstants?: { Release?: string; Version?: number } | null;
@@ -127,6 +135,30 @@ export async function reportMobileTelemetry(options?: {
       Intl.DateTimeFormat().resolvedOptions().locale ??
       "unknown";
 
+    const resolvedBaseUrl = options?.baseUrl ?? (await readMobileLastInstanceUrl());
+    const target = resolvedBaseUrl
+      ? classifyDeploymentTarget(resolvedBaseUrl)
+      : {
+          deployment: existing?.lastDeployment ?? ("unknown" as TelemetryDeploymentType),
+          inferredRuntime: existing?.lastServerRuntime ?? ("unknown" as TelemetryServerRuntimeType),
+          origin: null,
+        };
+    let serverRuntime: TelemetryServerRuntimeType = target.inferredRuntime;
+    if (
+      target.origin &&
+      (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan") &&
+      serverRuntime === "unknown"
+    ) {
+      const probed = await probeServerRuntimeFromHealth(target.origin, {
+        fetchImpl: options?.fetchImpl,
+      });
+      if (probed !== "unknown") {
+        serverRuntime = probed;
+      } else if (existing?.lastDeployment === target.deployment && existing.lastServerRuntime) {
+        serverRuntime = existing.lastServerRuntime;
+      }
+    }
+
     const payload = buildInstallPingPayload({
       installId,
       client,
@@ -135,6 +167,8 @@ export async function reportMobileTelemetry(options?: {
       arch: "arm64",
       appVersion,
       locale,
+      deployment: target.deployment,
+      serverRuntime,
     });
 
     const today = utcTelemetryDay(options?.now);
@@ -145,7 +179,21 @@ export async function reportMobileTelemetry(options?: {
 
     const ok = await sendTelemetryPing(payload, { fetchImpl: options?.fetchImpl });
     if (ok) {
-      await writeState(storage, { installId, lastSentDay: today, lastFingerprint: fingerprint });
+      await writeState(storage, {
+        installId,
+        lastSentDay: today,
+        lastFingerprint: fingerprint,
+        lastDeployment: payload.deployment,
+        lastServerRuntime: payload.server_runtime,
+      });
+    } else if (serverRuntime !== "unknown") {
+      await writeState(storage, {
+        installId,
+        lastSentDay: existing?.lastSentDay ?? "",
+        lastFingerprint: existing?.lastFingerprint ?? "",
+        lastDeployment: payload.deployment,
+        lastServerRuntime: serverRuntime,
+      });
     }
     return ok;
   })();

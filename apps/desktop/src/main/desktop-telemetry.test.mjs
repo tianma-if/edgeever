@@ -35,11 +35,15 @@ describe("desktop telemetry reporter", () => {
           getLocale: () => "zh-CN",
           runningUnderARM64Translation: false,
         },
+        getConfiguredApiBaseUrl: () => "http://192.168.1.99:8787",
         platform: "darwin",
         arch: "arm64",
         getSystemVersion: () => "15.3.1",
         now: () => new Date("2026-12-23T12:00:00Z"),
         fetchImpl: async (url, init) => {
+          if (String(url).endsWith("/api/health")) {
+            return new Response(JSON.stringify({ ok: true, deploymentRuntime: "docker", runtime: "self-hosted-bun" }), { status: 200 });
+          }
           sent.push({ url, body: JSON.parse(init.body) });
           return new Response(JSON.stringify({ ok: true }), { status: 202 });
         },
@@ -57,6 +61,8 @@ describe("desktop telemetry reporter", () => {
         arch: "arm64",
         app_version: "2.73.0",
         locale: "zh-CN",
+        deployment: "self_hosted_lan",
+        server_runtime: "docker",
       });
       const firstInstallId = sent[0].body.install_id;
 

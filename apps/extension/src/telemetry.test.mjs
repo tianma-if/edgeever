@@ -3,7 +3,7 @@ import { reportExtensionTelemetry } from "./telemetry.ts";
 
 describe("extension telemetry reporter", () => {
   test("reports extension install metadata and dedupes within UTC day", async () => {
-    const store = {};
+    const store = { instanceUrl: "https://app.edgeever.app" };
     const sent = [];
     const chromeApi = {
       storage: {
@@ -62,6 +62,8 @@ describe("extension telemetry reporter", () => {
       arch: "arm64",
       app_version: "2.73.0",
       locale: "zh-CN",
+      deployment: "cloud",
+      server_runtime: "cloud",
     });
 
     const dup = await reportExtensionTelemetry({

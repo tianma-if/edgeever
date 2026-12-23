@@ -1,6 +1,9 @@
 import { migratePlaintextApiTokensBatch } from "./api-token-encryption";
 import { backfillMemoTitleFeed } from "./memo-title-backfill";
-import { reportSelfHostedInstanceTelemetry } from "./instance-telemetry";
+import {
+  reportSelfHostedInstanceTelemetry,
+  resolveInstanceRuntime,
+} from "./instance-telemetry";
 import { D1_MIGRATION_DAILY_ALLOWANCE, runOnlineTableMigration } from "./table-storage-migration";
 import { readSharedMemoMarkdown } from "./table-memo-storage";
 import { servePublicDemoRequest } from "./public-demo-page";
@@ -290,6 +293,7 @@ app.get("/api/health", async (c) => {
     tableViewLayouts: [...TABLE_VIEW_SUPPORTED_LAYOUTS],
     tableCapabilities: [...TABLE_SUPPORTED_CAPABILITIES],
     runtime,
+    deploymentRuntime: resolveInstanceRuntime(c.env),
     ...(runtime === "self-hosted-bun"
       ? {
           containerImageSource: resolveContainerImageSource(c.env.EDGE_EVER_CONTAINER_IMAGE),

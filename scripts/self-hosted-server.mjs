@@ -5,6 +5,7 @@ import { backfillSearchDocumentsBatch } from "../apps/api/src/memo-search-index.
 import { reportSelfHostedInstanceTelemetry } from "../apps/api/src/instance-telemetry.ts";
 import { readSharedMemoMarkdown } from "../apps/api/src/table-memo-storage.ts";
 import { Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,6 +76,13 @@ if (
 }
 
 await ensureSelfHostedCredentialSecrets(dataDirectory, runtimeEnvironment, { generateIfMissing: true });
+
+const detectedDeploymentRuntime =
+  runtimeEnvironment.EDGE_EVER_DEPLOYMENT_RUNTIME?.trim()
+  || (runtimeEnvironment.EDGE_EVER_CONTAINER_IMAGE?.trim() || existsSync("/.dockerenv") || dataDirectory === "/data"
+    ? "docker"
+    : "bun");
+runtimeEnvironment.EDGE_EVER_DEPLOYMENT_RUNTIME = detectedDeploymentRuntime;
 
 const storage = config.storageBackend === "s3"
   ? (

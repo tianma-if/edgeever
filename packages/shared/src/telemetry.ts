@@ -38,6 +38,25 @@ export type TelemetryRuntimeType =
   | "kubernetes"
   | "other";
 
+export type TelemetryDeploymentType =
+  | "cloud"
+  | "self_hosted"
+  | "self_hosted_lan"
+  | "local"
+  | "unknown";
+
+export type TelemetryServerRuntimeType =
+  | "cloud"
+  | "docker"
+  | "cloudflare"
+  | "bun"
+  | "node"
+  | "binary"
+  | "kubernetes"
+  | "local"
+  | "other"
+  | "unknown";
+
 export interface TelemetryInstallPingPayload {
   kind: "install";
   app_id: string;
@@ -48,6 +67,8 @@ export interface TelemetryInstallPingPayload {
   arch: TelemetryArchType;
   app_version: string;
   locale: string;
+  deployment: TelemetryDeploymentType;
+  server_runtime: TelemetryServerRuntimeType;
 }
 
 export interface TelemetryInstancePingPayload {
@@ -68,6 +89,8 @@ export interface PersistedTelemetryState {
   installId: string;
   lastSentDay: string;
   lastFingerprint: string;
+  lastDeployment?: TelemetryDeploymentType;
+  lastServerRuntime?: TelemetryServerRuntimeType;
 }
 
 export interface BrowserUserAgentDataLike {
@@ -273,6 +296,152 @@ export function parseBrowserOsAndVersion(
   return { os: "web", osVersion: "unknown", arch };
 }
 
+export function isOfficialCloudHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/\.$/, "");
+  return host === "app.edgeever.app" || host.endsWith(".edgeever.app");
+}
+
+export function isPrivateOrLanHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host) return false;
+  if (
+    host === "localhost" ||
+    host === "::1" ||
+    host === "0.0.0.0" ||
+    host.endsWith(".local") ||
+    host.endsWith(".lan") ||
+    host.endsWith(".home") ||
+    host.endsWith(".home.arpa") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".localdomain") ||
+    host.endsWith(".ts.net") ||
+    !host.includes(".")
+  ) {
+    return true;
+  }
+
+  // IPv6 ULA (fc00::/7) and link-local (fe80::/10)
+  if (host.includes(":")) {
+    return /^(?:fc|fd|fe[89ab])/i.test(host);
+  }
+
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const a = Number(ipv4Match[1]);
+    const b = Number(ipv4Match[2]);
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 169 && b === 254) return true;
+    // RFC 6598 CGNAT / Tailscale 100.64.0.0/10
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+
+  return false;
+}
+
+export function classifyDeploymentTarget(urlOrHost?: string | null): {
+  deployment: TelemetryDeploymentType;
+  inferredRuntime: TelemetryServerRuntimeType;
+  origin: string | null;
+} {
+  const raw = (urlOrHost ?? "").trim();
+  if (!raw) {
+    return { deployment: "local", inferredRuntime: "local", origin: null };
+  }
+
+  let parsed: URL | null = null;
+  try {
+    parsed = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return { deployment: "unknown", inferredRuntime: "unknown", origin: null };
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  if (!hostname) {
+    return { deployment: "unknown", inferredRuntime: "unknown", origin: null };
+  }
+
+  if (isOfficialCloudHost(hostname)) {
+    return { deployment: "cloud", inferredRuntime: "cloud", origin: parsed.origin };
+  }
+
+  if (isPrivateOrLanHost(hostname)) {
+    return { deployment: "self_hosted_lan", inferredRuntime: "unknown", origin: parsed.origin };
+  }
+
+  const inferredRuntime: TelemetryServerRuntimeType = hostname.endsWith(".workers.dev")
+    ? "cloudflare"
+    : "unknown";
+  return { deployment: "self_hosted", inferredRuntime, origin: parsed.origin };
+}
+
+export function parseServerRuntimeFromHealthPayload(body: unknown): TelemetryServerRuntimeType {
+  if (!body || typeof body !== "object") return "unknown";
+  const record = body as Record<string, unknown>;
+  const explicit = typeof record.deploymentRuntime === "string"
+    ? record.deploymentRuntime.trim().toLowerCase()
+    : "";
+  if (
+    explicit === "docker" ||
+    explicit === "cloudflare" ||
+    explicit === "bun" ||
+    explicit === "node" ||
+    explicit === "binary" ||
+    explicit === "kubernetes"
+  ) {
+    return explicit;
+  }
+  const runtime = typeof record.runtime === "string" ? record.runtime.trim().toLowerCase() : "";
+  if (runtime === "cloudflare-workers" || runtime === "cloudflare") return "cloudflare";
+  if (runtime === "self-hosted-bun") {
+    const imgSource = typeof record.containerImageSource === "string"
+      ? record.containerImageSource.trim().toLowerCase()
+      : "";
+    if (imgSource && imgSource !== "unknown") return "docker";
+    return "bun";
+  }
+  return "unknown";
+}
+
+export async function probeServerRuntimeFromHealth(
+  originOrUrl: string,
+  options?: { fetchImpl?: typeof fetch; timeoutMs?: number },
+): Promise<TelemetryServerRuntimeType> {
+  const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+  if (typeof fetchFn !== "function") return "unknown";
+
+  let healthUrl: string;
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(originOrUrl) ? originOrUrl : `https://${originOrUrl}`);
+    healthUrl = `${parsed.origin}/api/health`;
+  } catch {
+    return "unknown";
+  }
+
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+  const timeoutMs = options?.timeoutMs ?? 3_000;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+  if (timer && typeof (timer as unknown as { unref?: () => void }).unref === "function") {
+    (timer as unknown as { unref: () => void }).unref();
+  }
+
+  try {
+    const response = await fetchFn(healthUrl, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller?.signal,
+    });
+    if (!response.ok) return "unknown";
+    const json = await response.json();
+    return parseServerRuntimeFromHealthPayload(json);
+  } catch {
+    return "unknown";
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export function buildInstallPingPayload(input: {
   installId: string;
   client: TelemetryClientType;
@@ -281,6 +450,8 @@ export function buildInstallPingPayload(input: {
   arch?: TelemetryArchType | null;
   appVersion?: string | null;
   locale?: string | null;
+  deployment?: TelemetryDeploymentType | null;
+  serverRuntime?: TelemetryServerRuntimeType | null;
   appId?: string;
 }): TelemetryInstallPingPayload {
   return {
@@ -295,6 +466,8 @@ export function buildInstallPingPayload(input: {
     arch: input.arch ?? "unknown",
     app_version: normalizeTelemetryAppVersion(input.appVersion),
     locale: normalizeTelemetryLocale(input.locale),
+    deployment: input.deployment ?? "unknown",
+    server_runtime: input.serverRuntime ?? "unknown",
   };
 }
 
@@ -330,6 +503,8 @@ export function computeTelemetryFingerprint(payload: TelemetryPingPayload): stri
       payload.arch,
       payload.app_version,
       payload.locale,
+      payload.deployment,
+      payload.server_runtime,
     ].join("|");
   }
   return [

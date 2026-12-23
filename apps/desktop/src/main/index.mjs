@@ -610,7 +610,10 @@ const startApplication = async () => {
     });
   });
   configureAutoUpdater();
-  createDesktopTelemetryReporter({ app }).start();
+  createDesktopTelemetryReporter({
+    app,
+    getConfiguredApiBaseUrl: () => sidecarAndStorage.getConfiguredApiBaseUrl(),
+  }).start();
   windowsController.handleOpenTarget(process.argv);
   windowsController.markProtocolUrlsReady();
   if (process.platform === "darwin" && app.isPackaged) {

@@ -105,8 +105,105 @@ const mapDesktopArch = (arch, runningUnderARM64Translation = false) => {
   return "unknown";
 };
 
+const isOfficialCloudHost = (hostname) => {
+  const host = String(hostname ?? "").trim().toLowerCase().replace(/\.$/, "");
+  return host === "app.edgeever.app" || host.endsWith(".edgeever.app");
+};
+
+const isPrivateOrLanHost = (hostname) => {
+  const host = String(hostname ?? "").trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host) return false;
+  if (
+    host === "localhost" ||
+    host === "::1" ||
+    host === "0.0.0.0" ||
+    host.endsWith(".local") ||
+    host.endsWith(".lan") ||
+    host.endsWith(".home") ||
+    host.endsWith(".home.arpa") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".localdomain") ||
+    host.endsWith(".ts.net") ||
+    !host.includes(".")
+  ) {
+    return true;
+  }
+  if (host.includes(":")) {
+    return /^(?:fc|fd|fe[89ab])/i.test(host);
+  }
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (m) {
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+  return false;
+};
+
+export const classifyDesktopTarget = (baseUrl) => {
+  const raw = String(baseUrl ?? "").trim();
+  if (!raw) return { deployment: "local", inferredRuntime: "local", origin: null };
+  let parsed;
+  try {
+    parsed = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return { deployment: "unknown", inferredRuntime: "unknown", origin: null };
+  }
+  const hostname = parsed.hostname.toLowerCase();
+  if (!hostname) return { deployment: "unknown", inferredRuntime: "unknown", origin: null };
+  if (isOfficialCloudHost(hostname)) {
+    return { deployment: "cloud", inferredRuntime: "cloud", origin: parsed.origin };
+  }
+  if (isPrivateOrLanHost(hostname)) {
+    return { deployment: "self_hosted_lan", inferredRuntime: "unknown", origin: parsed.origin };
+  }
+  return {
+    deployment: "self_hosted",
+    inferredRuntime: hostname.endsWith(".workers.dev") ? "cloudflare" : "unknown",
+    origin: parsed.origin,
+  };
+};
+
+const probeDesktopServerRuntime = async (origin, fetchImpl) => {
+  if (!origin || typeof fetchImpl !== "function") return "unknown";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3_000);
+  timeout.unref?.();
+  try {
+    const response = await fetchImpl(`${origin}/api/health`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) return "unknown";
+    const body = await response.json();
+    const explicit = typeof body?.deploymentRuntime === "string"
+      ? body.deploymentRuntime.trim().toLowerCase()
+      : "";
+    if (["docker", "cloudflare", "bun", "node", "binary", "kubernetes"].includes(explicit)) {
+      return explicit;
+    }
+    const runtime = typeof body?.runtime === "string" ? body.runtime.trim().toLowerCase() : "";
+    if (runtime === "cloudflare-workers" || runtime === "cloudflare") return "cloudflare";
+    if (runtime === "self-hosted-bun") {
+      const img = typeof body?.containerImageSource === "string" ? body.containerImageSource.trim().toLowerCase() : "";
+      return img && img !== "unknown" ? "docker" : "bun";
+    }
+    return "unknown";
+  } catch {
+    return "unknown";
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
 export const createDesktopTelemetryReporter = ({
   app,
+  getConfiguredApiBaseUrl = () => "",
   fetchImpl = globalThis.fetch,
   platform = process.platform,
   arch = process.arch,
@@ -131,12 +228,14 @@ export const createDesktopTelemetryReporter = ({
           installId: OPAQUE_ID_RE.test(parsed.installId) ? parsed.installId : "",
           lastSentDay: typeof parsed.lastSentDay === "string" ? parsed.lastSentDay : "",
           lastFingerprint: typeof parsed.lastFingerprint === "string" ? parsed.lastFingerprint : "",
+          lastDeployment: typeof parsed.lastDeployment === "string" ? parsed.lastDeployment : "",
+          lastServerRuntime: typeof parsed.lastServerRuntime === "string" ? parsed.lastServerRuntime : "",
         };
       }
     } catch {
       // First run or unreadable state file.
     }
-    return { installId: "", lastSentDay: "", lastFingerprint: "" };
+    return { installId: "", lastSentDay: "", lastFingerprint: "", lastDeployment: "", lastServerRuntime: "" };
   };
 
   const writeState = async (state) => {
@@ -159,6 +258,22 @@ export const createDesktopTelemetryReporter = ({
         await writeState({ ...state, installId });
       }
 
+      const configuredBaseUrl = await Promise.resolve(getConfiguredApiBaseUrl?.()).catch(() => "");
+      const target = classifyDesktopTarget(configuredBaseUrl);
+      let serverRuntime = target.inferredRuntime;
+      if (
+        target.origin &&
+        (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan") &&
+        serverRuntime === "unknown"
+      ) {
+        const probed = await probeDesktopServerRuntime(target.origin, fetchImpl);
+        if (probed !== "unknown") {
+          serverRuntime = probed;
+        } else if (state.lastDeployment === target.deployment && state.lastServerRuntime) {
+          serverRuntime = state.lastServerRuntime;
+        }
+      }
+
       const linuxOsReleaseText = await readLinuxOsRelease();
       const rawVersion = String(app.getVersion?.() ?? "").trim().replace(/^v(?=\d)/i, "");
       const payload = {
@@ -176,6 +291,8 @@ export const createDesktopTelemetryReporter = ({
         arch: mapDesktopArch(arch, app.runningUnderARM64Translation === true),
         app_version: VERSION_RE.test(rawVersion) ? rawVersion : "unknown",
         locale: normalizeDesktopLocale(app.getLocale?.()),
+        deployment: target.deployment,
+        server_runtime: serverRuntime,
       };
 
       const today = utcDay(now());
@@ -186,6 +303,8 @@ export const createDesktopTelemetryReporter = ({
         payload.arch,
         payload.app_version,
         payload.locale,
+        payload.deployment,
+        payload.server_runtime,
       ].join("|");
 
       if (state.lastSentDay === today && state.lastFingerprint === fingerprint) {
@@ -204,11 +323,25 @@ export const createDesktopTelemetryReporter = ({
           signal: controller.signal,
         });
         if (response.ok || response.status === 202) {
-          await writeState({ installId, lastSentDay: today, lastFingerprint: fingerprint });
+          await writeState({
+            installId,
+            lastSentDay: today,
+            lastFingerprint: fingerprint,
+            lastDeployment: payload.deployment,
+            lastServerRuntime: payload.server_runtime,
+          });
           return true;
         }
         return false;
       } catch {
+        if (serverRuntime !== "unknown") {
+          await writeState({
+            ...state,
+            installId,
+            lastDeployment: payload.deployment,
+            lastServerRuntime: serverRuntime,
+          });
+        }
         return false;
       } finally {
         clearTimeout(timeout);
