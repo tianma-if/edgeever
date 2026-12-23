@@ -209,6 +209,7 @@ extension MemoEditView {
             notebookId: notebookId.isEmpty ? (availableNotebooks.first?.id ?? "") : notebookId,
             title: title.isEmpty ? untitledNoteTitle : title,
             contentMarkdown: contentMarkdown,
+            contentJson: try? JSONValue.parse(contentJSON),
             tags: tags
         )
         if let localId = existingLocalId {

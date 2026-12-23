@@ -433,6 +433,7 @@ export const CreateMemoModal = ({
       const response = await client.createMemo({
         notebookId: targetNotebookIdRef.current,
         title: titleRef.current.trim() || DEFAULT_MEMO_TITLE,
+        contentJson: contentJsonRef.current,
         contentMarkdown: contentMarkdownRef.current.trim(),
         tags: parseTags(tagsTextRef.current),
       });
@@ -453,6 +454,7 @@ export const CreateMemoModal = ({
     const response = await client.createMemo({
       notebookId: targetNotebookIdRef.current,
       title: titleRef.current.trim() || DEFAULT_MEMO_TITLE,
+      contentJson: contentJsonRef.current,
       contentMarkdown: contentMarkdownRef.current.trim(),
       tags: parseTags(tagsTextRef.current),
     });

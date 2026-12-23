@@ -139,12 +139,13 @@ describe("Markdown editor mode content preservation", () => {
     expect(resolved).not.toEqual(tableTaskListDocument);
   });
 
-  test("keeps extra blank lines that a JSON roundtrip would rewrite", () => {
-    const live = "时代公馆\n\n\n*提示：表格*";
+  test("keeps extra blank lines and equivalent formatting that a JSON roundtrip would rewrite", () => {
+    const live = "时代公馆\n\n\n_提示：表格_";
     const content = markdownToDoc(live);
     const incomingMarkdown = docToMarkdown(content);
     const snapshot = createMarkdownModeSnapshot("memo-1", content, live);
 
+    expect(incomingMarkdown).toBe("时代公馆\n\n\n*提示：表格*");
     expect(incomingMarkdown).not.toBe(live);
     expect(shouldKeepLiveMarkdownSource({
       snapshot,

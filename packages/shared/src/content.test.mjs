@@ -730,6 +730,113 @@ describe("extra blank lines", () => {
     expect(doc.content.map((node) => node.type)).toEqual(["paragraph", "paragraph", "paragraph"]);
   });
 
+  test("round-trips empty paragraphs losslessly without inflating blank lines", () => {
+    for (const emptyCount of [0, 1, 2, 3, 4]) {
+      const initial = {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "A" }] },
+          ...Array.from({ length: emptyCount }, () => ({ type: "paragraph" })),
+          { type: "paragraph", content: [{ type: "text", text: "B" }] },
+        ],
+      };
+
+      const firstMarkdown = docToMarkdown(initial);
+      expect(firstMarkdown).toBe(`A${"\n".repeat(emptyCount + 2)}B`);
+      expect(firstMarkdown).not.toContain("&nbsp;");
+
+      let current = markdownToDoc(firstMarkdown);
+      for (let round = 0; round < 3; round += 1) {
+        const empties = current.content.filter((node) =>
+          node.type === "paragraph" && (!node.content || node.content.length === 0)
+        );
+        expect(empties).toHaveLength(emptyCount);
+        const nextMarkdown = docToMarkdown(current);
+        expect(nextMarkdown).toBe(firstMarkdown);
+        current = markdownToDoc(nextMarkdown);
+      }
+    }
+  });
+
+  test("round-trips leading, trailing, and post-block empty paragraphs stably", () => {
+    const cases = [
+      {
+        doc: { type: "doc", content: [{ type: "paragraph" }, { type: "paragraph", content: [{ type: "text", text: "A" }] }] },
+        expectedMarkdown: "\n\nA",
+        expectedEmpties: 1,
+      },
+      {
+        doc: { type: "doc", content: [{ type: "paragraph" }, { type: "paragraph" }, { type: "paragraph", content: [{ type: "text", text: "A" }] }] },
+        expectedMarkdown: "\n\n\nA",
+        expectedEmpties: 2,
+      },
+      {
+        doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "A" }] }, { type: "paragraph" }] },
+        expectedMarkdown: "A\n\n",
+        expectedEmpties: 1,
+      },
+      {
+        doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "A" }] }, { type: "paragraph" }, { type: "paragraph" }] },
+        expectedMarkdown: "A\n\n\n",
+        expectedEmpties: 2,
+      },
+      {
+        doc: {
+          type: "doc",
+          content: [
+            { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "H" }] },
+            { type: "paragraph" },
+            { type: "paragraph", content: [{ type: "text", text: "B" }] },
+          ],
+        },
+        expectedMarkdown: "## H\n\n\nB",
+        expectedEmpties: 1,
+      },
+      {
+        doc: {
+          type: "doc",
+          content: [
+            { type: "codeBlock", attrs: { language: "js" }, content: [{ type: "text", text: "const x = 1;" }] },
+            { type: "paragraph" },
+            { type: "paragraph", content: [{ type: "text", text: "B" }] },
+          ],
+        },
+        expectedMarkdown: "```js\nconst x = 1;\n```\n\n\nB",
+        expectedEmpties: 1,
+      },
+    ];
+
+    for (const item of cases) {
+      const md = docToMarkdown(item.doc);
+      expect(md).toBe(item.expectedMarkdown);
+      const parsed = markdownToDoc(md);
+      const empties = parsed.content.filter((node) =>
+        node.type === "paragraph" && (!node.content || node.content.length === 0)
+      );
+      expect(empties).toHaveLength(item.expectedEmpties);
+      expect(docToMarkdown(parsed)).toBe(item.expectedMarkdown);
+    }
+  });
+
+  test("preserves exact blank-line counts when parsing legacy &nbsp; empty-paragraph markers", () => {
+    const legacyCases = [
+      { input: "A\n\n&nbsp;\n\nB", expectedEmpties: 1, normalized: "A\n\n\nB" },
+      { input: "A\n\n\n\n&nbsp;\n\nB", expectedEmpties: 2, normalized: "A\n\n\n\nB" },
+      { input: "A\n\n\n\n&nbsp;\n\n&nbsp;\n\nB", expectedEmpties: 3, normalized: "A\n\n\n\n\nB" },
+      { input: "A\n\n\n\n&nbsp;", expectedEmpties: 2, normalized: "A\n\n\n" },
+      { input: "\n\n&nbsp;\n\nA", expectedEmpties: 2, normalized: "\n\n\nA" },
+    ];
+
+    for (const item of legacyCases) {
+      const parsed = markdownToDoc(item.input);
+      const empties = parsed.content.filter((node) =>
+        node.type === "paragraph" && (!node.content || node.content.length === 0)
+      );
+      expect(empties).toHaveLength(item.expectedEmpties);
+      expect(docToMarkdown(parsed)).toBe(item.normalized);
+    }
+  });
+
   test("does not rewrite extra blank lines inside fenced code", () => {
     const markdown = "before\n\n```\nline\n\n\nline\n```\n\nafter";
     const doc = markdownToDoc(markdown);
