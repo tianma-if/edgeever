@@ -122,6 +122,12 @@
   "projectAndSource": {
     "message": "GitHub のプロジェクトとソース"
   },
+  "agplLicense": {
+    "message": "AGPL-3.0 ライセンス"
+  },
+  "legalNotice": {
+    "message": "Copyright © 2026 EdgeEver Contributors · AGPL-3.0 のもとで無保証にて提供されます。"
+  },
   "reportIssue": {
     "message": "問題を報告"
   },

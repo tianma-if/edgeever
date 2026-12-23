@@ -4401,4 +4401,13 @@ export const pl = {
       diagramReadOnlyHint: "Diagramy wizualne można obecnie edytować w wersji Web i desktopowej.",
     },
   },
+  legal: {
+    title: "Licencja open source i nota prawna",
+    summary: "To oprogramowanie jest udostępniane na licencji GNU Affero General Public License v3.0 (AGPL-3.0) BEZ ŻADNEJ GWARANCJI. Możesz z niego korzystać, modyfikować je i rozpowszechniać na warunkach AGPL-3.0.",
+    networkSourceOffer: "Zgodnie z sekcją 13 licencji AGPL-3.0 każdy operator udostępniający zmodyfikowaną wersję przez sieć musi bezpłatnie udostępnić użytkownikom pełny odpowiadający kod źródłowy.",
+    viewLicense: "Zobacz licencję AGPL-3.0",
+    sourceCode: "Kod źródłowy",
+    trademarkPolicy: "Polityka znaków towarowych",
+    noWarrantyShort: "AGPL-3.0 · Brak gwarancji",
+  },
 } as const;

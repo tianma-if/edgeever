@@ -122,6 +122,12 @@
   "projectAndSource": {
     "message": "GitHub project & source"
   },
+  "agplLicense": {
+    "message": "AGPL-3.0 License"
+  },
+  "legalNotice": {
+    "message": "Copyright © 2026 EdgeEver Contributors · Licensed under AGPL-3.0 with ABSOLUTELY NO WARRANTY."
+  },
   "reportIssue": {
     "message": "Report an issue"
   },

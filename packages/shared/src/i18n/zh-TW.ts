@@ -4411,4 +4411,13 @@ export const zhTW = {
       diagramReadOnlyHint: "視覺化圖表目前請在 Web 或桌面端編輯。",
     },
   },
+  legal: {
+    title: "開源授權與法律聲明",
+    summary: "本軟體依據 GNU Affero General Public License v3.0（AGPL-3.0）發布，按原樣提供，不附帶任何擔保；你可以依據該授權條款使用、修改並再散佈本軟體。",
+    networkSourceOffer: "透過網路對外提供修改版服務時，營運者須依據 AGPL-3.0 第 13 條向所有使用者免費提供對應的完整原始碼。",
+    viewLicense: "檢視 AGPL-3.0 授權",
+    sourceCode: "取得原始碼",
+    trademarkPolicy: "商標與品牌規範",
+    noWarrantyShort: "AGPL-3.0 開源 · 無擔保",
+  },
 } as const;

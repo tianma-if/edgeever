@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BackHandler, Dimensions, KeyboardAvoidingView, Linking, Modal, PixelRatio, Platform, ScrollView, Switch, View } from "react-native";
 import { Activity, ActivityIndicator, Check, ChevronDown, ChevronLeft, ChevronRight, Cloud, Copy, ExternalLink, HardDrive, Image as ImageIcon, Info, LogOut, MessageSquare, MonitorSmartphone, Moon, RefreshCw, ShieldCheck, SlidersHorizontal, Sun, Trash2, UserRound } from "../components/icons";
 import { Alert, Pressable, Text } from "../components/LocalizedText";
+import { MobileLegalNoticeCard } from "../components/MobileLegalNoticeCard";
 import {
   clearMobileAttachmentCache,
   formatMobileAttachmentCacheSize,
@@ -264,6 +265,7 @@ export const SettingsView = ({
             instanceUrl={session?.baseUrl}
             sync={syncDiagnosticsQuery.data}
           />
+          <MobileLegalNoticeCard />
         </View>
       );
     }

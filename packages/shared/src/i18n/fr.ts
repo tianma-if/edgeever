@@ -4600,6 +4600,15 @@ export const fr = {
       diagramReadOnlyHint: "L'édition visuelle de diagrammes est actuellement disponible sur le Web et sur ordinateur."
     }
   },
+  legal: {
+    title: "Licence open source et mentions légales",
+    summary: "Ce logiciel est publié sous licence GNU Affero General Public License v3.0 (AGPL-3.0) SANS AUCUNE GARANTIE. Vous pouvez l'utiliser, le modifier et le redistribuer selon les termes de l'AGPL-3.0.",
+    networkSourceOffer: "Conformément à la section 13 de l'AGPL-3.0, toute personne exploitant une version modifiée sur un réseau doit fournir gratuitement aux utilisateurs le code source complet correspondant.",
+    viewLicense: "Voir la licence AGPL-3.0",
+    sourceCode: "Code source",
+    trademarkPolicy: "Politique de marque",
+    noWarrantyShort: "AGPL-3.0 · Sans garantie",
+  },
 } as const;
 
 export default fr;

@@ -22,6 +22,7 @@ import {
 import { formatSystemInfoClipboard } from "@/lib/system-info-clipboard";
 import { cn } from "@/lib/utils";
 import { DesktopUpdateProgress } from "@/components/DesktopUpdateProgress";
+import { LegalNoticeSection } from "@/components/settings/LegalNoticeSection";
 import { getReleaseTagForVersion, isClientAheadOfInstance } from "@/lib/version-check";
 
 export type SystemInfoItem = {
@@ -681,6 +682,7 @@ export const SystemInfoPanel = ({ active = true }: { active?: boolean }) => {
           </section>
         );
       })}
+      <LegalNoticeSection />
       {copyState !== "idle" ? (
         <ClipboardCopyNotice status={copyState}>
           {t(copyState === "copied" ? "systemInfo.copySucceeded" : "systemInfo.copyFailed")}

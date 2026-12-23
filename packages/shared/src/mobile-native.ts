@@ -10,6 +10,7 @@ export * from "./content";
 export * from "./diagram";
 export * from "./file-attachment";
 export * from "./github-feedback";
+export * from "./legal-notice";
 export * from "./image-gallery";
 export * from "./infographic";
 export * from "./markdown-image";

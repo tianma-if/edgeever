@@ -76,6 +76,8 @@ extension SettingsView {
                     .foregroundStyle(AppTheme.danger)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+
+            SystemInfoLegalFooter()
         }
     }
 
@@ -438,6 +440,122 @@ extension SettingsView {
             if showBorder {
                 Rectangle().fill(AppTheme.cardBorder).frame(height: 1)
             }
+        }
+    }
+}
+
+private struct SystemInfoLegalFooter: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var showLegalNotice = false
+
+    private var trademarkURLString: String {
+        env.preferences.resolvedLocale.identifier.lowercased().hasPrefix("zh")
+            ? "https://github.com/tianma-if/edgeever/blob/main/TRADEMARK.zh-CN.md"
+            : "https://github.com/tianma-if/edgeever/blob/main/TRADEMARK.md"
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("Copyright © 2026 EdgeEver Contributors")
+                .foregroundStyle(AppTheme.muted)
+            Text("·")
+                .foregroundStyle(AppTheme.muted)
+            Button("AGPL-3.0") {
+                showLegalNotice = true
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(AppTheme.secondary)
+            Text("·")
+                .foregroundStyle(AppTheme.muted)
+            if let sourceURL = URL(string: "https://github.com/tianma-if/edgeever") {
+                Link(env.preferences.t(
+                    "获取源代码",
+                    en: "Source Code",
+                    ja: "ソースコード",
+                    pl: "Kod źródłowy"
+                ), destination: sourceURL)
+                .foregroundStyle(AppTheme.secondary)
+            }
+        }
+        .font(.system(size: 11))
+        .frame(maxWidth: .infinity)
+        .padding(.top, 4)
+        .sheet(isPresented: $showLegalNotice) {
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Copyright © 2026 EdgeEver Contributors")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AppTheme.title)
+
+                        Text(env.preferences.t(
+                            "本软件依据 GNU Affero General Public License v3.0（AGPL-3.0）发布，按原样提供，不附带任何担保；你可以依据该许可协议的条件使用、修改并再分发本软件。",
+                            en: "Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0) with ABSOLUTELY NO WARRANTY. You may use, modify, and redistribute this software under the terms of the AGPL-3.0.",
+                            ja: "本ソフトウェアは GNU Affero General Public License v3.0（AGPL-3.0）のもとで無保証にて提供されます。AGPL-3.0 の条件に従い、使用・改変・再配布できます。",
+                            pl: "To oprogramowanie jest udostępniane na licencji GNU Affero General Public License v3.0 (AGPL-3.0) BEZ ŻADNEJ GWARANCJI. Możesz z niego korzystać, modyfikować je i rozpowszechniać na warunkach AGPL-3.0."
+                        ))
+                        .font(.system(size: 13))
+                        .foregroundStyle(AppTheme.secondary)
+
+                        Text(env.preferences.t(
+                            "通过网络对外提供修改版服务时，运营者须依据 AGPL-3.0 第 13 条向所有用户免费提供对应的完整源代码。",
+                            en: "Under AGPL-3.0 Section 13, anyone operating a modified version over a network must offer its complete corresponding source code to users at no charge.",
+                            ja: "AGPL-3.0 第 13 条により、改変版をネットワーク経由で提供する運営者は、すべての利用者へ対応する完全なソースコードを無償で提供する必要があります。",
+                            pl: "Zgodnie z sekcją 13 licencji AGPL-3.0 każdy operator udostępniający zmodyfikowaną wersję przez sieć musi bezpłatnie udostępnić użytkownikom pełny odpowiadający kod źródłowy."
+                        ))
+                        .font(.system(size: 13))
+                        .foregroundStyle(AppTheme.muted)
+
+                        Divider()
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            if let licenseURL = URL(string: "https://github.com/tianma-if/edgeever/blob/main/LICENSE") {
+                                Link(env.preferences.t(
+                                    "查看 AGPL-3.0 协议",
+                                    en: "View AGPL-3.0 License",
+                                    ja: "AGPL-3.0 ライセンスを見る",
+                                    pl: "Zobacz licencję AGPL-3.0"
+                                ), destination: licenseURL)
+                            }
+                            if let sourceURL = URL(string: "https://github.com/tianma-if/edgeever") {
+                                Link(env.preferences.t(
+                                    "获取源代码",
+                                    en: "Source Code",
+                                    ja: "ソースコード",
+                                    pl: "Kod źródłowy"
+                                ), destination: sourceURL)
+                            }
+                            if let trademarkURL = URL(string: trademarkURLString) {
+                                Link(env.preferences.t(
+                                    "商标与品牌规范",
+                                    en: "Trademark Policy",
+                                    ja: "商標・ブランドガイドライン",
+                                    pl: "Polityka znaków towarowych"
+                                ), destination: trademarkURL)
+                            }
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AppTheme.title)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                }
+                .navigationTitle(env.preferences.t(
+                    "开源许可与法律声明",
+                    en: "Open-source license & legal notice",
+                    ja: "オープンソースライセンスと法的通知",
+                    pl: "Licencja open source i nota prawna"
+                ))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(env.preferences.t("完成", en: "Done", ja: "完了", pl: "Gotowe")) {
+                            showLegalNotice = false
+                        }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
         }
     }
 }

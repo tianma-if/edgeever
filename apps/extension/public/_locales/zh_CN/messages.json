@@ -122,6 +122,12 @@
   "projectAndSource": {
     "message": "GitHub 项目与源码"
   },
+  "agplLicense": {
+    "message": "AGPL-3.0 协议"
+  },
+  "legalNotice": {
+    "message": "Copyright © 2026 EdgeEver Contributors · 基于 AGPL-3.0 开源发布，按原样提供且无任何担保。"
+  },
   "reportIssue": {
     "message": "提个 Issue"
   },

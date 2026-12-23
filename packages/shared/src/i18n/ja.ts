@@ -4401,4 +4401,13 @@ export const ja = {
       diagramReadOnlyHint: "ビジュアル図の編集は現在 Web 版とデスクトップ版で利用できます。",
     },
   },
+  legal: {
+    title: "オープンソースライセンスと法的通知",
+    summary: "本ソフトウェアは GNU Affero General Public License v3.0（AGPL-3.0）のもとで無保証にて提供されます。AGPL-3.0 の条件に従い、使用・改変・再配布できます。",
+    networkSourceOffer: "AGPL-3.0 第 13 条により、改変版をネットワーク経由で提供する運営者は、すべての利用者へ対応する完全なソースコードを無償で提供する必要があります。",
+    viewLicense: "AGPL-3.0 ライセンスを見る",
+    sourceCode: "ソースコード",
+    trademarkPolicy: "商標・ブランドガイドライン",
+    noWarrantyShort: "AGPL-3.0 · 無保証",
+  },
 } as const;

@@ -1,10 +1,14 @@
 import { expect, test } from "bun:test";
 import { desktopMenuCopy } from "./desktop-menu.mjs";
-import { createDesktopShellMenuController } from "./desktop-shell-menu.mjs";
+import {
+  createDesktopShellMenuController,
+  DESKTOP_ABOUT_PANEL_OPTIONS,
+} from "./desktop-shell-menu.mjs";
 
 test("desktop shell menu controller builds application and tray menus and manages tray lifecycle", () => {
   const templates = [];
   let appMenuSet = null;
+  let aboutPanelOptions = null;
   const commands = [];
   let trayDestroyed = false;
   let captured = 0;
@@ -27,7 +31,13 @@ test("desktop shell menu controller builds application and tray menus and manage
   }
 
   const controller = createDesktopShellMenuController({
-    app: { name: "EdgeEver", isPackaged: false, getLocale: () => "en-US" },
+    app: {
+      name: "EdgeEver",
+      isPackaged: false,
+      getLocale: () => "en-US",
+      getVersion: () => "2.73.0",
+      setAboutPanelOptions: (options) => { aboutPanelOptions = options; },
+    },
     BrowserWindow: { getFocusedWindow: () => null },
     Menu: {
       buildFromTemplate: (template) => {
@@ -59,6 +69,13 @@ test("desktop shell menu controller builds application and tray menus and manage
 
   controller.buildApplicationMenu();
   expect(appMenuSet).not.toBeNull();
+  expect(aboutPanelOptions).toMatchObject({
+    ...DESKTOP_ABOUT_PANEL_OPTIONS,
+    applicationVersion: "2.73.0",
+  });
+  expect(aboutPanelOptions.credits).toContain("AGPL-3.0");
+  expect(aboutPanelOptions.credits).toContain("NO WARRANTY");
+  expect(aboutPanelOptions.credits).toContain("https://github.com/tianma-if/edgeever/blob/main/LICENSE");
   expect(commands).toContain("apply-menu-bar");
 
   const copy = desktopMenuCopy("en-US");

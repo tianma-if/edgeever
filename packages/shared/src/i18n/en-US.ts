@@ -4388,4 +4388,13 @@ export const enUS = {
       diagramReadOnlyHint: "Visual diagram editing is currently available on Web and desktop.",
     },
   },
+  legal: {
+    title: "Open-source license & legal notice",
+    summary: "Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0) with ABSOLUTELY NO WARRANTY. You may use, modify, and redistribute this software under the terms of the AGPL-3.0.",
+    networkSourceOffer: "Under AGPL-3.0 Section 13, anyone operating a modified version over a network must offer its complete corresponding source code to users at no charge.",
+    viewLicense: "View AGPL-3.0 License",
+    sourceCode: "Source Code",
+    trademarkPolicy: "Trademark Policy",
+    noWarrantyShort: "AGPL-3.0 · No Warranty",
+  },
 } as const;

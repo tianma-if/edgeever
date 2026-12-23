@@ -4602,5 +4602,14 @@ export const de = {
       "diagramReadOnly": "Schreibgeschütztes Diagramm",
       "diagramReadOnlyHint": "Die visuelle Diagrammbearbeitung ist derzeit im Web und auf dem Desktop verfügbar."
     }
+  },
+  "legal": {
+    "title": "Open-Source-Lizenz & Rechtlicher Hinweis",
+    "summary": "Diese Software steht unter der GNU Affero General Public License v3.0 (AGPL-3.0) und wird OHNE JEGLICHE GEWÄHRLEISTUNG bereitgestellt. Sie dürfen sie gemäß den Bedingungen der AGPL-3.0 nutzen, ändern und weiterverbreiten.",
+    "networkSourceOffer": "Gemäß Abschnitt 13 der AGPL-3.0 muss jeder Betreiber einer geänderten Version über ein Netzwerk allen Nutzern den vollständigen zugehörigen Quellcode kostenlos zur Verfügung stellen.",
+    "viewLicense": "AGPL-3.0-Lizenz ansehen",
+    "sourceCode": "Quellcode",
+    "trademarkPolicy": "Markenrichtlinie",
+    "noWarrantyShort": "AGPL-3.0 · Keine Gewährleistung"
   }
 } as const;

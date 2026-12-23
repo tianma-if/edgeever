@@ -4602,5 +4602,14 @@ export const es = {
       "diagramReadOnly": "Diagrama de solo lectura",
       "diagramReadOnlyHint": "La edición visual de diagramas está disponible actualmente en Web y escritorio."
     }
+  },
+  "legal": {
+    "title": "Licencia de código abierto y aviso legal",
+    "summary": "Este software se distribuye bajo la licencia GNU Affero General Public License v3.0 (AGPL-3.0) SIN NINGUNA GARANTÍA. Puede usarlo, modificarlo y redistribuirlo conforme a los términos de la AGPL-3.0.",
+    "networkSourceOffer": "Según la sección 13 de la AGPL-3.0, quien opere una versión modificada a través de una red debe ofrecer a los usuarios el código fuente completo correspondiente sin coste.",
+    "viewLicense": "Ver licencia AGPL-3.0",
+    "sourceCode": "Código fuente",
+    "trademarkPolicy": "Política de marcas",
+    "noWarrantyShort": "AGPL-3.0 · Sin garantía"
   }
 } as const;

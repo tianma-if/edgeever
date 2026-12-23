@@ -69,6 +69,7 @@
     "./note-import/types": "./src/note-import/types.ts",
     "./community-plugin-submission-metadata": "./src/community-plugin-submission-metadata.ts",
     "./connectors": "./src/connectors.ts",
+    "./legal-notice": "./src/legal-notice.ts",
     "./search-segmentation": "./src/search-segmentation.ts"
   },
   "types": "./src/index.ts",
