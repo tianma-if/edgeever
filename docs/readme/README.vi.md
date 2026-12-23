@@ -23,6 +23,7 @@
   <p>
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Nhóm Telegram</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 Bản Demo trực tuyến</a> &nbsp;|&nbsp;
+    <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud (Sắp ra mắt)</a> &nbsp;|&nbsp;
     <a href="https://github.com/users/tianma-if/projects/1">🗺️ Lộ trình phát triển</a> &nbsp;|&nbsp;
     <a href="#ứng-dụng-đa-nền-tảng-và-tiện-ích-trình-duyệt">📱 Ứng dụng & Tiện ích</a> &nbsp;|&nbsp;
     <a href="#features">Bảng tính năng & Khả năng</a> &nbsp;|&nbsp;
@@ -37,6 +38,7 @@ EdgeEver là không gian làm việc ghi chú và cơ sở tri thức mã nguồ
 
 > 💡 **Serverless & Miễn phí 100% mãi mãi**
 > EdgeEver có thể vận hành hoàn toàn trong hạn mức miễn phí của Cloudflare mà không cần mua máy chủ hay bảo trì VPS. Nếu muốn dùng VPS, NAS hoặc máy chủ tại nhà, bạn có thể triển khai cùng ứng dụng này bằng Docker.
+> Không muốn tự triển khai hay bảo trì? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** sắp ra mắt — đầy đủ tính năng như bản mã nguồn mở tự lưu trữ và xuất ZIP nguyên vẹn bất cứ lúc nào.
 
 > ⭐ Nếu EdgeEver hữu ích với bạn, hãy tặng dự án một ngôi sao (Star). Sự ủng hộ của bạn giúp nhiều người biết đến dự án hơn.
 
@@ -113,6 +115,8 @@ Bên cạnh ghi chú cá nhân và quản lý tri thức, EdgeEver còn đóng v
 ## Triển khai
 
 Cloudflare là phương án triển khai không cần máy chủ được khuyến nghị. Docker dành cho người dùng muốn chạy trên VPS, NAS hoặc máy chủ tại nhà.
+
+> ☁️ Chỉ muốn tập trung viết lách và quản lý kiến thức mà không phải bận tâm đến việc triển khai hay bảo trì? Hãy theo dõi phiên bản lưu trữ chính thức sắp ra mắt **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** — sẵn sàng sử dụng ngay.
 
 Với Cloudflare, bạn có thể chọn một trong hai cách triển khai trực tuyến sau:
 

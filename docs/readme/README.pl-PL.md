@@ -23,6 +23,7 @@
   <p>
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Grupa na Telegramie</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 Demo na żywo</a> &nbsp;|&nbsp;
+    <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud (Wkrótce)</a> &nbsp;|&nbsp;
     <a href="https://github.com/users/tianma-if/projects/1">🗺️ Plan rozwoju</a> &nbsp;|&nbsp;
     <a href="#aplikacje-i-rozszerzenia">📱 Aplikacje i rozszerzenia</a> &nbsp;|&nbsp;
     <a href="#features">Macierz funkcji i zastosowań</a> &nbsp;|&nbsp;
@@ -37,6 +38,7 @@ EdgeEver to nowoczesna, otwartoźródłowa przestrzeń do notatek i zarządzania
 
 > 💡 **Bez serwera i bez opłat w ramach darmowego planu**
 > EdgeEver może działać w darmowym planie Cloudflare, bez kupowania i utrzymywania serwera. Jeśli wolisz VPS, NAS lub serwer domowy, tę samą aplikację możesz wdrożyć przez Dockera.
+> Wolisz korzystać bez konfiguracji i utrzymania serwera? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** już wkrótce — pełna zgodność funkcji z wersją open source oraz bezstratny eksport ZIP w dowolnym momencie.
 
 > ⭐ Jeśli EdgeEver Ci się przydaje, zostaw gwiazdkę na GitHubie. Dzięki temu więcej osób znajdzie projekt.
 
@@ -113,6 +115,8 @@ Poza rolą aplikacji do notatek i osobistej bazy wiedzy EdgeEver sprawdza się r
 ## Wdrożenie
 
 Cloudflare to zalecana opcja bez własnego serwera. Docker jest dostępny dla osób korzystających z VPS, NAS lub serwera domowego. Szczegółowe przewodniki wdrożenia są obecnie dostępne po angielsku.
+
+> ☁️ Chcesz po prostu skupić się na pisaniu i zarządzaniu wiedzą bez zajmowania się konfiguracją i utrzymaniem serwera? Sprawdź nadchodzącą wersję zarządzaną **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** — gotową do użycia od razu.
 
 W przypadku Cloudflare wybierz jedną z poniższych metod wdrożenia online:
 

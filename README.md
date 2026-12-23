@@ -23,6 +23,7 @@
   <p>
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram Group</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 Live Demo</a> &nbsp;|&nbsp;
+    <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud (Coming Soon)</a> &nbsp;|&nbsp;
     <a href="https://github.com/users/tianma-if/projects/1">🗺️ Roadmap</a> &nbsp;|&nbsp;
     <a href="#all-platform-clients--browser-extension">📱 Clients & Extension</a> &nbsp;|&nbsp;
     <a href="#features">Feature Matrix & Capabilities</a> &nbsp;|&nbsp;
@@ -37,6 +38,7 @@ EdgeEver is a modern, open-source notes and knowledge base workspace. It preserv
 
 > 💡 **Serverless & 100% Free Forever**
 > EdgeEver can run within Cloudflare's free quotas with no server purchase or VPS maintenance. Users who prefer a VPS, NAS, or home server can deploy the same application with Docker.
+> Prefer zero setup or maintenance? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** is coming soon—same full open-source features, with lossless ZIP export anytime.
 
 > ⭐ If EdgeEver is useful to you, consider giving it a Star. Your support helps more people discover the project.
 
@@ -113,6 +115,8 @@ Beyond personal note-taking and knowledge management, EdgeEver also works direct
 ## Deployment
 
 Cloudflare is the recommended zero-server deployment. Docker is available for users who prefer a VPS, NAS, or home server.
+
+> ☁️ Just want to focus on writing and knowledge management without any setup or maintenance hassle? Check out the upcoming managed **[EdgeEver Cloud](https://edgeever.org/en/pricing/)**—ready to use right away.
 
 For Cloudflare, choose either of the following online deployment options:
 
