@@ -6,7 +6,8 @@ import {
   isValidTelemetryId,
   normalizeTelemetryArch,
   parseBrowserOsAndVersion,
-  probeServerRuntimeFromHealth,
+  probeServerTelemetryFromHealth,
+  relaySelfHostedInstanceTelemetry,
   sendTelemetryPing,
   shouldSendDailyTelemetry,
   utcTelemetryDay,
@@ -73,6 +74,10 @@ const readExtensionStorage = async (
         lastFingerprint: typeof raw.lastFingerprint === "string" ? raw.lastFingerprint : "",
         lastDeployment: typeof raw.lastDeployment === "string" ? (raw.lastDeployment as TelemetryDeploymentType) : undefined,
         lastServerRuntime: typeof raw.lastServerRuntime === "string" ? (raw.lastServerRuntime as TelemetryServerRuntimeType) : undefined,
+        lastInstanceId: isValidTelemetryId(raw.lastInstanceId) ? raw.lastInstanceId : undefined,
+        lastServerVersion: typeof raw.lastServerVersion === "string" ? raw.lastServerVersion : undefined,
+        lastInstanceSentDay: typeof raw.lastInstanceSentDay === "string" ? raw.lastInstanceSentDay : undefined,
+        lastInstanceFingerprint: typeof raw.lastInstanceFingerprint === "string" ? raw.lastInstanceFingerprint : undefined,
       },
     };
   } catch {
@@ -185,16 +190,19 @@ export async function reportExtensionTelemetry(options?: {
       ? classifyDeploymentTarget(instanceUrl)
       : { deployment: "unknown" as TelemetryDeploymentType, inferredRuntime: "unknown" as TelemetryServerRuntimeType, origin: null };
     let serverRuntime: TelemetryServerRuntimeType = target.inferredRuntime;
+    let probedInstanceId: string | null = null;
+    let probedServerVersion = "unknown";
     if (
       target.origin &&
-      (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan") &&
-      serverRuntime === "unknown"
+      (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan")
     ) {
       if (await hasOriginPermission(chromeApi, target.origin)) {
-        const probed = await probeServerRuntimeFromHealth(target.origin, {
+        const probed = await probeServerTelemetryFromHealth(target.origin, {
           fetchImpl: options?.fetchImpl,
         });
-        if (probed !== "unknown") serverRuntime = probed;
+        if (probed.runtime !== "unknown") serverRuntime = probed.runtime;
+        probedInstanceId = probed.instanceId;
+        probedServerVersion = probed.serverVersion;
       }
       if (serverRuntime === "unknown" && existing?.lastDeployment === target.deployment && existing.lastServerRuntime) {
         serverRuntime = existing.lastServerRuntime;
@@ -215,29 +223,40 @@ export async function reportExtensionTelemetry(options?: {
 
     const today = utcTelemetryDay(options?.now);
     const fingerprint = computeTelemetryFingerprint(payload);
-    if (!shouldSendDailyTelemetry(existing, fingerprint, today)) {
-      return false;
+    let currentState: PersistedTelemetryState = {
+      ...(existing ?? { installId, lastSentDay: "", lastFingerprint: "" }),
+      installId,
+      lastDeployment: payload.deployment,
+      ...(serverRuntime !== "unknown" ? { lastServerRuntime: serverRuntime } : {}),
+    };
+
+    let installSent = false;
+    if (shouldSendDailyTelemetry(existing, fingerprint, today)) {
+      installSent = await sendTelemetryPing(payload, { fetchImpl: options?.fetchImpl });
+      if (installSent) {
+        currentState = {
+          ...currentState,
+          lastSentDay: today,
+          lastFingerprint: fingerprint,
+        };
+      }
     }
 
-    const ok = await sendTelemetryPing(payload, { fetchImpl: options?.fetchImpl });
-    if (ok) {
-      await writeExtensionStorage(chromeApi, {
-        installId,
-        lastSentDay: today,
-        lastFingerprint: fingerprint,
-        lastDeployment: payload.deployment,
-        lastServerRuntime: payload.server_runtime,
-      });
-    } else if (serverRuntime !== "unknown") {
-      await writeExtensionStorage(chromeApi, {
-        installId,
-        lastSentDay: existing?.lastSentDay ?? "",
-        lastFingerprint: existing?.lastFingerprint ?? "",
-        lastDeployment: payload.deployment,
-        lastServerRuntime: serverRuntime,
-      });
+    const relay = await relaySelfHostedInstanceTelemetry({
+      state: currentState,
+      deployment: target.deployment,
+      instanceId: probedInstanceId,
+      serverRuntime,
+      serverVersion: probedServerVersion,
+      todayUtc: today,
+      fetchImpl: options?.fetchImpl,
+    });
+    currentState = relay.nextState;
+
+    if (installSent || relay.sent || serverRuntime !== "unknown" || probedInstanceId) {
+      await writeExtensionStorage(chromeApi, currentState);
     }
-    return ok;
+    return installSent || relay.sent;
   })();
 
   if (!options?.fetchImpl) {

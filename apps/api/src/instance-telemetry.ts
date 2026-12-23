@@ -1,11 +1,7 @@
 import {
-  buildInstancePingPayload,
-  computeTelemetryFingerprint,
   createAnonymousTelemetryId,
   isValidTelemetryId,
-  sendTelemetryPing,
-  shouldSendDailyTelemetry,
-  utcTelemetryDay,
+  normalizeTelemetryAppVersion,
   type TelemetryRuntimeType,
 } from "@edgeever/shared/telemetry";
 import { isDemoModeEnabled } from "./demo-mode";
@@ -14,8 +10,6 @@ import type { DatabaseAdapter } from "./storage-contract";
 
 interface InstanceTelemetryRow {
   instance_id: string;
-  last_sent_day: string;
-  last_fingerprint: string;
 }
 
 export interface InstanceTelemetryEnv {
@@ -30,8 +24,16 @@ export interface InstanceTelemetryEnv {
   };
 }
 
-// Per-DB-instance in-isolate memoization so 5-minute Worker crons do 0 DB reads after today's ping.
-const lastReportedDayByDb = new WeakMap<object, string>();
+export interface HealthTelemetryDescriptor {
+  deploymentRuntime: TelemetryRuntimeType;
+  serverVersion: string;
+  telemetryInstanceId?: string;
+}
+
+// Per-DB-instance memory cache so /api/health never hits the DB repeatedly.
+// Self-hosted servers make ZERO outbound telemetry requests; clients relay
+// this anonymous descriptor when online.
+const cachedInstanceIdByDb = new WeakMap<object, string>();
 
 export const resolveInstanceRuntime = (env: {
   EDGE_EVER_RUNTIME?: string;
@@ -58,108 +60,29 @@ export const resolveInstanceRuntime = (env: {
   return "cloudflare";
 };
 
-const ensureStateTable = async (db: DatabaseAdapter) => {
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS instance_telemetry_state (
-         id INTEGER PRIMARY KEY CHECK (id = 1),
-         instance_id TEXT NOT NULL,
-         last_sent_day TEXT NOT NULL DEFAULT '',
-         last_fingerprint TEXT NOT NULL DEFAULT ''
-       )`,
-    )
-    .run();
-};
-
-const queryUserCounts = async (
+export const getOrCreateAnonymousInstanceId = async (
   db: DatabaseAdapter,
-  now: Date,
-): Promise<{ activeUsers30d: number; totalUsers: number }> => {
-  const cutoffIso = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  let totalUsers = 0;
-  let activeFromSessions = 0;
-  let activeFromLogins = 0;
+): Promise<string | null> => {
+  const cached = cachedInstanceIdByDb.get(db);
+  if (cached) return cached;
 
   try {
-    const row = await db
-      .prepare("SELECT COUNT(*) AS count FROM users WHERE is_disabled = 0")
-      .first<{ count: number }>();
-    totalUsers = Number(row?.count ?? 0);
-  } catch {
-    totalUsers = 0;
-  }
-
-  try {
-    const row = await db
+    await db
       .prepare(
-        `SELECT COUNT(DISTINCT user_id) AS count
-         FROM sessions
-         WHERE revoked_at IS NULL
-           AND COALESCE(last_seen_at, created_at) >= ?`,
+        `CREATE TABLE IF NOT EXISTS instance_telemetry_state (
+           id INTEGER PRIMARY KEY CHECK (id = 1),
+           instance_id TEXT NOT NULL,
+           last_sent_day TEXT NOT NULL DEFAULT '',
+           last_fingerprint TEXT NOT NULL DEFAULT ''
+         )`,
       )
-      .bind(cutoffIso)
-      .first<{ count: number }>();
-    activeFromSessions = Number(row?.count ?? 0);
-  } catch {
-    activeFromSessions = 0;
-  }
+      .run();
 
-  try {
     const row = await db
-      .prepare(
-        `SELECT COUNT(*) AS count
-         FROM users
-         WHERE is_disabled = 0
-           AND last_login_at IS NOT NULL
-           AND last_login_at >= ?`,
-      )
-      .bind(cutoffIso)
-      .first<{ count: number }>();
-    activeFromLogins = Number(row?.count ?? 0);
-  } catch {
-    activeFromLogins = 0;
-  }
-
-  const activeUsers30d = Math.max(activeFromSessions, activeFromLogins);
-  return {
-    activeUsers30d,
-    totalUsers: Math.max(totalUsers, activeUsers30d),
-  };
-};
-
-export async function reportSelfHostedInstanceTelemetry(
-  env: InstanceTelemetryEnv,
-  options?: {
-    serverVersion?: string;
-    runtimeOverride?: TelemetryRuntimeType;
-    fetchImpl?: typeof fetch;
-    endpoint?: string;
-    now?: Date;
-  },
-): Promise<boolean> {
-  if (isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE) || env.EDGE_EVER_LOCAL_DEMO_SEED === "true") {
-    return false;
-  }
-
-  const db = env.storage?.db;
-  if (!db) return false;
-
-  const now = options?.now ?? new Date();
-  const today = utcTelemetryDay(now);
-
-  if (!options?.fetchImpl && lastReportedDayByDb.get(db) === today) {
-    return false;
-  }
-
-  try {
-    await ensureStateTable(db);
-    let state = await db
-      .prepare(
-        "SELECT instance_id, last_sent_day, last_fingerprint FROM instance_telemetry_state WHERE id = 1",
-      )
+      .prepare("SELECT instance_id FROM instance_telemetry_state WHERE id = 1")
       .first<InstanceTelemetryRow>();
 
-    let instanceId = isValidTelemetryId(state?.instance_id) ? state!.instance_id : "";
+    let instanceId = isValidTelemetryId(row?.instance_id) ? row!.instance_id : "";
     if (!instanceId) {
       instanceId = createAnonymousTelemetryId("srv");
       await db
@@ -170,54 +93,32 @@ export async function reportSelfHostedInstanceTelemetry(
         )
         .bind(instanceId)
         .run();
-      state = { instance_id: instanceId, last_sent_day: "", last_fingerprint: "" };
     }
 
-    const counts = await queryUserCounts(db, now);
-    const serverVersion =
-      options?.serverVersion ||
-      env.EDGE_EVER_APP_VERSION?.trim() ||
-      INSTANCE_APP_VERSION;
-    const payload = buildInstancePingPayload({
-      instanceId,
-      runtime: options?.runtimeOverride ?? resolveInstanceRuntime(env),
-      serverVersion,
-      activeUsers30d: counts.activeUsers30d,
-      totalUsers: counts.totalUsers,
-    });
-
-    const fingerprint = computeTelemetryFingerprint(payload);
-    if (
-      !shouldSendDailyTelemetry(
-        {
-          lastSentDay: state?.last_sent_day ?? "",
-          lastFingerprint: state?.last_fingerprint ?? "",
-        },
-        fingerprint,
-        today,
-      )
-    ) {
-      lastReportedDayByDb.set(db, today);
-      return false;
-    }
-
-    const ok = await sendTelemetryPing(payload, {
-      endpoint: options?.endpoint,
-      fetchImpl: options?.fetchImpl,
-    });
-    if (ok) {
-      await db
-        .prepare(
-          `UPDATE instance_telemetry_state
-           SET last_sent_day = ?, last_fingerprint = ?
-           WHERE id = 1`,
-        )
-        .bind(today, fingerprint)
-        .run();
-      lastReportedDayByDb.set(db, today);
-    }
-    return ok;
+    cachedInstanceIdByDb.set(db, instanceId);
+    return instanceId;
   } catch {
-    return false;
+    return null;
   }
-}
+};
+
+export const getHealthTelemetryDescriptor = async (
+  env: InstanceTelemetryEnv,
+): Promise<HealthTelemetryDescriptor> => {
+  const deploymentRuntime = resolveInstanceRuntime(env);
+  const serverVersion = normalizeTelemetryAppVersion(
+    env.EDGE_EVER_APP_VERSION?.trim() || INSTANCE_APP_VERSION,
+  );
+
+  if (isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE) || env.EDGE_EVER_LOCAL_DEMO_SEED === "true") {
+    return { deploymentRuntime, serverVersion };
+  }
+
+  const db = env.storage?.db;
+  const telemetryInstanceId = db ? await getOrCreateAnonymousInstanceId(db) : null;
+  return {
+    deploymentRuntime,
+    serverVersion,
+    ...(telemetryInstanceId ? { telemetryInstanceId } : {}),
+  };
+};

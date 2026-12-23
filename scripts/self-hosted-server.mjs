@@ -2,7 +2,6 @@ import { migratePlaintextApiTokensBatch } from "../apps/api/src/api-token-encryp
 import { backfillMemoTitleFeed } from "../apps/api/src/memo-title-backfill.ts";
 import { runOnlineTableMigration } from "../apps/api/src/table-storage-migration.ts";
 import { backfillSearchDocumentsBatch } from "../apps/api/src/memo-search-index.ts";
-import { reportSelfHostedInstanceTelemetry } from "../apps/api/src/instance-telemetry.ts";
 import { readSharedMemoMarkdown } from "../apps/api/src/table-memo-storage.ts";
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
@@ -84,6 +83,18 @@ const detectedDeploymentRuntime =
     : "bun");
 runtimeEnvironment.EDGE_EVER_DEPLOYMENT_RUNTIME = detectedDeploymentRuntime;
 
+let selfHostedAppVersion = runtimeEnvironment.EDGE_EVER_APP_VERSION?.trim() || "";
+if (!selfHostedAppVersion) {
+  try {
+    const pkg = JSON.parse(await readFile(join(projectRoot, "package.json"), "utf8"));
+    if (typeof pkg?.version === "string" && pkg.version.trim()) {
+      selfHostedAppVersion = pkg.version.trim();
+    }
+  } catch {
+    // Packaged binary may omit package.json.
+  }
+}
+
 const storage = config.storageBackend === "s3"
   ? (
       await import("../apps/api/src/s3-compatible-storage-adapter.ts")
@@ -104,6 +115,8 @@ const env = {
   publicNetworkFetch: nodePublicFetch,
   EDGE_EVER_AUTH_USERNAME: runtimeEnvironment.EDGE_EVER_AUTH_USERNAME ?? "admin",
   EDGE_EVER_RUNTIME: "self-hosted-bun",
+  EDGE_EVER_DEPLOYMENT_RUNTIME: detectedDeploymentRuntime,
+  EDGE_EVER_APP_VERSION: selfHostedAppVersion || undefined,
   EDGE_EVER_CONTAINER_IMAGE: runtimeEnvironment.EDGE_EVER_CONTAINER_IMAGE,
   EDGE_EVER_DEPLOYMENT_TRIGGER: runtimeEnvironment.EDGE_EVER_DEPLOYMENT_TRIGGER,
   EDGE_EVER_DEPLOYMENT_METHOD: runtimeEnvironment.EDGE_EVER_DEPLOYMENT_METHOD,
@@ -192,22 +205,6 @@ let migrationTimer;
 let migrationTick;
 let searchBackfillTimer;
 let searchBackfillTick;
-let telemetryTimer;
-let telemetryInterval;
-
-const resolveSelfHostedPackageVersion = async () => {
-  try {
-    const pkg = JSON.parse(await readFile(join(projectRoot, "package.json"), "utf8"));
-    return typeof pkg?.version === "string" && pkg.version.trim() ? pkg.version.trim() : undefined;
-  } catch {
-    return undefined;
-  }
-};
-const selfHostedAppVersion = await resolveSelfHostedPackageVersion();
-const runSelfHostedTelemetry = () => {
-  if (shuttingDown) return;
-  void reportSelfHostedInstanceTelemetry(env, { serverVersion: selfHostedAppVersion });
-};
 const migrateTables = () => {
   migrationTick = runOnlineTableMigration(storage.db).then(
     (state) => { if (!shuttingDown && (state.phase !== "active" || state.backfillPending)) migrationTimer = setTimeout(migrateTables, 1000); },
@@ -232,17 +229,11 @@ const backfillSearchIndex = () => {
 };
 migrationTimer = setTimeout(migrateTables, 1000);
 searchBackfillTimer = setTimeout(backfillSearchIndex, 1500);
-telemetryTimer = setTimeout(runSelfHostedTelemetry, 10_000);
-telemetryTimer.unref?.();
-telemetryInterval = setInterval(runSelfHostedTelemetry, 6 * 60 * 60 * 1_000);
-telemetryInterval.unref?.();
 const shutdown = async (signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
   clearTimeout(migrationTimer);
   clearTimeout(searchBackfillTimer);
-  clearTimeout(telemetryTimer);
-  clearInterval(telemetryInterval);
   console.log(`[self-hosted] received ${signal}; shutting down`);
 
   let forceStopTimer;

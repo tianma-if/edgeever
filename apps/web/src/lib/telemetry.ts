@@ -5,7 +5,8 @@ import {
   createAnonymousTelemetryId,
   isValidTelemetryId,
   parseBrowserOsAndVersion,
-  probeServerRuntimeFromHealth,
+  probeServerTelemetryFromHealth,
+  relaySelfHostedInstanceTelemetry,
   sendTelemetryPing,
   shouldSendDailyTelemetry,
   utcTelemetryDay,
@@ -46,6 +47,10 @@ const readState = (storage: Pick<Storage, "getItem">): PersistedTelemetryState |
       lastFingerprint: typeof parsed.lastFingerprint === "string" ? parsed.lastFingerprint : "",
       lastDeployment: typeof parsed.lastDeployment === "string" ? (parsed.lastDeployment as TelemetryDeploymentType) : undefined,
       lastServerRuntime: typeof parsed.lastServerRuntime === "string" ? (parsed.lastServerRuntime as TelemetryServerRuntimeType) : undefined,
+      lastInstanceId: isValidTelemetryId(parsed.lastInstanceId) ? parsed.lastInstanceId : undefined,
+      lastServerVersion: typeof parsed.lastServerVersion === "string" ? parsed.lastServerVersion : undefined,
+      lastInstanceSentDay: typeof parsed.lastInstanceSentDay === "string" ? parsed.lastInstanceSentDay : undefined,
+      lastInstanceFingerprint: typeof parsed.lastInstanceFingerprint === "string" ? parsed.lastInstanceFingerprint : undefined,
     };
   } catch {
     return null;
@@ -132,19 +137,22 @@ export async function reportWebTelemetry(options?: {
       (typeof window !== "undefined" ? window.location.origin : "");
     const target = classifyDeploymentTarget(originUrl);
     let serverRuntime: TelemetryServerRuntimeType = target.inferredRuntime;
+    let probedInstanceId: string | null = null;
+    let probedServerVersion = "unknown";
     if (
       target.origin &&
-      (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan") &&
-      serverRuntime === "unknown"
+      (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan")
     ) {
-      const probed = await probeServerRuntimeFromHealth(target.origin, {
+      const probed = await probeServerTelemetryFromHealth(target.origin, {
         fetchImpl: options?.fetchImpl,
       });
-      if (probed !== "unknown") {
-        serverRuntime = probed;
-      } else if (existing?.lastDeployment === target.deployment && existing.lastServerRuntime) {
+      if (probed.runtime !== "unknown") {
+        serverRuntime = probed.runtime;
+      } else if (serverRuntime === "unknown" && existing?.lastDeployment === target.deployment && existing.lastServerRuntime) {
         serverRuntime = existing.lastServerRuntime;
       }
+      probedInstanceId = probed.instanceId;
+      probedServerVersion = probed.serverVersion;
     }
 
     const payload = buildInstallPingPayload({
@@ -161,29 +169,40 @@ export async function reportWebTelemetry(options?: {
 
     const today = utcTelemetryDay(options?.now);
     const fingerprint = computeTelemetryFingerprint(payload);
-    if (!shouldSendDailyTelemetry(existing, fingerprint, today)) {
-      return false;
+    let currentState: PersistedTelemetryState = {
+      ...(existing ?? { installId, lastSentDay: "", lastFingerprint: "" }),
+      installId,
+      lastDeployment: payload.deployment,
+      ...(serverRuntime !== "unknown" ? { lastServerRuntime: serverRuntime } : {}),
+    };
+
+    let installSent = false;
+    if (shouldSendDailyTelemetry(existing, fingerprint, today)) {
+      installSent = await sendTelemetryPing(payload, { fetchImpl: options?.fetchImpl });
+      if (installSent) {
+        currentState = {
+          ...currentState,
+          lastSentDay: today,
+          lastFingerprint: fingerprint,
+        };
+      }
     }
 
-    const ok = await sendTelemetryPing(payload, { fetchImpl: options?.fetchImpl });
-    if (ok) {
-      writeState(storage, {
-        installId,
-        lastSentDay: today,
-        lastFingerprint: fingerprint,
-        lastDeployment: payload.deployment,
-        lastServerRuntime: payload.server_runtime,
-      });
-    } else if (serverRuntime !== "unknown") {
-      writeState(storage, {
-        installId,
-        lastSentDay: existing?.lastSentDay ?? "",
-        lastFingerprint: existing?.lastFingerprint ?? "",
-        lastDeployment: payload.deployment,
-        lastServerRuntime: serverRuntime,
-      });
+    const relay = await relaySelfHostedInstanceTelemetry({
+      state: currentState,
+      deployment: target.deployment,
+      instanceId: probedInstanceId,
+      serverRuntime,
+      serverVersion: probedServerVersion,
+      todayUtc: today,
+      fetchImpl: options?.fetchImpl,
+    });
+    currentState = relay.nextState;
+
+    if (installSent || relay.sent || serverRuntime !== "unknown" || probedInstanceId) {
+      writeState(storage, currentState);
     }
-    return ok;
+    return installSent || relay.sent;
   })();
 
   if (!options?.fetchImpl) {

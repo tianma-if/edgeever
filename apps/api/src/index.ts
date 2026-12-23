@@ -1,9 +1,6 @@
 import { migratePlaintextApiTokensBatch } from "./api-token-encryption";
 import { backfillMemoTitleFeed } from "./memo-title-backfill";
-import {
-  reportSelfHostedInstanceTelemetry,
-  resolveInstanceRuntime,
-} from "./instance-telemetry";
+import { getHealthTelemetryDescriptor } from "./instance-telemetry";
 import { D1_MIGRATION_DAILY_ALLOWANCE, runOnlineTableMigration } from "./table-storage-migration";
 import { readSharedMemoMarkdown } from "./table-memo-storage";
 import { servePublicDemoRequest } from "./public-demo-page";
@@ -285,6 +282,7 @@ app.get("/api/health", async (c) => {
 
   const runtime = c.env.EDGE_EVER_RUNTIME ?? "cloudflare-workers";
   const { migration, supportsV4 } = await getAppliedMigration(c.env);
+  const telemetryDescriptor = await getHealthTelemetryDescriptor(c.env);
 
   return c.json({
     ok: true,
@@ -293,7 +291,11 @@ app.get("/api/health", async (c) => {
     tableViewLayouts: [...TABLE_VIEW_SUPPORTED_LAYOUTS],
     tableCapabilities: [...TABLE_SUPPORTED_CAPABILITIES],
     runtime,
-    deploymentRuntime: resolveInstanceRuntime(c.env),
+    deploymentRuntime: telemetryDescriptor.deploymentRuntime,
+    serverVersion: telemetryDescriptor.serverVersion,
+    ...(telemetryDescriptor.telemetryInstanceId
+      ? { telemetryInstanceId: telemetryDescriptor.telemetryInstanceId }
+      : {}),
     ...(runtime === "self-hosted-bun"
       ? {
           containerImageSource: resolveContainerImageSource(c.env.EDGE_EVER_CONTAINER_IMAGE),
@@ -638,7 +640,6 @@ const worker = {
       ctx.waitUntil(backfillSearchDocumentsBatch(runtimeEnv.storage.db).catch((error) => {
         console.warn("[search] scheduled segmentation backfill failed", error);
       }));
-      ctx.waitUntil(reportSelfHostedInstanceTelemetry(runtimeEnv));
     }
     if (!isDemoMode(runtimeEnv) || controller.cron !== (env.EDGE_EVER_DEMO_RESET_CRON || "0 19 * * *")) {
       return;

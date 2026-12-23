@@ -91,6 +91,16 @@ export interface PersistedTelemetryState {
   lastFingerprint: string;
   lastDeployment?: TelemetryDeploymentType;
   lastServerRuntime?: TelemetryServerRuntimeType;
+  lastInstanceId?: string;
+  lastServerVersion?: string;
+  lastInstanceSentDay?: string;
+  lastInstanceFingerprint?: string;
+}
+
+export interface ProbedServerTelemetry {
+  instanceId: string | null;
+  runtime: TelemetryServerRuntimeType;
+  serverVersion: string;
 }
 
 export interface BrowserUserAgentDataLike {
@@ -404,19 +414,37 @@ export function parseServerRuntimeFromHealthPayload(body: unknown): TelemetrySer
   return "unknown";
 }
 
-export async function probeServerRuntimeFromHealth(
+export function parseServerTelemetryFromHealthPayload(body: unknown): ProbedServerTelemetry {
+  if (!body || typeof body !== "object") {
+    return { instanceId: null, runtime: "unknown", serverVersion: "unknown" };
+  }
+  const record = body as Record<string, unknown>;
+  const runtime = parseServerRuntimeFromHealthPayload(body);
+  const rawInstanceId = typeof record.telemetryInstanceId === "string"
+    ? record.telemetryInstanceId.trim()
+    : "";
+  const instanceId = isValidTelemetryId(rawInstanceId) ? rawInstanceId : null;
+  const serverVersion = normalizeTelemetryAppVersion(
+    typeof record.serverVersion === "string" ? record.serverVersion : undefined,
+  );
+  return { instanceId, runtime, serverVersion };
+}
+
+export async function probeServerTelemetryFromHealth(
   originOrUrl: string,
   options?: { fetchImpl?: typeof fetch; timeoutMs?: number },
-): Promise<TelemetryServerRuntimeType> {
+): Promise<ProbedServerTelemetry> {
   const fetchFn = options?.fetchImpl ?? globalThis.fetch;
-  if (typeof fetchFn !== "function") return "unknown";
+  if (typeof fetchFn !== "function") {
+    return { instanceId: null, runtime: "unknown", serverVersion: "unknown" };
+  }
 
   let healthUrl: string;
   try {
     const parsed = new URL(/^https?:\/\//i.test(originOrUrl) ? originOrUrl : `https://${originOrUrl}`);
     healthUrl = `${parsed.origin}/api/health`;
   } catch {
-    return "unknown";
+    return { instanceId: null, runtime: "unknown", serverVersion: "unknown" };
   }
 
   const controller = typeof AbortController !== "undefined" ? new AbortController() : undefined;
@@ -432,14 +460,117 @@ export async function probeServerRuntimeFromHealth(
       headers: { Accept: "application/json" },
       signal: controller?.signal,
     });
-    if (!response.ok) return "unknown";
+    if (!response.ok) {
+      return { instanceId: null, runtime: "unknown", serverVersion: "unknown" };
+    }
     const json = await response.json();
-    return parseServerRuntimeFromHealthPayload(json);
+    return parseServerTelemetryFromHealthPayload(json);
   } catch {
-    return "unknown";
+    return { instanceId: null, runtime: "unknown", serverVersion: "unknown" };
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+export async function probeServerRuntimeFromHealth(
+  originOrUrl: string,
+  options?: { fetchImpl?: typeof fetch; timeoutMs?: number },
+): Promise<TelemetryServerRuntimeType> {
+  const probed = await probeServerTelemetryFromHealth(originOrUrl, options);
+  return probed.runtime;
+}
+
+const SELF_HOSTED_RUNTIME_SET = new Set<string>([
+  "cloudflare",
+  "docker",
+  "node",
+  "bun",
+  "binary",
+  "kubernetes",
+  "other",
+]);
+
+export function toInstanceRuntime(runtime?: TelemetryServerRuntimeType | null): TelemetryRuntimeType | null {
+  if (!runtime || !SELF_HOSTED_RUNTIME_SET.has(runtime)) return null;
+  return runtime as TelemetryRuntimeType;
+}
+
+/**
+ * Relays a zero-PII self-hosted `kind: "instance"` heartbeat on behalf of the
+ * connected self-hosted server so the server itself makes ZERO outbound requests.
+ * Also covers air-gapped / LAN servers when the client later comes online.
+ */
+export async function relaySelfHostedInstanceTelemetry(input: {
+  state: PersistedTelemetryState;
+  deployment: TelemetryDeploymentType;
+  instanceId?: string | null;
+  serverRuntime?: TelemetryServerRuntimeType | null;
+  serverVersion?: string | null;
+  todayUtc: string;
+  fetchImpl?: typeof fetch;
+  endpoint?: string;
+}): Promise<{
+  sent: boolean;
+  nextState: PersistedTelemetryState;
+}> {
+  const isSelfHosted =
+    input.deployment === "self_hosted" || input.deployment === "self_hosted_lan";
+  if (!isSelfHosted) {
+    return { sent: false, nextState: input.state };
+  }
+
+  const instanceId = isValidTelemetryId(input.instanceId)
+    ? input.instanceId
+    : isValidTelemetryId(input.state.lastInstanceId)
+      ? input.state.lastInstanceId
+      : "";
+  const resolvedRuntime = toInstanceRuntime(input.serverRuntime ?? input.state.lastServerRuntime);
+  const serverVersion =
+    input.serverVersion && input.serverVersion !== "unknown"
+      ? normalizeTelemetryAppVersion(input.serverVersion)
+      : input.state.lastServerVersion || "unknown";
+
+  const nextState: PersistedTelemetryState = {
+    ...input.state,
+    ...(instanceId ? { lastInstanceId: instanceId } : {}),
+    ...(serverVersion !== "unknown" ? { lastServerVersion: serverVersion } : {}),
+  };
+
+  if (!instanceId || !resolvedRuntime) {
+    return { sent: false, nextState };
+  }
+
+  const payload = buildInstancePingPayload({
+    instanceId,
+    runtime: resolvedRuntime,
+    serverVersion,
+    activeUsers30d: 0,
+    totalUsers: 0,
+  });
+  const fingerprint = computeTelemetryFingerprint(payload);
+  if (
+    input.state.lastInstanceSentDay === input.todayUtc &&
+    input.state.lastInstanceFingerprint === fingerprint
+  ) {
+    return { sent: false, nextState };
+  }
+
+  const ok = await sendTelemetryPing(payload, {
+    fetchImpl: input.fetchImpl,
+    endpoint: input.endpoint,
+  });
+  if (!ok) {
+    return { sent: false, nextState };
+  }
+
+  return {
+    sent: true,
+    nextState: {
+      ...nextState,
+      lastInstanceSentDay: input.todayUtc,
+      lastInstanceFingerprint: fingerprint,
+    },
+  };
 }
 
 export function buildInstallPingPayload(input: {

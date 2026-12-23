@@ -168,8 +168,12 @@ export const classifyDesktopTarget = (baseUrl) => {
   };
 };
 
-const probeDesktopServerRuntime = async (origin, fetchImpl) => {
-  if (!origin || typeof fetchImpl !== "function") return "unknown";
+const SELF_HOSTED_RUNTIMES = new Set(["cloudflare", "docker", "node", "bun", "binary", "kubernetes", "other"]);
+
+const probeDesktopServerTelemetry = async (origin, fetchImpl) => {
+  if (!origin || typeof fetchImpl !== "function") {
+    return { instanceId: null, runtime: "unknown", serverVersion: "unknown" };
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3_000);
   timeout.unref?.();
@@ -179,23 +183,49 @@ const probeDesktopServerRuntime = async (origin, fetchImpl) => {
       headers: { Accept: "application/json" },
       signal: controller.signal,
     });
-    if (!response.ok) return "unknown";
+    if (!response.ok) return { instanceId: null, runtime: "unknown", serverVersion: "unknown" };
     const body = await response.json();
     const explicit = typeof body?.deploymentRuntime === "string"
       ? body.deploymentRuntime.trim().toLowerCase()
       : "";
-    if (["docker", "cloudflare", "bun", "node", "binary", "kubernetes"].includes(explicit)) {
-      return explicit;
+    let runtime = "unknown";
+    if (SELF_HOSTED_RUNTIMES.has(explicit)) {
+      runtime = explicit;
+    } else {
+      const rt = typeof body?.runtime === "string" ? body.runtime.trim().toLowerCase() : "";
+      if (rt === "cloudflare-workers" || rt === "cloudflare") {
+        runtime = "cloudflare";
+      } else if (rt === "self-hosted-bun") {
+        const img = typeof body?.containerImageSource === "string" ? body.containerImageSource.trim().toLowerCase() : "";
+        runtime = img && img !== "unknown" ? "docker" : "bun";
+      }
     }
-    const runtime = typeof body?.runtime === "string" ? body.runtime.trim().toLowerCase() : "";
-    if (runtime === "cloudflare-workers" || runtime === "cloudflare") return "cloudflare";
-    if (runtime === "self-hosted-bun") {
-      const img = typeof body?.containerImageSource === "string" ? body.containerImageSource.trim().toLowerCase() : "";
-      return img && img !== "unknown" ? "docker" : "bun";
-    }
-    return "unknown";
+    const rawId = typeof body?.telemetryInstanceId === "string" ? body.telemetryInstanceId.trim() : "";
+    const instanceId = OPAQUE_ID_RE.test(rawId) ? rawId : null;
+    const rawServerVer = typeof body?.serverVersion === "string" ? body.serverVersion.trim().replace(/^v(?=\d)/i, "") : "";
+    const serverVersion = VERSION_RE.test(rawServerVer) ? rawServerVer : "unknown";
+    return { instanceId, runtime, serverVersion };
   } catch {
-    return "unknown";
+    return { instanceId: null, runtime: "unknown", serverVersion: "unknown" };
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+const postTelemetryPayload = async (endpoint, payload, fetchImpl) => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TELEMETRY_TIMEOUT_MS);
+  timeout.unref?.();
+  try {
+    const response = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    return response.ok || response.status === 202;
+  } catch {
+    return false;
   } finally {
     clearTimeout(timeout);
   }
@@ -230,12 +260,26 @@ export const createDesktopTelemetryReporter = ({
           lastFingerprint: typeof parsed.lastFingerprint === "string" ? parsed.lastFingerprint : "",
           lastDeployment: typeof parsed.lastDeployment === "string" ? parsed.lastDeployment : "",
           lastServerRuntime: typeof parsed.lastServerRuntime === "string" ? parsed.lastServerRuntime : "",
+          lastInstanceId: OPAQUE_ID_RE.test(parsed.lastInstanceId) ? parsed.lastInstanceId : "",
+          lastServerVersion: typeof parsed.lastServerVersion === "string" ? parsed.lastServerVersion : "",
+          lastInstanceSentDay: typeof parsed.lastInstanceSentDay === "string" ? parsed.lastInstanceSentDay : "",
+          lastInstanceFingerprint: typeof parsed.lastInstanceFingerprint === "string" ? parsed.lastInstanceFingerprint : "",
         };
       }
     } catch {
       // First run or unreadable state file.
     }
-    return { installId: "", lastSentDay: "", lastFingerprint: "", lastDeployment: "", lastServerRuntime: "" };
+    return {
+      installId: "",
+      lastSentDay: "",
+      lastFingerprint: "",
+      lastDeployment: "",
+      lastServerRuntime: "",
+      lastInstanceId: "",
+      lastServerVersion: "",
+      lastInstanceSentDay: "",
+      lastInstanceFingerprint: "",
+    };
   };
 
   const writeState = async (state) => {
@@ -261,17 +305,20 @@ export const createDesktopTelemetryReporter = ({
       const configuredBaseUrl = await Promise.resolve(getConfiguredApiBaseUrl?.()).catch(() => "");
       const target = classifyDesktopTarget(configuredBaseUrl);
       let serverRuntime = target.inferredRuntime;
+      let probedInstanceId = null;
+      let probedServerVersion = "unknown";
       if (
         target.origin &&
-        (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan") &&
-        serverRuntime === "unknown"
+        (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan")
       ) {
-        const probed = await probeDesktopServerRuntime(target.origin, fetchImpl);
-        if (probed !== "unknown") {
-          serverRuntime = probed;
-        } else if (state.lastDeployment === target.deployment && state.lastServerRuntime) {
+        const probed = await probeDesktopServerTelemetry(target.origin, fetchImpl);
+        if (probed.runtime !== "unknown") {
+          serverRuntime = probed.runtime;
+        } else if (serverRuntime === "unknown" && state.lastDeployment === target.deployment && state.lastServerRuntime) {
           serverRuntime = state.lastServerRuntime;
         }
+        probedInstanceId = probed.instanceId;
+        probedServerVersion = probed.serverVersion;
       }
 
       const linuxOsReleaseText = await readLinuxOsRelease();
@@ -307,45 +354,67 @@ export const createDesktopTelemetryReporter = ({
         payload.server_runtime,
       ].join("|");
 
-      if (state.lastSentDay === today && state.lastFingerprint === fingerprint) {
-        return false;
+      const nextState = {
+        ...state,
+        installId,
+        lastDeployment: payload.deployment,
+        ...(serverRuntime !== "unknown" ? { lastServerRuntime: serverRuntime } : {}),
+        ...(probedInstanceId ? { lastInstanceId: probedInstanceId } : {}),
+        ...(probedServerVersion !== "unknown" ? { lastServerVersion: probedServerVersion } : {}),
+      };
+
+      let installSent = false;
+      if (state.lastSentDay !== today || state.lastFingerprint !== fingerprint) {
+        installSent = await postTelemetryPayload(endpoint, payload, fetchImpl);
+        if (installSent) {
+          nextState.lastSentDay = today;
+          nextState.lastFingerprint = fingerprint;
+        }
       }
 
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), TELEMETRY_TIMEOUT_MS);
-      timeout.unref?.();
+      let instanceSent = false;
+      if (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan") {
+        const relayInstanceId = probedInstanceId || nextState.lastInstanceId;
+        const relayRuntime = SELF_HOSTED_RUNTIMES.has(serverRuntime)
+          ? serverRuntime
+          : SELF_HOSTED_RUNTIMES.has(nextState.lastServerRuntime)
+            ? nextState.lastServerRuntime
+            : "";
+        const relayServerVersion =
+          probedServerVersion !== "unknown"
+            ? probedServerVersion
+            : nextState.lastServerVersion || "unknown";
 
-      try {
-        const response = await fetchImpl(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          signal: controller.signal,
-        });
-        if (response.ok || response.status === 202) {
-          await writeState({
-            installId,
-            lastSentDay: today,
-            lastFingerprint: fingerprint,
-            lastDeployment: payload.deployment,
-            lastServerRuntime: payload.server_runtime,
-          });
-          return true;
+        if (relayInstanceId && relayRuntime) {
+          const instancePayload = {
+            kind: "instance",
+            app_id: TELEMETRY_APP_ID,
+            instance_id: relayInstanceId,
+            runtime: relayRuntime,
+            server_version: relayServerVersion,
+            active_users_30d: 0,
+            total_users: 0,
+          };
+          const instFp = [
+            instancePayload.runtime,
+            instancePayload.server_version,
+            "0",
+            "0",
+          ].join("|");
+          if (state.lastInstanceSentDay !== today || state.lastInstanceFingerprint !== instFp) {
+            instanceSent = await postTelemetryPayload(endpoint, instancePayload, fetchImpl);
+            if (instanceSent) {
+              nextState.lastInstanceSentDay = today;
+              nextState.lastInstanceFingerprint = instFp;
+            }
+          }
         }
-        return false;
-      } catch {
-        if (serverRuntime !== "unknown") {
-          await writeState({
-            ...state,
-            installId,
-            lastDeployment: payload.deployment,
-            lastServerRuntime: serverRuntime,
-          });
-        }
-        return false;
-      } finally {
-        clearTimeout(timeout);
       }
+
+      if (installSent || instanceSent || serverRuntime !== "unknown" || probedInstanceId) {
+        await writeState(nextState);
+      }
+      return installSent || instanceSent;
     })().finally(() => {
       inFlight = null;
     });

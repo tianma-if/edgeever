@@ -13,7 +13,16 @@ describe("web telemetry reporter", () => {
     const sent = [];
     const fetchImpl = async (url, init) => {
       if (String(url).endsWith("/api/health")) {
-        return new Response(JSON.stringify({ ok: true, runtime: "self-hosted-bun", deploymentRuntime: "docker" }), { status: 200 });
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            runtime: "self-hosted-bun",
+            deploymentRuntime: "docker",
+            serverVersion: "2.73.0",
+            telemetryInstanceId: "srv_lan_docker_01",
+          }),
+          { status: 200 },
+        );
       }
       sent.push(JSON.parse(String(init?.body ?? "{}")));
       return new Response(JSON.stringify({ ok: true }), { status: 202 });
@@ -43,7 +52,7 @@ describe("web telemetry reporter", () => {
       now: new Date("2026-12-23T10:00:00Z"),
     });
     expect(ok).toBe(true);
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(2);
     expect(sent[0]).toMatchObject({
       kind: "install",
       app_id: "edgeever",
@@ -55,6 +64,15 @@ describe("web telemetry reporter", () => {
       locale: "zh-CN",
       deployment: "self_hosted_lan",
       server_runtime: "docker",
+    });
+    expect(sent[1]).toEqual({
+      kind: "instance",
+      app_id: "edgeever",
+      instance_id: "srv_lan_docker_01",
+      runtime: "docker",
+      server_version: "2.73.0",
+      active_users_30d: 0,
+      total_users: 0,
     });
 
     const second = await reportWebTelemetry({
@@ -81,7 +99,7 @@ describe("web telemetry reporter", () => {
       now: new Date("2026-12-23T15:00:00Z"),
     });
     expect(second).toBe(false);
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(2);
 
     const bot = await reportWebTelemetry({
       skipDesktopCheck: true,

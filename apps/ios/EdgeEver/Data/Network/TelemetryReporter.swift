@@ -1,8 +1,9 @@
 import Foundation
 
-/// Zero-PII daily anonymous installation counter sent to https://cloud.edgeever.org/v1/ping.
-/// Stores only a randomly generated opaque install_id, coarse deployment/runtime enums,
-/// and last-sent UTC day in UserDefaults; never attaches accounts, domains, notes, IPs, or login DeviceId.
+/// Zero-PII daily anonymous installation counter + self-hosted instance relay sent to
+/// https://cloud.edgeever.org/v1/ping. Self-hosted servers themselves make zero outbound
+/// telemetry requests; iOS caches the server's anonymous descriptor from /api/health and
+/// relays it when online (covering air-gapped / LAN servers too).
 actor TelemetryReporter {
     static let shared = TelemetryReporter()
 
@@ -13,6 +14,14 @@ actor TelemetryReporter {
     private static let lastFingerprintKey = "edgeever.telemetry.lastFingerprint"
     private static let lastDeploymentKey = "edgeever.telemetry.lastDeployment"
     private static let lastServerRuntimeKey = "edgeever.telemetry.lastServerRuntime"
+    private static let lastInstanceIdKey = "edgeever.telemetry.lastInstanceId"
+    private static let lastServerVersionKey = "edgeever.telemetry.lastServerVersion"
+    private static let lastInstanceSentDayKey = "edgeever.telemetry.lastInstanceSentDay"
+    private static let lastInstanceFingerprintKey = "edgeever.telemetry.lastInstanceFingerprint"
+
+    private static let selfHostedRuntimes: Set<String> = [
+        "cloudflare", "docker", "node", "bun", "binary", "kubernetes", "other"
+    ]
 
     private struct InstallPingPayload: Encodable {
         let kind: String
@@ -28,10 +37,28 @@ actor TelemetryReporter {
         let server_runtime: String
     }
 
+    private struct InstancePingPayload: Encodable {
+        let kind: String
+        let app_id: String
+        let instance_id: String
+        let runtime: String
+        let server_version: String
+        let active_users_30d: Int
+        let total_users: Int
+    }
+
     private struct HealthProbeResponse: Decodable {
         let runtime: String?
         let deploymentRuntime: String?
         let containerImageSource: String?
+        let serverVersion: String?
+        let telemetryInstanceId: String?
+    }
+
+    private struct ProbedServerInfo {
+        let instanceId: String?
+        let runtime: String
+        let serverVersion: String
     }
 
     private var inFlight = false
@@ -58,15 +85,30 @@ actor TelemetryReporter {
         let cachedRuntime = defaults.string(forKey: Self.lastServerRuntimeKey) ?? "unknown"
         let classified = Self.classifyTarget(instanceBaseUrl, fallbackDeployment: cachedDeployment, fallbackRuntime: cachedRuntime)
         var serverRuntime = classified.inferredRuntime
+        var probedInstanceId: String? = nil
+        var probedServerVersion = "unknown"
+
         if let origin = classified.origin,
-           (classified.deployment == "self_hosted" || classified.deployment == "self_hosted_lan"),
-           serverRuntime == "unknown" {
-            let probed = await Self.probeServerRuntime(origin: origin)
-            if probed != "unknown" {
-                serverRuntime = probed
-            } else if cachedDeployment == classified.deployment && !cachedRuntime.isEmpty {
+           (classified.deployment == "self_hosted" || classified.deployment == "self_hosted_lan") {
+            let probed = await Self.probeServerTelemetry(origin: origin)
+            if probed.runtime != "unknown" {
+                serverRuntime = probed.runtime
+            } else if serverRuntime == "unknown" && cachedDeployment == classified.deployment && !cachedRuntime.isEmpty {
                 serverRuntime = cachedRuntime
             }
+            probedInstanceId = probed.instanceId
+            probedServerVersion = probed.serverVersion
+        }
+
+        if let probedInstanceId {
+            defaults.set(probedInstanceId, forKey: Self.lastInstanceIdKey)
+        }
+        if probedServerVersion != "unknown" {
+            defaults.set(probedServerVersion, forKey: Self.lastServerVersionKey)
+        }
+        if serverRuntime != "unknown" {
+            defaults.set(classified.deployment, forKey: Self.lastDeploymentKey)
+            defaults.set(serverRuntime, forKey: Self.lastServerRuntimeKey)
         }
 
         let osVer = ProcessInfo.processInfo.operatingSystemVersion
@@ -93,33 +135,64 @@ actor TelemetryReporter {
         let fingerprint = "\(payload.client)|\(payload.os)|\(payload.os_version)|\(payload.arch)|\(payload.app_version)|\(payload.locale)|\(payload.deployment)|\(payload.server_runtime)"
         let lastDay = defaults.string(forKey: Self.lastSentDayKey) ?? ""
         let lastFp = defaults.string(forKey: Self.lastFingerprintKey) ?? ""
-        if lastDay == today && lastFp == fingerprint {
-            return
-        }
-
-        guard let body = try? JSONEncoder().encode(payload) else { return }
-        var request = URLRequest(url: Self.endpoint)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 8
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = body
-
-        do {
-            let (_, response) = try await URLSession.shared.data(for: request)
-            if let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) {
+        if lastDay != today || lastFp != fingerprint {
+            if await Self.postPayload(payload) {
                 defaults.set(today, forKey: Self.lastSentDayKey)
                 defaults.set(fingerprint, forKey: Self.lastFingerprintKey)
                 defaults.set(payload.deployment, forKey: Self.lastDeploymentKey)
                 defaults.set(payload.server_runtime, forKey: Self.lastServerRuntimeKey)
             }
-        } catch {
-            // Cache LAN/server runtime discovery so next time the device is online it reports accurately.
-            if serverRuntime != "unknown" {
-                defaults.set(payload.deployment, forKey: Self.lastDeploymentKey)
-                defaults.set(serverRuntime, forKey: Self.lastServerRuntimeKey)
+        }
+
+        if classified.deployment == "self_hosted" || classified.deployment == "self_hosted_lan" {
+            let relayInstanceId = probedInstanceId ?? defaults.string(forKey: Self.lastInstanceIdKey)
+            let candidateRuntime = Self.selfHostedRuntimes.contains(serverRuntime)
+                ? serverRuntime
+                : (Self.selfHostedRuntimes.contains(cachedRuntime) ? cachedRuntime : nil)
+            let relayVersion = probedServerVersion != "unknown"
+                ? probedServerVersion
+                : (defaults.string(forKey: Self.lastServerVersionKey) ?? "unknown")
+
+            if let relayInstanceId, !relayInstanceId.isEmpty, let relayRuntime = candidateRuntime {
+                let instancePayload = InstancePingPayload(
+                    kind: "instance",
+                    app_id: Self.appId,
+                    instance_id: relayInstanceId,
+                    runtime: relayRuntime,
+                    server_version: relayVersion.isEmpty ? "unknown" : relayVersion,
+                    active_users_30d: 0,
+                    total_users: 0
+                )
+                let instFp = "\(instancePayload.runtime)|\(instancePayload.server_version)|0|0"
+                let lastInstDay = defaults.string(forKey: Self.lastInstanceSentDayKey) ?? ""
+                let lastInstFp = defaults.string(forKey: Self.lastInstanceFingerprintKey) ?? ""
+                if lastInstDay != today || lastInstFp != instFp {
+                    if await Self.postPayload(instancePayload) {
+                        defaults.set(today, forKey: Self.lastInstanceSentDayKey)
+                        defaults.set(instFp, forKey: Self.lastInstanceFingerprintKey)
+                    }
+                }
             }
         }
         #endif
+    }
+
+    private static func postPayload<T: Encodable>(_ payload: T) async -> Bool {
+        guard let body = try? JSONEncoder().encode(payload) else { return false }
+        var request = URLRequest(url: Self.endpoint)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 8
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request)
+            if let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) {
+                return true
+            }
+            return false
+        } catch {
+            return false
+        }
     }
 
     private static func classifyTarget(
@@ -177,8 +250,10 @@ actor TelemetryReporter {
         return false
     }
 
-    private static func probeServerRuntime(origin: String) async -> String {
-        guard let url = URL(string: "\(origin)/api/health") else { return "unknown" }
+    private static func probeServerTelemetry(origin: String) async -> ProbedServerInfo {
+        guard let url = URL(string: "\(origin)/api/health") else {
+            return ProbedServerInfo(instanceId: nil, runtime: "unknown", serverVersion: "unknown")
+        }
         var req = URLRequest(url: url)
         req.httpMethod = "GET"
         req.timeoutInterval = 3
@@ -186,22 +261,29 @@ actor TelemetryReporter {
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-                return "unknown"
+                return ProbedServerInfo(instanceId: nil, runtime: "unknown", serverVersion: "unknown")
             }
             let decoded = try JSONDecoder().decode(HealthProbeResponse.self, from: data)
+            var runtime = "unknown"
             if let explicit = decoded.deploymentRuntime?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-               ["docker", "cloudflare", "bun", "node", "binary", "kubernetes"].contains(explicit) {
-                return explicit
+               Self.selfHostedRuntimes.contains(explicit) {
+                runtime = explicit
+            } else {
+                let rt = decoded.runtime?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+                if rt == "cloudflare-workers" || rt == "cloudflare" {
+                    runtime = "cloudflare"
+                } else if rt == "self-hosted-bun" {
+                    let img = decoded.containerImageSource?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+                    runtime = (!img.isEmpty && img != "unknown") ? "docker" : "bun"
+                }
             }
-            let rt = decoded.runtime?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-            if rt == "cloudflare-workers" || rt == "cloudflare" { return "cloudflare" }
-            if rt == "self-hosted-bun" {
-                let img = decoded.containerImageSource?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-                return (!img.isEmpty && img != "unknown") ? "docker" : "bun"
-            }
-            return "unknown"
+            let rawId = decoded.telemetryInstanceId?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let instanceId = (rawId.count >= 8 && rawId.count <= 64) ? rawId : nil
+            let rawVer = decoded.serverVersion?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let serverVersion = rawVer.isEmpty ? "unknown" : rawVer
+            return ProbedServerInfo(instanceId: instanceId, runtime: runtime, serverVersion: serverVersion)
         } catch {
-            return "unknown"
+            return ProbedServerInfo(instanceId: nil, runtime: "unknown", serverVersion: "unknown")
         }
     }
 
