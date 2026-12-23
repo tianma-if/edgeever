@@ -32,6 +32,8 @@ const allowed = [
   { file: "apps/extension/src/video/read-bilibili-in-page.ts", line: "if (normalized.startsWith(", reason: "groups subtitle tracks by content language" },
   { file: "packages/shared/src/ai-tag-suggestions.ts", line: 'locale?.toLocaleLowerCase().startsWith("zh")', reason: "the default prompt exists only in Chinese and English; output follows the note's language" },
   { file: "packages/shared/src/companion.ts", line: 'fallbackLocale !== "pl"', reason: "tells English from Polish typed without diacritics" },
+  { file: "apps/desktop/src/main/desktop-telemetry.mjs", line: 'if (lang === "zh" && script === ', reason: "collapses BCP-47 zh-Hans/zh-Hant script tags to coarse telemetry locale codes" },
+  { file: "packages/shared/src/telemetry.ts", line: 'if (lang === "zh" && script === ', reason: "collapses BCP-47 zh-Hans/zh-Hant script tags to coarse telemetry locale codes" },
 ];
 
 const sourceFiles = (directory) => readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
