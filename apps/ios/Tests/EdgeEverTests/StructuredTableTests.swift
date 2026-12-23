@@ -1,3 +1,5 @@
+import SwiftUI
+import UIKit
 import XCTest
 @testable import EdgeEver
 
@@ -153,5 +155,103 @@ final class StructuredTableTests: XCTestCase {
         let board = try XCTUnwrap(doc.boardLanes(for: boardView, records: doc.records(for: boardView)))
         XCTAssertEqual(board.lanes.map(\.label), ["待开始", "进行中", "已完成"])
         XCTAssertEqual(doc.compactDisplayString(for: doc.fields[3], value: doc.records[0].cells["fld_link"]), "edgeever.dev/docs")
+    }
+
+    @MainActor
+    func testGridViewDoesNotExpandBeyondViewportWhenScrollColumnsExceedScreenWidth() throws {
+        let json = """
+        {
+          "schemaVersion": 3,
+          "fields": [
+            {"id": "f1", "name": "项目名", "type": "text"},
+            {"id": "f2", "name": "内容说明", "type": "text"},
+            {"id": "f3", "name": "方向", "type": "select", "options": ["AI"]},
+            {"id": "f4", "name": "语言", "type": "select", "options": ["Swift"]},
+            {"id": "f5", "name": "今日新增 Star", "type": "number"},
+            {"id": "f6", "name": "总 Star", "type": "number"},
+            {"id": "f7", "name": "链接", "type": "url"},
+            {"id": "f8", "name": "首次上榜日期", "type": "date"}
+          ],
+          "records": [
+            {
+              "id": "r1",
+              "cells": {
+                "f1": "EdgeEver",
+                "f2": "Local-first notes and structured tables",
+                "f3": "AI",
+                "f4": "Swift",
+                "f5": 12,
+                "f6": 345,
+                "f7": "https://edgeever.dev",
+                "f8": "2026-12-23"
+              }
+            }
+          ],
+          "views": [
+            {
+              "id": "default",
+              "name": "",
+              "match": "all",
+              "filters": [],
+              "sorts": [],
+              "columns": [
+                {"fieldId": "f1", "width": 240},
+                {"fieldId": "f2", "width": 520},
+                {"fieldId": "f3", "width": 140},
+                {"fieldId": "f4", "width": 110},
+                {"fieldId": "f5", "width": 120},
+                {"fieldId": "f6", "width": 100},
+                {"fieldId": "f7", "width": 260},
+                {"fieldId": "f8", "width": 120}
+              ]
+            }
+          ]
+        }
+        """
+        let encoded = Data(json.utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let doc = try XCTUnwrap(StructuredTableDocument.parse("<!-- edgeever-table-v1:\(encoded) -->"))
+        let view = doc.views[0]
+        let spec = try XCTUnwrap(doc.gridColumnSpec(for: view))
+        XCTAssertEqual(spec.frozenWidth, 168)
+        XCTAssertEqual(spec.totalScrollWidth, 861)
+
+        let db = try AppDatabase.makeEmpty()
+        let mirror = LocalMirrorRepository(dbQueue: db)
+        let outbox = SyncOutboxRepository(dbQueue: db)
+        let drafts = DraftRepository(dbQueue: db)
+        let session = SessionStore()
+        let suite = "structured-table-grid-layout-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let env = AppEnvironment(
+            session: session,
+            mirror: mirror,
+            outbox: outbox,
+            drafts: drafts,
+            syncEngine: SyncEngine(mirror: mirror, client: session.client),
+            outboxFlusher: OutboxFlusher(outbox: outbox, mirror: mirror, client: session.client),
+            preferences: PreferencesStore(defaults: defaults)
+        )
+
+        let grid = StructuredTableGridView(
+            document: doc,
+            view: view,
+            records: doc.records(for: view),
+            sections: nil,
+            readOnly: true,
+            isSaving: false,
+            onSelectRecord: { _ in },
+            onToggleCheckbox: { _, _ in }
+        )
+        .environment(env)
+
+        let hosting = UIHostingController(rootView: grid)
+        let measured = hosting.sizeThatFits(in: CGSize(width: 393, height: 852))
+        XCTAssertGreaterThan(measured.width, 0)
+        XCTAssertLessThanOrEqual(measured.width, 393)
     }
 }
