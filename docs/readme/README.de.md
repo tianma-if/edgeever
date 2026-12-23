@@ -112,7 +112,10 @@ Ein All-in-One-Arbeitsbereich, der Inspiration, tiefgründiges Erstellen und Wis
 
 ## Mehr als Notizen
 
-Über persönliche Notizen und Wissensmanagement hinaus lässt sich EdgeEver auch direkt als **Grundlage für KI-automatisierte Content-Erstellung** nutzen. Mit nativem MCP / ACP, externen Konnektoren (Notion, Feishu Docs, IMAP-E-Mail), einem offenen Plugin-System (inklusive zeitgesteuerter Aufgaben und integrierter KI-Aufrufe), vielseitigen Notizformaten (Dokumente, mehrdimensionale Tabellen, Whiteboards, Diagramme, Infografiken, Poster) sowie kanalübergreifender Erfassung und Veröffentlichung kannst du mit KI-Agenten oder Plugins einen durchgängigen Content-Workflow von der Materialsammlung über die automatische Generierung und menschliche Prüfung bis zur Ein-Klick-Veröffentlichung steuern.
+Über persönliche Notizen und Wissensmanagement hinaus lässt sich EdgeEver bedarfsgerecht erweitern zu:
+
+- **KI-automatisierte Content-Basis**: Verbinde natives MCP / ACP, externe Konnektoren, zeitgesteuerte Plugins und vielseitige Notizformate zu einem durchgängigen Workflow von der Materialsammlung über Generierung und Prüfung bis zur Ein-Klick-Veröffentlichung.
+- **Maßgeschneiderte Business-Workbench**: Kombiniere per Plugin eigene Seitenleisten und Workspace-Flächen frei mit Dashboards, mehrdimensionalen Tabellen und nativen Dokumenten – etwa für Projektmanagement, schlankes CRM oder Operations (ohne Plugin völlig aufgeräumt).
 
 ## Bereitstellung
 

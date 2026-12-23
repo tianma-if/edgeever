@@ -111,7 +111,10 @@ Không gian làm việc tất cả trong một kết nối liền mạch từ gh
 
 ## Không chỉ là ghi chú
 
-Bên cạnh ghi chú cá nhân và quản lý tri thức, EdgeEver còn đóng vai trò trực tiếp như một **nền tảng cho quy trình sáng tạo nội dung tự động hóa bằng AI**. Nhờ MCP / ACP nguyên bản, trình kết nối ngoài (Notion, Feishu Docs, email IMAP), hệ thống plugin mở (hỗ trợ tác vụ định kỳ và gọi AI tích hợp), ghi chú đa định dạng (tài liệu, bảng đa chiều, bảng trắng, biểu đồ, infographic, poster) cùng khả năng thu thập và xuất bản đa kênh, bạn có thể dùng AI agent hoặc plugin để vận hành trọn vẹn quy trình nội dung từ thu thập tư liệu, tạo nội dung tự động đến con người duyệt bài và xuất bản chỉ với một cú nhấp.
+Bên cạnh ghi chú cá nhân và cơ sở tri thức, EdgeEver còn mở rộng linh hoạt thành:
+
+- **Nền tảng sáng tạo nội dung tự động bằng AI**: Kết hợp MCP / ACP nguyên bản, trình kết nối ngoài, plugin định kỳ và ghi chú đa định dạng để vận hành trọn vẹn quy trình từ thu thập tư liệu, tạo nội dung đến duyệt bài và xuất bản chỉ với một cú nhấp.
+- **Bàn làm việc nghiệp vụ tùy biến**: Dùng thanh bên tùy chỉnh và khung làm việc của plugin để kết hợp bảng điều khiển, bảng đa chiều và tài liệu gốc cho quản lý dự án, CRM gọn nhẹ hoặc điều hành (hoàn toàn tinh gọn khi chưa cài plugin).
 
 ## Triển khai
 

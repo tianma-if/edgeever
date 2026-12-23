@@ -111,7 +111,10 @@ Wszechstronny obszar roboczy łączący zbieranie inspiracji, głębokie tworzen
 
 ## Więcej niż notatki
 
-Poza rolą aplikacji do notatek i osobistej bazy wiedzy EdgeEver sprawdza się również jako **fundament do zautomatyzowanego tworzenia treści z AI**. Dzięki natywnemu MCP / ACP, zewnętrznym konektorom (Notion, Feishu Docs, poczta IMAP), otwartemu systemowi wtyczek (z obsługą zadań cyklicznych i wbudowanych wywołań AI), wieloformatowym notatkom (dokumenty, tabele wielowymiarowe, tablice, diagramy, infografiki, plakaty) oraz wielokanałowemu zbieraniu i publikacji możesz za pomocą agentów AI lub wtyczek prowadzić pełny przepływ pracy: od gromadzenia materiałów i automatycznego generowania po redakcję człowieka i publikację jednym kliknięciem.
+Poza osobistymi notatkami i bazą wiedzy EdgeEver można na żądanie rozbudować do:
+
+- **Fundamentu treści automatyzowanego przez AI**: Połącz natywne MCP / ACP, zewnętrzne konektory, wtyczki cykliczne i wieloformatowe notatki w pełny przepływ pracy — od gromadzenia materiałów i generowania po redakcję i publikację jednym kliknięciem.
+- **Spersonalizowanego pulpitu roboczego**: Wykorzystaj niestandardowe paski boczne i płótna robocze wtyczek, łącząc dashboardy, tabele wielowymiarowe i natywne dokumenty na potrzeby zarządzania projektami, lekkiego CRM czy operacji (zero zbędnych elementów bez wtyczek).
 
 ## Wdrożenie
 

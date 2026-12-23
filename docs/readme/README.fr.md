@@ -113,7 +113,10 @@ Un espace de travail tout-en-un reliant la capture d'inspiration, la création a
 
 ## Bien plus que des notes
 
-Au-delà de la prise de notes et de la base de connaissances personnelle, EdgeEver peut aussi servir directement de **socle pour la création de contenu automatisée par IA**. Grâce au MCP / ACP natif, aux connecteurs externes (Notion, Feishu Docs, e-mail IMAP), à un système de plugins ouvert (prenant en charge les tâches planifiées et les appels IA intégrés), aux notes multiformats (documents, tableaux multidimensionnels, tableaux blancs, diagrammes, infographies, affiches) ainsi qu'à la capture et la diffusion multicanales, vous pouvez utiliser des agents IA ou des plugins pour piloter un flux complet allant de la collecte de sources et la génération automatique jusqu'à la relecture humaine et la publication en un clic.
+Au-delà des notes personnelles et de la base de connaissances, EdgeEver s'adapte à la demande en :
+
+- **Socle de contenu automatisé par IA** : Combinez MCP / ACP natif, connecteurs externes, plugins planifiés et notes multiformats pour piloter un flux complet, de la collecte et la génération jusqu'à la relecture humaine et la publication en un clic.
+- **Espace de travail métier sur mesure** : Utilisez les barres latérales et canevas de travail personnalisés des plugins pour mixer tableaux de bord, tableaux multidimensionnels et documents natifs (gestion de projet, CRM léger, suivi opérationnel), sans aucun encombrement sans plugin installé.
 
 ## Déploiement
 

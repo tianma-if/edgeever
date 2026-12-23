@@ -111,7 +111,10 @@ An all-in-one workspace connecting inspiration capture, deep creation, and knowl
 
 ## More Than Notes
 
-Beyond personal note-taking and knowledge management, EdgeEver also works directly as a **foundation for AI-automated content creation**. With native MCP / ACP, external connectors (Notion, Feishu Docs, IMAP email), an open plugin system (supporting scheduled tasks and built-in AI calls), multi-format notes (documents, multi-dimensional tables, whiteboards, diagrams, infographics, posters), and omnichannel capture and publishing, you can use AI agents or plugins to drive an end-to-end content workflow from material intake and automated generation to human review and one-click publishing.
+Beyond personal notes and a knowledge base, EdgeEver also scales on demand into:
+
+- **An AI-Automated Content Foundation**: Combine native MCP / ACP, external connectors, scheduled plugins, and multi-format notes to drive an end-to-end workflow from intake and generation to human review and one-click publishing.
+- **A Custom Business Workbench**: Use plugin-powered custom sidebars and workspace canvases to mix dashboards, multi-dimensional tables, and native docs for project management, lightweight CRM, or operations—with zero clutter when no workbench plugin is installed.
 
 ## Deployment
 
