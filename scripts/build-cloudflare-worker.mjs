@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { rm, stat } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { resolveDeploymentBuildMetadata } from "@edgeever/shared/deployment-metadata";
@@ -6,6 +7,14 @@ import { build } from "esbuild";
 
 export const CLOUDFLARE_WORKER_OUTPUT_DIRECTORY = resolve(".wrangler/edgeever-worker");
 const normalizePath = (value) => value.replaceAll("\\", "/");
+const resolvePackageVersion = () => {
+  try {
+    const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8"));
+    return typeof pkg?.version === "string" && pkg.version.trim() ? pkg.version.trim() : "unknown";
+  } catch {
+    return "unknown";
+  }
+};
 const resolveBuildId = () => {
   const environmentBuildId = process.env.WORKERS_CI_COMMIT_SHA
     ?? process.env.CF_PAGES_COMMIT_SHA
@@ -48,6 +57,7 @@ export const buildCloudflareWorker = async () => {
     allowOverwrite: true,
     define: {
       __EDGEEVER_INSTANCE_BUILD_ID__: JSON.stringify(resolveBuildId()),
+      __EDGEEVER_INSTANCE_APP_VERSION__: JSON.stringify(resolvePackageVersion()),
       __EDGEEVER_INSTANCE_DEPLOYMENT_TRIGGER__: JSON.stringify(deploymentMetadata.trigger),
       __EDGEEVER_INSTANCE_DEPLOYMENT_METHOD__: JSON.stringify(deploymentMetadata.method),
     },

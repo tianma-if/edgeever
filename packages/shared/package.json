@@ -70,7 +70,8 @@
     "./community-plugin-submission-metadata": "./src/community-plugin-submission-metadata.ts",
     "./connectors": "./src/connectors.ts",
     "./legal-notice": "./src/legal-notice.ts",
-    "./search-segmentation": "./src/search-segmentation.ts"
+    "./search-segmentation": "./src/search-segmentation.ts",
+    "./telemetry": "./src/telemetry.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {

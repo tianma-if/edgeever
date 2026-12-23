@@ -16,6 +16,7 @@ import { installEditorBodyFontFaces } from "./lib/editor-body-font-faces";
 import { applyUiFontPreference } from "./lib/ui-font";
 import { DesktopRendererErrorBoundary } from "./components/DesktopRendererErrorBoundary";
 import { reportDesktopRendererReadyAfterPaint } from "./lib/desktop-renderer-ready";
+import { startWebTelemetry } from "./lib/telemetry";
 import "./styles/globals.css";
 import "./styles/editor-body-fonts.css";
 
@@ -161,6 +162,7 @@ const bootstrap = async () => {
     }
   } else if (!isDesktopRenderer) {
     registerProductionServiceWorker();
+    startWebTelemetry();
   }
 
   mountApp(queryClient);

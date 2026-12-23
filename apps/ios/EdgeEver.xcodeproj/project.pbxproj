@@ -96,6 +96,7 @@
 		A9F94FFB1D4B1E471DBC5BA2 /* iOSLocaleCatalog.json in Resources */ = {isa = PBXBuildFile; fileRef = B764DCC25F46D0C8D725294A /* iOSLocaleCatalog.json */; };
 		AA7C45A51254081D6035E20F /* ChromeParity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 410470CB94CB0505A3EF5801 /* ChromeParity.swift */; };
 		AE91555DEB2E7F0C2BCB12C5 /* StructuredTableDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5310B86558C130C475ACF1CE /* StructuredTableDocument.swift */; };
+		B0240BCC9754743671ABE4E1 /* TelemetryReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 590E9F083EA18F26F9AB10CC /* TelemetryReporter.swift */; };
 		B050B73E4A5DA72E8786A53D /* WeChatChatImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BD449D0AEE56628BBC6A2AF /* WeChatChatImport.swift */; };
 		B08E58823845817F84C52A52 /* NotesListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30C95F4EABCD08555D97C6B /* NotesListView.swift */; };
 		B13CF9D8320DF366EA58601F /* ImageCompressor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6B15550738F6080C23DE15F /* ImageCompressor.swift */; };
@@ -214,6 +215,7 @@
 		57312B99FFBD9A2186A8C0D0 /* LiveLocalAPITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveLocalAPITests.swift; sourceTree = "<group>"; };
 		574912976CB43DD9821678EE /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		58C065FED3C78404D4D8DD19 /* Motion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motion.swift; sourceTree = "<group>"; };
+		590E9F083EA18F26F9AB10CC /* TelemetryReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryReporter.swift; sourceTree = "<group>"; };
 		59C38DBB41BA706C678AB9BD /* MemoEditViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoEditViewModel.swift; sourceTree = "<group>"; };
 		5AB6D26705F0E846E88BC592 /* WeChatZipDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeChatZipDirectory.swift; sourceTree = "<group>"; };
 		5CB54673617E14F28B7608BD /* Typography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Typography.swift; sourceTree = "<group>"; };
@@ -610,6 +612,7 @@
 				D6F510BF90B418266F363EBD /* APIClient.swift */,
 				18C6B49F222D97683FA05884 /* APIClient+AI.swift */,
 				DB876BCAF79F6802A6FC5926 /* APIClient+Resources.swift */,
+				590E9F083EA18F26F9AB10CC /* TelemetryReporter.swift */,
 			);
 			path = Network;
 			sourceTree = "<group>";
@@ -924,6 +927,7 @@
 				5F5EC9565A02FAFDD5D7B54C /* SyncProtocol.swift in Sources */,
 				6B2D55E0EA4D28EB7171A565 /* SystemImagePicker.swift in Sources */,
 				EA96E17E7B784BA456329AFC /* TagsManagementView.swift in Sources */,
+				B0240BCC9754743671ABE4E1 /* TelemetryReporter.swift in Sources */,
 				63D4B562B4EF6ED7291155F6 /* TemplatePickerSheet.swift in Sources */,
 				4A2DD0673B81D32FA9E5F9DB /* Theme.swift in Sources */,
 				265DB48114144779A7C807F7 /* TipTapContentSource.swift in Sources */,
@@ -1030,7 +1034,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.73.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1119,7 +1122,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.73.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

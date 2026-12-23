@@ -26,7 +26,7 @@ EdgeEver Web Clipper saves the current webpage, selected text, a right-clicked i
 - Convert captured HTML to Markdown locally.
 - Choose a default EdgeEver notebook.
 - Send content directly to your instance without an EdgeEver-operated relay.
-- No advertising, analytics, tracking, or telemetry.
+- No advertising or user tracking (sends only a daily zero-PII anonymous version, OS, and locale count with no IP, account, URL, or note content).
 
 Before using the extension, enter your EdgeEver instance URL and API token in the extension settings. The extension reads and sends page content only after you choose a clip or save command, including **Save Reddit post to EdgeEver**.
 
@@ -92,6 +92,6 @@ EdgeEver 网页剪藏插件可将当前网页、选中的文字、右键选中�
 - 在浏览器本地将 HTML 转换为 Markdown。
 - 可选择默认 EdgeEver 笔记本。
 - 数据直接发送到用户自己的实例，不经过 EdgeEver 中转服务。
-- 不包含广告、分析、追踪或遥测。
+- 不包含广告或用户追踪（仅每日发送一次不含 IP、账号、网址或笔记内容的零 PII 匿名版本、系统与语言计数）。
 
 使用前，请在插件设置中填写 EdgeEver 实例地址和 API Token。插件只会在用户选择剪藏或保存命令（包括“保存 Reddit 帖子到 EdgeEver”）后读取并发送网页内容。

@@ -1,0 +1,170 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
+import { AppState, Platform } from "react-native";
+import {
+  buildInstallPingPayload,
+  computeTelemetryFingerprint,
+  createAnonymousTelemetryId,
+  isValidTelemetryId,
+  normalizeTelemetryOsVersion,
+  sendTelemetryPing,
+  shouldSendDailyTelemetry,
+  utcTelemetryDay,
+  type PersistedTelemetryState,
+} from "@edgeever/shared/telemetry";
+
+const STORAGE_KEY = "edgeever.telemetry.v1";
+
+const ANDROID_API_TO_RELEASE: Record<number, string> = {
+  36: "16",
+  35: "15",
+  34: "14",
+  33: "13",
+  32: "12",
+  31: "12",
+  30: "11",
+  29: "10",
+  28: "9",
+  27: "8.1",
+  26: "8.0",
+};
+
+interface AsyncStorageLike {
+  getItem: (key: string) => Promise<string | null>;
+  setItem: (key: string, value: string) => Promise<void>;
+}
+
+let inFlight: Promise<boolean> | null = null;
+
+export function resolveMobileOsVersion(
+  os: string,
+  version: string | number,
+  constants?: { Release?: string; Version?: number } | null,
+): string {
+  if (os === "android") {
+    const release = typeof constants?.Release === "string" ? constants.Release.trim() : "";
+    if (release) return normalizeTelemetryOsVersion(release);
+    const apiLevel = typeof version === "number" ? version : Number(version);
+    if (Number.isFinite(apiLevel) && ANDROID_API_TO_RELEASE[apiLevel]) {
+      return ANDROID_API_TO_RELEASE[apiLevel];
+    }
+    return normalizeTelemetryOsVersion(String(version));
+  }
+  return normalizeTelemetryOsVersion(String(version));
+}
+
+const readState = async (storage: AsyncStorageLike): Promise<PersistedTelemetryState | null> => {
+  try {
+    const raw = await storage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedTelemetryState>;
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      installId: isValidTelemetryId(parsed.installId) ? parsed.installId : "",
+      lastSentDay: typeof parsed.lastSentDay === "string" ? parsed.lastSentDay : "",
+      lastFingerprint: typeof parsed.lastFingerprint === "string" ? parsed.lastFingerprint : "",
+    };
+  } catch {
+    return null;
+  }
+};
+
+const writeState = async (storage: AsyncStorageLike, state: PersistedTelemetryState) => {
+  try {
+    await storage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Persistence errors must never interrupt app startup.
+  }
+};
+
+export async function reportMobileTelemetry(options?: {
+  storage?: AsyncStorageLike;
+  platformOs?: string;
+  platformVersion?: string | number;
+  platformConstants?: { Release?: string; Version?: number } | null;
+  appVersion?: string;
+  locale?: string;
+  fetchImpl?: typeof fetch;
+  now?: Date;
+  allowDev?: boolean;
+}): Promise<boolean> {
+  if (!options?.allowDev && typeof __DEV__ !== "undefined" && __DEV__) {
+    return false;
+  }
+
+  const storage = options?.storage ?? AsyncStorage;
+  if (inFlight && !options?.fetchImpl) return inFlight;
+
+  const run = (async () => {
+    const existing = await readState(storage);
+    const osRaw = options?.platformOs ?? Platform.OS;
+    const client = osRaw === "ios" ? "ios" : "android";
+    const os = osRaw === "ios" ? "ios" : "android";
+    const installId = existing?.installId || createAnonymousTelemetryId(client);
+    if (!existing?.installId) {
+      await writeState(storage, {
+        installId,
+        lastSentDay: existing?.lastSentDay ?? "",
+        lastFingerprint: existing?.lastFingerprint ?? "",
+      });
+    }
+
+    const platformConstants =
+      options?.platformConstants !== undefined
+        ? options.platformConstants
+        : (Platform.constants as { Release?: string; Version?: number } | undefined);
+    const osVersion = resolveMobileOsVersion(
+      osRaw,
+      options?.platformVersion ?? Platform.Version,
+      platformConstants,
+    );
+    const appVersion =
+      options?.appVersion ??
+      Constants.expoConfig?.version ??
+      "unknown";
+    const locale =
+      options?.locale ??
+      Intl.DateTimeFormat().resolvedOptions().locale ??
+      "unknown";
+
+    const payload = buildInstallPingPayload({
+      installId,
+      client,
+      os,
+      osVersion,
+      arch: "arm64",
+      appVersion,
+      locale,
+    });
+
+    const today = utcTelemetryDay(options?.now);
+    const fingerprint = computeTelemetryFingerprint(payload);
+    if (!shouldSendDailyTelemetry(existing, fingerprint, today)) {
+      return false;
+    }
+
+    const ok = await sendTelemetryPing(payload, { fetchImpl: options?.fetchImpl });
+    if (ok) {
+      await writeState(storage, { installId, lastSentDay: today, lastFingerprint: fingerprint });
+    }
+    return ok;
+  })();
+
+  if (!options?.fetchImpl) {
+    inFlight = run.finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
+  }
+  return run;
+}
+
+export function subscribeMobileTelemetry(): () => void {
+  void reportMobileTelemetry();
+  const subscription = AppState.addEventListener("change", (nextState) => {
+    if (nextState === "active") {
+      void reportMobileTelemetry();
+    }
+  });
+  return () => subscription.remove();
+}

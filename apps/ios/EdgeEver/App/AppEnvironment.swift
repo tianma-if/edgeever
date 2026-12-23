@@ -58,6 +58,9 @@ final class AppEnvironment {
     }
 
     func bootstrap() async {
+        Task.detached(priority: .utility) {
+            await TelemetryReporter.shared.reportIfNeeded()
+        }
         await session.bootstrap()
         if session.isSignedIn, !session.isMfaRebindRequired {
             // Surface first-sync progress before TipTap warm / network so the workspace

@@ -30,7 +30,7 @@ Highlights:
 • Image and attachment uploads
 • Local drafts and a sync queue for unreliable networks
 • Secure on-device session storage
-• No ads, analytics, tracking, or telemetry
+• No ads or user tracking; zero-PII anonymous version/OS count only
 
 EdgeEver runs on your own Cloudflare account. There is no central EdgeEver service that stores or relays your notes or credentials. To use the app, deploy an EdgeEver instance by following the guide at edgeever.org, or connect to an instance provided by your organization.
 

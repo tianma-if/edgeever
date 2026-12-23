@@ -1,9 +1,12 @@
 import { createRoot } from "react-dom/client";
 import { localizeDocument, t } from "../i18n";
+import { reportExtensionTelemetry } from "../telemetry";
 import { Options } from "./options";
 import { Popup } from "./popup";
 import { Permission, type PermissionPage } from "./permission";
 import "./theme.css";
+
+void reportExtensionTelemetry();
 
 const page = location.pathname.split("/").pop()?.replace(/\.html$/, "") ?? "popup";
 const titles: Record<string, string> = { options: "optionsTitle", popup: "actionTitle", "image-save": "imageSaveWindowTitle", "tweet-save": "tweetSaveWindowTitle", "xhs-save": "xhsSaveWindowTitle", "zhihu-save": "zhihuSaveWindowTitle" };

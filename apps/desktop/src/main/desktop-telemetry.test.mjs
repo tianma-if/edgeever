@@ -1,0 +1,77 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  createDesktopTelemetryReporter,
+  normalizeDesktopLocale,
+  normalizeDesktopOsVersion,
+} from "./desktop-telemetry.mjs";
+
+describe("desktop telemetry reporter", () => {
+  test("normalizes OS versions across macOS, Windows, and Linux", () => {
+    expect(normalizeDesktopOsVersion({ platform: "darwin", systemVersion: "15.3.2" })).toBe("15.3");
+    expect(normalizeDesktopOsVersion({ platform: "win32", systemVersion: "10.0.22631" })).toBe("11");
+    expect(normalizeDesktopOsVersion({ platform: "win32", systemVersion: "10.0.19045" })).toBe("10");
+    expect(
+      normalizeDesktopOsVersion({
+        platform: "linux",
+        linuxOsReleaseText: 'NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="24.04"\n',
+      }),
+    ).toBe("ubuntu-24.04");
+    expect(normalizeDesktopLocale("zh-Hans-CN")).toBe("zh-CN");
+  });
+
+  test("persists install_id, sends once per UTC day, and updates on version change", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "edgeever-desk-telemetry-"));
+    try {
+      let version = "2.73.0";
+      const sent = [];
+      const reporter = createDesktopTelemetryReporter({
+        app: {
+          isPackaged: true,
+          getPath: () => dir,
+          getVersion: () => version,
+          getLocale: () => "zh-CN",
+          runningUnderARM64Translation: false,
+        },
+        platform: "darwin",
+        arch: "arm64",
+        getSystemVersion: () => "15.3.1",
+        now: () => new Date("2026-12-23T12:00:00Z"),
+        fetchImpl: async (url, init) => {
+          sent.push({ url, body: JSON.parse(init.body) });
+          return new Response(JSON.stringify({ ok: true }), { status: 202 });
+        },
+      });
+
+      expect(await reporter.report()).toBe(true);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].url).toBe("https://cloud.edgeever.org/v1/ping");
+      expect(sent[0].body).toMatchObject({
+        kind: "install",
+        app_id: "edgeever",
+        client: "desktop",
+        os: "macos",
+        os_version: "15.3",
+        arch: "arm64",
+        app_version: "2.73.0",
+        locale: "zh-CN",
+      });
+      const firstInstallId = sent[0].body.install_id;
+
+      // Second call same day with same metadata is deduped locally.
+      expect(await reporter.report()).toBe(false);
+      expect(sent).toHaveLength(1);
+
+      // Upgrading app_version on the same day triggers an update ping with the same install_id.
+      version = "2.74.0";
+      expect(await reporter.report()).toBe(true);
+      expect(sent).toHaveLength(2);
+      expect(sent[1].body.install_id).toBe(firstInstallId);
+      expect(sent[1].body.app_version).toBe("2.74.0");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -1,0 +1,169 @@
+import {
+  buildInstallPingPayload,
+  computeTelemetryFingerprint,
+  createAnonymousTelemetryId,
+  isValidTelemetryId,
+  parseBrowserOsAndVersion,
+  sendTelemetryPing,
+  shouldSendDailyTelemetry,
+  utcTelemetryDay,
+  type BrowserUserAgentDataLike,
+  type PersistedTelemetryState,
+} from "@edgeever/shared/telemetry";
+
+const STORAGE_KEY = "edgeever.telemetry.v1";
+
+interface NavigatorWithUaData extends Navigator {
+  userAgentData?: {
+    platform?: string;
+    getHighEntropyValues?: (
+      hints: string[],
+    ) => Promise<{
+      platform?: string;
+      platformVersion?: string;
+      architecture?: string;
+      bitness?: string;
+    }>;
+  };
+}
+
+let inFlight: Promise<boolean> | null = null;
+let listenersInstalled = false;
+
+const readState = (storage: Pick<Storage, "getItem">): PersistedTelemetryState | null => {
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedTelemetryState>;
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      installId: isValidTelemetryId(parsed.installId) ? parsed.installId : "",
+      lastSentDay: typeof parsed.lastSentDay === "string" ? parsed.lastSentDay : "",
+      lastFingerprint: typeof parsed.lastFingerprint === "string" ? parsed.lastFingerprint : "",
+    };
+  } catch {
+    return null;
+  }
+};
+
+const writeState = (storage: Pick<Storage, "setItem">, state: PersistedTelemetryState) => {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Private browsing or quota errors must never affect the workspace.
+  }
+};
+
+const resolveUaData = async (nav: NavigatorWithUaData | undefined): Promise<BrowserUserAgentDataLike | null> => {
+  const uaData = nav?.userAgentData;
+  if (!uaData) return null;
+  if (typeof uaData.getHighEntropyValues === "function") {
+    try {
+      const high = await uaData.getHighEntropyValues([
+        "platform",
+        "platformVersion",
+        "architecture",
+        "bitness",
+      ]);
+      return {
+        platform: high.platform ?? uaData.platform,
+        platformVersion: high.platformVersion,
+        architecture: high.architecture,
+        bitness: high.bitness,
+      };
+    } catch {
+      // Fall back to low-entropy platform value.
+    }
+  }
+  return { platform: uaData.platform };
+};
+
+export async function reportWebTelemetry(options?: {
+  appVersion?: string;
+  locale?: string;
+  storage?: Pick<Storage, "getItem" | "setItem">;
+  navigatorObj?: NavigatorWithUaData;
+  fetchImpl?: typeof fetch;
+  now?: Date;
+  skipDesktopCheck?: boolean;
+}): Promise<boolean> {
+  if (!options?.skipDesktopCheck) {
+    if (typeof window === "undefined") return false;
+    const desktopBuild = typeof __EDGEEVER_DESKTOP_BUILD__ !== "undefined" && __EDGEEVER_DESKTOP_BUILD__;
+    if (desktopBuild || window.edgeeverDesktop?.isAvailable === true) return false;
+  }
+
+  const nav = options?.navigatorObj ?? (typeof navigator !== "undefined" ? (navigator as NavigatorWithUaData) : undefined);
+  if (nav?.webdriver === true) return false;
+
+  const storage = options?.storage ?? (typeof window !== "undefined" ? window.localStorage : undefined);
+  if (!storage) return false;
+
+  if (inFlight && !options?.fetchImpl) return inFlight;
+
+  const run = (async () => {
+    const existing = readState(storage);
+    const installId = existing?.installId || createAnonymousTelemetryId("web");
+    if (!existing?.installId) {
+      writeState(storage, {
+        installId,
+        lastSentDay: existing?.lastSentDay ?? "",
+        lastFingerprint: existing?.lastFingerprint ?? "",
+      });
+    }
+
+    const uaData = await resolveUaData(nav);
+    const parsed = parseBrowserOsAndVersion(nav?.userAgent, uaData);
+    const docLang = typeof document !== "undefined" ? document.documentElement.lang : "";
+    const locale = options?.locale || docLang || nav?.language || "unknown";
+    const appVersion =
+      options?.appVersion ??
+      (typeof __EDGEEVER_APP_VERSION__ !== "undefined" ? __EDGEEVER_APP_VERSION__ : "unknown");
+
+    const payload = buildInstallPingPayload({
+      installId,
+      client: "web",
+      os: parsed.os,
+      osVersion: parsed.osVersion,
+      arch: parsed.arch,
+      appVersion,
+      locale,
+    });
+
+    const today = utcTelemetryDay(options?.now);
+    const fingerprint = computeTelemetryFingerprint(payload);
+    if (!shouldSendDailyTelemetry(existing, fingerprint, today)) {
+      return false;
+    }
+
+    const ok = await sendTelemetryPing(payload, { fetchImpl: options?.fetchImpl });
+    if (ok) {
+      writeState(storage, { installId, lastSentDay: today, lastFingerprint: fingerprint });
+    }
+    return ok;
+  })();
+
+  if (!options?.fetchImpl) {
+    inFlight = run.finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
+  }
+  return run;
+}
+
+export function startWebTelemetry(): void {
+  if (typeof window === "undefined") return;
+  if (listenersInstalled) return;
+  listenersInstalled = true;
+
+  window.setTimeout(() => {
+    void reportWebTelemetry();
+  }, 2_000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      void reportWebTelemetry();
+    }
+  });
+}

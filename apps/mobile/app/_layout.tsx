@@ -7,7 +7,7 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider } from "../src/lib/session";
@@ -15,6 +15,7 @@ import { MobileThemeProvider, useMobileTheme } from "../src/lib/mobile-theme";
 import { MobileLocaleProvider } from "../src/lib/mobile-locale";
 import { AppDialogProvider } from "../src/components/AppDialogProvider";
 import { MobileUpdateProvider } from "../src/lib/mobile-update";
+import { subscribeMobileTelemetry } from "../src/lib/telemetry";
 
 void SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 300, fade: true });
@@ -66,6 +67,8 @@ export default function RootLayout() {
       },
     })
   );
+
+  useEffect(() => subscribeMobileTelemetry(), []);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

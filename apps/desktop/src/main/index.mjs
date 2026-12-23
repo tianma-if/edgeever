@@ -11,6 +11,7 @@ import { DESKTOP_APP_SCHEME } from "./app-protocol.mjs";
 import { createDesktopConnectorExecutor } from "./connector-executor.mjs";
 import { desktopDialogCopy, formatDesktopCopy } from "./desktop-copy.mjs";
 import { createDesktopDiagnosticsRuntime } from "./desktop-diagnostics-runtime.mjs";
+import { createDesktopTelemetryReporter } from "./desktop-telemetry.mjs";
 import { createDesktopShellMenuController } from "./desktop-shell-menu.mjs";
 import { createDesktopUpdateController } from "./desktop-update-controller.mjs";
 import { isSupportedAssociatedFile } from "./file-association.mjs";
@@ -609,6 +610,7 @@ const startApplication = async () => {
     });
   });
   configureAutoUpdater();
+  createDesktopTelemetryReporter({ app }).start();
   windowsController.handleOpenTarget(process.argv);
   windowsController.markProtocolUrlsReady();
   if (process.platform === "darwin" && app.isPackaged) {
