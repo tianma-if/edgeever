@@ -3333,6 +3333,9 @@ export const de = {
       "imageEmbedFailed": "Bild exportiert, aber keines der {{total}} Notizbilder konnte eingebunden werden."
     },
     "imageShare": {
+      "scope": "Exportbereich",
+      "selectionOnly": "Nur Auswahl",
+      "wholeNote": "Ganze Notiz",
       "title": "Als Bild teilen",
       "description": "Erstellen Sie eine ansprechende Freigabekarte mit anpassbaren Stilen, Typografie und Layout.",
       "previewAlt": "Vorschau der Notiz-Bildfreigabe",

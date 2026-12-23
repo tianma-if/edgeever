@@ -526,10 +526,13 @@ const RichEditorPane = ({
     canShareMemo: Boolean(memo && !prefs.readOnly),
     documentActionRequest,
     editor,
+    editorInstanceMemoKey,
+    editorIsHydratedForCurrentMemo,
     effectiveReadOnly: prefs.effectiveReadOnly,
     getMobilePlainTextValue: persistence.getMobilePlainTextValue,
     hydratedEditorMemoId,
     markdownSource: mdMode.markdownSource,
+    markdownSourceEditorRef: mdMode.markdownSourceEditorRef,
     memo,
     noteProse,
     notebookName: prefs.notebookName ?? "",
@@ -816,6 +819,7 @@ const RichEditorPane = ({
           onExportHtml={() => void docActions.handleExportHtml()}
           onExportPdf={() => docActions.handleExportPdf()}
           onOpenImageShare={docActions.handleOpenImageShare}
+          onMoreMenuOpenChange={docActions.handleMoreMenuOpenChange}
           onRestoreMemo={() => void onRestored(memo.id)}
           onPermanentDeleteMemo={() => void onPermanentDeleted(memo.id)}
           onSaveAsTemplate={docActions.handleSaveAsTemplate}
@@ -960,8 +964,7 @@ const RichEditorPane = ({
             void onRestored(memo.id);
           }}
           imageShareSource={docActions.imageShareSource}
-          imageShareOpen={docActions.imageShareOpen}
-          onImageShareOpenChange={docActions.setImageShareOpen}
+          onImageShareOpenChange={docActions.handleImageShareOpenChange}
         />
       </div>
       <AiSidebarErrorBoundary open={prefs.aiAssistantOpen} onOpenChange={prefs.setAiSidebarOpen}>

@@ -63,6 +63,7 @@ export type EditorPaneMoreMenuProps = {
   onExportHtml: () => void;
   onExportPdf: () => void;
   onOpenImageShare: () => void;
+  onMoreMenuOpenChange: (open: boolean) => void;
   onRestoreMemo: () => void;
   onPermanentDeleteMemo: () => void;
   onSaveAsTemplate: () => void;
@@ -101,6 +102,7 @@ export const EditorPaneMoreMenu = ({
   onExportHtml,
   onExportPdf,
   onOpenImageShare,
+  onMoreMenuOpenChange,
   onRestoreMemo,
   onPermanentDeleteMemo,
   onSaveAsTemplate,
@@ -112,6 +114,7 @@ export const EditorPaneMoreMenu = ({
     <MemoEditorHeaderActions
       moreButtonClassName={cn(!mobileEditingActive && !readOnly && "hidden sm:inline-flex")}
       moreMenuClassName="w-56 rounded-md"
+      onMoreMenuOpenChange={onMoreMenuOpenChange}
       onOpenExecutionCenter={onOpenExecutionCenter}
       onSearch={onOpenNoteSearch}
       textNoteMenuItems={(

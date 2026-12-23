@@ -3116,6 +3116,9 @@ export const enUS = {
         "Image exported, but none of the {{total}} note images could be included.",
     },
     imageShare: {
+      scope: "Export range",
+      selectionOnly: "Selection only",
+      wholeNote: "Entire note",
       title: "Share as image",
       description: "Generate a beautiful share card with customizable themes, typography, and layout.",
       previewAlt: "Note image share preview",

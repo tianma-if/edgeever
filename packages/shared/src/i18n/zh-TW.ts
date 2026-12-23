@@ -3139,6 +3139,9 @@ export const zhTW = {
       imageEmbedFailed: "圖片已匯出，但筆記中的 {{total}} 張圖片均未能包含。",
     },
     imageShare: {
+      scope: "匯出範圍",
+      selectionOnly: "僅選取內容",
+      wholeNote: "整篇筆記",
       title: "分享為圖片",
       description: "生成精美分享卡片，自定義主題、字型與版式。",
       previewAlt: "筆記分享圖片預覽",
