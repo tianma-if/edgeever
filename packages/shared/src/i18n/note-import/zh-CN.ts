@@ -1,6 +1,6 @@
 export const noteImportZhCN = {
   "destinationLoadFailed": "无法加载目标笔记本列表。",
-  "importNotes": "导入笔记",
+  "importNotes": "从本地或外部平台导入",
   "sourceType": "来源",
   "fileSources": "本地文件",
   "appSources": "第三方应用",

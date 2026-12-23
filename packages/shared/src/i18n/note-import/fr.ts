@@ -1,6 +1,6 @@
 export const noteImportFr = {
   "destinationLoadFailed": "Impossible de charger les carnets de destination.",
-  "importNotes": "Importer des notes",
+  "importNotes": "Importer depuis fichiers ou apps",
   "sourceType": "Source",
   "fileSources": "Fichiers locaux",
   "appSources": "Applications de notes",

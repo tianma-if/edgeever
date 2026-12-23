@@ -1,6 +1,6 @@
 export const noteImportPl = {
   "destinationLoadFailed": "Nie udało się wczytać notatników docelowych.",
-  "importNotes": "Importuj notatki",
+  "importNotes": "Importuj z plików lub aplikacji",
   "sourceType": "Źródło",
   "fileSources": "Pliki lokalne",
   "appSources": "Aplikacje do notatek",

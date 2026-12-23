@@ -1,6 +1,6 @@
 export const noteImportZhTW = {
   "destinationLoadFailed": "無法載入目標筆記本清單。",
-  "importNotes": "匯入筆記",
+  "importNotes": "從本機或外部平台匯入",
   "sourceType": "來源",
   "fileSources": "本機檔案",
   "appSources": "第三方應用程式",

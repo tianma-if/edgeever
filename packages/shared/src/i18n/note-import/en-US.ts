@@ -1,6 +1,6 @@
 export const noteImportEnUS = {
   "destinationLoadFailed": "Could not load destination notebooks.",
-  "importNotes": "Import notes",
+  "importNotes": "Import from files or apps",
   "sourceType": "Source",
   "fileSources": "Local files",
   "appSources": "Note apps",
