@@ -93,10 +93,10 @@ describe("bundled plugin marketplace", () => {
       repositoryUrl: "https://github.com/tianma-if/edgeever-ai-memory",
       distribution: { type: "github", repositoryUrl: "https://github.com/tianma-if/edgeever-ai-memory" },
       verification: {
-        version: "0.2.2",
+        version: "0.2.3",
         checksums: {
-          manifestJson: "e0e7f07c591772ce3411ae6784e92172bf729b17ea2c87ee2566d238506b8097",
-          mainJs: "54aa9d7af49561fd5e9621d4b3212f11a1b2d4fe0ed4e3d80c9279464a2b17fa",
+          manifestJson: "d964efa5e0966d59bd1ee85b1ba7f2dd94ce991de3da3f41025d95da0086d230",
+          mainJs: "75b0ffd7cde5d98e22c3bcb8d041144092baa5783317e70d2a81ff7010d3d900",
           stylesCss: "557d2a35c41b5ffb9dcd92e57efb8609f4c4d0c7b489c98c18e6d3b421af14a2",
         },
       },
