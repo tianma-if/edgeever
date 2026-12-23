@@ -363,6 +363,8 @@ EdgeEver is an independent open-source note-taking application developed and mai
 
 EdgeEver is self-hosted software. Except for official demo instances, project maintainers do not host, control, or review user content. Content stored or displayed by an instance is the responsibility of its users or operators and does not represent the maintainers' views.
 
+Third-party and community plugins and themes are independently developed and maintained by their respective authors and are not affiliated with EdgeEver or its maintainers. Catalog listing does not constitute official endorsement or warranty; maintainers assume no liability for their security, legality, or risks—please verify the source before installing or enabling.
+
 ## Contributors
 
 <!-- readme-contributors:start -->

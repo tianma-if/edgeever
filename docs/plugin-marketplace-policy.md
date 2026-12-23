@@ -27,3 +27,7 @@ Marketplace verification means that a listing has passed the applicable admissio
 ## Community catalog
 
 The community catalog uses the same admission meaning. It is published separately from the built-in official list, and a signed community file cannot take over official plugin updates. Direct installation from GitHub or a Manifest URL stays available and is not an admission check.
+
+## Disclaimer
+
+Third-party and community plugins and themes are independently developed and maintained by their respective authors and are not affiliated with EdgeEver or its maintainers. Catalog listing does not constitute official endorsement or warranty; maintainers assume no liability for their security, legality, or risks—please verify the source before installing or enabling.

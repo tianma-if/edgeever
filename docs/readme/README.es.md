@@ -365,6 +365,8 @@ EdgeEver es una aplicación de notas independiente y de código abierto desarrol
 
 EdgeEver es software autoalojado. Salvo en las instancias de demostración oficiales, los mantenedores del proyecto no alojan, controlan ni revisan el contenido de los usuarios. El contenido almacenado o mostrado por una instancia es responsabilidad de sus usuarios u operadores y no representa la opinión de los mantenedores.
 
+Los plugins y temas de terceros y de la comunidad son desarrollados y mantenidos de forma independiente por sus respectivos autores y no están afiliados a EdgeEver ni a sus mantenedores. Su inclusión en el catálogo no constituye respaldo oficial ni garantía; los mantenedores no asumen responsabilidad por su seguridad, legalidad o riesgos—verifica la fuente antes de instalarlos o activarlos.
+
 ## Colaboradores
 
 <!-- readme-contributors:start -->

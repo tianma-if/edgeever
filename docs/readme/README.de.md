@@ -364,6 +364,8 @@ EdgeEver ist eine unabhängige Open-Source-Notizanwendung, die von Einzelpersone
 
 EdgeEver ist eine Software für das Self-Hosting. Abgesehen von offiziellen Demo-Instanzen hosten, kontrollieren oder überprüfen die Projektbetreuer keine Nutzerinhalte. Die auf einer Instanz gespeicherten oder angezeigten Inhalte liegen in der Verantwortung der jeweiligen Nutzer oder Betreiber und spiegeln nicht die Ansichten der Maintainer wider.
 
+Plugins und Themes von Drittanbietern und der Community werden eigenständig von ihren jeweiligen Autoren entwickelt und gepflegt und stehen in keiner Verbindung zu EdgeEver oder den Projektbetreuern. Die Aufnahme in das Verzeichnis stellt weder eine offizielle Empfehlung noch eine Garantie dar; die Betreuer übernehmen keine Haftung für Sicherheit, Rechtmäßigkeit oder Nutzungsrisiken—prüfe die Quelle vor der Installation oder Aktivierung selbst.
+
 ## Mitwirkende
 
 <!-- readme-contributors:start -->

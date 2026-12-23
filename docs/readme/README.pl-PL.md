@@ -364,6 +364,8 @@ EdgeEver to niezależna, otwartoźródłowa aplikacja do notatek rozwijana przez
 
 EdgeEver jest oprogramowaniem do samodzielnego hostingu. Poza oficjalnymi instancjami demonstracyjnymi opiekunowie projektu nie hostują, nie kontrolują ani nie przeglądają treści użytkowników. Za treść przechowywaną lub wyświetlaną przez instancję odpowiadają jej użytkownicy lub operatorzy; nie reprezentuje ona poglądów opiekunów projektu.
 
+Wtyczki i motywy zewnętrzne oraz tworzone przez społeczność są niezależnie rozwijane i utrzymywane przez ich autorów i nie są powiązane z EdgeEver ani opiekunami projektu. Umieszczenie w katalogu nie oznacza oficjalnej rekomendacji ani gwarancji; opiekunowie nie ponoszą odpowiedzialności za ich bezpieczeństwo, legalność ani ryzyko użycia—przed instalacją lub włączeniem zweryfikuj źródło.
+
 ## Współtwórcy
 
 <!-- readme-contributors:start -->

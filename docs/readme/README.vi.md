@@ -363,6 +363,8 @@ EdgeEver là ứng dụng ghi chú mã nguồn mở độc lập do các cá nh�
 
 EdgeEver là phần mềm tự lưu trữ. Ngoại trừ các bản demo chính thức, những người duy trì dự án không lưu trữ, kiểm soát hay kiểm duyệt nội dung của người dùng. Nội dung được lưu trữ hoặc hiển thị bởi một instance thuộc trách nhiệm của người dùng hoặc người vận hành instance đó và không đại diện cho quan điểm của những người duy trì dự án.
 
+Các plugin và giao diện của bên thứ ba hoặc cộng đồng do từng tác giả tự phát triển và duy trì độc lập, không có quan hệ liên kết với EdgeEver hay những người duy trì dự án. Việc xuất hiện trong danh mục không đồng nghĩa với chứng thực hay bảo đảm chính thức; những người duy trì không chịu trách nhiệm về tính bảo mật, tính hợp pháp hay rủi ro khi sử dụng—vui lòng tự xác minh nguồn trước khi cài đặt hoặc kích hoạt.
+
 ## Người đóng góp
 
 <!-- readme-contributors:start -->

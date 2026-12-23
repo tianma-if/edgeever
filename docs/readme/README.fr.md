@@ -366,6 +366,8 @@ EdgeEver est une application de prise de notes open source indépendante, dével
 
 EdgeEver est un logiciel auto-hébergé. À l'exception des instances de démonstration officielles, les mainteneurs du projet n'hébergent, ne contrôlent ni n'examinent le contenu des utilisateurs. Les contenus stockés ou affichés par une instance relèvent de la seule responsabilité de ses utilisateurs ou administrateurs et ne reflètent pas les opinions des mainteneurs.
 
+Les plugins et thèmes tiers ou communautaires sont développés et maintenus de manière indépendante par leurs auteurs respectifs et ne sont affiliés ni à EdgeEver ni à ses mainteneurs. Leur référencement dans le catalogue ne constitue ni un aval officiel ni une garantie ; les mainteneurs déclinent toute responsabilité quant à leur sécurité, leur légalité ou les risques liés à leur utilisation—veuillez vérifier la source avant toute installation ou activation.
+
 ## Contributeurs
 
 <!-- readme-contributors:start -->
