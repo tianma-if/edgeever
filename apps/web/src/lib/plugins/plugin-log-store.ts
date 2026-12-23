@@ -187,7 +187,7 @@ export const normalizePluginLogDetail = (
       }
       const extraFromError = extractExtraErrorFields(record.error);
       const mergedData = hasRest || extraFromError
-        ? safeSerializeData({ ...(extraFromError ?? {}), ...rest })
+        ? safeSerializeData({ ...extraFromError, ...rest })
         : undefined;
       return {
         ...(error ? { error } : {}),

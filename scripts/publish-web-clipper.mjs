@@ -41,6 +41,7 @@ export const SHARED_EXTENSION_SOURCE_FILES = [
   "packages/shared/src/ai-request-headers.ts",
   "packages/shared/src/client-id.ts",
   "packages/shared/src/provider-event-stream.ts",
+  "packages/shared/src/telemetry.ts",
   "packages/shared/src/video-outline.ts",
   "apps/web/src/components/ui/button.tsx",
   "apps/web/src/components/ui/input.tsx",

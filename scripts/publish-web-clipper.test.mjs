@@ -391,6 +391,7 @@ describe("web clipper store command", () => {
     const build = readFileSync(new URL("../.github/workflows/extension-build.yml", import.meta.url), "utf8");
     expect(build.match(/"packages\/shared\/src\/ai-request-headers\.ts"/g)).toHaveLength(2);
     expect(build.match(/"packages\/shared\/src\/client-id\.ts"/g)).toHaveLength(2);
+    expect(build.match(/"packages\/shared\/src\/telemetry\.ts"/g)).toHaveLength(2);
     expect(build.match(/"apps\/web\/src\/components\/ui\/\*\*"/g)).toHaveLength(2);
     expect(build.match(/"apps\/web\/src\/lib\/utils.ts"/g)).toHaveLength(2);
     expect(build).toContain("if: github.repository == 'tianma-if/edgeever'");
