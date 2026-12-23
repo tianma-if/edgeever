@@ -1,5 +1,7 @@
 // Injected on demand. Reads the tweet marked by tweet-target.js, or the tweet
-// in the address bar when this page is a single status. Must stay import-free.
+// in the address bar when this page is a single status.
+import { readXArticle } from "./x-article";
+
 (() => {
   const root = globalThis as typeof globalThis & {
     __edgeeverTweetTarget?: boolean;
@@ -49,7 +51,7 @@
     return Boolean(name?.closest('[role="link"]'));
   };
 
-  const ownTime = (article: Element) => [...article.querySelectorAll("time")].find((time) => !quotedTime(time)) ?? null;
+  const ownTime = (article: Element) => [...article.querySelectorAll("time")].find((time) => !quotedTime(time) && !time.closest("[data-article-part]")) ?? null;
 
   const ownStatusHref = (article: Element) => ownTime(article)?.closest("a")?.getAttribute("href") ?? "";
 
@@ -209,13 +211,14 @@
       return (owner === article || owner === quotedArticle) &&
         node.closest('[role="link"]') === card && !node.closest(excluded);
     };
-    const links = [...root.querySelectorAll("a[href]")].filter((link) => owns(link) && !link.closest(bodySelector));
-    const paths = links.map((link) => link.getAttribute("href") || "");
-    const path = paths.find((href) => {
+    const links = [...root.querySelectorAll("a[href]")].filter((link) => owns(link) && !link.closest(`${bodySelector}, [data-article-part]`));
+    const permalink = links.find((link) => {
+      const href = link.getAttribute("href") || "";
       const match = statusPath.exec(href);
       return match && (!id || match[2] === id);
     });
-    if (!path) return null;
+    if (!permalink) return null;
+    const path = permalink.getAttribute("href")!;
     const profile = path.slice(0, path.indexOf("/status/"));
     const handle = profile.slice(1);
     const displayName = card
@@ -223,7 +226,7 @@
       : links.filter((link) => link.getAttribute("href") === profile)
         .map((link) => clean(link.textContent || "")).find((text) => text && text !== `@${handle}`) ?? "";
     const body = [...root.querySelectorAll(bodySelector)].find(owns) ?? null;
-    return { path, author: { displayName, handle }, body, links, owns };
+    return { path, permalink, author: { displayName, handle }, body, links, owns };
   };
 
   const postImages = (main: NonNullable<ReturnType<typeof postFields>>, quote: ReturnType<typeof postFields>) => {
@@ -249,6 +252,21 @@
     return images;
   };
 
+  const articleContent = (post: Element, permalink: Element | null, author?: ReturnType<typeof parseName>) => {
+    const statusUrl = absoluteStatus(permalink?.getAttribute("href") || "");
+    const article = readXArticle(post, statusUrl, permalink);
+    if (!article) return null;
+    const name = author ?? parseName([...post.querySelectorAll('[data-testid="User-Name"]')]
+      .find(node => !node.closest('[role="link"], [data-article-part]')) ?? null);
+    return { ...article, statusUrl, author: name, quoted: { displayName: "", handle: "" }, quotedText: "", images: [] };
+  };
+
+  const readClassic = async (post: Element) => {
+    const link = ownTime(post)?.closest("a") ?? null;
+    return articleContent(post, link)
+      ?? readArticle(await expandTruncatedText(post));
+  };
+
   const readPost = async (marked: Element | null) => {
     if (!marked && !statusId) return null;
     const articles = marked ? [marked] : document.querySelectorAll("article");
@@ -257,6 +275,8 @@
       let main = postFields(article, marked ? "" : statusId);
       if (!main) continue;
       if (!marked && ![...article.querySelectorAll(postSelector)].some(main.owns)) continue;
+      const content = articleContent(article, main.permalink, main.author);
+      if (content) return content;
       const more = main.body?.querySelector<HTMLButtonElement>("button[lang].text-brand");
       if (more && more.parentElement === main.body) {
         more.click();
@@ -284,7 +304,7 @@
     try {
       const marked = document.querySelector('article[data-edgeever-tweet-target="1"]:not([data-testid="tweet"])');
       const initial = marked ? null : findArticle(statusId);
-      const read = initial ? readArticle(await expandTruncatedText(initial)) : await readPost(marked);
+      const read = initial ? await readClassic(initial) : await readPost(marked);
       if (!read) {
         finish({ ok: false, reason: root.__edgeeverTweetTarget ? "not-found" : "needs-listener" });
         return;
@@ -304,9 +324,10 @@
         datetime: read.datetime,
         statusUrl: read.statusUrl,
         images: read.images,
+        ...("articleTitle" in read ? { articleTitle: read.articleTitle } : {}),
       });
-    } catch {
-      finish({ ok: false, reason: "not-found" });
+    } catch (error) {
+      finish({ ok: false, reason: error instanceof Error && error.message === "article-unreadable" ? "article-unreadable" : "not-found" });
     }
   })();
 })();
