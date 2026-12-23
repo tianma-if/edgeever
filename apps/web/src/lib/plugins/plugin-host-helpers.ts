@@ -52,6 +52,18 @@ export const INSTALLED_EXTENSIONS_STORAGE_KEY = "edgeever.extensions.installed.v
 export const ACTIVE_THEME_STORAGE_KEY = "edgeever.extensions.active-theme.v1";
 export const STORAGE_PREFIX = "edgeever.plugin-data.v1";
 export const SETTINGS_STORAGE_PREFIX = "edgeever.plugin-settings.v1";
+/**
+ * Bump whenever `parseExtensionManifest` starts preserving new manifest fields
+ * (e.g. v2: `settings.groups`, `field.group`, `field.icon`) so extensions
+ * installed by an older host automatically re-parse from cached/pinned manifests.
+ */
+export const CURRENT_EXTENSION_MANIFEST_SCHEMA_VERSION = 2;
+
+export const needsExtensionManifestRefresh = (extension: Pick<InstalledExtension, "manifestSchemaVersion">): boolean => (
+  (typeof extension.manifestSchemaVersion === "number" && Number.isInteger(extension.manifestSchemaVersion)
+    ? extension.manifestSchemaVersion
+    : 1) < CURRENT_EXTENSION_MANIFEST_SCHEMA_VERSION
+);
 
 export const MAX_SIDEBAR_ITEMS_PER_PLUGIN = 2;
 export const MAX_SIDEBAR_VIEWS_PER_PLUGIN = 1;
@@ -228,9 +240,15 @@ export const readInstalledExtensions = (): InstalledExtension[] => {
         const candidate = item as Partial<InstalledExtension>;
         if (typeof candidate.manifestUrl !== "string") return [];
         const installedAt = typeof candidate.installedAt === "string" ? candidate.installedAt : new Date().toISOString();
+        const manifestSchemaVersion = typeof candidate.manifestSchemaVersion === "number"
+          && Number.isInteger(candidate.manifestSchemaVersion)
+          && candidate.manifestSchemaVersion > 0
+          ? candidate.manifestSchemaVersion
+          : undefined;
         return [{
           manifestUrl: candidate.manifestUrl,
           manifest: parseExtensionManifest(candidate.manifest),
+          ...(manifestSchemaVersion !== undefined ? { manifestSchemaVersion } : {}),
           enabled: Boolean(candidate.enabled),
           installedAt,
           catalogUpdatedAt: typeof candidate.catalogUpdatedAt === "string" ? candidate.catalogUpdatedAt : installedAt,

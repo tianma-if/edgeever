@@ -43,6 +43,8 @@ export interface RunningPluginCommand {
 export interface InstalledExtension {
   manifestUrl: string;
   manifest: ExtensionManifest;
+  /** Schema revision of the host parser that normalized `manifest`. */
+  manifestSchemaVersion?: number;
   enabled: boolean;
   installedAt: string;
   catalogUpdatedAt: string;

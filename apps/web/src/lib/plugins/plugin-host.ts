@@ -46,8 +46,10 @@ import { subscribeRepositoryMutations, type RepositoryMutationEvent } from "@/li
 import type { WorkspaceExtension } from "@edgeever/shared";
 import { createPluginDataContext } from "./plugin-context-data";
 import { createPluginRuntimeContext } from "./plugin-context-runtime";
+import { refreshStaleExtensionManifests } from "./plugin-manifest-refresh";
 import {
   ACTIVE_THEME_STORAGE_KEY,
+  CURRENT_EXTENSION_MANIFEST_SCHEMA_VERSION,
   INSTALLED_EXTENSIONS_STORAGE_KEY,
   SETTINGS_STORAGE_PREFIX,
   STORAGE_PREFIX,
@@ -267,7 +269,19 @@ export class EdgeEverPluginHost {
         await this.activatePlugin(extension.manifest.id).catch(() => undefined);
       }
       this.applyActiveTheme();
+      void this.refreshStaleManifests().catch(() => undefined);
       return pendingTrustPluginIds;
+    });
+  }
+
+  refreshStaleManifests() {
+    return refreshStaleExtensionManifests({
+      getExtensions: () => this.extensions,
+      applyRefreshed: (updated) => {
+        this.extensions = this.extensions.map((item) => item.manifest.id === updated.manifest.id ? updated : item);
+        this.persist();
+      },
+      deps: { packageStorage: this.packageStorage },
     });
   }
 
@@ -393,6 +407,7 @@ export class EdgeEverPluginHost {
     const installed: InstalledExtension = {
       manifestUrl,
       manifest: normalizedManifest,
+      manifestSchemaVersion: CURRENT_EXTENSION_MANIFEST_SCHEMA_VERSION,
       enabled: existing?.enabled ?? false,
       installedAt,
       catalogUpdatedAt: existing?.catalogUpdatedAt ?? installedAt,

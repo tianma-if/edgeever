@@ -160,6 +160,7 @@ export const useWorkspacePluginHost = ({
         if (active && pendingTrustPluginIds.length > 0 && !hasAcknowledgedPluginTrustWarning()) {
           setPendingCatalogTrustPluginIds(pendingTrustPluginIds);
         }
+        await pluginHost.refreshStaleManifests().catch(() => undefined);
         // Catalog enable/disable changes remain immediate on focus. Only the
         // release/package update lookup is throttled.
         if (Date.now() - lastCheckedAt < 5 * 60_000) return;
