@@ -24,7 +24,6 @@
     <a href="#wechat-group"><img src="assets/readme/community/wechat.svg" alt="WeChat" width="16" height="16" align="absmiddle" /> 微信交流群</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 在线演示</a> &nbsp;|&nbsp;
     <a href="https://edgeever.org/pricing/">☁️ 官方托管云（即将上线）</a> &nbsp;|&nbsp;
-    <a href="https://github.com/users/tianma-if/projects/1">🗺️ 路线图</a> &nbsp;|&nbsp;
     <a href="#全平台客户端与浏览器插件">📱 客户端与插件下载</a> &nbsp;|&nbsp;
     <a href="#features">核心功能与场景矩阵</a> &nbsp;|&nbsp;
     <a href="docs/note-migration-guide.md">📥 第三方笔记迁入</a>
@@ -39,7 +38,7 @@ EdgeEver 是一款现代化的开源笔记与个人知识库工作区。它保�
 > 💡 **终身免服务器，100% 免费**
 > EdgeEver 可以免费运行在 Cloudflare 配额内，无需购买或维护服务器；希望使用 VPS、NAS 或家庭服务器的用户，也可以通过 Docker 部署同一套应用。
 >
-> 不想折腾部署与运维？官方托管版 **[EdgeEver Cloud](https://edgeever.org/pricing/)** 即将上线——与开源自托管功能完全一致，随时可导出原生 ZIP 无损迁回。
+> 不想折腾部署与运维？官方托管版 **[EdgeEver Cloud](https://edgeever.org/pricing/)** 即将上线，即开即用。
 
 > ⭐ 如果 EdgeEver 对你有帮助，欢迎点个 Star。你的支持会帮助更多人发现这个项目。
 
@@ -118,9 +117,9 @@ EdgeEver 是一款现代化的开源笔记与个人知识库工作区。它保�
 
 ## 部署
 
-Cloudflare 是推荐的零服务器部署方式；希望使用 VPS、NAS 或家庭服务器的用户也可以选择 Docker。
-
 > ☁️ 只想专注写作与知识管理、免去一切部署运维烦恼？可以关注即将上线的官方托管版 **[EdgeEver Cloud](https://edgeever.org/pricing/)**，即开即用。
+
+Cloudflare 是推荐的零服务器部署方式；希望使用 VPS、NAS 或家庭服务器的用户也可以选择 Docker。
 
 Cloudflare 在线部署可以选择以下两种方式之一：
 

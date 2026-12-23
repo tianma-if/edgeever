@@ -24,7 +24,6 @@
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Группа в Telegram</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 Онлайн-демо</a> &nbsp;|&nbsp;
     <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud (Скоро)</a> &nbsp;|&nbsp;
-    <a href="https://github.com/users/tianma-if/projects/1">🗺️ План развития</a> &nbsp;|&nbsp;
     <a href="#all-platform-clients--browser-extension">📱 Клиенты и расширение</a> &nbsp;|&nbsp;
     <a href="#features">Матрица возможностей</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Миграция заметок</a>
@@ -39,7 +38,7 @@ EdgeEver — это современное рабочее пространств
 > 💡 **Serverless и 100% бесплатно навсегда**
 > EdgeEver может работать в рамках бесплатных лимитов Cloudflare без необходимости покупки сервера или обслуживания VPS. Пользователи, предпочитающие VPS, NAS или домашний сервер, могут развернуть то же самое приложение с помощью Docker.
 >
-> Не хотите заниматься развертыванием и обслуживанием? Скоро запустится **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** — полный набор возможностей open-source-версии и экспорт в ZIP без потерь в любой момент.
+> Не хотите заниматься развертыванием и обслуживанием? Скоро запустится **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** — готов к работе сразу.
 
 > ⭐ Если EdgeEver вам полезен, поставьте звёздочку (Star) на GitHub. Ваша поддержка помогает другим узнать об этом проекте.
 
@@ -119,9 +118,9 @@ EdgeEver — это современное рабочее пространств
 
 ## Развертывание
 
-Cloudflare — это рекомендуемый вариант бессерверного развертывания с нулевыми затратами. Docker доступен пользователям, предпочитающим VPS, NAS или домашний сервер.
-
 > ☁️ Хотите просто сосредоточиться на заметках и базе знаний без хлопот с развертыванием и обслуживанием? Обратите внимание на готовящуюся к запуску управляемую версию **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** — готовую к работе сразу.
+
+Cloudflare — это рекомендуемый вариант бессерверного развертывания с нулевыми затратами. Docker доступен пользователям, предпочитающим VPS, NAS или домашний сервер.
 
 Для Cloudflare выберите один из следующих вариантов онлайн-развертывания:
 

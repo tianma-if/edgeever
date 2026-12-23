@@ -117,7 +117,6 @@ export interface HomeEditorialCopy {
     links: {
       github: string;
       telegram: string;
-      roadmap: string;
       demo: string;
     };
     techHeading: string;
@@ -310,7 +309,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       links: {
         github: "GitHub 仓库",
         telegram: "Telegram 交流群",
-        roadmap: "公开路线图",
         demo: "在线演示",
       },
       techHeading: "基于现代且高效的技术栈构建",
@@ -502,7 +500,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       links: {
         github: "GitHub 儲存庫",
         telegram: "Telegram 交流群",
-        roadmap: "公開路線圖",
         demo: "線上演示",
       },
       techHeading: "基於現代且高效的技術棧構建",
@@ -694,7 +691,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       links: {
         github: "GitHub",
         telegram: "Telegram",
-        roadmap: "Roadmap",
         demo: "Live Demo",
       },
       techHeading: "Built with a modern, efficient technology stack",
@@ -848,7 +844,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Explora 20 casos reales, guías de migración o únete a nuestra comunidad abierta.",
       showcaseCta: "Ver 20 casos reales con capturas",
       comparisonCta: "Comparativa de apps de notas open source",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "Hoja de ruta", demo: "Demo en vivo" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "Demo en vivo" },
       techHeading: "Construido con una pila tecnológica moderna y eficiente",
     },
   },
@@ -1000,7 +996,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Entdecke 20 echte Praxisbeispiele, Migrationshilfen oder tausche dich auf GitHub und Telegram aus.",
       showcaseCta: "20 echte Praxisbeispiele ansehen",
       comparisonCta: "Vergleich von Open-Source-Notiz-Apps",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "Roadmap", demo: "Live-Demo" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "Live-Demo" },
       techHeading: "Entwickelt mit einem modernen und effizienten Technologie-Stack",
     },
   },
@@ -1152,7 +1148,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Découvrez 20 démonstrations réelles, guides de migration et rejoignez la communauté.",
       showcaseCta: "Voir les 20 démonstrations réelles",
       comparisonCta: "Comparatif des apps de notes open source",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "Feuille de route", demo: "Démo en direct" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "Démo en direct" },
       techHeading: "Conçu avec une pile technologique moderne et performante",
     },
   },
@@ -1304,7 +1300,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "20 の実機ユースケースや移行ガイドを確認し、GitHub や Telegram で交流しましょう。",
       showcaseCta: "20 の実機ユースケースを見る",
       comparisonCta: "オープンソースノートアプリ比較",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "ロードマップ", demo: "ライブデモ" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "ライブデモ" },
       techHeading: "モダンで効率的な技術スタックで構築",
     },
   },
@@ -1456,7 +1452,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Zobacz 20 przykładów na żywo, instrukcje migracji lub dołącz do nas na GitHubie i Telegramie.",
       showcaseCta: "Zobacz 20 przykładów z ekranami",
       comparisonCta: "Porównanie aplikacji notatek open source",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "Mapa drogowa", demo: "Demo na żywo" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "Demo na żywo" },
       techHeading: "Zbudowany na nowoczesnym, wydajnym stosie technologicznym",
     },
   },
@@ -1608,7 +1604,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Посмотрите 20 реальных примеров, инструкции по миграции и присоединяйтесь к сообществу.",
       showcaseCta: "Смотреть 20 реальных примеров",
       comparisonCta: "Сравнение open-source заметочников",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "Дорожная карта", demo: "Онлайн-демо" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "Онлайн-демо" },
       techHeading: "Создан на основе современного и производительного технологического стека",
     },
   },

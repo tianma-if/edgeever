@@ -24,7 +24,6 @@
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram グループ</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 オンラインデモ</a> &nbsp;|&nbsp;
     <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud（近日公開）</a> &nbsp;|&nbsp;
-    <a href="https://github.com/users/tianma-if/projects/1">🗺️ ロードマップ</a> &nbsp;|&nbsp;
     <a href="#全プラットフォームクライアントと拡張機能">📱 クライアントと拡張機能</a> &nbsp;|&nbsp;
     <a href="#features">機能とワークフローマトリクス</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.md">📥 ノート移行ガイド</a>
@@ -39,7 +38,7 @@ EdgeEver は、オープンソースのノートと知識ベースの作業領�
 > 💡 **サーバーレス、ずっと無料**
 > EdgeEver は Cloudflare の無料枠内で動かせ、サーバーを借りたり保守したりする必要はありません。VPS、NAS、自宅サーバーを使いたい場合は、同じアプリを Docker で導入できます。
 >
-> 構築や運用なしでそのまま使いたい場合は、公式マネージド版の **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** が近日公開予定です。オープンソース版と同一機能で、いつでもネイティブ ZIP による無損失エクスポートに対応します。
+> 構築や運用なしでそのまま使いたい場合は、すぐに使い始められる公式マネージド版 **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** が近日公開予定です。
 
 > ⭐ EdgeEver が役に立ったら、Star をお願いします。発見のきっかけになります。
 
@@ -118,9 +117,9 @@ EdgeEver は、オープンソースのノートと知識ベースの作業領�
 
 ## 導入
 
-Cloudflare が、サーバーを持たない導入の推奨です。VPS、NAS、自宅サーバーなら Docker も使えます。
-
 > ☁️ 構築や運用の手間を気にせず、執筆とナレッジ管理に集中したい方へ。近日公開予定の公式マネージド版 **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** をぜひチェックしてみてください。すぐに使い始められます。
+
+Cloudflare が、サーバーを持たない導入の推奨です。VPS、NAS、自宅サーバーなら Docker も使えます。
 
 Cloudflare のオンライン導入は、次のいずれかです。
 

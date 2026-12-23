@@ -13,7 +13,6 @@ const footerColumns: Record<
     community: string;
     thanksLabel: string;
     thanksAria: string;
-    roadmap: string;
     tagline: string;
   }
 > = {
@@ -23,7 +22,6 @@ const footerColumns: Record<
     community: "开源与社区",
     thanksLabel: "特别致谢",
     thanksAria: "感谢独立博主缙哥哥在项目成长中提出的宝贵建议与教程分享",
-    roadmap: "路线图",
     tagline: "AI 原生开源笔记与个人知识库，免费托管于 Cloudflare 或用 Docker 自托管。",
   },
   "zh-TW": {
@@ -32,7 +30,6 @@ const footerColumns: Record<
     community: "開源與社群",
     thanksLabel: "特別致謝",
     thanksAria: "感謝獨立部落客縉哥哥在專案成長中提出的寶貴建議與教學分享",
-    roadmap: "路線圖",
     tagline: "AI 原生開源筆記與個人知識庫，免費託管於 Cloudflare 或用 Docker 自託管。",
   },
   "en-US": {
@@ -41,7 +38,6 @@ const footerColumns: Record<
     community: "Community",
     thanksLabel: "Thanks",
     thanksAria: "Thanks to independent blogger Dujin for product feedback and tutorials",
-    roadmap: "Roadmap",
     tagline: "AI-native, open-source notes and personal knowledge base. Free on Cloudflare or self-hosted via Docker.",
   },
   es: {
@@ -50,7 +46,6 @@ const footerColumns: Record<
     community: "Comunidad",
     thanksLabel: "Agradecimientos",
     thanksAria: "Agradecimientos al blogger independiente Dujin por sus valiosos comentarios y tutoriales",
-    roadmap: "Hoja de ruta",
     tagline: "Notas de código abierto nativas de IA. Gratis en Cloudflare o autohospedado con Docker.",
   },
   de: {
@@ -59,7 +54,6 @@ const footerColumns: Record<
     community: "Community",
     thanksLabel: "Danksagung",
     thanksAria: "Dank an den unabhängigen Blogger Dujin für wertvolles Feedback und Anleitungen",
-    roadmap: "Roadmap",
     tagline: "KI-native Open-Source-Notizen. Kostenlos auf Cloudflare oder selbst gehostet mit Docker.",
   },
   fr: {
@@ -68,7 +62,6 @@ const footerColumns: Record<
     community: "Communauté",
     thanksLabel: "Remerciements",
     thanksAria: "Remerciements au blogueur indépendant Dujin pour ses retours précieux et ses tutoriels",
-    roadmap: "Feuille de route",
     tagline: "Notes open source natives IA. Gratuit sur Cloudflare ou auto-hébergé avec Docker.",
   },
   ja: {
@@ -77,7 +70,6 @@ const footerColumns: Record<
     community: "コミュニティ",
     thanksLabel: "謝辞",
     thanksAria: "独立ブロガー Dujin さんへの謝辞。製品への助言とチュートリアルに感謝します",
-    roadmap: "ロードマップ",
     tagline: "AI ネイティブなオープンソースノート。Cloudflare 無料枠または Docker でセルフホスト。",
   },
   pl: {
@@ -86,7 +78,6 @@ const footerColumns: Record<
     community: "Społeczność",
     thanksLabel: "Podziękowania",
     thanksAria: "Podziękowania dla niezależnego blogera Dujina za uwagi do produktu i poradniki",
-    roadmap: "Mapa drogowa",
     tagline: "Notatki open source natywne dla AI. Za darmo na Cloudflare lub self-hosted przez Docker.",
   },
   ru: {
@@ -95,7 +86,6 @@ const footerColumns: Record<
     community: "Сообщество",
     thanksLabel: "Благодарности",
     thanksAria: "Благодарность независимому блогеру Dujin за ценные отзывы и обучающие материалы",
-    roadmap: "Дорожная карта",
     tagline: "Заметки с открытым исходным кодом и поддержкой ИИ. Бесплатно на Cloudflare или в Docker.",
   },
 };
@@ -164,7 +154,6 @@ const linkClass = "text-sm text-ink-muted hover:text-brand-text transition-color
           <ul class="mt-3.5 space-y-2.5">
             <li><a href="https://github.com/tianma-if/edgeever" target="_blank" rel="noopener noreferrer" class={linkClass}>GitHub</a></li>
             <li><a href="https://t.me/+GvKYnL37feUwOTNl" target="_blank" rel="noopener noreferrer" class={linkClass}>Telegram</a></li>
-            <li><a href="https://github.com/users/tianma-if/projects/1" target="_blank" rel="noopener noreferrer" class={linkClass}>{fc.roadmap}</a></li>
             <li><a href={getLocalizedPath(locale, "/contact")} class={linkClass}>{copy.contact}</a></li>
             <li><a href={getCanonicalContentPath(locale, "/terms")} class={linkClass}>{ll.terms}</a></li>
             <li><a href={getLocalizedPath(locale, "/privacy")} class={linkClass}>{copy.privacy}</a></li>

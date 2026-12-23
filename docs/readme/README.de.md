@@ -24,7 +24,6 @@
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram-Gruppe</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 Live-Demo</a> &nbsp;|&nbsp;
     <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud (Demnächst)</a> &nbsp;|&nbsp;
-    <a href="https://github.com/users/tianma-if/projects/1">🗺️ Roadmap</a> &nbsp;|&nbsp;
     <a href="#clients-und-erweiterung">📱 Clients & Erweiterung</a> &nbsp;|&nbsp;
     <a href="#features">Funktionsmatrix & Möglichkeiten</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Notiz-Migration</a>
@@ -39,7 +38,7 @@ EdgeEver ist ein moderner, quelloffener Arbeitsbereich für Notizen und persönl
 > 💡 **Serverless & dauerhaft 100 % kostenlos**
 > EdgeEver kann innerhalb des kostenlosen Kontingents von Cloudflare betrieben werden – ganz ohne Serverkauf oder VPS-Wartung. Nutzer, die einen VPS, ein NAS oder einen Heimserver bevorzugen, können dieselbe Anwendung mit Docker bereitstellen.
 >
-> Keine Lust auf Einrichtung und Wartung? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** startet demnächst – mit demselben vollständigen Open-Source-Funktionsumfang und jederzeit verlustfreiem ZIP-Export.
+> Keine Lust auf Einrichtung und Wartung? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** startet demnächst – sofort einsatzbereit.
 
 > ⭐ Wenn dir EdgeEver gefällt, freuen wir uns über einen Stern auf GitHub. Deine Unterstützung hilft mehr Menschen, das Projekt zu entdecken.
 
@@ -119,9 +118,9 @@ Ein All-in-One-Arbeitsbereich, der Inspiration, tiefgründiges Erstellen und Wis
 
 ## Bereitstellung
 
-Cloudflare ist die empfohlene Bereitstellungsmethode ohne eigenen Server. Docker steht für Nutzer bereit, die einen VPS, ein NAS oder einen Heimserver bevorzugen.
-
 > ☁️ Du möchtest dich einfach aufs Schreiben und Wissensmanagement konzentrieren – ganz ohne Einrichtungs- und Wartungsaufwand? Schau dir das demnächst startende **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** an – sofort einsatzbereit.
+
+Cloudflare ist die empfohlene Bereitstellungsmethode ohne eigenen Server. Docker steht für Nutzer bereit, die einen VPS, ein NAS oder einen Heimserver bevorzugen.
 
 Wähle für Cloudflare eine der beiden folgenden Online-Bereitstellungsoptionen:
 

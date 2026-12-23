@@ -24,7 +24,6 @@
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Grupo de Telegram</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 Demostración en vivo</a> &nbsp;|&nbsp;
     <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud (Próximamente)</a> &nbsp;|&nbsp;
-    <a href="https://github.com/users/tianma-if/projects/1">🗺️ Hoja de ruta</a> &nbsp;|&nbsp;
     <a href="#clientes-y-extensiones">📱 Clientes y extensiones</a> &nbsp;|&nbsp;
     <a href="#features">Matriz de funciones y capacidades</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Migración de notas</a>
@@ -39,7 +38,7 @@ EdgeEver es un espacio de trabajo moderno y de código abierto para notas y base
 > 💡 **Serverless y 100% gratuito para siempre**
 > EdgeEver puede ejecutarse dentro de las cuotas gratuitas de Cloudflare sin necesidad de adquirir servidores ni mantener un VPS. Los usuarios que prefieran un VPS, NAS o servidor doméstico pueden desplegar la misma aplicación con Docker.
 >
-> ¿Prefieres evitar la configuración y el mantenimiento? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** llegará pronto: exactamente las mismas funciones de código abierto, con exportación ZIP sin pérdidas en cualquier momento.
+> ¿Prefieres evitar la configuración y el mantenimiento? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** llegará pronto, listo para usar al instante.
 
 > ⭐ Si EdgeEver te resulta útil, considera darle una estrella (Star). Tu apoyo ayuda a que más personas descubran el proyecto.
 
@@ -120,9 +119,9 @@ Más allá de las notas personales y la base de conocimiento, EdgeEver también 
 
 ## Despliegue
 
-Cloudflare es la opción recomendada para un despliegue sin servidor. Docker está disponible para usuarios que prefieran un VPS, NAS o servidor doméstico.
-
 > ☁️ ¿Solo quieres centrarte en escribir y gestionar tu conocimiento sin preocuparte por el despliegue ni el mantenimiento? Echa un vistazo a la próxima versión gestionada **[EdgeEver Cloud](https://edgeever.org/en/pricing/)**, lista para usar al instante.
+
+Cloudflare es la opción recomendada para un despliegue sin servidor. Docker está disponible para usuarios que prefieran un VPS, NAS o servidor doméstico.
 
 Para Cloudflare, elige cualquiera de las siguientes opciones de despliegue en línea:
 
