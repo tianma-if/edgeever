@@ -3,12 +3,16 @@ import CryptoKit
 
 actor ResourceCache {
     private let directory: URL
+    private let thumbnailDirectory: URL
     private let maxBytes: Int64 = 200 * 1024 * 1024
+    private let maxThumbnails = 120
 
     init() {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
         directory = base.appendingPathComponent("resource-cache", isDirectory: true)
+        thumbnailDirectory = base.appendingPathComponent("video-thumbnails", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: thumbnailDirectory, withIntermediateDirectories: true)
     }
 
     func fileURL(for resourceId: String) -> URL {
@@ -26,6 +30,46 @@ actor ResourceCache {
     func cachedData(for resourceId: String) -> Data? {
         let url = fileURL(for: resourceId)
         return try? Data(contentsOf: url)
+    }
+
+    func videoThumbnailFileURL(for resourceId: String) -> URL {
+        let safe = resourceId
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: ":", with: "_")
+        return thumbnailDirectory.appendingPathComponent("\(safe).jpg")
+    }
+
+    func cachedVideoThumbnailData(for resourceId: String) -> Data? {
+        let url = videoThumbnailFileURL(for: resourceId)
+        guard Self.nonEmptyFileExists(at: url) else { return nil }
+        return try? Data(contentsOf: url)
+    }
+
+    func storeVideoThumbnailData(_ data: Data, for resourceId: String) {
+        guard !data.isEmpty else { return }
+        try? FileManager.default.createDirectory(at: thumbnailDirectory, withIntermediateDirectories: true)
+        let url = videoThumbnailFileURL(for: resourceId)
+        try? data.write(to: url, options: .atomic)
+        pruneVideoThumbnailsIfNeeded()
+    }
+
+    private func pruneVideoThumbnailsIfNeeded() {
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
+        guard let urls = try? FileManager.default.contentsOfDirectory(
+            at: thumbnailDirectory,
+            includingPropertiesForKeys: keys,
+            options: [.skipsHiddenFiles]
+        ) else { return }
+        let files = urls.filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+        guard files.count > maxThumbnails else { return }
+        let sorted = files.sorted { lhs, rhs in
+            let lDate = (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            let rDate = (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            return lDate < rDate
+        }
+        for url in sorted.prefix(files.count - maxThumbnails) {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     func cachedVideoFileURL(for resourceId: String, filename: String, mimeType: String? = nil) -> URL? {

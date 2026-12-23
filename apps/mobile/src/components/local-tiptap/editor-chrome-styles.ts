@@ -1,5 +1,6 @@
 import { DETAILS_EDITOR_CSS } from "@edgeever/shared";
 import { NATIVE_IMAGE_GALLERY_CSS } from "@edgeever/shared/native-image-gallery";
+import { NATIVE_VIDEO_PREVIEW_CSS } from "@edgeever/shared/native-video-preview";
 
 export const getEditorChromeStyles = (theme: "light" | "dark", options?: { viewer?: boolean }) => `
   * { box-sizing: border-box; }
@@ -218,6 +219,12 @@ export const getEditorChromeStyles = (theme: "light" | "dark", options?: { viewe
   .edgeever-editor-content a.edgeever-attachment-kind-log::before { background: ${theme === "dark" ? "#27272a" : "#f4f4f5"}; color: ${theme === "dark" ? "#a1a1aa" : "#71717a"}; content: "LOG"; }
   .edgeever-editor-content a.edgeever-attachment-kind-certificate::before { background: ${theme === "dark" ? "#713f12" : "#fefce8"}; color: ${theme === "dark" ? "#fde047" : "#ca8a04"}; content: "KEY"; }
   .edgeever-editor-content a.edgeever-attachment-kind-diagram::before { background: ${theme === "dark" ? "#134e4a" : "#f0fdfa"}; color: ${theme === "dark" ? "#5eead4" : "#0d9488"}; content: "DIAG"; }
+  .edgeever-editor-content {
+    --edgeever-video-border: ${theme === "dark" ? "#334155" : "#cbd5e1"};
+    --edgeever-video-divider: ${theme === "dark" ? "#334155" : "#e2e8f0"};
+    --edgeever-video-stage: ${theme === "dark" ? "#0b1120" : "#0f172a"};
+  }
+  ${NATIVE_VIDEO_PREVIEW_CSS}
   .edgeever-editor-content .edgeever-unsupported-content {
     border: 1px dashed ${theme === "dark" ? "#64748b" : "#94a3b8"};
     border-radius: 8px;

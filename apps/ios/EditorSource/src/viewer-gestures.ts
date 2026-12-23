@@ -146,11 +146,12 @@ export function createResourceInteractionHandlers(options: {
     const target = event.target as HTMLElement | null;
     if (!target) return false;
 
-    // Size / ⋯ controls own their gestures — never intercept from PM handleClick.
+    // Size / ⋯ / video preview controls own their gestures — never intercept from PM handleClick.
     if (
       target.closest(".edgeever-image-size-controls") ||
       target.closest(".edgeever-image-actions") ||
-      target.closest(".edgeever-image-size-button")
+      target.closest(".edgeever-image-size-button") ||
+      target.closest(".edgeever-video-preview-card")
     ) {
       return true;
     }
@@ -248,6 +249,7 @@ export function createResourceInteractionHandlers(options: {
     "touchstart",
     (event) => {
       const el = event.target as HTMLElement | null;
+      if (el?.closest(".edgeever-video-preview-card")) return;
       const link = el?.closest<HTMLAnchorElement>('a.edgeever-attachment-link, a[href*="/api/v1/resources/"]');
       if (link instanceof HTMLAnchorElement) {
         startTarget = { kind: "attachment", el: link };

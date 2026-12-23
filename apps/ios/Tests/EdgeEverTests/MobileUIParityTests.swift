@@ -459,6 +459,36 @@ final class MobileUIParityTests: XCTestCase {
         if let cachedURL { try? FileManager.default.removeItem(at: cachedURL) }
     }
 
+    func testVideoThumbnailCacheIsIsolatedFromAttachmentBlobs() async throws {
+        let cache = ResourceCache()
+        let testId = "res_vid_thumb_\(UUID().uuidString.prefix(8))"
+        let sampleJpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10])
+        await cache.storeVideoThumbnailData(sampleJpeg, for: testId)
+
+        let cachedThumb = await cache.cachedVideoThumbnailData(for: testId)
+        XCTAssertEqual(cachedThumb, sampleJpeg)
+        // Storing a thumbnail must never pollute the raw resource blob cache.
+        let rawBlob = await cache.cachedData(for: testId)
+        XCTAssertNil(rawBlob)
+
+        let thumbURL = await cache.videoThumbnailFileURL(for: testId)
+        let target = ResourceTarget(
+            kind: .attachment,
+            href: "/api/v1/resources/\(testId)/blob",
+            filename: "demo.mp4",
+            resourceId: testId,
+            mimeType: "video/mp4"
+        )
+        let displayURL = await VideoThumbnailGenerator.shared.loadThumbnailDisplayURL(
+            target: target,
+            baseURL: URL(string: "https://notes.example.com"),
+            token: "tok_ios",
+            resourceCache: cache
+        )
+        XCTAssertEqual(displayURL, EdgeEverResourceSchemeHandler.localURL(for: "vthumb-\(testId)"))
+        try? FileManager.default.removeItem(at: thumbURL)
+    }
+
     func testHydrateImageSourcesInJSONRewritesProtectedSrc() async throws {
         let cache = ResourceCache()
         let testId = "res_unit_test_json_\(UUID().uuidString.prefix(8))"

@@ -49,6 +49,7 @@ export type LocalTiptapEditorProps = {
   content: EditorDoc;
   dom?: DOMProps;
   onLoadResource: (source: string) => Promise<string | null>;
+  onLoadVideoThumbnail?: (targetJson: string) => Promise<string | null>;
   onResourcePress?: (targetJson: string) => Promise<void>;
   onReady?: (startupMs: number) => Promise<void>;
   onSearchResult?: (count: number, index: number, query: string) => Promise<void>;

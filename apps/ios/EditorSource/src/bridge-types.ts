@@ -16,6 +16,7 @@ export type BridgeMessage =
   | { type: "ready"; startupMs: number }
   | { type: "change"; contentMarkdown: string; contentJson: string }
   | { type: "loadResource"; requestId: string; source: string }
+  | { type: "loadVideoThumbnail"; requestId: string; targetJson: string }
   | { type: "resourcePress"; targetJson: string }
   | { type: "videoPreview"; targetJson: string }
   | { type: "imagePreview"; source: string; alt: string }

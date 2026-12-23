@@ -797,6 +797,11 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
             let source = body["source"] as? String ?? ""
             let gen = contentGeneration
             Task { await resolveResource(requestId: requestId, source: source, generation: gen) }
+        case "loadVideoThumbnail":
+            let requestId = body["requestId"] as? String ?? ""
+            let targetJson = body["targetJson"] as? String ?? ""
+            let gen = contentGeneration
+            Task { await resolveVideoThumbnail(requestId: requestId, targetJson: targetJson, generation: gen) }
         case "resourcePress":
             if let targetJson = body["targetJson"] as? String,
                let target = ResourceTarget.parse(targetJson)
@@ -888,6 +893,28 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
             token: token,
             resourceCache: resourceCache
         )
+        await deliverResourceResolution(requestId: requestId, displayURL: displayURL, generation: generation)
+    }
+
+    private func resolveVideoThumbnail(requestId: String, targetJson: String, generation: UInt64) async {
+        guard contentGeneration == generation else { return }
+        let token = session?.token
+        let base = session?.baseURL
+        let displayURL: String?
+        if let target = ResourceTarget.parse(targetJson) {
+            displayURL = await VideoThumbnailGenerator.shared.loadThumbnailDisplayURL(
+                target: target,
+                baseURL: base,
+                token: token,
+                resourceCache: resourceCache
+            )
+        } else {
+            displayURL = nil
+        }
+        await deliverResourceResolution(requestId: requestId, displayURL: displayURL, generation: generation)
+    }
+
+    private func deliverResourceResolution(requestId: String, displayURL: String?, generation: UInt64) async {
         guard contentGeneration == generation else { return }
         let reqEscaped = requestId
             .replacingOccurrences(of: "\\", with: "\\\\")

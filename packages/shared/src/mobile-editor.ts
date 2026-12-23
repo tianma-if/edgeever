@@ -284,6 +284,7 @@ export const VIEWER_INTERACTIVE_TARGET_SELECTOR = [
   "label",
   ".edgeever-image-node",
   ".edgeever-image-gallery",
+  ".edgeever-video-preview-card",
   ".edgeever-mermaid",
   ".edgeever-x6-diagram",
   ".edgeever-x6-document",
