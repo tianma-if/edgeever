@@ -38,6 +38,7 @@ EdgeEver is a modern, open-source notes and knowledge base workspace. It preserv
 
 > 💡 **Serverless & 100% Free Forever**
 > EdgeEver can run within Cloudflare's free quotas with no server purchase or VPS maintenance. Users who prefer a VPS, NAS, or home server can deploy the same application with Docker.
+>
 > Prefer zero setup or maintenance? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** is coming soon—same full open-source features, with lossless ZIP export anytime.
 
 > ⭐ If EdgeEver is useful to you, consider giving it a Star. Your support helps more people discover the project.

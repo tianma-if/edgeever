@@ -38,6 +38,7 @@ EdgeEver là không gian làm việc ghi chú và cơ sở tri thức mã nguồ
 
 > 💡 **Serverless & Miễn phí 100% mãi mãi**
 > EdgeEver có thể vận hành hoàn toàn trong hạn mức miễn phí của Cloudflare mà không cần mua máy chủ hay bảo trì VPS. Nếu muốn dùng VPS, NAS hoặc máy chủ tại nhà, bạn có thể triển khai cùng ứng dụng này bằng Docker.
+>
 > Không muốn tự triển khai hay bảo trì? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** sắp ra mắt — đầy đủ tính năng như bản mã nguồn mở tự lưu trữ và xuất ZIP nguyên vẹn bất cứ lúc nào.
 
 > ⭐ Nếu EdgeEver hữu ích với bạn, hãy tặng dự án một ngôi sao (Star). Sự ủng hộ của bạn giúp nhiều người biết đến dự án hơn.

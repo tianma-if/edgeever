@@ -38,6 +38,7 @@ EdgeEver ist ein moderner, quelloffener Arbeitsbereich für Notizen und persönl
 
 > 💡 **Serverless & dauerhaft 100 % kostenlos**
 > EdgeEver kann innerhalb des kostenlosen Kontingents von Cloudflare betrieben werden – ganz ohne Serverkauf oder VPS-Wartung. Nutzer, die einen VPS, ein NAS oder einen Heimserver bevorzugen, können dieselbe Anwendung mit Docker bereitstellen.
+>
 > Keine Lust auf Einrichtung und Wartung? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** startet demnächst – mit demselben vollständigen Open-Source-Funktionsumfang und jederzeit verlustfreiem ZIP-Export.
 
 > ⭐ Wenn dir EdgeEver gefällt, freuen wir uns über einen Stern auf GitHub. Deine Unterstützung hilft mehr Menschen, das Projekt zu entdecken.

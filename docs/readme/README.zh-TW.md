@@ -38,6 +38,7 @@ EdgeEver 是一款現代化的開源筆記與個人知識庫工作區。它延�
 
 > 💡 **終身免伺服器，100% 免費**
 > EdgeEver 可以免費執行在 Cloudflare 配額內，無需購買或維護伺服器；希望使用 VPS、NAS 或家用伺服器的使用者，也可以透過 Docker 部署同一套應用程式。
+>
 > 不想折騰部署與維運？官方託管版 **[EdgeEver Cloud](https://edgeever.org/pricing/)** 即將上線——與開源自託管功能完全一致，隨時可匯出原生 ZIP 無損遷回。
 
 > ⭐ 如果 EdgeEver 對你有幫助，歡迎點個 Star。你的支持會幫助更多人發現這個專案。

@@ -38,6 +38,7 @@ EdgeEver to nowoczesna, otwartoźródłowa przestrzeń do notatek i zarządzania
 
 > 💡 **Bez serwera i bez opłat w ramach darmowego planu**
 > EdgeEver może działać w darmowym planie Cloudflare, bez kupowania i utrzymywania serwera. Jeśli wolisz VPS, NAS lub serwer domowy, tę samą aplikację możesz wdrożyć przez Dockera.
+>
 > Wolisz korzystać bez konfiguracji i utrzymania serwera? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** już wkrótce — pełna zgodność funkcji z wersją open source oraz bezstratny eksport ZIP w dowolnym momencie.
 
 > ⭐ Jeśli EdgeEver Ci się przydaje, zostaw gwiazdkę na GitHubie. Dzięki temu więcej osób znajdzie projekt.
