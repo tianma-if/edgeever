@@ -4300,6 +4300,36 @@ export const es = {
       "read:tags": "Leer etiquetas",
       "write:tags": "Gestionar etiquetas",
       "ai:generate": "Generar resúmenes de notas en vídeo"
+    },
+    "oauthGrants": {
+      "title": "Clientes OAuth autorizados",
+      "empty": "Aún no hay clientes OAuth autorizados",
+      "loading": "Cargando clientes autorizados...",
+      "revoke": "Revocar",
+      "revokeConfirmTitle": "¿Revocar el acceso de “{{name}}”?",
+      "revokeConfirmDescription": "Los clientes que usen esta conexión OAuth perderán inmediatamente el acceso a MCP.",
+      "revokeConfirmLabel": "Revocar acceso",
+      "clientIdLabel": "ID de cliente: {{clientId}}",
+      "createdAtLabel": "Autorizado {{time}}",
+      "lastUsedLabel": "Último uso {{time}}"
+    },
+    "oauthAuthorize": {
+      "title": "Autorizar acceso MCP",
+      "subtitle": "Elige a qué puede acceder “{{name}}” en tu espacio de trabajo de EdgeEver.",
+      "verifying": "Verificando metadatos del cliente...",
+      "invalidTitle": "Solicitud de autorización no válida",
+      "invalidParams": "Faltan parámetros obligatorios de OAuth 2.1 o PKCE en este enlace.",
+      "accountLabel": "Cuenta conectada",
+      "clientIdLabel": "Cliente verificado",
+      "redirectUriLabel": "URL de devolución",
+      "requestedScopeLabel": "Ámbito solicitado",
+      "requestedScopeNone": "No especificado",
+      "permissionsTitle": "Permisos de acceso",
+      "deny": "Denegar",
+      "approve": "Aprobar acceso",
+      "redirecting": "Redirigiendo al cliente...",
+      "returnToWorkspace": "Volver al espacio",
+      "errorGeneric": "No se pudo completar la autorización. Inténtalo de nuevo."
     }
   },
   "advancedPlay": {

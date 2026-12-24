@@ -330,6 +330,38 @@ export type CreatedApiToken = {
   apiToken: ApiToken;
 };
 
+export type McpOAuthClientMetadata = {
+  clientId: string;
+  clientName: string;
+  clientUri: string | null;
+  logoUri: string | null;
+  redirectUri: string;
+  requestedScopes: string[];
+  defaultGrantedScopes: string[];
+};
+
+export type McpOAuthAuthorizeResponse = {
+  redirectUrl: string;
+};
+
+export type McpOAuthGrant = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  clientUri: string | null;
+  logoUri: string | null;
+  scopes: string[];
+  notebookAccess: TokenNotebookAccess[] | null;
+  notebookAccessLevel: TokenNotebookAccessLevel;
+  lastUsedAt: string | null;
+  accessTokenExpiresAt: string;
+  createdAt: string;
+};
+
+export type ListMcpOAuthGrantsResponse = {
+  grants: McpOAuthGrant[];
+};
+
 export type TagSummary = {
   name: string;
   memoCount: number;

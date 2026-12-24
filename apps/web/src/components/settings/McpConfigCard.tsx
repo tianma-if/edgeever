@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Copy, KeyRound, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
-import type { ApiToken, Notebook, TokenNotebookAccess, TokenNotebookAccessLevel } from "@edgeever/shared";
+import type { ApiToken, McpOAuthGrant, Notebook, TokenNotebookAccess, TokenNotebookAccessLevel } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -99,7 +99,7 @@ interface AccessLevelPickerProps {
   onChange: (accessLevel: TokenAccessLevel) => void;
 }
 
-const AccessLevelPicker = ({ value, onChange, name = "token-access-level" }: AccessLevelPickerProps & { name?: string }) => {
+export const AccessLevelPicker = ({ value, onChange, name = "token-access-level" }: AccessLevelPickerProps & { name?: string }) => {
   const { t } = useTranslation();
   const options: TokenAccessLevel[] = ["full", "read-only", "custom"];
 
@@ -160,7 +160,7 @@ interface NotebookGrantEditorProps {
   idPrefix: string;
 }
 
-const NotebookGrantEditor = ({ notebooks, draft, onChange, idPrefix }: NotebookGrantEditorProps) => {
+export const NotebookGrantEditor = ({ notebooks, draft, onChange, idPrefix }: NotebookGrantEditorProps) => {
   const { t } = useTranslation();
   const treeRows = useMemo(() => buildNotebookTreeRows(notebooks), [notebooks]);
   const granted = new Set(draft.grantedIds);
@@ -638,10 +638,16 @@ export const McpConfigCard = () => {
   const [newlyCreatedTokens, setNewlyCreatedTokens] = useState<Record<string, string>>({});
   const [tokenDeleteConfirmation, setTokenDeleteConfirmation] = useState<ApiToken | null>(null);
   const [tokenToEdit, setTokenToEdit] = useState<ApiToken | null>(null);
+  const [oauthGrantRevokeConfirmation, setOauthGrantRevokeConfirmation] = useState<McpOAuthGrant | null>(null);
 
   const tokensQuery = useQuery({
     queryKey: ["api-tokens"],
     queryFn: () => api.listApiTokens(),
+  });
+
+  const oauthGrantsQuery = useQuery({
+    queryKey: ["mcp-oauth-grants"],
+    queryFn: () => api.listMcpOAuthGrants(),
   });
 
   const notebooksQuery = useQuery({
@@ -654,6 +660,7 @@ export const McpConfigCard = () => {
 
   const availableScopes = tokensQuery.data?.availableScopes ?? ALL_TOKEN_SCOPES;
   const tokens = tokensQuery.data?.apiTokens ?? [];
+  const oauthGrants = oauthGrantsQuery.data?.grants ?? [];
 
   const createMutation = useMutation({
     mutationFn: api.createApiToken,
@@ -680,6 +687,13 @@ export const McpConfigCard = () => {
     mutationFn: api.revokeApiToken,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["api-tokens"] });
+    },
+  });
+
+  const revokeOAuthGrantMutation = useMutation({
+    mutationFn: api.revokeMcpOAuthGrant,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["mcp-oauth-grants"] });
     },
   });
 
@@ -778,6 +792,75 @@ export const McpConfigCard = () => {
               onEdit={setTokenToEdit}
             />
           </section>
+
+          <section className="grid gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-normal text-slate-500">
+                  {t("mcp.oauthGrants.title")}
+                </span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-normal text-slate-600">
+                  {oauthGrants.length}
+                </span>
+              </div>
+            </div>
+            {oauthGrantsQuery.isLoading ? (
+              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs text-slate-500">
+                {t("mcp.oauthGrants.loading")}
+              </div>
+            ) : oauthGrants.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs text-slate-500">
+                {t("mcp.oauthGrants.empty")}
+              </div>
+            ) : (
+              <div className="grid gap-2.5">
+                {oauthGrants.map((grant) => {
+                  const level = getStoredTokenAccessLevel(grant.scopes, availableScopes, grant.notebookAccess);
+                  const grantSummary = describeNotebookAccess(grant.notebookAccess, notebooksById);
+                  const accessSummary = grant.notebookAccess != null
+                    ? (grantSummary.length > 0
+                      ? t("mcp.notebookAccessSummary", { notebooks: grantSummary.join("、") })
+                      : t("mcp.accessLevels.custom.label"))
+                    : t(`mcp.accessLevels.${level}.label`);
+                  return (
+                    <div
+                      key={grant.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-card px-3.5 py-3"
+                    >
+                      <div className="min-w-0 flex-1 grid gap-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-medium text-slate-900">{grant.clientName}</span>
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-normal text-slate-600">
+                            {accessSummary}
+                          </span>
+                        </div>
+                        <div className="truncate font-mono text-[11px] text-slate-500">
+                          {t("mcp.oauthGrants.clientIdLabel", { clientId: grant.clientId })}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                          <span>{t("mcp.oauthGrants.createdAtLabel", { time: formatDateTime(grant.createdAt) })}</span>
+                          {grant.lastUsedAt ? (
+                            <span>{t("mcp.oauthGrants.lastUsedLabel", { time: formatDateTime(grant.lastUsedAt) })}</span>
+                          ) : null}
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 px-2.5 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                        type="button"
+                        disabled={revokeOAuthGrantMutation.isPending}
+                        onClick={() => setOauthGrantRevokeConfirmation(grant)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {t("mcp.oauthGrants.revoke")}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </CardContent>
       </Card>
 
@@ -792,6 +875,22 @@ export const McpConfigCard = () => {
           onConfirm={() => {
             deleteTokenMutation.mutate(tokenDeleteConfirmation.id, {
               onSuccess: () => setTokenDeleteConfirmation(null),
+            });
+          }}
+        />
+      )}
+
+      {oauthGrantRevokeConfirmation && (
+        <AppConfirmDialog
+          title={t("mcp.oauthGrants.revokeConfirmTitle", { name: oauthGrantRevokeConfirmation.clientName })}
+          description={t("mcp.oauthGrants.revokeConfirmDescription")}
+          confirmLabel={t("mcp.oauthGrants.revokeConfirmLabel")}
+          isWorking={revokeOAuthGrantMutation.isPending}
+          tone="danger"
+          onCancel={() => setOauthGrantRevokeConfirmation(null)}
+          onConfirm={() => {
+            revokeOAuthGrantMutation.mutate(oauthGrantRevokeConfirmation.id, {
+              onSuccess: () => setOauthGrantRevokeConfirmation(null),
             });
           }}
         />

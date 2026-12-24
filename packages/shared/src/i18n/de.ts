@@ -4300,6 +4300,36 @@ export const de = {
       "read:tags": "Tags lesen",
       "write:tags": "Tags verwalten",
       "ai:generate": "Video-Notiz-Zusammenfassungen generieren"
+    },
+    "oauthGrants": {
+      "title": "Autorisierte OAuth-Clients",
+      "empty": "Noch keine OAuth-Clients autorisiert",
+      "loading": "Autorisierte Clients werden geladen...",
+      "revoke": "Widerrufen",
+      "revokeConfirmTitle": "Zugriff für „{{name}}“ widerrufen?",
+      "revokeConfirmDescription": "Clients, die diese OAuth-Verbindung nutzen, verlieren sofort den MCP-Zugriff.",
+      "revokeConfirmLabel": "Zugriff widerrufen",
+      "clientIdLabel": "Client-ID: {{clientId}}",
+      "createdAtLabel": "Autorisiert {{time}}",
+      "lastUsedLabel": "Zuletzt verwendet {{time}}"
+    },
+    "oauthAuthorize": {
+      "title": "MCP-Zugriff autorisieren",
+      "subtitle": "Legen Sie fest, worauf „{{name}}“ in Ihrem EdgeEver-Arbeitsbereich zugreifen darf.",
+      "verifying": "Client-Metadaten werden überprüft...",
+      "invalidTitle": "Ungültige Autorisierungsanfrage",
+      "invalidParams": "Diesem Autorisierungslink fehlen erforderliche OAuth-2.1- oder PKCE-Parameter.",
+      "accountLabel": "Angemeldetes Konto",
+      "clientIdLabel": "Verifizierter Client",
+      "redirectUriLabel": "Callback-URL",
+      "requestedScopeLabel": "Angeforderter Bereich",
+      "requestedScopeNone": "Nicht angegeben",
+      "permissionsTitle": "Zugriffsberechtigungen",
+      "deny": "Ablehnen",
+      "approve": "Zugriff erlauben",
+      "redirecting": "Zurück zum Client wird weitergeleitet...",
+      "returnToWorkspace": "Zurück zum Arbeitsbereich",
+      "errorGeneric": "Autorisierung fehlgeschlagen. Bitte versuchen Sie es erneut."
     }
   },
   "advancedPlay": {

@@ -13,6 +13,7 @@ import {
 } from "./mcp-json-rpc";
 import { MCP_TOOLS } from "./mcp-tools";
 import { mcpToolAudio, posterToolImage } from "./poster-tool-output";
+import { resolvePublicRequestOrigin } from "./request-origin";
 
 const MODERN_MCP_PROTOCOL_VERSION = "2026-07-28" as const;
 const LEGACY_MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
@@ -343,10 +344,14 @@ export const registerMcpRoutes = (
     const result = await handleMcpMessage(context, payload, dependencies, validation.era);
     if (!result) return new Response(null, { status: 202 });
     if (result.status === 401) {
-      // RFC 6750: tell clients whether to ask for a token or replace a rejected one.
+      // RFC 6750 + RFC 9728: point OAuth clients to protected resource metadata
+      // while distinguishing missing credentials from rejected bearer tokens.
+      const resourceMetadata = `${resolvePublicRequestOrigin(context)}/.well-known/oauth-protected-resource/mcp`;
       context.header(
         "WWW-Authenticate",
-        hasBearerCredential(context) ? 'Bearer realm="EdgeEver MCP", error="invalid_token"' : 'Bearer realm="EdgeEver MCP"',
+        hasBearerCredential(context)
+          ? `Bearer realm="EdgeEver MCP", resource_metadata="${resourceMetadata}", error="invalid_token"`
+          : `Bearer realm="EdgeEver MCP", resource_metadata="${resourceMetadata}"`,
       );
     }
     return context.json(result.body, result.status as 200);

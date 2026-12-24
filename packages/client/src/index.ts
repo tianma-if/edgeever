@@ -5,8 +5,12 @@ import type {
   BackupState,
   BackupVersion,
   CreatedApiToken,
+  ListMcpOAuthGrantsResponse,
   LoginInput,
   LoginMfaInput,
+  McpOAuthAuthorizeInput,
+  McpOAuthAuthorizeResponse,
+  McpOAuthClientMetadata,
   MemoDetail,
   MemoEditSession,
   MemoListScope,
@@ -396,6 +400,38 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
 
     revokeApiToken: (tokenId: string) =>
       request<{ ok: true }>(`/api/v1/api-tokens/${encodeURIComponent(tokenId)}`, {
+        method: "DELETE",
+      }),
+
+    getMcpOAuthClientMetadata: (params: {
+      clientId: string;
+      redirectUri: string;
+      codeChallenge: string;
+      codeChallengeMethod: string;
+      resource?: string | null;
+      scope?: string | null;
+    }) => {
+      const search = new URLSearchParams({
+        client_id: params.clientId,
+        redirect_uri: params.redirectUri,
+        code_challenge: params.codeChallenge,
+        code_challenge_method: params.codeChallengeMethod,
+      });
+      if (params.resource) search.set("resource", params.resource);
+      if (params.scope) search.set("scope", params.scope);
+      return request<McpOAuthClientMetadata>(`/api/v1/oauth/client-metadata?${search.toString()}`);
+    },
+
+    submitMcpOAuthAuthorize: (payload: McpOAuthAuthorizeInput) =>
+      request<McpOAuthAuthorizeResponse>("/api/v1/oauth/authorize", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    listMcpOAuthGrants: () => request<ListMcpOAuthGrantsResponse>("/api/v1/oauth/grants"),
+
+    revokeMcpOAuthGrant: (grantId: string) =>
+      request<{ ok: true }>(`/api/v1/oauth/grants/${encodeURIComponent(grantId)}`, {
         method: "DELETE",
       }),
 

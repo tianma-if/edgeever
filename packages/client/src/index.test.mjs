@@ -1534,3 +1534,54 @@ describe("AI model output budgets (#652)", () => {
     }]);
   });
 });
+
+describe("MCP OAuth 2.1 client endpoints (#1223)", () => {
+  test("queries client-metadata, authorizes, lists grants, and revokes grants", async () => {
+    const calls = [];
+    const client = createEdgeEverClient({
+      baseUrl: "https://notes.example",
+      fetch: async (input, init) => {
+        calls.push({ url: String(input), method: init?.method ?? "GET", body: init?.body });
+        return jsonResponse({});
+      },
+    });
+
+    await client.getMcpOAuthClientMetadata({
+      clientId: "https://claude.ai/oauth/client-metadata.json",
+      redirectUri: "https://claude.ai/api/mcp/auth_callback",
+      codeChallenge: "challenge_0123456789012345678901234567890123456789",
+      codeChallengeMethod: "S256",
+      resource: "https://notes.example/mcp",
+      scope: "mcp:read",
+    });
+    await client.submitMcpOAuthAuthorize({
+      clientId: "https://claude.ai/oauth/client-metadata.json",
+      redirectUri: "https://claude.ai/api/mcp/auth_callback",
+      state: "st_123",
+      codeChallenge: "challenge_0123456789012345678901234567890123456789",
+      codeChallengeMethod: "S256",
+      decision: "approve",
+      scopes: ["read:memos"],
+      notebookAccess: null,
+    });
+    await client.listMcpOAuthGrants();
+    await client.revokeMcpOAuthGrant("oauth/grant 1");
+
+    expect(calls[0].method).toBe("GET");
+    expect(new URL(calls[0].url).pathname).toBe("/api/v1/oauth/client-metadata");
+    expect(new URL(calls[0].url).searchParams.get("code_challenge_method")).toBe("S256");
+    expect(new URL(calls[0].url).searchParams.get("scope")).toBe("mcp:read");
+    expect(calls[1]).toMatchObject({
+      url: "https://notes.example/api/v1/oauth/authorize",
+      method: "POST",
+    });
+    expect(calls[2]).toMatchObject({
+      url: "https://notes.example/api/v1/oauth/grants",
+      method: "GET",
+    });
+    expect(calls[3]).toMatchObject({
+      url: "https://notes.example/api/v1/oauth/grants/oauth%2Fgrant%201",
+      method: "DELETE",
+    });
+  });
+});

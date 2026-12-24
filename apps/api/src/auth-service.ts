@@ -12,6 +12,7 @@ import {
 } from "./auth-state";
 import { upgradeAuthenticatedApiTokenPlaintext } from "./api-token-encryption";
 import type { ApiTokenRow } from "./api-token-routes";
+import type { McpOAuthGrantRow } from "./mcp-oauth-routes";
 import type { AppContext, AuthContext, Bindings } from "./api-context";
 import { AppError } from "./app-error";
 import type { UserRow } from "./auth-routes";
@@ -330,11 +331,77 @@ export const API_TOKEN_WORKSPACE_ENABLED_SQL = `(
   )
 )`;
 
+const authenticateOAuthGrantToken = async (
+  c: AppContext,
+  token: string,
+  touch: boolean,
+): Promise<AuthContext | null> => {
+  const now = isoNow();
+  const row = await c.env.storage.db.prepare(
+    `SELECT t.id, t.workspace_id, t.client_name, t.scopes_json, t.notebook_access_json, t.notebook_access_level, t.last_used_at
+     FROM mcp_oauth_grants t
+     WHERE t.access_token_hash = ?
+       AND t.revoked_at IS NULL
+       AND t.access_token_expires_at > ?
+       AND ${API_TOKEN_WORKSPACE_ENABLED_SQL}`,
+  )
+    .bind(await sha256(token), now)
+    .first<Pick<
+      McpOAuthGrantRow,
+      "id" | "workspace_id" | "client_name" | "scopes_json" | "notebook_access_json" | "notebook_access_level" | "last_used_at"
+    >>();
+
+  if (!row) {
+    return null;
+  }
+
+  const lastUsedAt = row.last_used_at ? Date.parse(row.last_used_at) : Number.NaN;
+  if (
+    touch
+    && (!Number.isFinite(lastUsedAt) || lastUsedAt <= Date.now() - API_TOKEN_LAST_USED_UPDATE_INTERVAL_MS)
+  ) {
+    const cutoff = new Date(Date.now() - API_TOKEN_LAST_USED_UPDATE_INTERVAL_MS).toISOString();
+    await bestEffort("mcp oauth last_used_at", () =>
+      c.env.storage.db.prepare(
+        `UPDATE mcp_oauth_grants
+         SET last_used_at = ?
+         WHERE id = ? AND (last_used_at IS NULL OR last_used_at <= ?)`,
+      ).bind(now, row.id, cutoff).run()
+    );
+  }
+
+  await ensureWorkspaceExampleSeed(c.env, row.workspace_id).catch((error) => {
+    console.error("EdgeEver example seed failed", error);
+  });
+
+  return {
+    kind: "agent",
+    actorType: "agent",
+    actorId: row.id,
+    username: row.client_name,
+    displayName: row.client_name,
+    scopes: parseJsonArray(row.scopes_json),
+    workspaceId: row.workspace_id,
+    role: "member",
+    tokenId: row.id,
+    notebookAccess: parseNotebookAccessJson(row.notebook_access_json),
+    notebookAccessLevel: isCorruptedNotebookAccess(row.notebook_access_json)
+      ? "read"
+      : parseNotebookAccessLevel(row.notebook_access_level),
+  };
+};
+
 const authenticateBearerToken = async (c: AppContext, touch: boolean): Promise<AuthContext | null> => {
   const token = getBearerToken(c);
 
   if (!token) {
     return null;
+  }
+
+  // OAuth access tokens carry a distinct prefix so they resolve in one indexed
+  // query without extra reads on sessions or api_tokens.
+  if (token.startsWith("eeo_")) {
+    return authenticateOAuthGrantToken(c, token, touch);
   }
 
   const sessionAuth = await authenticateSessionToken(c, token, touch);
