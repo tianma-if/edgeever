@@ -19,9 +19,22 @@ describe("code block Markdown fences", () => {
     expect(roundTrip([block])).toEqual([block]);
   });
 
+  test("a longer fence keeps the language and description", () => {
+    const block = codeBlock("```js\na\n```", "markdown");
+    block.attrs.title = "a `b` c";
+    expect(docToMarkdown({ type: "doc", content: [block] }))
+      .toBe('````markdown title="a &#96;b&#96; c"\n```js\na\n```\n````');
+    expect(roundTrip([block])).toEqual([block]);
+  });
+
   test("repeated blank lines inside a longer fence are not expanded", () => {
     const block = codeBlock("```js\na\n\n\n\nb\n```\n\n\nend", "markdown");
     expect(roundTrip([block])).toEqual([block]);
+  });
+
+  test("blank lines after backticks in the middle of a line are not expanded", () => {
+    const blocks = [codeBlock("a ``` b\n\n\n\nc"), codeBlock("a `````` b"), codeBlock("a\n\n\n\nb")];
+    expect(roundTrip(blocks)).toEqual(blocks);
   });
 
   test("an unclosed longer run or struck-through code does not expose the next block", () => {
@@ -42,7 +55,7 @@ describe("code block Markdown fences", () => {
   });
 
   test("ordinary code keeps the three-backtick fence", () => {
-    expect(docToMarkdown({ type: "doc", content: [codeBlock("echo `date` ```", "sh")] }))
-      .toBe("```sh\necho `date` ```\n```");
+    expect(docToMarkdown({ type: "doc", content: [codeBlock("echo `date` ``", "sh")] }))
+      .toBe("```sh\necho `date` ``\n```");
   });
 });
