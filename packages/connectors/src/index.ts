@@ -1,30 +1,30 @@
 export * from "./contract";
 export { ConnectorRegistry } from "./registry";
 export { htmlToCleanMarkdown, decodeHtmlEntities } from "./html-to-markdown";
-export { notionManifest, notionProvider, normalizeNotionId, normalizeNotionMarkdown } from "./providers/notion/index";
-export {
-  feishuDocsManifest,
-  feishuDocsProvider,
-  extractFeishuDocToken,
-  normalizeFeishuMarkdown,
-} from "./providers/feishu-docs/index";
-export { emailImapManifest } from "./providers/email-imap/manifest";
-export { decodeRfc2047Header, parseRawMimeEmail, type ParsedEmailMessage } from "./providers/email-imap/mime-parser";
 
+import type { ConnectorManifest, ConnectorProvider } from "./contract";
 import { ConnectorRegistry } from "./registry";
-import { notionProvider } from "./providers/notion/index";
-import { feishuDocsProvider } from "./providers/feishu-docs/index";
-import { emailImapManifest } from "./providers/email-imap/manifest";
+
+export interface CreateConnectorRegistryOptions {
+  providers?: Iterable<ConnectorProvider>;
+  manifests?: Iterable<ConnectorManifest>;
+}
 
 /**
  * Pure Web/Edge-safe registry shared by all server runtimes (Cloudflare Workers and
  * self-hosted Docker), Web UI, and API validation.
- * Registers universal HTTP providers (Notion, Feishu Docs) plus the declarative manifest for
- * desktop-only providers (Email IMAP) so UI and config validation work identically everywhere
- * without coupling server runtimes to Node TCP sockets.
+ * Ships empty in the open-source core; commercial packs or custom host runtimes
+ * register providers/manifests explicitly via options or ConnectorRegistry methods.
  */
-export const createUniversalConnectorRegistry = (): ConnectorRegistry =>
-  new ConnectorRegistry()
-    .registerProvider(notionProvider)
-    .registerProvider(feishuDocsProvider)
-    .registerManifest(emailImapManifest);
+export const createUniversalConnectorRegistry = (
+  options: CreateConnectorRegistryOptions = {},
+): ConnectorRegistry => {
+  const registry = new ConnectorRegistry();
+  for (const manifest of options.manifests ?? []) {
+    registry.registerManifest(manifest);
+  }
+  for (const provider of options.providers ?? []) {
+    registry.registerProvider(provider);
+  }
+  return registry;
+};

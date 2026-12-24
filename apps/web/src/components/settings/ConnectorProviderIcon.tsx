@@ -1,31 +1,18 @@
 import type { ConnectorCategory } from "@edgeever/connectors";
 import { FileText, HardDrive, Mail, Plug, Rss } from "lucide-react";
-import feishuLogo from "@/assets/connector-logos/feishu.png?url";
-import notionLogo from "@/assets/import-logos/notion.png?url";
 import { cn } from "@/lib/utils";
 
-const PROVIDER_LOGOS: Record<string, string> = {
-  notion: notionLogo,
-  "feishu-docs": feishuLogo,
-};
-
 export function ConnectorProviderIcon({
-  providerId,
   category,
   className,
 }: {
-  providerId: string;
+  providerId?: string;
   category?: ConnectorCategory;
   className?: string;
 }) {
-  const logoSrc = PROVIDER_LOGOS[providerId];
   const classes = cn("size-4 shrink-0", className);
 
-  if (logoSrc) {
-    return <img src={logoSrc} alt="" aria-hidden="true" className={cn(classes, "object-contain")} />;
-  }
-
-  if (providerId === "email-imap" || category === "email") {
+  if (category === "email") {
     return <Mail aria-hidden="true" className={cn(classes, "text-foreground/80")} />;
   }
   if (category === "docs") {
@@ -43,10 +30,7 @@ export function ConnectorProviderIcon({
 
 export function formatConnectorProviderShortName(
   providerId: string,
-  t: (key: string) => string,
+  _t?: (key: string) => string,
 ): string {
-  if (providerId === "feishu-docs") return t("connectors.providers.feishuDocs");
-  if (providerId === "notion") return t("connectors.providers.notion");
-  if (providerId === "email-imap") return t("connectors.providers.emailImap");
   return providerId;
 }

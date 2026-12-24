@@ -24,7 +24,6 @@ import {
 import {
   classifySyncOutcome,
   getInitialSyncPolicy,
-  hasFeishuPullScope,
 } from "@/lib/connector-setup";
 import {
   SETTINGS_CARD_DESCRIPTION_CLASSNAME,
@@ -163,7 +162,8 @@ export const ConnectorsCard = ({
   };
 
   const openCreateConnector = (initialProviderId?: string) => {
-    const providerId = initialProviderId || manifests[0]?.id || "notion";
+    const providerId = initialProviderId || manifests[0]?.id || "";
+    if (!providerId) return;
     const manifest = manifestById.get(providerId);
     setConnectorDialogFlow("create");
     setConnectorSubmittingPhase(null);
@@ -664,11 +664,6 @@ export const ConnectorsCard = ({
       }),
     [activeBindingManifest, bindingDirection, bindingEnabled],
   );
-  const showFeishuMissingScopeHint = Boolean(
-    activeBindingManifest?.id === "feishu-docs" &&
-      (bindingDirection === "pull" || bindingDirection === "bidirectional") &&
-      !hasFeishuPullScope(bindingFieldValues),
-  );
 
   const handleConnectorSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -870,7 +865,6 @@ export const ConnectorsCard = ({
         runInitialSync={runInitialSync}
         onRunInitialSyncChange={setRunInitialSync}
         initialSyncPolicy={activeBindingInitialSyncPolicy}
-        showFeishuMissingScopeHint={showFeishuMissingScopeHint}
         bindingError={bindingError}
         isSubmitting={saveBindingMutation.isPending}
         isDesktop={isDesktop}

@@ -171,7 +171,7 @@ export const zhCN = {
   connectors: {
     tabLabel: "连接器",
     title: "外部连接器",
-    description: "将外部文档（Notion、飞书文档）与邮箱（IMAP）连接到 EdgeEver，实现内容拉取、推送与桌面端定时同步。",
+    description: "通过开放的连接器接口接入外部内容源，实现内容拉取、推送与桌面端定时同步。",
     add: "添加连接器",
     addTitle: "添加连接器",
     editTitle: "编辑连接器",
@@ -186,6 +186,7 @@ export const zhCN = {
     deleteConfirmDescription: "将同时移除该连接器下的凭证与同步规则，已同步到 EdgeEver 的笔记会保留。",
     moreActions: "更多操作",
     disabledBadge: "已停用",
+    providerUnavailableBadge: "提供方未安装",
     test: "测试连接",
     testSuccess: "连接成功：{{account}}",
     testFailed: "连接测试失败。",
@@ -195,10 +196,12 @@ export const zhCN = {
     secretSavedHint: "已保存密钥",
     secretKeepPlaceholder: "留空则保留已保存的密钥",
     accountLabel: "已连接：{{label}}",
-    desktopScheduleHint: "提示：定时同步和 IMAP 邮箱拉取由 EdgeEver 桌面端执行；当前 Web 端可管理配置并手动触发 Notion / 飞书同步。",
+    desktopScheduleHint: "提示：定时同步与仅桌面端连接器由 EdgeEver 桌面端执行；当前 Web 端可管理配置并手动触发支持服务端运行的连接器。",
     encryptionMissing: "当前实例尚未配置部署密码或密钥，无法加密保存连接器凭证。",
     emptyTitle: "尚未添加任何连接器",
-    emptyDescription: "选择一个连接器快速开始，接入外部文档或邮箱内容。",
+    emptyDescription: "选择一个已安装的连接器提供方，快速接入外部内容源。",
+    noProvidersTitle: "当前实例未安装外部连接器",
+    noProvidersDescription: "连接器开放协议（@edgeever/connectors）、标准 API 与 MCP 均已就绪，可接入自定义或官方扩展连接器提供方。",
     recentRuns: "运行记录",
     noRuns: "暂无运行记录。",
     runStatus: {
@@ -283,7 +286,6 @@ export const zhCN = {
       bindingVerifiedBanner: "授权已通过（{{account}}）。请选择目标笔记本，保存后将自动执行一次安全首次同步。",
       bindingDesktopPendingBanner: "连接器凭证已保存。请先配置目标笔记本与规则；该连接器需在 EdgeEver 桌面端执行验证与首次同步。",
       configureAndSync: "配置目标笔记本并同步",
-      feishuScopeHint: "提示：飞书文档拉取需填写「云空间文件夹 Token」、「知识库 Space ID」或「指定文档链接」中的至少一项，全部留空将拉取 0 篇。",
     },
     feedback: {
       initialSyncRunning: "正在执行首次同步：{{connector}} → {{notebook}}…",
@@ -304,26 +306,11 @@ export const zhCN = {
       syncFailedTitle: "同步失败",
       desktopPendingConnectorTitle: "{{connector}} 凭证已保存，需在桌面端完成验证与同步",
       desktopPendingBindingTitle: "{{connector}} 同步规则已保存，请在桌面端执行首次同步",
-      desktopPendingDescription: "该连接器属于仅桌面端运行的连接器（如 IMAP 邮箱）。请打开 EdgeEver 桌面端应用并点击「立即同步」完成首次拉取。",
+      desktopPendingDescription: "该连接器属于仅桌面端运行的连接器。请打开 EdgeEver 桌面端应用并点击「立即同步」完成首次拉取。",
       pushSkippedTitle: "仅推送规则已保存（未自动推送本地笔记）",
       pushSkippedDescription: "为防止误把目标笔记本「{{notebook}}」中原有本地笔记推送到外部平台，新建仅推送规则不会自动触发首次同步。确认范围无误后，可手动点击下方「立即同步」。",
     },
     troubleshooting: {
-      notion: {
-        sharePages: "Notion Integration 默认无权访问任何页面：请在 Notion 中打开目标页面，点击右上角「···」→「Connections / 添加连接」授权给该集成。",
-        checkFilters: "当前规则填写了关键词或父页面 ID 过滤条件，请确认它们与目标页面匹配，或清空后重试。",
-        archivedIgnored: "已归档（Archived）的 Notion 页面不会出现在拉取结果中。",
-      },
-      feishu: {
-        missingScope: "当前规则未填写「云空间文件夹 Token」、「知识库 Space ID」或「指定文档链接」，留空不会拉取任何文档。请点击「编辑规则」至少填写一项，或使用「浏览导入」。",
-        addCollaborator: "请确认已将飞书自建应用添加为目标文档、文件夹或知识库空间的协作者/成员。",
-        checkPermissions: "请确认应用已开通 docx:document、docs:document.content:read（及对应云空间/知识库只读）权限并发布最新版本；仅支持 Docx 文档。",
-      },
-      imap: {
-        checkFolder: "请确认目标邮箱文件夹名正确（默认 INBOX，自定义文件夹注意大小写）；可先点击「浏览导入」查看真实文件夹列表。",
-        checkFilters: "当前规则配置了发件人或主题关键词过滤，可能未命中最近一批邮件，请放宽条件后重试。",
-        checkImapRange: "QQ、163 等邮箱默认仅通过 IMAP 暴露最近 30 天邮件，如需拉取更早邮件请在邮箱网页版设置中放开 IMAP 收取范围。",
-      },
       generic: {
         checkPermissions: "请确认外部平台已向当前凭证授权访问目标内容或目录。",
         checkFilters: "请检查同步规则中的筛选条件是否过严，调整后点击「重试同步」。",
@@ -342,7 +329,7 @@ export const zhCN = {
       title: "外部连接器同步与推送",
       description: "将当前笔记同步到外部文档、从远端拉取更新，或解决双端冲突。",
       selectConnector: "选择目标连接器",
-      noConnectors: "当前没有可用的支持推送的连接器。请先在「设置 → 连接器」中添加 Notion 或飞书文档。",
+      noConnectors: "当前没有可用的支持推送的连接器。请先在「设置 → 连接器」中添加支持推送的连接器。",
       openSettings: "前往连接器设置",
       linkedRemote: "当前笔记已关联远端文档",
       openRemote: "打开远端文档",
@@ -367,11 +354,6 @@ export const zhCN = {
       headerSyncedTooltip: "已关联外部连接器（点击同步或推送）",
       headerDirtyTooltip: "本地笔记有未推送更改（点击立即推送到外部连接器）",
       headerConflictTooltip: "外部连接器同步冲突：点击查看并解决",
-    },
-    providers: {
-      notion: "Notion",
-      feishuDocs: "飞书文档",
-      emailImap: "邮箱 IMAP",
     },
     linkedBadge: {
       cardTooltip: "已关联外部连接器：{{providers}}",

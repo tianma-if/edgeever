@@ -1,11 +1,32 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { emailImapManifest, feishuDocsManifest, notionManifest } from "@edgeever/connectors";
 import {
   canExecuteConnectorHere,
   isDesktopOnlyConnector,
   isServerExecutableConnector,
   runConnectorBindingNow,
 } from "./connector-runner.ts";
+
+const mockUniversalManifest = {
+  id: "mock-docs",
+  category: "docs",
+  name: "Mock Docs",
+  description: "Universal docs connector manifest.",
+  runtimes: ["cloudflare", "docker", "desktop"],
+  capabilities: ["browse", "pull", "push"],
+  credentialFields: [],
+  bindingFields: [],
+};
+
+const mockDesktopOnlyManifest = {
+  id: "mock-desktop-mail",
+  category: "email",
+  name: "Mock Desktop Mail",
+  description: "Desktop-only mail connector manifest.",
+  runtimes: ["desktop"],
+  capabilities: ["browse", "pull"],
+  credentialFields: [],
+  bindingFields: [],
+};
 
 const originalWindow = globalThis.window;
 
@@ -18,21 +39,18 @@ afterEach(() => {
 });
 
 describe("connector runtime capability helpers", () => {
-  test("treats Notion and Feishu Docs as server-executable and Email IMAP as desktop-only", () => {
-    expect(isServerExecutableConnector(notionManifest)).toBe(true);
-    expect(isServerExecutableConnector(feishuDocsManifest)).toBe(true);
-    expect(isServerExecutableConnector(emailImapManifest)).toBe(false);
+  test("distinguishes server-executable and desktop-only connector manifests", () => {
+    expect(isServerExecutableConnector(mockUniversalManifest)).toBe(true);
+    expect(isServerExecutableConnector(mockDesktopOnlyManifest)).toBe(false);
 
-    expect(isDesktopOnlyConnector(notionManifest)).toBe(false);
-    expect(isDesktopOnlyConnector(feishuDocsManifest)).toBe(false);
-    expect(isDesktopOnlyConnector(emailImapManifest)).toBe(true);
+    expect(isDesktopOnlyConnector(mockUniversalManifest)).toBe(false);
+    expect(isDesktopOnlyConnector(mockDesktopOnlyManifest)).toBe(true);
   });
 
-  test("blocks Email IMAP execution in Web browsers and allows it in the desktop app", () => {
+  test("blocks desktop-only connector execution in Web browsers and allows it in the desktop app", () => {
     globalThis.window = {};
-    expect(canExecuteConnectorHere(notionManifest)).toBe(true);
-    expect(canExecuteConnectorHere(feishuDocsManifest)).toBe(true);
-    expect(canExecuteConnectorHere(emailImapManifest)).toBe(false);
+    expect(canExecuteConnectorHere(mockUniversalManifest)).toBe(true);
+    expect(canExecuteConnectorHere(mockDesktopOnlyManifest)).toBe(false);
 
     globalThis.window = {
       edgeeverDesktop: {
@@ -40,9 +58,8 @@ describe("connector runtime capability helpers", () => {
         pullConnectorLocally: async () => ({ documents: [] }),
       },
     };
-    expect(canExecuteConnectorHere(notionManifest)).toBe(true);
-    expect(canExecuteConnectorHere(feishuDocsManifest)).toBe(true);
-    expect(canExecuteConnectorHere(emailImapManifest)).toBe(true);
+    expect(canExecuteConnectorHere(mockUniversalManifest)).toBe(true);
+    expect(canExecuteConnectorHere(mockDesktopOnlyManifest)).toBe(true);
   });
 
   test("rejects pullOnly runs on push-only bindings without invoking desktop or server push", async () => {
@@ -59,11 +76,11 @@ describe("connector runtime capability helpers", () => {
     };
     const connector = {
       id: "conn_1",
-      providerId: "notion",
+      providerId: "mock-docs",
       category: "docs",
-      name: "Notion",
+      name: "Mock Docs",
       config: {},
-      configuredSecretKeys: ["integrationToken"],
+      configuredSecretKeys: ["apiToken"],
       credentialsUnavailable: false,
       isEnabled: true,
       status: "connected",
@@ -95,7 +112,7 @@ describe("connector runtime capability helpers", () => {
     };
 
     await expect(
-      runConnectorBindingNow(connector, pushBinding, notionManifest, { pullOnly: true }),
+      runConnectorBindingNow(connector, pushBinding, mockUniversalManifest, { pullOnly: true }),
     ).rejects.toThrow("Initial pull-only sync cannot run on a push-only binding.");
     expect(pushCalled).toBe(false);
   });

@@ -6,7 +6,7 @@ import type {
   ConnectorRecordSummary,
   Notebook,
 } from "@edgeever/shared";
-import { AlertTriangle, CheckCircle2, Loader2, Monitor, RefreshCw } from "lucide-react";
+import { CheckCircle2, Loader2, Monitor, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -204,7 +204,6 @@ export type ConnectorBindingDialogProps = {
   runInitialSync: boolean;
   onRunInitialSyncChange: (value: boolean) => void;
   initialSyncPolicy: InitialSyncPolicy;
-  showFeishuMissingScopeHint: boolean;
   bindingError: string | null;
   isSubmitting: boolean;
   isDesktop: boolean;
@@ -240,7 +239,6 @@ export function ConnectorBindingDialog({
   runInitialSync,
   onRunInitialSyncChange,
   initialSyncPolicy,
-  showFeishuMissingScopeHint,
   bindingError,
   isSubmitting,
   isDesktop,
@@ -338,7 +336,7 @@ export function ConnectorBindingDialog({
             <label className="text-xs font-medium text-slate-700">{t("connectors.bindings.defaultTags")}</label>
             <Input
               value={bindingTagsInput}
-              placeholder="notion, inbox"
+              placeholder="connector, inbox"
               onChange={(event) => onBindingTagsInputChange(event.target.value)}
             />
           </div>
@@ -352,13 +350,6 @@ export function ConnectorBindingDialog({
               onChange={onBindingFieldValueChange}
             />
           ))}
-
-          {showFeishuMissingScopeHint ? (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
-              <span>{t("connectors.onboarding.feishuScopeHint")}</span>
-            </div>
-          ) : null}
 
           {(bindingDirection === "push" || bindingDirection === "bidirectional") && manifest?.capabilities.includes("push") ? (
             <>

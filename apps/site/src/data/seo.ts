@@ -96,7 +96,7 @@ const HOME_LABELS: Record<SiteLocale, string> = {
 const FEATURE_LIST_ZH = [
   "经典三栏工作区与富文本 / Markdown 双模式编辑器，支持多窗口、正文内嵌白板块、书签与笔记引用卡片、可折叠代码块、大纲折叠与修订历史",
   "多模态富笔记：6 视图 AI 多维表格（表格/看板/日历/画廊/列表/图表，含公式、自动化、行笔记与公开表单）、Excalidraw 白板、节点插图思维导图、Mermaid 架构图、信息图与海报画布",
-  "20+ 平台浏览器剪藏扩展，支持 Notion / 飞书双向连接器、桌面端 IMAP 邮件导入与印象笔记 / Obsidian / Notion / 思源 / flomo / Joplin / Word（.docx） / CSV & XLSX 一键迁移",
+  "20+ 平台浏览器剪藏扩展，支持开放外部连接器协议与印象笔记 / Obsidian / Notion / 思源 / flomo / Joplin / Word（.docx） / CSV & XLSX 一键迁移",
   "内置原生 Remote MCP 与桌面端 ACP 协议（支持 Codex、Claude Code、Antigravity、OpenCode 等 11 款本机 Agent），以及内置录音自动转写与官方/社区插件市场",
   "全平台（Web / macOS / Windows / Linux / iOS / Android）离线优先瞬时同步，支持 Cloudflare 免费托管或 Docker 自托管",
 ];
@@ -104,7 +104,7 @@ const FEATURE_LIST_ZH = [
 const FEATURE_LIST_EN = [
   "Classic three-pane workspace with dual-mode rich-text & Markdown editor, multi-window editing, inline Excalidraw whiteboard blocks, bookmark & note reference cards, collapsible code blocks, outline folding, and revision history",
   "Multi-modal rich notes: 6-view AI multi-dimensional tables (Grid, Board, Calendar, Gallery, List, Chart) with formulas, automations, row notes & public forms, Excalidraw whiteboards, node-image mind maps, Mermaid diagrams, infographics, and canvas posters",
-  "Browser Web Clipper for 20+ platforms, Notion & Feishu/Lark connectors, desktop IMAP email ingestion, and one-click import from Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown, and CSV / XLSX",
+  "Browser Web Clipper for 20+ platforms, an open external connector protocol, and one-click import from Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown, and CSV / XLSX",
   "Built-in native Remote MCP and desktop ACP protocols (11 local agents including Codex, Claude Code, Antigravity, and OpenCode), plus built-in voice recording with auto-transcription and an official/community plugin marketplace",
   "Offline-first instant sync across Web, macOS, Windows, Linux, iOS, and Android; free to host on Cloudflare or self-host via Docker",
 ];

@@ -55,18 +55,6 @@ export const getInitialSyncPolicy = (
   };
 };
 
-const hasNonEmptyString = (value: unknown): boolean =>
-  typeof value === "string" && value.trim().length > 0;
-
-export const hasFeishuPullScope = (config: Record<string, unknown> | undefined | null): boolean => {
-  if (!config) return false;
-  return (
-    hasNonEmptyString(config.folderToken)
-    || hasNonEmptyString(config.wikiSpaceId)
-    || hasNonEmptyString(config.documentIds)
-  );
-};
-
 export type ConnectorSyncOutcomeKind =
   | "imported"
   | "empty"
@@ -179,40 +167,9 @@ export const classifySyncOutcome = (
 };
 
 export const getZeroResultTroubleshootingKeys = (
-  providerId: string,
-  bindingConfig: Record<string, unknown> | undefined | null,
-): string[] => {
-  const config = bindingConfig ?? {};
-  if (providerId === "notion") {
-    const keys = ["connectors.troubleshooting.notion.sharePages"];
-    if (hasNonEmptyString(config.query) || hasNonEmptyString(config.parentPageId)) {
-      keys.push("connectors.troubleshooting.notion.checkFilters");
-    }
-    keys.push("connectors.troubleshooting.notion.archivedIgnored");
-    return keys;
-  }
-
-  if (providerId === "feishu-docs") {
-    const keys: string[] = [];
-    if (!hasFeishuPullScope(config)) {
-      keys.push("connectors.troubleshooting.feishu.missingScope");
-    }
-    keys.push("connectors.troubleshooting.feishu.addCollaborator");
-    keys.push("connectors.troubleshooting.feishu.checkPermissions");
-    return keys;
-  }
-
-  if (providerId === "email-imap") {
-    const keys = ["connectors.troubleshooting.imap.checkFolder"];
-    if (hasNonEmptyString(config.senderFilter) || hasNonEmptyString(config.subjectFilter)) {
-      keys.push("connectors.troubleshooting.imap.checkFilters");
-    }
-    keys.push("connectors.troubleshooting.imap.checkImapRange");
-    return keys;
-  }
-
-  return [
-    "connectors.troubleshooting.generic.checkPermissions",
-    "connectors.troubleshooting.generic.checkFilters",
-  ];
-};
+  _providerId: string,
+  _bindingConfig?: Record<string, unknown> | null,
+): string[] => [
+  "connectors.troubleshooting.generic.checkPermissions",
+  "connectors.troubleshooting.generic.checkFilters",
+];

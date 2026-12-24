@@ -79,7 +79,7 @@ export const CONNECTOR_MCP_TOOL_DEFINITIONS = [
       required: ["providerId", "name"],
       additionalProperties: false,
       properties: {
-        providerId: { type: "string", minLength: 1, maxLength: 64, description: "Provider ID from list_connector_providers (e.g. 'notion', 'feishu-docs', 'email-imap')." },
+        providerId: { type: "string", minLength: 1, maxLength: 64, description: "Provider ID returned by list_connector_providers." },
         name: { type: "string", minLength: 1, maxLength: 120, description: "Human-readable display name for this connector." },
         config: { type: "object", description: "Non-secret configuration fields defined by provider credentialFields." },
         secrets: { type: "object", description: "Write-only secret fields (e.g. integrationToken, appSecret, password). Encrypted at rest." },

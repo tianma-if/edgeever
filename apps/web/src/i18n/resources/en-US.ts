@@ -171,7 +171,7 @@ export const enUS = {
   connectors: {
     tabLabel: "Connectors",
     title: "External Connectors",
-    description: "Connect external docs (Notion, Feishu Docs) and email (IMAP) to pull, push, and schedule sync via the desktop app.",
+    description: "Connect external content sources through the open connector protocol to pull, push, and schedule sync via the desktop app.",
     add: "Add Connector",
     addTitle: "Add Connector",
     editTitle: "Edit Connector",
@@ -186,6 +186,7 @@ export const enUS = {
     deleteConfirmDescription: "This removes the connector, its credentials, and its sync bindings. Notes already synced to EdgeEver will remain.",
     moreActions: "More actions",
     disabledBadge: "Disabled",
+    providerUnavailableBadge: "Provider unavailable",
     test: "Test",
     testSuccess: "Connected: {{account}}",
     testFailed: "Connection test failed.",
@@ -195,10 +196,12 @@ export const enUS = {
     secretSavedHint: "Secret saved",
     secretKeepPlaceholder: "Leave blank to keep existing secret",
     accountLabel: "Connected: {{label}}",
-    desktopScheduleHint: "Scheduled sync and IMAP email pulling run on the EdgeEver desktop app. You can configure connectors and manually sync Notion / Feishu from Web.",
+    desktopScheduleHint: "Scheduled sync and desktop-only connectors execute in the EdgeEver desktop app. You can configure connectors and trigger server-capable syncs from Web.",
     encryptionMissing: "Deployment encryption secret is not configured, so connector credentials cannot be saved.",
     emptyTitle: "No connectors configured yet",
-    emptyDescription: "Pick a connector below to integrate external docs or email.",
+    emptyDescription: "Pick an installed connector provider below to integrate an external source.",
+    noProvidersTitle: "No external connectors installed",
+    noProvidersDescription: "The open connector protocol (@edgeever/connectors), standard API, and MCP are ready. Register custom or official extension providers to connect external sources.",
     recentRuns: "Run History",
     noRuns: "No connector runs yet.",
     runStatus: {
@@ -283,7 +286,6 @@ export const enUS = {
       bindingVerifiedBanner: "Connected ({{account}}). Choose a target notebook to automatically run a safe first sync.",
       bindingDesktopPendingBanner: "Connector credentials saved. Configure your target notebook and rules now, then run the first sync from the EdgeEver desktop app.",
       configureAndSync: "Set Notebook & Sync",
-      feishuScopeHint: "Tip: Feishu Docs pull requires at least one of Drive Folder Token, Wiki Space ID, or Document URLs/Tokens; leaving all blank will pull 0 items.",
     },
     feedback: {
       initialSyncRunning: "Running initial sync: {{connector}} → {{notebook}}…",
@@ -304,26 +306,11 @@ export const enUS = {
       syncFailedTitle: "Sync failed",
       desktopPendingConnectorTitle: "{{connector}} saved — verify and sync on Desktop",
       desktopPendingBindingTitle: "{{connector}} binding saved — run first sync on Desktop",
-      desktopPendingDescription: "This connector runs locally in the EdgeEver desktop app (such as IMAP email). Open EdgeEver Desktop and click Sync Now to run the first pull.",
+      desktopPendingDescription: "This connector runs locally in the EdgeEver desktop app. Open EdgeEver Desktop and click Sync Now to run the first pull.",
       pushSkippedTitle: "Push-only binding saved (local notes were not auto-pushed)",
       pushSkippedDescription: "To avoid unexpectedly pushing existing local notes from \"{{notebook}}\", push-only bindings skip automatic initial sync. Click Sync Now below once you are ready.",
     },
     troubleshooting: {
-      notion: {
-        sharePages: "Notion integrations have no page access by default: open your target page in Notion, click \"···\" → \"Connections\" (Connect to), and grant access to this integration.",
-        checkFilters: "A keyword or parent page filter is set on this binding — verify it matches your shared pages or clear it and retry.",
-        archivedIgnored: "Archived Notion pages are excluded from sync.",
-      },
-      feishu: {
-        missingScope: "No Drive Folder Token, Wiki Space ID, or Document URLs/Tokens are configured. Click \"Edit Binding\" to specify at least one source, or use \"Browse\" to import documents.",
-        addCollaborator: "Make sure your Feishu self-built app has been added as a collaborator/member of the target docs, folder, or wiki space.",
-        checkPermissions: "Ensure docx:document and docs:document.content:read (plus drive/wiki read) scopes are enabled and published; only Docx documents are supported.",
-      },
-      imap: {
-        checkFolder: "Verify the mailbox folder name (default is INBOX; custom folders may be case-sensitive). Use \"Browse\" to list available mailbox folders.",
-        checkFilters: "Sender or subject filters may have excluded the latest batch of emails — try relaxing them and retrying.",
-        checkImapRange: "Some email providers (e.g. QQ / 163) expose only the last 30 days over IMAP by default; adjust IMAP range in your webmail settings if needed.",
-      },
       generic: {
         checkPermissions: "Confirm the external platform has granted this credential access to your target pages, folders, or messages.",
         checkFilters: "Check whether filters in the sync binding are too restrictive, then click \"Retry Sync\".",
@@ -342,7 +329,7 @@ export const enUS = {
       title: "Connector Sync & Push",
       description: "Push changes to an external document, pull remote updates, or resolve sync conflicts.",
       selectConnector: "Target Connector",
-      noConnectors: "No push-capable connectors configured yet. Add Notion or Feishu Docs under Settings → Connectors.",
+      noConnectors: "No push-capable connectors configured yet. Add a push-capable connector under Settings → Connectors.",
       openSettings: "Open Connectors Settings",
       linkedRemote: "This note is linked to a remote document",
       openRemote: "Open Remote",
@@ -367,11 +354,6 @@ export const enUS = {
       headerSyncedTooltip: "Linked to external connector (click to sync or push)",
       headerDirtyTooltip: "Local changes not yet pushed (click to sync now)",
       headerConflictTooltip: "Connector sync conflict — click to resolve",
-    },
-    providers: {
-      notion: "Notion",
-      feishuDocs: "Feishu Docs",
-      emailImap: "Email IMAP",
     },
     linkedBadge: {
       cardTooltip: "Linked external connector: {{providers}}",
