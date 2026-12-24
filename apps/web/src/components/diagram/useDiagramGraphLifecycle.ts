@@ -94,6 +94,7 @@ type UseDiagramGraphLifecycleOptions = {
   setDirty: Dispatch<SetStateAction<boolean>>;
   setDirtyVersion: Dispatch<SetStateAction<number>>;
   setSelectedNodeId: Dispatch<SetStateAction<string | null>>;
+  setSelectedNodeIds: Dispatch<SetStateAction<string[]>>;
   setSelectedNodeLabel: Dispatch<SetStateAction<string>>;
   setSelectedEdgeId: Dispatch<SetStateAction<string | null>>;
   setSelectedEdgeLabel: Dispatch<SetStateAction<string>>;
@@ -136,6 +137,7 @@ export const useDiagramGraphLifecycle = ({
   setDirty,
   setDirtyVersion,
   setSelectedNodeId,
+  setSelectedNodeIds,
   setSelectedNodeLabel,
   setSelectedEdgeId,
   setSelectedEdgeLabel,
@@ -407,6 +409,7 @@ export const useDiagramGraphLifecycle = ({
       graph.cleanSelection();
       if (isConnectableDiagram(document.kind)) setOnlyFlowNodePortsActive(graph);
       setSelectedNodeId(null);
+      setSelectedNodeIds([]);
       setSelectedNodeLabel("");
       setSelectedEdgeId(null);
       setSelectedEdgeLabel("");
@@ -469,10 +472,41 @@ export const useDiagramGraphLifecycle = ({
       });
       graph.on("selection:changed", ({ selected }) => {
         const selectedNodes = selected.filter((cell): cell is Node => cell.isNode());
+        setSelectedNodeIds(selectedNodes.map((node) => node.id));
         if (selectedNodes.length !== 1) transformPlugin.clearWidgets();
+      });
+    } else {
+      graph.on("selection:changed", ({ selected }) => {
+        const selectedNodes = selected.filter((cell): cell is Node => cell.isNode());
+        setSelectedNodeIds(selectedNodes.map((node) => node.id));
       });
     }
     if (document.kind === "architecture") {
+      let translatingGroup = false;
+      graph.on("node:change:position", ({ node, options }) => {
+        if (readOnly || translatingGroup || !options?.ui || options?.translateBy !== node.id) return;
+        if (!graph.isSelected(node)) return;
+        const selectedNodes = graph.getSelectedCells().filter((cell): cell is Node => cell.isNode());
+        if (selectedNodes.length < 2) return;
+        const current = node.getPosition();
+        const previous = node.previous("position") as { x: number; y: number } | undefined;
+        if (!previous) return;
+        const dx = current.x - previous.x;
+        const dy = current.y - previous.y;
+        if (dx === 0 && dy === 0) return;
+        const selectedIds = new Set(selectedNodes.map((item) => item.id));
+        translatingGroup = true;
+        try {
+          for (const item of selectedNodes) {
+            if (item.id === node.id) continue;
+            const parentId = item.getParentId() || item.getData<NodeData>()?.parentId;
+            if (parentId && selectedIds.has(parentId)) continue;
+            item.translate(dx, dy);
+          }
+        } finally {
+          translatingGroup = false;
+        }
+      });
       graph.on("node:change:parent", ({ node }: { node: Node }) => {
         const data = node.getData<NodeData>();
         if (!data || data.shape === "boundary") return;
@@ -528,6 +562,22 @@ export const useDiagramGraphLifecycle = ({
     };
     graph.on("node:click", ({ node, e }) => {
       const data = node.getData<NodeData>();
+      if (
+        document.kind === "architecture"
+        && data?.groupId
+        && !e.shiftKey
+        && !e.ctrlKey
+        && !e.metaKey
+      ) {
+        const groupMembers = graph.getNodes().filter((candidate) => candidate.getData<NodeData>()?.groupId === data.groupId);
+        if (groupMembers.length > 1) {
+          graph.cleanSelection();
+          graph.select(groupMembers);
+        }
+      }
+      const selectedNodes = graph.getSelectedCells().filter((cell): cell is Node => cell.isNode());
+      const activeIds = selectedNodes.length > 0 ? selectedNodes.map((cell) => cell.id) : [node.id];
+      setSelectedNodeIds(activeIds);
       relationSelection = document.kind === "architecture" && data?.shape !== "boundary"
         ? { type: "node", id: node.id }
         : null;
@@ -535,12 +585,12 @@ export const useDiagramGraphLifecycle = ({
       dismissFlowQuickCreate();
       if (isConnectableDiagram(document.kind)) setOnlyFlowNodePortsActive(graph, node);
       containerRef.current?.focus({ preventScroll: true });
-      setSelectedNodeId(node.id);
-      setSelectedNodeLabel(data?.label ?? "");
+      setSelectedNodeId(activeIds.length === 1 ? node.id : null);
+      setSelectedNodeLabel(activeIds.length === 1 ? (data?.label ?? "") : "");
       setSelectedEdgeId(null);
       setSelectedEdgeLabel("");
       setHasSelection(true);
-      if (transformPlugin && graph.getSelectedCells().filter((cell) => cell.isNode()).length > 1) {
+      if (transformPlugin && activeIds.length > 1) {
         transformPlugin.clearWidgets();
       }
       // Keep the toolbar selection in sync even when X6 emits a tap as a click.
@@ -575,6 +625,7 @@ export const useDiagramGraphLifecycle = ({
       dismissFlowQuickCreate();
       if (isConnectableDiagram(document.kind)) setOnlyFlowNodePortsActive(graph);
       setSelectedNodeId(null);
+      setSelectedNodeIds([]);
       setSelectedNodeLabel("");
       setSelectedEdgeId(edge.id);
       setSelectedEdgeLabel(String(edge.getLabels()[0]?.attrs?.label?.text ?? ""));
@@ -587,6 +638,7 @@ export const useDiagramGraphLifecycle = ({
       dismissFlowQuickCreate();
       if (isConnectableDiagram(document.kind)) setOnlyFlowNodePortsActive(graph);
       setSelectedNodeId(null);
+      setSelectedNodeIds([]);
       setSelectedNodeLabel("");
       setSelectedEdgeId(null);
       setSelectedEdgeLabel("");
@@ -754,6 +806,7 @@ export const useDiagramGraphLifecycle = ({
       event.preventDefault();
       if (!removeGraphSelection(graph)) return;
       setSelectedNodeId(null);
+      setSelectedNodeIds([]);
       setSelectedNodeLabel("");
       setSelectedEdgeId(null);
       setSelectedEdgeLabel("");
@@ -788,9 +841,18 @@ export const useDiagramGraphLifecycle = ({
         const selectedNodes = graph.getSelectedCells().filter((cell): cell is Node => cell.isNode());
         if (selectedNodes.length === 0) return;
         graph.startBatch("duplicate");
+        const duplicatedGroupIds = new Map<string, string>();
         const duplicates = selectedNodes.map((node) => {
           const data = node.getData<NodeData>();
           const position = node.getPosition();
+          let nextGroupId: string | undefined;
+          if (data?.groupId) {
+            nextGroupId = duplicatedGroupIds.get(data.groupId);
+            if (!nextGroupId) {
+              nextGroupId = createId("group");
+              duplicatedGroupIds.set(data.groupId, nextGroupId);
+            }
+          }
           const duplicate = graph.addNode(nodeMetadata({
             id: createId("node"),
             label: data?.label ?? (document.kind === "architecture" ? t("diagram.newService") : t("diagram.newStep")),
@@ -800,6 +862,8 @@ export const useDiagramGraphLifecycle = ({
             height: node.getSize().height,
             shape: data?.shape ?? "process",
             ...(data?.parentId ? { parentId: data.parentId } : {}),
+            ...(nextGroupId ? { groupId: nextGroupId } : {}),
+            ...(data?.color ? { color: data.color } : {}),
             ...(data?.resourceIcon ? { resourceIcon: data.resourceIcon } : {}),
           }, themeRef.current, document.kind, appearanceRef.current, structureRef.current));
           const parent = data?.parentId ? graph.getCellById(data.parentId) : null;
@@ -810,8 +874,9 @@ export const useDiagramGraphLifecycle = ({
         graph.cleanSelection();
         duplicates.forEach((node) => graph.select(node));
         const lastNode = duplicates.at(-1);
-        setSelectedNodeId(lastNode?.id ?? null);
-        setSelectedNodeLabel(lastNode?.getData<NodeData>()?.label ?? "");
+        setSelectedNodeIds(duplicates.map((node) => node.id));
+        setSelectedNodeId(duplicates.length === 1 ? (lastNode?.id ?? null) : null);
+        setSelectedNodeLabel(duplicates.length === 1 ? (lastNode?.getData<NodeData>()?.label ?? "") : "");
         setHasSelection(duplicates.length > 0);
       });
     }
@@ -854,6 +919,7 @@ export const useDiagramGraphLifecycle = ({
       applyGraphPalette(graph, themeRef.current, document.kind, appearanceRef.current, structureRef.current);
       graph.cleanSelection();
       setSelectedNodeId(null);
+      setSelectedNodeIds([]);
       setSelectedNodeLabel("");
       setSelectedEdgeId(null);
       setSelectedEdgeLabel("");
@@ -870,6 +936,7 @@ export const useDiagramGraphLifecycle = ({
       applyGraphPalette(graph, themeRef.current, document.kind, appearanceRef.current, structureRef.current);
       graph.cleanSelection();
       setSelectedNodeId(null);
+      setSelectedNodeIds([]);
       setSelectedNodeLabel("");
       setSelectedEdgeId(null);
       setSelectedEdgeLabel("");

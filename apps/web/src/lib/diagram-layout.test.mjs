@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createDefaultDiagramDocument } from "@edgeever/shared";
 import {
   compileDiagramIr,
+  alignArchitectureNodes,
   architectureNodeHeight,
   clampArchitectureBoundaryRect,
   clampNodeInsideArchitectureBoundary,
@@ -11,6 +12,7 @@ import {
   computeDiagramLayout,
   computeDiagramLayoutResult,
   DIAGRAM_READABLE_MIN_SCALE,
+  distributeArchitectureNodes,
   findArchitectureContainingBoundary,
   fitDefaultDiagramLabels,
   getDiagramLayoutViewport,
@@ -212,6 +214,29 @@ describe("diagram auto layout", () => {
     expect(assigned.node.x + 156).toBeLessThanOrEqual(inner.x + inner.width - 18);
     expect(assigned.node.y).toBeGreaterThanOrEqual(inner.y + 40);
     expect(assigned.node.y + 56).toBeLessThanOrEqual(inner.y + inner.height - 18);
+  });
+
+  test("aligns and distributes multi-selected architecture nodes accurately", () => {
+    const nodes = [
+      { id: "a", x: 100, y: 100, width: 100, height: 50 },
+      { id: "b", x: 260, y: 140, width: 120, height: 70 },
+      { id: "c", x: 520, y: 120, width: 100, height: 50 },
+    ];
+    expect(alignArchitectureNodes(nodes, "left")).toEqual({
+      a: { x: 100, y: 100 },
+      b: { x: 100, y: 140 },
+      c: { x: 100, y: 120 },
+    });
+    expect(alignArchitectureNodes(nodes, "middle")).toEqual({
+      a: { x: 100, y: 130 },
+      b: { x: 260, y: 120 },
+      c: { x: 520, y: 130 },
+    });
+    expect(distributeArchitectureNodes(nodes, "horizontal")).toEqual({
+      a: { x: 100, y: 100 },
+      b: { x: 300, y: 140 },
+      c: { x: 520, y: 120 },
+    });
   });
 
   test("reserves height for wrapped architecture labels while shortening compact nodes", () => {

@@ -214,7 +214,7 @@ export const refreshNodeLabel = (node: Node, label: string, structure?: DiagramS
   }
   node.attr("label/text", presentation.text);
   if (kind === "architecture") {
-    const bodyVisual = architectureNodeVisual(shape, "light", { width: presentation.width, height: presentation.height }, data?.resourceIcon).body;
+    const bodyVisual = architectureNodeVisual(shape, "light", { width: presentation.width, height: presentation.height }, data?.resourceIcon, data?.color).body;
     node.attr("body/rx", bodyVisual.rx);
     node.attr("body/ry", bodyVisual.ry);
     const iconY = architectureIconOffset(presentation.height);
@@ -284,7 +284,7 @@ export const nodeMetadata = (
     : null;
   const flowchartStyle = kind === "flowchart" ? flowchartNodeVisual(node.shape, appearance, size, theme) : null;
   const architectureStyle = kind === "architecture"
-    ? architectureNodeVisual(node.shape, appearance, size, node.resourceIcon)
+    ? architectureNodeVisual(node.shape, appearance, size, node.resourceIcon, node.color)
     : null;
   const visualAttrs = mindStyle
     ? mindStyle.visual
@@ -309,6 +309,8 @@ export const nodeMetadata = (
       label: node.label,
       shape: node.shape,
       ...(node.parentId ? { parentId: node.parentId } : {}),
+      ...(node.groupId ? { groupId: node.groupId } : {}),
+      ...(node.color ? { color: node.color } : {}),
       ...(node.resourceIcon ? { resourceIcon: node.resourceIcon } : {}),
       ...(node.imageResourceId ? {
         imageResourceId: node.imageResourceId,
@@ -530,6 +532,8 @@ export const graphToDocument = (
       height: Math.round(size.height),
       shape: data?.shape ?? "process",
       ...(parentId && graph.getCellById(parentId)?.isNode() ? { parentId } : {}),
+      ...(data?.groupId ? { groupId: data.groupId } : {}),
+      ...(data?.color ? { color: data.color } : {}),
       ...(data?.resourceIcon ? { resourceIcon: data.resourceIcon } : {}),
       ...(kind === "mind-map" && data?.imageResourceId ? {
         imageResourceId: data.imageResourceId,

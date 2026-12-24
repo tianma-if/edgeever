@@ -129,6 +129,64 @@ export const clampNodeInsideArchitectureBoundary = (
   return { node: { x: nextNode.x, y: nextNode.y }, boundary: nextBoundary };
 };
 
+export type DiagramNodeAlign = "left" | "center" | "right" | "top" | "middle" | "bottom";
+export type DiagramNodeDistribute = "horizontal" | "vertical";
+
+export const alignArchitectureNodes = (
+  nodes: Array<{ id: string; x: number; y: number; width: number; height: number }>,
+  align: DiagramNodeAlign,
+): Record<string, { x: number; y: number }> => {
+  if (nodes.length < 2) return {};
+  const minX = Math.min(...nodes.map((node) => node.x));
+  const maxRight = Math.max(...nodes.map((node) => node.x + node.width));
+  const centerX = (minX + maxRight) / 2;
+  const minY = Math.min(...nodes.map((node) => node.y));
+  const maxBottom = Math.max(...nodes.map((node) => node.y + node.height));
+  const centerY = (minY + maxBottom) / 2;
+  return Object.fromEntries(nodes.map((node) => {
+    let x = node.x;
+    let y = node.y;
+    if (align === "left") x = minX;
+    else if (align === "center") x = Math.round(centerX - node.width / 2);
+    else if (align === "right") x = maxRight - node.width;
+    else if (align === "top") y = minY;
+    else if (align === "middle") y = Math.round(centerY - node.height / 2);
+    else if (align === "bottom") y = maxBottom - node.height;
+    return [node.id, { x, y }];
+  }));
+};
+
+export const distributeArchitectureNodes = (
+  nodes: Array<{ id: string; x: number; y: number; width: number; height: number }>,
+  axis: DiagramNodeDistribute,
+): Record<string, { x: number; y: number }> => {
+  if (nodes.length < 3) return {};
+  const sorted = [...nodes].sort((left, right) => (
+    axis === "horizontal"
+      ? left.x - right.x || left.y - right.y || left.id.localeCompare(right.id)
+      : left.y - right.y || left.x - right.x || left.id.localeCompare(right.id)
+  ));
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  const span = axis === "horizontal"
+    ? last.x + last.width - first.x
+    : last.y + last.height - first.y;
+  const totalSize = sorted.reduce((sum, node) => sum + (axis === "horizontal" ? node.width : node.height), 0);
+  const gap = (span - totalSize) / (sorted.length - 1);
+  let cursor = axis === "horizontal" ? first.x : first.y;
+  const positions: Record<string, { x: number; y: number }> = {};
+  for (const node of sorted) {
+    if (axis === "horizontal") {
+      positions[node.id] = { x: Math.round(cursor), y: node.y };
+      cursor += node.width + gap;
+    } else {
+      positions[node.id] = { x: node.x, y: Math.round(cursor) };
+      cursor += node.height + gap;
+    }
+  }
+  return positions;
+};
+
 export const architectureNodeSizeForLabel = (shape: DiagramNodeShape, label: string) => {
   const { width } = compactArchitectureNodeSize(shape);
   if (shape === "boundary") return compactArchitectureNodeSize(shape);

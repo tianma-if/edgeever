@@ -381,6 +381,19 @@ describe("diagram editor canvas surface", () => {
     expect(source).toContain('t("diagram.detachFromBoundary")');
   });
 
+  test("provides edge style, alignment, custom color, and multi-shape grouping tools in toolbar", () => {
+    expect(source).toContain("updateSelectedEdgeStyle");
+    expect(source).toContain('t("diagram.edgeKind")');
+    expect(source).toContain('t("diagram.edgeBidirectional")');
+    expect(source).toContain("alignSelectedNodes");
+    expect(source).toContain("distributeSelectedNodes");
+    expect(source).toContain("updateSelectedNodesColor");
+    expect(source).toContain("ARCHITECTURE_NODE_COLOR_PRESETS");
+    expect(source).toContain("groupSelectedNodes");
+    expect(source).toContain("ungroupSelectedNodes");
+    expect(source).toContain('graph.on("node:change:position"');
+  });
+
   test("organizes architecture resources in a searchable category library", () => {
     expect(source).toContain("ARCHITECTURE_LIBRARY_CATEGORIES");
     expect(source).toContain('onPointerEnter={() => setOpen(true)}');
@@ -409,7 +422,7 @@ describe("diagram editor canvas surface", () => {
     expect(source).toContain('options.label ??');
     expect(source).toContain('resourceIcon: architectureResourceIcon(item)');
     expect(source).toContain('...(data?.resourceIcon ? { resourceIcon: data.resourceIcon } : {})');
-    expect(source).toContain('architectureNodeVisual(node.shape, appearance, size, node.resourceIcon)');
+    expect(source).toContain('architectureNodeVisual(node.shape, appearance, size, node.resourceIcon, node.color)');
     expect(source).toContain('labelKey: "diagram.architectureResources.gpu"');
     expect(source).toContain('labelKey: "diagram.architectureResources.cpu"');
     expect(source).toContain('labelKey: "diagram.architectureResources.memory"');

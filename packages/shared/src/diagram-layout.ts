@@ -26,11 +26,15 @@ export {
   ARCHITECTURE_BOUNDARY_MIN_WIDTH,
   ARCHITECTURE_COMPONENT_MIN_HEIGHT,
   ARCHITECTURE_COMPONENT_MIN_WIDTH,
+  alignArchitectureNodes,
   architectureNodeHeight,
   clampArchitectureBoundaryRect,
   clampNodeInsideArchitectureBoundary,
   compactArchitectureNodeSize,
+  distributeArchitectureNodes,
   findArchitectureContainingBoundary,
+  type DiagramNodeAlign,
+  type DiagramNodeDistribute,
 } from "./diagram-architecture-layout";
 import { computeMindMapLayout } from "./diagram-mindmap-layout";
 import {
