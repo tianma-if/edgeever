@@ -1,7 +1,7 @@
 import { Suspense, useContext, useEffect, useRef, useState } from "react";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronsDownUp, ChevronsUpDown, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal } from "lucide-react";
+import { Check, ChevronsDownUp, ChevronsUpDown, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal, Trash2 } from "lucide-react";
 import { MERMAID_THEME_PALETTES, useMermaidTheme } from "./ThemeProvider";
 import {
   DropdownMenu,
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { normalizeCodeBlockTitle } from "@edgeever/shared";
 import { CodeBlockHeading } from "./CodeBlockHeading";
 import { isAppleShortcutPlatform } from "@/lib/app-helpers";
@@ -17,7 +18,7 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { useCodeBlockCollapsePreference } from "@/lib/code-block-collapse-preference";
 import { AllCodeBlocksCollapseContext } from "@/lib/all-code-blocks-collapse";
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
-import { getCodeBlockLanguageValue, rememberCodeBlockLanguage, syncNoteCodeBlockLanguages } from "@/lib/code-block";
+import { deleteCodeBlockAt, getCodeBlockLanguageValue, rememberCodeBlockLanguage, syncNoteCodeBlockLanguages } from "@/lib/code-block";
 import { mermaidDisplayScale } from "@/lib/mermaid-svg";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
@@ -38,6 +39,23 @@ export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: Nod
     updateAttributes({ language: nextLanguage });
   };
   const changeTitle = (nextTitle: string | null) => updateAttributes({ title: nextTitle });
+  const [deleteTarget, setDeleteTarget] = useState<{ position: number; node: NodeViewProps["node"] } | null>(null);
+  const requestDeleteBlock = () => {
+    if (typeof getPos !== "function") return;
+    const position = getPos();
+    if (typeof position !== "number") return;
+    setDeleteTarget({ position, node });
+  };
+  const confirmDeleteBlock = () => {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    if (!target) return;
+    const position = typeof getPos === "function" ? getPos() : target.position;
+    if (typeof position !== "number") return;
+    const current = editor.state.doc.nodeAt(position);
+    if (!current || current.type.name !== "codeBlock" || !current.eq(target.node)) return;
+    deleteCodeBlockAt(editor, position);
+  };
   // setEditable() does not re-render React node views, so reading editor.isEditable during
   // render leaves these controls stuck on the value captured when the view was created.
   const isEditable = useEditorState({
@@ -337,6 +355,28 @@ export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: Nod
                   <TooltipContent side="bottom">{t("editorToolbar.mermaidOpenViewer")}</TooltipContent>
                 </Tooltip>
               )}
+              {isEditable && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="edgeever-mermaid-tool-button"
+                      aria-label={t("editorToolbar.deleteCodeBlock")}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        requestDeleteBlock();
+                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t("editorToolbar.deleteCodeBlock")}
+                  </TooltipContent>
+                </Tooltip>
+              )}
             </div>
           </div>
         </TooltipProvider>
@@ -439,6 +479,13 @@ export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: Nod
                     >
                       {t("editorToolbar.syncCodeLanguagePlaintext")}
                     </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="gap-2 text-destructive focus:text-destructive"
+                      onSelect={requestDeleteBlock}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t("editorToolbar.deleteCodeBlock")}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -497,6 +544,16 @@ export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: Nod
             onClose={() => setViewerOpen(false)}
           />
         </Suspense>
+      )}
+      {deleteTarget && (
+        <AppConfirmDialog
+          title={t("editorToolbar.deleteCodeBlockConfirmTitle")}
+          description={t("editorToolbar.deleteCodeBlockConfirmDescription")}
+          confirmLabel={t("common.delete")}
+          tone="danger"
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={confirmDeleteBlock}
+        />
       )}
     </NodeViewWrapper>
   );

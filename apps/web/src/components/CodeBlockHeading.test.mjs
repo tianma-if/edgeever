@@ -30,4 +30,14 @@ describe("code block heading", () => {
     expect(siteSource).toContain("language={rawLanguage}");
     expect(mermaidSource.match(/language=\{rawLanguage\}/g)).toHaveLength(2);
   });
+
+  test("requires confirmation before deleting a regular or Mermaid code block", () => {
+    expect(mermaidSource).toContain('t("editorToolbar.deleteCodeBlock")');
+    expect(mermaidSource).toContain('t("editorToolbar.deleteCodeBlockConfirmTitle")');
+    expect(mermaidSource).toContain('t("editorToolbar.deleteCodeBlockConfirmDescription")');
+    expect(mermaidSource).toContain("deleteCodeBlockAt(editor, position)");
+    expect(mermaidSource).toContain("onSelect={requestDeleteBlock}");
+    expect(mermaidSource.match(/<AppConfirmDialog/g)).toHaveLength(1);
+    expect(mermaidSource).not.toContain("deleteNode()");
+  });
 });

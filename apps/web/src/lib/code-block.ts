@@ -5,7 +5,7 @@ import {
 } from "./code-block-language-memory";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import type { Editor } from "@tiptap/core";
-import type { ResolvedPos } from "@tiptap/pm/model";
+import { Fragment, type ResolvedPos } from "@tiptap/pm/model";
 import { Plugin, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { ReactNodeViewRenderer } from "@tiptap/react";
@@ -90,6 +90,35 @@ export const insertCodeBlockIndentedNewline = (editor: Editor): boolean => {
     }
     return true;
   });
+};
+
+export const deleteCodeBlockAt = (editor: Editor, position: number): boolean => {
+  if (!editor.isEditable) return false;
+  if (!Number.isInteger(position) || position < 0 || position >= editor.state.doc.content.size) {
+    return false;
+  }
+  const node = editor.state.doc.nodeAt(position);
+  if (!node || node.type.name !== "codeBlock" || node.attrs.language === FRONT_MATTER_LANGUAGE) {
+    return false;
+  }
+
+  const $position = editor.state.doc.resolve(position);
+  const parent = $position.parent;
+  const index = $position.index();
+  const to = position + node.nodeSize;
+  const { tr } = editor.state;
+
+  if (parent.canReplace(index, index + 1, Fragment.empty)) {
+    tr.delete(position, to);
+  } else {
+    const paragraph = editor.schema.nodes.paragraph;
+    if (!paragraph || !parent.canReplaceWith(index, index + 1, paragraph)) return false;
+    tr.replaceWith(position, to, paragraph.create());
+  }
+
+  tr.scrollIntoView();
+  editor.view.dispatch(tr);
+  return true;
 };
 
 export const EdgeEverCodeBlock = CodeBlockLowlight.extend({

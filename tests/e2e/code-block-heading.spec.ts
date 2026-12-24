@@ -205,3 +205,154 @@ test("records a toolbar language selection and reuses it for slash-created block
     await deleteMemo(page, memo.id);
   }
 });
+
+test("deletes only the chosen code block from adjacent blocks after confirmation", async ({ page }) => {
+  test.setTimeout(120_000);
+  const title = `Delete adjacent code block ${Date.now()}`;
+  const memo = await createMemo(
+    page,
+    title,
+    [
+      '```python title="first.py"',
+      'print("first")',
+      "```",
+      '```javascript title="middle.js"',
+      'console.log("middle")',
+      "```",
+      '```typescript title="last.ts"',
+      "const last = 3;",
+      "```",
+    ].join("\n"),
+  );
+
+  try {
+    const editor = await openMemo(page, memo);
+    const blocks = editor.locator(".edgeever-code-block");
+    await expect(blocks).toHaveCount(3);
+
+    const middle = blocks.nth(1);
+    await middle.getByRole("button", { name: "代码块操作" }).click();
+    await page.getByRole("menuitem", { name: "删除代码块" }).click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("确认删除代码块？");
+    await expect(blocks).toHaveCount(3);
+    await dialog.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(blocks).toHaveCount(3);
+
+    await middle.getByRole("button", { name: "代码块操作" }).click();
+    await page.getByRole("menuitem", { name: "删除代码块" }).click();
+    await dialog.getByRole("button", { name: "删除", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await expect(blocks).toHaveCount(2);
+    await expect(blocks.nth(0)).toContainText('print("first")');
+    await expect(blocks.nth(0)).not.toContainText("console.log");
+    await expect(blocks.nth(1)).toContainText("const last = 3;");
+    await expect(blocks.nth(1)).not.toContainText("console.log");
+    await expect(blocks.nth(0).getByRole("combobox", { name: "代码语言" })).toContainText("Python");
+    await expect(blocks.nth(0).getByRole("textbox", { name: "代码块描述" })).toHaveValue("first.py");
+    await expect(blocks.nth(1).getByRole("combobox", { name: "代码语言" })).toContainText("TypeScript");
+    await expect(blocks.nth(1).getByRole("textbox", { name: "代码块描述" })).toHaveValue("last.ts");
+
+    await expect.poll(async () => {
+      const response = await page.request.get(`/api/v1/memos/${memo.id}`);
+      const body = await response.json() as { memo: { contentMarkdown: string } };
+      return body.memo.contentMarkdown.trimEnd();
+    }, { timeout: 45_000 }).toBe(
+      '```python title="first.py"\nprint("first")\n```\n\n```typescript title="last.ts"\nconst last = 3;\n```',
+    );
+
+    const reopenedEditor = await openMemo(page, memo);
+    await expect(reopenedEditor.locator(".edgeever-code-block")).toHaveCount(2);
+    await expect(reopenedEditor.locator(".edgeever-code-block").nth(0)).toContainText('print("first")');
+    await expect(reopenedEditor.locator(".edgeever-code-block").nth(1)).toContainText("const last = 3;");
+  } finally {
+    await deleteMemo(page, memo.id);
+  }
+});
+
+test("deletes the only code block and leaves an editable empty editor", async ({ page }) => {
+  test.setTimeout(60_000);
+  const title = `Delete only code block ${Date.now()}`;
+  const memo = await createMemo(
+    page,
+    title,
+    '```python title="only.py"\nprint("only")\n```',
+  );
+
+  try {
+    const editor = await openMemo(page, memo);
+    const blocks = editor.locator(".edgeever-code-block");
+    await expect(blocks).toHaveCount(1);
+
+    await blocks.getByRole("button", { name: "代码块操作" }).click();
+    await page.getByRole("menuitem", { name: "删除代码块" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "删除", exact: true }).click();
+
+    await expect(blocks).toHaveCount(0);
+    await expect(editor).toBeEditable();
+    await editor.click();
+    await page.keyboard.type("still editable");
+    await expect(editor).toContainText("still editable");
+  } finally {
+    await deleteMemo(page, memo.id);
+  }
+});
+
+test("deletes a Mermaid code block after confirmation while keeping adjacent code", async ({ page }) => {
+  test.setTimeout(90_000);
+  const title = `Delete Mermaid code block ${Date.now()}`;
+  const memo = await createMemo(
+    page,
+    title,
+    [
+      '```mermaid title="diagram.mmd"',
+      "flowchart TD",
+      "  A --> B",
+      "```",
+      '```python title="keep.py"',
+      'print("keep")',
+      "```",
+    ].join("\n"),
+  );
+
+  try {
+    const editor = await openMemo(page, memo);
+    const mermaidBlocks = editor.locator(".edgeever-mermaid-code-block");
+    await expect(mermaidBlocks).toHaveCount(1);
+    await mermaidBlocks.hover();
+
+    await mermaidBlocks.getByRole("button", { name: "删除代码块" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("确认删除代码块？");
+    await dialog.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(mermaidBlocks).toHaveCount(1);
+
+    await mermaidBlocks.hover();
+    await mermaidBlocks.getByRole("button", { name: "删除代码块" }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "删除", exact: true }).click();
+
+    await expect(mermaidBlocks).toHaveCount(0);
+    const blocks = editor.locator(".edgeever-code-block");
+    await expect(blocks).toHaveCount(1);
+    await expect(blocks).toContainText('print("keep")');
+    await expect(blocks.getByRole("combobox", { name: "代码语言" })).toContainText("Python");
+    await expect(blocks.getByRole("textbox", { name: "代码块描述" })).toHaveValue("keep.py");
+
+    await expect.poll(async () => {
+      const response = await page.request.get(`/api/v1/memos/${memo.id}`);
+      const body = await response.json() as { memo: { contentMarkdown: string } };
+      return body.memo.contentMarkdown.trimEnd();
+    }, { timeout: 45_000 }).toBe('```python title="keep.py"\nprint("keep")\n```');
+  } finally {
+    await deleteMemo(page, memo.id);
+  }
+});
