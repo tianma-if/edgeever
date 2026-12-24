@@ -1,3 +1,5 @@
+import releaseSummary from "../../../release-summary.json";
+
 declare const __EDGEEVER_INSTANCE_BUILD_ID__: string;
 declare const __EDGEEVER_INSTANCE_APP_VERSION__: string;
 
@@ -14,6 +16,10 @@ const bundledAppVersion = typeof __EDGEEVER_INSTANCE_APP_VERSION__ !== "undefine
 const runtimeAppVersion = typeof process !== "undefined"
   ? process.env.EDGE_EVER_APP_VERSION ?? ""
   : "";
+const releaseSummaryAppVersion = typeof releaseSummary?.version === "string"
+  ? releaseSummary.version
+  : "";
 
 export const INSTANCE_BUILD_ID = (bundledBuildId || runtimeBuildId).trim() || "unknown";
-export const INSTANCE_APP_VERSION = (bundledAppVersion || runtimeAppVersion).trim() || "unknown";
+export const INSTANCE_APP_VERSION =
+  (bundledAppVersion || runtimeAppVersion || releaseSummaryAppVersion).trim() || "unknown";

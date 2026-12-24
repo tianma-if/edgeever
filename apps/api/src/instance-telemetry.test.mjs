@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
+import releaseSummary from "../../../release-summary.json";
 import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
 import { getHealthTelemetryDescriptor, resolveInstanceRuntime } from "./instance-telemetry.ts";
 
@@ -34,6 +35,16 @@ describe("self-hosted zero-outbound health telemetry descriptor", () => {
       expect(resolveInstanceRuntime({})).toBe("cloudflare");
       expect(resolveInstanceRuntime({ EDGE_EVER_RUNTIME: "self-hosted-bun" })).toBe("bun");
       expect(resolveInstanceRuntime({ EDGE_EVER_DEPLOYMENT_RUNTIME: "docker" })).toBe("docker");
+
+      // Docker runtime images omit package.json and may not set EDGE_EVER_APP_VERSION;
+      // serverVersion should fall back to the bundled release-summary version instead of "unknown".
+      const dockerDefault = await getHealthTelemetryDescriptor({
+        EDGE_EVER_RUNTIME: "self-hosted-bun",
+        EDGE_EVER_DEPLOYMENT_RUNTIME: "docker",
+        storage,
+      });
+      expect(dockerDefault.deploymentRuntime).toBe("docker");
+      expect(dockerDefault.serverVersion).toBe(releaseSummary.version);
     } finally {
       sqlite.close();
     }
