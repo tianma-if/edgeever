@@ -50,6 +50,58 @@
   margin: 0 0 1rem;
 }
 
+.ProseMirror .edgeever-code-block-gap {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  height: 1rem;
+}
+
+.ProseMirror .edgeever-code-block-gap-button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 100%;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.ProseMirror .edgeever-code-block-gap-button::before,
+.ProseMirror .edgeever-code-block-gap-button::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.ProseMirror .edgeever-code-block-gap-button svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+
+.ProseMirror .edgeever-code-block-gap:hover .edgeever-code-block-gap-button,
+.ProseMirror .edgeever-code-block-gap-button:focus-visible {
+  opacity: 1;
+  color: hsl(var(--foreground));
+}
+
+.ProseMirror .edgeever-code-block-gap-button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
 .ProseMirror .edgeever-code-actions {
   position: absolute;
   top: 0.45rem;

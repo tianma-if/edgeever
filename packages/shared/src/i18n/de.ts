@@ -3819,6 +3819,7 @@ export const de = {
     "deleteCodeBlock": "Codeblock löschen",
     "deleteCodeBlockConfirmTitle": "Codeblock löschen?",
     "deleteCodeBlockConfirmDescription": "Nur der ausgewählte Codeblock wird gelöscht. Benachbarte Codeblöcke und der übrige Inhalt der Notiz bleiben erhalten.",
+    "insertBlankLineBetweenCodeBlocks": "Leerzeile zwischen Codeblöcken einfügen",
     "codeCopied": "Kopiert",
     "codeCopyFailed": "Kopieren fehlgeschlagen",
     "codeLanguage": "Codesprache",

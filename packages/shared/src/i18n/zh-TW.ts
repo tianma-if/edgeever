@@ -3631,6 +3631,7 @@ export const zhTW = {
     deleteCodeBlock: "刪除程式碼區塊",
     deleteCodeBlockConfirmTitle: "確認刪除程式碼區塊？",
     deleteCodeBlockConfirmDescription: "僅刪除目前選取的程式碼區塊，不會影響相鄰程式碼區塊或筆記中的其他內容。",
+    insertBlankLineBetweenCodeBlocks: "在程式碼區塊之間插入空行",
     codeCopied: "已複製",
     codeCopyFailed: "複製失敗",
     codeLanguage: "程式碼語言",

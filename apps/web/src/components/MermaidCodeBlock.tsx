@@ -1,7 +1,7 @@
 import { Suspense, useContext, useEffect, useRef, useState } from "react";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronsDownUp, ChevronsUpDown, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal, Trash2 } from "lucide-react";
+import { Check, ChevronsDownUp, ChevronsUpDown, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { MERMAID_THEME_PALETTES, useMermaidTheme } from "./ThemeProvider";
 import {
   DropdownMenu,
@@ -11,20 +11,67 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
-import { normalizeCodeBlockTitle } from "@edgeever/shared";
+import { FRONT_MATTER_LANGUAGE, normalizeCodeBlockTitle } from "@edgeever/shared";
 import { CodeBlockHeading } from "./CodeBlockHeading";
 import { isAppleShortcutPlatform } from "@/lib/app-helpers";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { useCodeBlockCollapsePreference } from "@/lib/code-block-collapse-preference";
 import { AllCodeBlocksCollapseContext } from "@/lib/all-code-blocks-collapse";
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
-import { deleteCodeBlockAt, getCodeBlockLanguageValue, rememberCodeBlockLanguage, syncNoteCodeBlockLanguages } from "@/lib/code-block";
+import { deleteCodeBlockAt, getCodeBlockLanguageValue, insertBlankLineBetweenCodeBlocks, rememberCodeBlockLanguage, syncNoteCodeBlockLanguages } from "@/lib/code-block";
 import { mermaidDisplayScale } from "@/lib/mermaid-svg";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
 const MermaidViewer = lazyWithRetry(() =>
   import("./MermaidViewer").then((module) => ({ default: module.MermaidViewer })),
 );
+
+const CodeBlockGapButton = ({ label, onInsert }: { label: string; onInsert: () => void }) => {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const onInsertRef = useRef(onInsert);
+  onInsertRef.current = onInsert;
+
+  useEffect(() => {
+    const button = buttonRef.current;
+    if (!button) return;
+    // ProseMirror listens on the editor root and would turn Enter into a newline
+    // inside the code block before the button receives its synthetic click.
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") {
+        event.stopPropagation();
+        return;
+      }
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      onInsertRef.current();
+    };
+    button.addEventListener("keydown", handleKeyDown);
+    return () => button.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  return (
+    <div className="edgeever-code-block-gap" contentEditable={false}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="edgeever-code-block-gap-button"
+        aria-label={label}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onInsert();
+        }}
+        onMouseDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      >
+        <Plus aria-hidden="true" />
+      </button>
+    </div>
+  );
+};
 
 export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: NodeViewProps) => {
   const { t } = useTranslation();
@@ -61,6 +108,22 @@ export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: Nod
   const isEditable = useEditorState({
     editor,
     selector: ({ editor: activeEditor }) => activeEditor?.isEditable ?? false,
+  });
+  const canInsertBlankLineAfter = useEditorState({
+    editor,
+    selector: ({ editor: activeEditor }) => {
+      if (!activeEditor?.isEditable) return false;
+      const position = typeof getPos === "function" ? getPos() : null;
+      if (typeof position !== "number") return false;
+      const current = activeEditor.state.doc.nodeAt(position);
+      if (current?.type.name !== "codeBlock" || current.attrs.language === FRONT_MATTER_LANGUAGE) return false;
+      const boundary = position + current.nodeSize;
+      if (boundary >= activeEditor.state.doc.content.size) return false;
+      const $boundary = activeEditor.state.doc.resolve(boundary);
+      return $boundary.nodeBefore === current
+        && $boundary.nodeAfter?.type.name === "codeBlock"
+        && $boundary.nodeAfter.attrs.language !== FRONT_MATTER_LANGUAGE;
+    },
   });
   const [svg, setSvg] = useState("");
   const [sourceVisible, setSourceVisible] = useState(false);
@@ -181,6 +244,14 @@ export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: Nod
   const handleCopy = async () => {
     const copied = await copyTextToClipboard(node.textContent);
     setCopyState(copied ? "copied" : "error");
+  };
+  const insertBlankLineAfterBlock = () => {
+    if (typeof getPos !== "function") return;
+    const position = getPos();
+    if (typeof position !== "number") return;
+    if (insertBlankLineBetweenCodeBlocks(editor, position)) {
+      editor.view.focus();
+    }
   };
 
   // The hidden style drops the source from the DOM, and ProseMirror can no longer map
@@ -530,6 +601,12 @@ export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: Nod
         aria-multiline="true"
         aria-readonly={!isEditable}
       />
+      {isEditable && canInsertBlankLineAfter && (
+        <CodeBlockGapButton
+          label={t("editorToolbar.insertBlankLineBetweenCodeBlocks")}
+          onInsert={insertBlankLineAfterBlock}
+        />
+      )}
       {isMermaid && svg && viewerOpen && (
         <Suspense fallback={null}>
           <MermaidViewer

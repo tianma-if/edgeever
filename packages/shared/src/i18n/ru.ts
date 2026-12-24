@@ -3632,6 +3632,7 @@ export const ru = {
     deleteCodeBlock: "Удалить блок кода",
     deleteCodeBlockConfirmTitle: "Удалить блок кода?",
     deleteCodeBlockConfirmDescription: "Будет удалён только выбранный блок кода. Соседние блоки кода и остальное содержимое заметки сохранятся.",
+    insertBlankLineBetweenCodeBlocks: "Вставить пустую строку между блоками кода",
     codeCopied: "Скопировано",
     codeCopyFailed: "Не удалось скопировать",
     codeLanguage: "Язык кода",

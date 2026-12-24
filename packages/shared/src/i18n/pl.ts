@@ -3621,6 +3621,7 @@ export const pl = {
     deleteCodeBlock: "Usuń blok kodu",
     deleteCodeBlockConfirmTitle: "Usunąć blok kodu?",
     deleteCodeBlockConfirmDescription: "Usunięty zostanie tylko wybrany blok kodu. Sąsiednie bloki kodu i pozostała treść notatki zostaną zachowane.",
+    insertBlankLineBetweenCodeBlocks: "Wstaw pustą linię między blokami kodu",
     codeCopied: "Skopiowano",
     codeCopyFailed: "Nie udało się skopiować",
     codeLanguage: "Język kodu",

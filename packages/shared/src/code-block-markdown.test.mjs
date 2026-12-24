@@ -13,6 +13,21 @@ describe("code block Markdown fences", () => {
     expect(roundTrip([block])).toEqual([block]);
   });
 
+  test("an empty paragraph between adjacent code blocks survives without changing either block", () => {
+    const first = codeBlock("  <root>\n\t<item />\n  </root>", "xml");
+    const second = codeBlock("  if (ok) {\n    return 1;\n  }", "java");
+    const markdown = docToMarkdown({ type: "doc", content: [first, { type: "paragraph" }, second] });
+
+    expect(markdown).toBe("```xml\n  <root>\n\t<item />\n  </root>\n```\n\n\n```java\n  if (ok) {\n    return 1;\n  }\n```");
+
+    const parsed = markdownToDoc(markdown);
+    expect(parsed.content.map((node) => node.type)).toEqual(["codeBlock", "paragraph", "codeBlock"]);
+    expect(parsed.content[0]).toEqual(first);
+    expect(parsed.content[1].content ?? []).toEqual([]);
+    expect(parsed.content[2]).toEqual(second);
+    expect(docToMarkdown(parsed)).toBe(markdown);
+  });
+
   test("the outer fence is longer than the longest inner one", () => {
     const block = codeBlock("`````\n````\nx\n````\n`````");
     expect(docToMarkdown({ type: "doc", content: [block] })).toStartWith("``````\n");

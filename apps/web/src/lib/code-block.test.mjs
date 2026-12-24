@@ -7,12 +7,14 @@ import {
   CODE_BLOCK_LANGUAGE_ALIASES,
   CODE_BLOCK_LANGUAGES,
   codeBlockLowlight,
+  deleteBlankLineBetweenCodeBlocks,
   deleteCodeBlockAt,
   EdgeEverCodeBlock,
   getCodeBlockLanguageLabel,
   getCodeBlockLanguageValue,
   getNotebookSiteCodeBlockKind,
   getPreferredCodeBlockLanguage,
+  insertBlankLineBetweenCodeBlocks,
   insertCodeBlockIndentedNewline,
   rememberCodeBlockLanguage,
   searchCodeBlockLanguages,
@@ -579,6 +581,253 @@ describe("code block Enter auto-indentation", () => {
     outsideEditor.commands.setTextSelection(2);
     expect(insertCodeBlockIndentedNewline(outsideEditor)).toBe(false);
     outsideEditor.destroy();
+  });
+});
+
+describe("insertBlankLineBetweenCodeBlocks", () => {
+  const codeBlockNode = (language, title, text) => ({
+    type: "codeBlock",
+    attrs: { language, title },
+    content: text ? [{ type: "text", text }] : [],
+  });
+  const createGapEditor = (content) => {
+    const editor = new Editor({
+      extensions: [
+        StarterKit.configure({ codeBlock: false, trailingNode: false }),
+        EdgeEverCodeBlock.configure({ lowlight: codeBlockLowlight }),
+      ],
+      content,
+    });
+    editor.view.updateState(EditorState.create({
+      schema: editor.schema,
+      doc: editor.state.doc,
+      plugins: editor.extensionManager.plugins,
+    }));
+    return editor;
+  };
+  const nodeTypes = (editor) => Array.from(
+    { length: editor.state.doc.childCount },
+    (_, index) => editor.state.doc.child(index).type.name,
+  );
+
+  test("inserts only an empty paragraph between two adjacent code blocks and undoes in one step", () => {
+    const editor = createGapEditor({
+      type: "doc",
+      content: [
+        codeBlockNode("xml", "first.xml", "  <root>\n    <item />\n  </root>"),
+        codeBlockNode("java", "second.java", "\tif (ready) {\n\t\treturn 1;\n\t}"),
+      ],
+    });
+    const firstBefore = editor.state.doc.child(0).toJSON();
+    const secondBefore = editor.state.doc.child(1).toJSON();
+    const docBefore = editor.state.doc.toJSON();
+    const boundary = editor.state.doc.child(0).nodeSize;
+
+    expect(insertBlankLineBetweenCodeBlocks(editor, 0)).toBe(true);
+    expect(editor.state.doc.childCount).toBe(3);
+    expect(editor.state.doc.child(0).toJSON()).toEqual(firstBefore);
+    expect(editor.state.doc.child(1).type.name).toBe("paragraph");
+    expect(editor.state.doc.child(1).content.size).toBe(0);
+    expect(editor.state.doc.child(2).toJSON()).toEqual(secondBefore);
+    expect(editor.state.selection.from).toBe(boundary + 1);
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.state.doc.toJSON()).toEqual(docBefore);
+    editor.destroy();
+  });
+
+  test("inserts at the requested boundary among more than two adjacent code blocks", () => {
+    const editor = createGapEditor({
+      type: "doc",
+      content: [
+        codeBlockNode("xml", null, "first"),
+        codeBlockNode("java", null, "  second"),
+        codeBlockNode("typescript", null, "third"),
+      ],
+    });
+
+    const secondPosition = editor.state.doc.child(0).nodeSize;
+    expect(insertBlankLineBetweenCodeBlocks(editor, secondPosition)).toBe(true);
+    expect(nodeTypes(editor)).toEqual(["codeBlock", "codeBlock", "paragraph", "codeBlock"]);
+
+    expect(insertBlankLineBetweenCodeBlocks(editor, 0)).toBe(true);
+    expect(nodeTypes(editor)).toEqual(["codeBlock", "paragraph", "codeBlock", "paragraph", "codeBlock"]);
+    expect([0, 2, 4].map((index) => {
+      const node = editor.state.doc.child(index);
+      return [node.attrs.language, node.textContent];
+    })).toEqual([
+      ["xml", "first"],
+      ["java", "  second"],
+      ["typescript", "third"],
+    ]);
+    editor.destroy();
+  });
+
+  test("inserts between adjacent code blocks inside a nested container", () => {
+    const editor = createGapEditor({
+      type: "doc",
+      content: [{
+        type: "blockquote",
+        content: [
+          codeBlockNode("python", null, "print(1)"),
+          codeBlockNode("python", null, "print(2)"),
+        ],
+      }],
+    });
+
+    expect(insertBlankLineBetweenCodeBlocks(editor, 1)).toBe(true);
+    const quote = editor.state.doc.child(0);
+    expect(quote.type.name).toBe("blockquote");
+    expect(quote.childCount).toBe(3);
+    expect(quote.child(0).textContent).toBe("print(1)");
+    expect(quote.child(1).type.name).toBe("paragraph");
+    expect(quote.child(1).content.size).toBe(0);
+    expect(quote.child(2).textContent).toBe("print(2)");
+    editor.destroy();
+  });
+
+  test("refuses invalid, non-adjacent, front matter, and read-only targets without changing the document", () => {
+    const nonAdjacent = createGapEditor({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "lead" }] },
+        codeBlockNode("xml", null, "first"),
+        { type: "paragraph", content: [{ type: "text", text: "gap" }] },
+        codeBlockNode("java", null, "second"),
+      ],
+    });
+    const firstPosition = nonAdjacent.state.doc.child(0).nodeSize;
+    const secondPosition = firstPosition + nonAdjacent.state.doc.child(1).nodeSize + nonAdjacent.state.doc.child(2).nodeSize;
+    const before = nonAdjacent.state.doc.toJSON();
+    for (const position of [-1, 0, 1.5, 999, Number.NaN, firstPosition, secondPosition]) {
+      expect(insertBlankLineBetweenCodeBlocks(nonAdjacent, position)).toBe(false);
+    }
+    expect(nonAdjacent.state.doc.toJSON()).toEqual(before);
+
+    const frontMatter = createGapEditor({
+      type: "doc",
+      content: [
+        codeBlockNode(FRONT_MATTER_LANGUAGE, null, "title: Note"),
+        codeBlockNode("xml", null, "first"),
+        codeBlockNode("java", null, "second"),
+      ],
+    });
+    const frontMatterDoc = frontMatter.state.doc.toJSON();
+    expect(insertBlankLineBetweenCodeBlocks(frontMatter, 0)).toBe(false);
+    expect(frontMatter.state.doc.toJSON()).toEqual(frontMatterDoc);
+    expect(insertBlankLineBetweenCodeBlocks(frontMatter, frontMatter.state.doc.child(0).nodeSize)).toBe(true);
+    expect(nodeTypes(frontMatter)).toEqual(["codeBlock", "codeBlock", "paragraph", "codeBlock"]);
+
+    const readOnly = createGapEditor({
+      type: "doc",
+      content: [
+        codeBlockNode("xml", null, "first"),
+        codeBlockNode("java", null, "second"),
+      ],
+    });
+    readOnly.setEditable(false);
+    expect(insertBlankLineBetweenCodeBlocks(readOnly, 0)).toBe(false);
+    expect(readOnly.state.doc.childCount).toBe(2);
+    nonAdjacent.destroy();
+    frontMatter.destroy();
+    readOnly.destroy();
+  });
+
+  test("removes only the empty paragraph between code blocks when the previous block is empty", () => {
+    const editor = createGapEditor({
+      type: "doc",
+      content: [
+        codeBlockNode("xml", "empty.xml", ""),
+        { type: "paragraph" },
+        codeBlockNode("java", "second.java", "\treturn 1;"),
+      ],
+    });
+    const docBefore = editor.state.doc.toJSON();
+    const paragraphPosition = editor.state.doc.child(0).nodeSize + 1;
+    editor.commands.setTextSelection(paragraphPosition);
+
+    expect(deleteBlankLineBetweenCodeBlocks(editor)).toBe(true);
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.child(0).type.name).toBe("codeBlock");
+    expect(editor.state.doc.child(0).attrs).toMatchObject({ language: "xml", title: "empty.xml" });
+    expect(editor.state.doc.child(0).content.size).toBe(0);
+    expect(editor.state.doc.child(1).type.name).toBe("codeBlock");
+    expect(editor.state.doc.child(1).attrs).toMatchObject({ language: "java", title: "second.java" });
+    expect(editor.state.doc.child(1).textContent).toBe("\treturn 1;");
+    expect(editor.state.selection.from).toBe(1);
+    expect(editor.state.selection.$from.parent.type.name).toBe("codeBlock");
+
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.state.doc.toJSON()).toEqual(docBefore);
+    editor.destroy();
+  });
+
+  test("handles Backspace in an inserted blank line without clearing the previous empty code block", () => {
+    const editor = createGapEditor({
+      type: "doc",
+      content: [
+        codeBlockNode("xml", null, ""),
+        { type: "paragraph" },
+        codeBlockNode("java", null, "second"),
+      ],
+    });
+    const paragraphPosition = editor.state.doc.child(0).nodeSize + 1;
+    editor.commands.setTextSelection(paragraphPosition);
+
+    expect(pressKey(editor, "Backspace")).toBe(true);
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.child(0).type.name).toBe("codeBlock");
+    expect(editor.state.doc.child(0).textContent).toBe("");
+    expect(editor.state.doc.child(1).textContent).toBe("second");
+    editor.destroy();
+  });
+
+  test("only removes an empty paragraph directly between two non-frontmatter code blocks", () => {
+    const withText = createGapEditor({
+      type: "doc",
+      content: [
+        codeBlockNode("xml", null, ""),
+        { type: "paragraph", content: [{ type: "text", text: "note" }] },
+        codeBlockNode("java", null, "second"),
+      ],
+    });
+    const withTextPosition = withText.state.doc.child(0).nodeSize + 1;
+    withText.commands.setTextSelection(withTextPosition);
+    const withTextBefore = withText.state.doc.toJSON();
+    expect(deleteBlankLineBetweenCodeBlocks(withText)).toBe(false);
+    expect(withText.state.doc.toJSON()).toEqual(withTextBefore);
+
+    const withFrontMatter = createGapEditor({
+      type: "doc",
+      content: [
+        codeBlockNode(FRONT_MATTER_LANGUAGE, null, "title: Note"),
+        { type: "paragraph" },
+        codeBlockNode("java", null, "second"),
+      ],
+    });
+    const frontMatterParagraphPosition = withFrontMatter.state.doc.child(0).nodeSize + 1;
+    withFrontMatter.commands.setTextSelection(frontMatterParagraphPosition);
+    const frontMatterBefore = withFrontMatter.state.doc.toJSON();
+    expect(deleteBlankLineBetweenCodeBlocks(withFrontMatter)).toBe(false);
+    expect(withFrontMatter.state.doc.toJSON()).toEqual(frontMatterBefore);
+
+    const readOnly = createGapEditor({
+      type: "doc",
+      content: [
+        codeBlockNode("xml", null, ""),
+        { type: "paragraph" },
+        codeBlockNode("java", null, "second"),
+      ],
+    });
+    readOnly.commands.setTextSelection(readOnly.state.doc.child(0).nodeSize + 1);
+    readOnly.setEditable(false);
+    expect(deleteBlankLineBetweenCodeBlocks(readOnly)).toBe(false);
+    expect(readOnly.state.doc.childCount).toBe(3);
+
+    withText.destroy();
+    withFrontMatter.destroy();
+    readOnly.destroy();
   });
 });
 

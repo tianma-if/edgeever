@@ -304,6 +304,101 @@ test("deletes the only code block and leaves an editable empty editor", async ({
   }
 });
 
+test("inserts a blank line between adjacent code blocks and saves it", async ({ page }) => {
+  test.setTimeout(120_000);
+  const title = `Insert line between code blocks ${Date.now()}`;
+  const sourceMarkdown = [
+    "```xml",
+    "  <dependency>",
+    "    <version />",
+    "  </dependency>",
+    "```",
+    "```java",
+    "  public class Demo {}",
+    "```",
+  ].join("\n");
+  const memo = await createMemo(page, title, sourceMarkdown);
+
+  const hasEmptyParagraphBetweenCodeBlocks = (editor: Locator) => editor.evaluate((element) => {
+    const blocks = Array.from(element.querySelectorAll(".edgeever-code-block"));
+    if (blocks.length !== 2) return false;
+    const [first, second] = blocks;
+    return Array.from(element.querySelectorAll("p")).some((paragraph) => (
+      paragraph.textContent === ""
+      && (first.compareDocumentPosition(paragraph) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      && (paragraph.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    ));
+  });
+
+  try {
+    const editor = await openMemo(page, memo);
+    const blocks = editor.locator(".edgeever-code-block");
+    await expect(blocks).toHaveCount(2);
+    await expect(blocks.nth(0)).toContainText("<dependency>");
+    await expect(blocks.nth(1)).toContainText("public class Demo {}");
+
+    const insertButton = editor.getByRole("button", { name: "在代码块之间插入空行" });
+    await expect(insertButton).toHaveCount(1);
+    await insertButton.hover();
+    await insertButton.click();
+
+    await expect(insertButton).toHaveCount(0);
+    await expect.poll(() => hasEmptyParagraphBetweenCodeBlocks(editor)).toBe(true);
+    await expect(blocks).toHaveCount(2);
+    await expect(blocks.nth(0)).toContainText("<dependency>");
+    await expect(blocks.nth(1)).toContainText("public class Demo {}");
+
+    await expect.poll(async () => {
+      const response = await page.request.get(`/api/v1/memos/${memo.id}`);
+      const body = await response.json() as { memo: { contentMarkdown: string } };
+      return body.memo.contentMarkdown.trimEnd();
+    }, { timeout: 45_000 }).toBe(
+      "```xml\n  <dependency>\n    <version />\n  </dependency>\n```\n\n\n```java\n  public class Demo {}\n```",
+    );
+
+    const reopenedEditor = await openMemo(page, memo);
+    await expect(reopenedEditor.locator(".edgeever-code-block")).toHaveCount(2);
+    await expect.poll(() => hasEmptyParagraphBetweenCodeBlocks(reopenedEditor)).toBe(true);
+    await expect(reopenedEditor.locator(".edgeever-code-block").nth(0)).toContainText("<dependency>");
+    await expect(reopenedEditor.locator(".edgeever-code-block").nth(1)).toContainText("public class Demo {}");
+    await expect(reopenedEditor.getByRole("button", { name: "在代码块之间插入空行" })).toHaveCount(0);
+  } finally {
+    await deleteMemo(page, memo.id);
+  }
+});
+
+test("deletes an inserted blank line without removing an adjacent empty code block", async ({ page }) => {
+  test.setTimeout(60_000);
+  const title = `Delete inserted line between code blocks ${Date.now()}`;
+  const memo = await createMemo(
+    page,
+    title,
+    ["```xml", "```", "```java", "```"].join("\n"),
+  );
+
+  try {
+    const editor = await openMemo(page, memo);
+    const blocks = editor.locator(".edgeever-code-block");
+    await expect(blocks).toHaveCount(2);
+    await expect(blocks.nth(0).getByRole("combobox", { name: "代码语言" })).toContainText("XML");
+    await expect(blocks.nth(1).getByRole("combobox", { name: "代码语言" })).toContainText("Java");
+
+    const insertButton = editor.getByRole("button", { name: "在代码块之间插入空行" });
+    await expect(insertButton).toHaveCount(1);
+    await insertButton.click();
+    await expect(insertButton).toHaveCount(0);
+
+    await page.keyboard.press("Backspace");
+
+    await expect(blocks).toHaveCount(2);
+    await expect(blocks.nth(0)).toContainText("XML");
+    await expect(blocks.nth(1)).toContainText("Java");
+    await expect(editor.getByRole("button", { name: "在代码块之间插入空行" })).toHaveCount(1);
+  } finally {
+    await deleteMemo(page, memo.id);
+  }
+});
+
 test("deletes a Mermaid code block after confirmation while keeping adjacent code", async ({ page }) => {
   test.setTimeout(90_000);
   const title = `Delete Mermaid code block ${Date.now()}`;
