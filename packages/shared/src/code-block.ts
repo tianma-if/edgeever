@@ -167,15 +167,21 @@ export const parseEdgeEverCodeBlockMarkdown = (
   );
 };
 
+/** Longer than every backtick run of three or more in the code, so that none of them closes the block. */
+const outerFence = (code: string): string => {
+  let length = 3;
+  for (const [run] of code.matchAll(/`{3,}/g)) length = Math.max(length, run.length + 1);
+  return "`".repeat(length);
+};
+
 export const renderEdgeEverCodeBlockMarkdown = (
   node: JSONContent,
   helpers: MarkdownRendererHelpers,
 ): string => {
-  const fence = `\`\`\`${formatCodeBlockFenceInfo(node.attrs?.language, node.attrs?.[CODE_BLOCK_TITLE_ATTRIBUTE])}`;
-  if (!node.content) {
-    return `${fence}\n\n\`\`\``;
-  }
-  return [fence, helpers.renderChildren(node.content), "```"].join("\n");
+  const code = node.content ? helpers.renderChildren(node.content) : "";
+  const fence = outerFence(code);
+  const info = formatCodeBlockFenceInfo(node.attrs?.language, node.attrs?.[CODE_BLOCK_TITLE_ATTRIBUTE]);
+  return `${fence}${info}\n${code}\n${fence}`;
 };
 
 export const EdgeEverCodeBlockNode = CodeBlock.extend({

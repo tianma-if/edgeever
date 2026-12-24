@@ -166,7 +166,9 @@ const markdownManager = createEdgeEverMarkdownManager({
   mathematics: createEdgeEverMarkdownMathematics(),
 });
 
-const PROTECTED_MARKDOWN_SEGMENT = /(```[\s\S]*?```|~~~[\s\S]*?~~~|\$\$[\s\S]*?\$\$)/g;
+// The closing delimiter must be as long as the opening one, so a longer fence can contain shorter ones.
+// A run is only tried at its full length; otherwise a long unclosed run backtracks through the whole note.
+const PROTECTED_MARKDOWN_SEGMENT = /(((?<!`)`{3,}(?!`)|(?<!~)~{3,}(?!~)|\$\$)[\s\S]*?\2)/g;
 // Legacy TipTap versions serialized 2+ consecutive empty paragraphs as
 // `\n\n\n\n&nbsp;` (4 newlines for the first empty paragraph + `&nbsp;` for
 // each additional one). Collapse that leading 4-newline prefix to 3 newlines
@@ -180,7 +182,9 @@ const LEGACY_TIPTAP_EMPTY_PAIR = /([^\n])\n\n\n\n(?=(?:&nbsp;|\u00A0)(?:$|\n))/g
  * code or display-math blocks.
  */
 const expandExtraBlankLinesForParse = (markdown: string) =>
-  markdown.split(PROTECTED_MARKDOWN_SEGMENT).map((segment) => {
+  markdown.split(PROTECTED_MARKDOWN_SEGMENT).map((segment, index) => {
+    // split() also returns the captured delimiter: [text, protected, delimiter, text, ...].
+    if (index % 3 === 2) return "";
     if (segment.startsWith("```") || segment.startsWith("~~~") || segment.startsWith("$$")) {
       return segment;
     }
