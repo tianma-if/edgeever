@@ -20,10 +20,9 @@ describe("lazy Japanese catalog", () => {
     expect(mobileEditorSource).toContain("void bootstrapI18n().then(() => {");
   });
 
-  test("keeps the Japanese chunk out of HTML modulepreload and caches it after first use", () => {
-    expect(viteConfig).toContain("manifestTransforms:");
+  test("keeps the Japanese chunk out of HTML modulepreload and splits optional locales", () => {
+    expect(viteConfig).toContain("modulePreload:");
     expect(viteConfig).toContain("name: \"i18n-ja\"");
-    expect(viteConfig).toContain("edgeever-optional-locales");
     expect(viteConfig).toContain("i18n-(?:en-US|ja|pl|ru|zh-TW|es|de|fr)-");
   });
 

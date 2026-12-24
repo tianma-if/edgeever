@@ -5,4 +5,7 @@ pathIgnorePatterns = [
   # macOS subprocess pipes stop delivering output once that count passes 10k.
   "apps/ios/build/**",
   "apps/mobile/ios/**",
+  "apps/mobile/android/**",
+  "apps/mobile/modules/*/android/build/**",
+  "crates/desktop-sidecar/target/**",
 ]

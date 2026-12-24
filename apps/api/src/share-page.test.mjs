@@ -266,11 +266,13 @@ describe("public memo share pages", () => {
     const selfHosted = readFileSync("scripts/self-hosted-server.mjs", "utf8");
     const wrangler = readFileSync("wrangler.toml", "utf8");
     const webConfig = readFileSync("apps/web/vite.config.ts", "utf8");
+    const cleanupSw = readFileSync("apps/web/public/sw.js", "utf8");
     expect(worker).toContain("renderPublicMemoSharePage");
     expect(worker).toContain('pathname.startsWith("/share/")');
     expect(selfHosted).toContain("renderPublicMemoSharePage");
     expect(wrangler).toContain('"/share/*"');
-    expect(webConfig).toContain("urlPattern: isWorkspaceNavigation");
+    expect(webConfig).not.toContain("VitePWA");
+    expect(cleanupSw).toContain("self.registration.unregister()");
     const { isWorkspaceNavigation } = await import("../../web/src/lib/workspace-route.ts");
     for (const path of ["/share/token", "/s/slug", "/form/token", "/mobile-edit.html", "/note-print.html", "/tiptap-ime-test.html"]) {
       expect(isWorkspaceNavigation({ request: { mode: "navigate" }, url: new URL(path, "https://example.org"), sameOrigin: true })).toBe(false);
