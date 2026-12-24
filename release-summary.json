@@ -1,67 +1,73 @@
 {
-  "version": "2.74.0",
+  "version": "2.75.0",
   "changes": {
     "en-US": [
-      "Render thumbnail preview cards for video attachments on Android and iOS with native playback.",
-      "Clip full X Articles from the existing Save post to EdgeEver context menu in Web Clipper, preserving titles, covers, inline images, tables, and code blocks. Thanks to @sivdead (#1212).",
-      "Fix an iOS structured table layout issue where wide tables clipped the note detail page and prevented horizontal scrolling.",
-      "Keep blank lines consistent across Markdown round-trips and mobile sync.",
-      "Skip activating desktop-only plugins on Web instead of reporting a recovery error, showing a desktop-only notice.",
-      "Automatically refresh stale cached plugin manifests after host schema upgrades.",
-      "Update EdgeEver AI Memory in the official plugin marketplace to v0.2.3.",
-      "Add a public content disclaimer and abuse report footer to shared notes and notebook sites, along with a policy notice in share dialogs.",
-      "Add AGPL-3.0 open-source license and legal notice sections across all client apps.",
-      "Add default-on zero-PII anonymous daily version and install telemetry (never collecting IPs, accounts, domains, or note content), while keeping self-hosted servers zero-outbound.",
-      "Refine note import entry copy and update the Yuque import source to its official logo.",
-      "Remove extra safe-margin padding from Web, website, and browser extension icons."
+      "Focus connectors on the open protocol: retire the experimental built-in Notion, Feishu Docs, and Email IMAP providers while keeping the open connector protocol and extension framework. Because third-party APIs, auth flows, and long-term sync adapters require heavy ongoing maintenance, the core release focuses on the open connector protocol, standard API, and MCP for custom or extension-based integrations.",
+      "Retire Web PWA install and offline cache support and ship a self-destroying Service Worker to clean up legacy caches; use the native EdgeEver desktop or mobile apps instead.",
+      "Streamline note image export to six core templates (Glass, Quote, Book, Memo, Black Sun, Code), with automatic fallback for previously saved templates.",
+      "Add OAuth 2.1 (CIMD + PKCE and `private_key_jwt`) authentication to the remote `/mcp` endpoint for OAuth-only AI clients, while keeping existing static Bearer tokens compatible.",
+      "Upgrade architecture diagrams with manual resizing for nodes and boundaries, manual boundary embedding and toolbar assignment, improved cross-boundary auto-layout and orthogonal edge routing, and toolbar tools for edge styles/arrows, alignment, custom colors, and grouping.",
+      "Support exporting only the active editor selection as a note image on Web and Desktop, with a toggle between selection and full note. Thanks to @sivdead (#1217).",
+      "Enhance code block editing with searchable language selection, language descriptions, session language memory, confirmed deletion, and one-click blank-line insertion between adjacent code blocks with Backspace protection. Thanks to @syunnrai123 (#1204, #1234).",
+      "Keep code blocks that contain nested code fences intact across Markdown round-trips. Thanks to @xfurqan0 (#1224).",
+      "Pin tag list and workspace stats joins to the `memos` primary key to prevent tag queries from exhausting Cloudflare D1 reads. Thanks to @imanty (#1226).",
+      "Save downloaded image and video attachments directly to the system photo gallery on Android and iOS.",
+      "Polish TOTP two-factor setup expiry states, unspaced secret key display, and charcoal palette styling.",
+      "Render plugin `showNotice` messages as non-blocking toasts and update EdgeEver AI Memory in the official marketplace to v0.2.4.",
+      "Remove client-side telemetry from Web Clipper in favor of official browser store analytics, and refine anonymous install telemetry and Docker version fallback."
     ],
     "zh-CN": [
-      "Android 与 iOS 端支持为视频附件渲染带缩略图的视频预览卡片，点击即可使用原生播放器播放。",
-      "浏览器剪藏扩展支持通过「保存推文到 EdgeEver」右键菜单完整剪藏 X 长文章，保留标题、封面、插图、表格与代码块。感谢 @sivdead（#1212）。",
-      "修复 iOS 端多维表格列宽总和超出屏幕宽度时，笔记详情页被撑宽裁切且无法横向滚动的问题。",
-      "修复各端编辑器在 Markdown 往返转换与移动端同步时，空行反复增删的问题。",
-      "修复网页版加载仅桌面端可用的插件时误报恢复失败的问题，改为跳过激活并提示「仅桌面版可用」。",
-      "修复宿主扩展清单结构升级后，已安装插件的旧缓存清单未及时刷新的问题。",
-      "官方插件市场中的「EdgeEver AI 记忆」插件更新至 v0.2.3。",
-      "公开分享的笔记与笔记本页面新增免责声明与违规内容举报页脚，并在分享弹窗中补充公开内容政策提示。",
-      "全端客户端新增 AGPL-3.0 开源许可与法律声明入口。",
-      "新增默认开启的零 PII 匿名日活与版本分布统计（不采集 IP、账号、域名或笔记内容），自托管服务端保持零外联并由客户端匿名汇总运行环境分类。",
-      "优化笔记导入入口文案，并更换为语雀官方图标。",
-      "移除网页版、官网与浏览器扩展图标中多余的安全留白，使应用图标显示更饱满。"
+      "连接器聚焦开放协议：移除实验阶段的 Notion、飞书文档与邮箱 IMAP 内置连接器，保留开放连接器协议与扩展框架；由于第三方平台接口变动频繁、鉴权与长期同步维护成本较高，社区版将聚焦于稳定的开放连接器协议、标准 API 与 MCP，方便通过扩展或自定义工作流按需对接外部服务。",
+      "移除 Web 端 PWA 安装与离线缓存支持，并通过自清理 Service Worker 自动清除旧版本残留缓存；推荐使用 EdgeEver 桌面端或原生移动 App。",
+      "精简笔记长图导出模板至 6 款核心模板（玻璃、金句、书籍、便签、黑日、代码），此前保存的其他模板偏好会自动平滑回退至对应核心模板。",
+      "远程 `/mcp` 入口新增 OAuth 2.1（CIMD + PKCE 及 `private_key_jwt`）鉴权支持，便于适配仅支持 OAuth 的外部 AI 客户端，原有静态 Bearer Token 方式保持兼容。",
+      "架构图全面升级：支持手动缩放节点与边界容器、拖拽或通过工具栏设置/解除边界归属关系，优化跨边界自动布局与正交连线路由以减少交叉，并在工具栏新增连线样式与箭头、对齐、自定义颜色及多形状组合工具。",
+      "Web 与桌面端支持仅将编辑器中当前选中的内容导出为笔记长图，并可在预览弹窗中切换「仅选中内容 / 整篇笔记」。感谢 @sivdead（#1217）。",
+      "代码块编辑体验增强：支持语言搜索、语言说明、会话内记忆上次使用的语言与二次确认删除，并支持在相邻代码块之间一键插入空行及防误删保护。感谢 @syunnrai123（#1204、#1234）。",
+      "修复代码块内包含代码围栏（如 Markdown 示例）时，往返解析导致代码块被截断的问题。感谢 @xfurqan0（#1224）。",
+      "修复标签列表与工作区统计查询未按主键关联导致 Cloudflare D1 读取行数暴增的问题。感谢 @imanty（#1226）。",
+      "修复 Android 与 iOS 端下载图片和视频附件时未保存到系统相册的问题。",
+      "优化两步验证（TOTP）配置流程中的二维码过期状态提示、无空格密钥展示与炭灰视觉配色。",
+      "将插件 `showNotice` 改为非阻塞式 Toast 提示，并将官方插件市场中的「EdgeEver AI 记忆」更新至 v0.2.4。",
+      "移除浏览器剪藏扩展的客户端侧匿名统计代码（改用浏览器商店官方统计），并完善客户端匿名安装统计与 Docker 版本号回退逻辑。"
     ],
     "ja": [
-      "モバイルアプリで動画添付ファイルのサムネイル付きプレビューカード表示とネイティブ再生に対応しました。",
-      "Web Clipperの「Save post to EdgeEver」メニューからX長文記事の全文（タイトル、カバー、画像、表、コードブロック）をクリップできるようになりました。@sivdead（#1212）に感謝します。",
-      "iOSの多次元テーブルで列幅の合計が画面幅を超える場合に、ノート詳細画面がはみ出して横スクロールできなくなる不具合を修正しました。",
-      "Markdown変換やモバイル同期のたびに空行が増減する不具合を修正しました。",
-      "Web版でデスクトップ専用プラグインの読み込み時にエラーとせず、有効化をスキップしてデスクトップ専用である旨を表示するようにしました。",
-      "ホストのスキーマ更新後に古いプラグインマニフェストキャッシュを自動修復するようにしました。",
-      "公式プラグインマーケットプレイスの「EdgeEver AI Memory」をv0.2.3に更新しました。",
-      "公開共有ノートおよびノートブックサイトに免責事項と違反報告フッターを追加し、共有ダイアログにポリシー案内を表示するようにしました。",
-      "全クライアントにAGPL-3.0オープンソースライセンスと法的表記を追加しました。",
-      "IP・アカウント・ドメイン・ノート内容を一切収集しないゼロPIIの匿名利用統計を追加しました（セルフホストサーバーは外部送信を行いません）。",
-      "ノートインポート画面の文言を改善し、Yuqueの公式ロゴに更新しました。",
-      "Web版・公式サイト・ブラウザ拡張機能のアイコンから不要な余白を取り除きました。"
+      "コネクターをオープンプロトコルに集約：実験的な組み込み Notion、Feishu Docs、メール IMAP プロバイダーを終了し、オープンコネクタープロトコルと拡張フレームワークを維持します。標準 API や MCP とあわせて外部サービスとの連携に集中します。",
+      "Web 版 PWA のインストールおよびオフラインキャッシュを終了し、旧キャッシュを自動削除するクリーンアップ用 Service Worker に置き換えました。ネイティブのデスクトップ版・モバイル版アプリのご利用をおすすめします。",
+      "ノート画像書き出しのテンプレートを6つのコアテンプレート（Glass、Quote、Book、Memo、Black Sun、Code）に整理し、以前保存した設定は対応テンプレートへ自動フォールバックします。",
+      "リモート `/mcp` エンドポイントに OAuth 2.1（CIMD + PKCE および `private_key_jwt`）認証を追加し、既存の静的 Bearer Token 方式との互換性も維持しました。",
+      "アーキテクチャ図を大幅に強化：ノードや境界コンテナの手動リサイズ、境界への所属設定と解除、境界をまたぐ自動レイアウトと直交配線の最適化、ツールバーでの線種・矢印・整列・カスタムカラー・グループ化機能を追加しました。",
+      "Web 版・デスクトップ版でエディター上の選択範囲のみをノート画像として書き出せるようになり、プレビュー画面で選択範囲とノート全体を切り替えられます。@sivdead（#1217）に感謝します。",
+      "コードブロックの編集体験を強化：言語検索・説明表示・直近言語の記憶・確認付き削除に加え、隣接するコードブロック間に空行を挿入する操作と誤削除防止を追加しました。@syunnrai123（#1204、#1234）に感謝します。",
+      "コードフェンスを含むコードブロック（Markdown の例など）が往復変換時に途切れる不具合を修正しました。@xfurqan0（#1224）に感謝します。",
+      "タグ一覧とワークスペース統計のクエリを主キー結合に固定し、Cloudflare D1 の読み取り行数が急増する不具合を修正しました。@imanty（#1226）に感謝します。",
+      "モバイル版でダウンロードした画像や動画の添付ファイルがシステムの写真ライブラリに保存されない不具合を修正しました。",
+      "2段階認証（TOTP）設定フローの有効期限表示、スペースなしのシークレットキー表示、チャコール配色を改善しました。",
+      "プラグインの `showNotice` を非ブロッキングのトースト通知に変更し、公式マーケットプレイスの「EdgeEver AI Memory」を v0.2.4 に更新しました。",
+      "Web Clipper のクライアント側匿名テレメトリを削除して公式ストア統計へ移行し、クライアントの匿名インストール統計と Docker 版バージョンフォールバックを改善しました。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Render thumbnail preview cards for video attachments with native video playback.",
-      "Fix a structured table layout issue where wide tables clipped the note detail page and prevented horizontal scrolling.",
-      "Keep blank lines consistent across Markdown round-trips and sync.",
-      "Add AGPL-3.0 open-source license and legal notices in Settings, along with zero-PII anonymous version telemetry."
+      "Save downloaded image and video attachments directly to the Photos library.",
+      "Streamline note image export to six core templates (Glass, Quote, Book, Memo, Black Sun, Code), with automatic fallback for saved preferences.",
+      "Enhance code block editing and keep code blocks with nested code fences intact across Markdown round-trips.",
+      "Polish TOTP two-factor setup expiry states, unspaced secret key display, and charcoal palette styling.",
+      "Add OAuth 2.1 authentication to remote /mcp and optimize tag query database reads."
     ],
     "zh-CN": [
-      "支持为视频附件渲染带缩略图的视频预览卡片，点击即可使用原生播放器播放。",
-      "修复多维表格列宽总和超出屏幕宽度时，笔记详情页被撑宽裁切且无法横向滚动的问题。",
-      "修复 Markdown 往返转换与同步时，空行反复增删的问题。",
-      "设置页新增 AGPL-3.0 开源许可与法律声明入口，并加入不采集个人数据的零 PII 匿名版本统计。"
+      "图片和视频附件下载现已直接保存到系统相册。",
+      "精简笔记长图导出模板至 6 款核心模板（玻璃、金句、书籍、便签、黑日、代码），此前保存的偏好会自动平滑兼容。",
+      "优化代码块编辑体验，并修复嵌套代码围栏在 Markdown 往返解析时被截断的问题。",
+      "优化两步验证（TOTP）配置流程中的二维码过期提示、无空格密钥展示与炭灰配色。",
+      "远程 /mcp 新增 OAuth 2.1 鉴权支持，并优化标签查询数据库读取性能。"
     ],
     "ja": [
-      "動画添付ファイルのサムネイル付きプレビューカード表示とネイティブ再生に対応しました。",
-      "多次元テーブルで列幅の合計が画面幅を超える場合に、ノート詳細画面がはみ出して横スクロールできなくなる不具合を修正しました。",
-      "Markdown変換や同期のたびに空行が増減する不具合を修正しました。",
-      "設定にAGPL-3.0オープンソースライセンスと法的表記を追加し、個人情報を収集しないゼロPIIの匿名バージョン統計を導入しました。"
+      "ダウンロードした画像や動画の添付ファイルを写真ライブラリに直接保存できるようになりました。",
+      "ノート画像書き出しのテンプレートを6つのコアテンプレート（Glass、Quote、Book、Memo、Black Sun、Code）に整理し、以前の設定も自動で引き継がれます。",
+      "コードブロックの編集体験を改善し、コードフェンスを含むブロックが Markdown 往復変換時に途切れる不具合を修正しました。",
+      "2段階認証（TOTP）設定フローの有効期限表示、スペースなしのシークレットキー表示、チャコール配色を改善しました。",
+      "リモート /mcp の OAuth 2.1 認証に対応し、タグ検索時のデータベース読み取りを最適化しました。"
     ]
   }
 }
