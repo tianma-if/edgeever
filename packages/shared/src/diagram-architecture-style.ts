@@ -33,9 +33,9 @@ export const architectureEdgeRouter = (
 ) => ({
   name: "manhattan" as const,
   args: {
-    padding: 8,
+    padding: 10,
     step: 8,
-    maxLoopCount: 5000,
+    maxLoopCount: 10000,
     // Boundaries are visual containers; components and endpoints are the obstacles.
     // Per-edge exclusions also keep X6's shared obstacle map specific to this edge.
     excludeNodes: [...new Set([sourceId, targetId, ...boundaryIds])],
@@ -49,8 +49,10 @@ export const architectureEdgePorts = (
 ): { source: ArchitectureEdgePortName; target: ArchitectureEdgePortName } => {
   const sourceRight = source.x + source.width;
   const targetRight = target.x + target.width;
-  const verticalGapAbove = source.y - (target.y + target.height);
-  const verticalGapBelow = target.y - (source.y + source.height);
+  const sourceBottom = source.y + source.height;
+  const targetBottom = target.y + target.height;
+  const verticalGapAbove = source.y - targetBottom;
+  const verticalGapBelow = target.y - sourceBottom;
   if (target.x >= sourceRight) {
     // A narrow side corridor cannot accommodate a horizontal approach when
     // the target is several rows away; enter from its nearer vertical side.
@@ -64,8 +66,16 @@ export const architectureEdgePorts = (
     return { source: "left", target: "right" };
   }
 
+  const verticalOverlap = Math.min(sourceBottom, targetBottom) - Math.max(source.y, target.y);
+  const sourceCenterX = source.x + source.width / 2;
+  const targetCenterX = target.x + target.width / 2;
   const sourceCenterY = source.y + source.height / 2;
   const targetCenterY = target.y + target.height / 2;
+  if (verticalOverlap > 0 && Math.abs(targetCenterX - sourceCenterX) > Math.abs(targetCenterY - sourceCenterY)) {
+    return targetCenterX >= sourceCenterX
+      ? { source: "right", target: "left" }
+      : { source: "left", target: "right" };
+  }
   return targetCenterY >= sourceCenterY
     ? { source: "bottom", target: "top" }
     : { source: "top", target: "bottom" };

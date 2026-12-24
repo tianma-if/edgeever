@@ -57,6 +57,13 @@ describe("architecture semantic paint", () => {
     expect(architectureEdgePorts(source, target)).toEqual({ source: "right", target: "bottom" });
   });
 
+  test("routes staggered side-by-side nodes horizontally when their vertical bands overlap", () => {
+    const left = { x: 100, y: 100, width: 156, height: 56 };
+    const right = { x: 240, y: 112, width: 156, height: 56 };
+    expect(architectureEdgePorts(left, right)).toEqual({ source: "right", target: "left" });
+    expect(architectureEdgePorts(right, left)).toEqual({ source: "left", target: "right" });
+  });
+
   test("keeps architecture endpoints and group containers out of obstacle routing", () => {
     const router = architectureEdgeRouter("from", "to", ["group", "group"], { source: "left", target: "right" });
     expect(router.name).toBe("manhattan");

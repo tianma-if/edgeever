@@ -494,6 +494,89 @@ export const computeArchitectureLayout = (document: DiagramDocument, options: Di
     direction,
     metaMargin,
   );
+  const metaSizeById = new Map(metaNodes.map((node) => [node.id, { width: node.width, height: node.height }]));
+  for (const group of groups) {
+    if (group.members.length < 2) continue;
+    const memberIds = new Set(group.members.map((node) => node.id));
+    const intraConnectedIds = new Set<string>();
+    for (const edge of document.edges) {
+      if (memberIds.has(edge.source) && memberIds.has(edge.target)) {
+        intraConnectedIds.add(edge.source);
+        intraConnectedIds.add(edge.target);
+      }
+    }
+    const barycenter = new Map<string, number>();
+    for (const member of group.members) {
+      const targetCoords: number[] = [];
+      for (const edge of document.edges) {
+        const otherId = edge.source === member.id
+          ? edge.target
+          : edge.target === member.id
+            ? edge.source
+            : undefined;
+        if (!otherId || memberIds.has(otherId)) continue;
+        const otherMeta = metaId(otherId);
+        if (!otherMeta) continue;
+        const pos = metaPositions[otherMeta];
+        const sz = metaSizeById.get(otherMeta);
+        if (!pos || !sz) continue;
+        targetCoords.push(direction === "top-to-bottom" ? pos.x + sz.width / 2 : pos.y + sz.height / 2);
+      }
+      if (targetCoords.length > 0) {
+        barycenter.set(member.id, targetCoords.reduce((sum, val) => sum + val, 0) / targetCoords.length);
+      }
+    }
+    if (barycenter.size < 2) continue;
+    const inner = innerByGroup.get(group.boundary.id)!;
+    const rankBuckets = new Map<number, typeof group.members>();
+    for (const member of group.members) {
+      const primary = direction === "top-to-bottom" ? inner[member.id].y : inner[member.id].x;
+      const key = Math.round(primary / 16);
+      const bucket = rankBuckets.get(key) ?? [];
+      bucket.push(member);
+      rankBuckets.set(key, bucket);
+    }
+    let reordered = false;
+    for (const bucket of rankBuckets.values()) {
+      const freeInRank = bucket.filter((member) => !intraConnectedIds.has(member.id) && barycenter.has(member.id));
+      if (freeInRank.length < 2) continue;
+      const currentOrder = [...freeInRank].sort((left, right) => (
+        direction === "top-to-bottom"
+          ? inner[left.id].x - inner[right.id].x
+          : inner[left.id].y - inner[right.id].y
+      ));
+      const desiredOrder = [...currentOrder].sort((left, right) => (
+        barycenter.get(left.id)! - barycenter.get(right.id)!
+        || currentOrder.indexOf(left) - currentOrder.indexOf(right)
+      ));
+      if (desiredOrder.every((member, index) => member.id === currentOrder[index].id)) continue;
+      const slots = currentOrder.map((member) => ({
+        start: direction === "top-to-bottom" ? inner[member.id].x : inner[member.id].y,
+        size: direction === "top-to-bottom" ? member.width : member.height,
+      }));
+      const gaps = slots.slice(1).map((slot, index) => Math.max(0, slot.start - (slots[index].start + slots[index].size)));
+      let cursor = slots[0].start;
+      desiredOrder.forEach((member, index) => {
+        if (direction === "top-to-bottom") {
+          inner[member.id] = { x: cursor, y: inner[member.id].y };
+          cursor += member.width + (gaps[index] ?? 0);
+        } else {
+          inner[member.id] = { x: inner[member.id].x, y: cursor };
+          cursor += member.height + (gaps[index] ?? 0);
+        }
+      });
+      reordered = true;
+    }
+    if (reordered) {
+      const minLeft = Math.min(...group.members.map((node) => inner[node.id].x));
+      const minTop = Math.min(...group.members.map((node) => inner[node.id].y));
+      if (minLeft !== 0 || minTop !== 0) {
+        for (const member of group.members) {
+          inner[member.id] = { x: inner[member.id].x - minLeft, y: inner[member.id].y - minTop };
+        }
+      }
+    }
+  }
 
   const positions: DiagramLayoutPositions = Object.fromEntries(
     document.nodes.filter((node) => node.shape === "boundary").map((node) => [node.id, { x: node.x, y: node.y }]),

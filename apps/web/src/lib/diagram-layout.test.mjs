@@ -490,6 +490,31 @@ describe("diagram auto layout", () => {
     expect(Math.hypot(loopCenter.x - b3Center.x, loopCenter.y - b3Center.y)).toBeLessThan(420);
   });
 
+  test("orders independent boundary members by cross-boundary target alignment to avoid edge crossings", () => {
+    const document = compileDiagramIr({
+      kind: "architecture",
+      nodes: [
+        { id: "left", label: "Left", type: "boundary" },
+        { id: "l-to-bottom", label: "To Bottom", type: "service", parentId: "left" },
+        { id: "l-to-top", label: "To Top", type: "service", parentId: "left" },
+        { id: "top-group", label: "Top Group", type: "boundary" },
+        { id: "top-target", label: "Top Target", type: "database", parentId: "top-group" },
+        { id: "bottom-group", label: "Bottom Group", type: "boundary" },
+        { id: "bottom-target", label: "Bottom Target", type: "storage", parentId: "bottom-group" },
+      ],
+      edges: [
+        { source: "l-to-bottom", target: "bottom-target" },
+        { source: "l-to-top", target: "top-target" },
+      ],
+    });
+    const byId = Object.fromEntries(document.nodes.map((node) => [node.id, node]));
+    if (byId["top-target"].y < byId["bottom-target"].y) {
+      expect(byId["l-to-top"].y).toBeLessThan(byId["l-to-bottom"].y);
+    } else {
+      expect(byId["l-to-bottom"].y).toBeLessThan(byId["l-to-top"].y);
+    }
+  });
+
   test("caps auto-layout zoom at 100% and refuses to shrink below reading size", () => {
     expect(getDiagramLayoutViewport("flowchart")).toEqual({
       anchor: "center",
