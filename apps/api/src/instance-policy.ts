@@ -1,3 +1,4 @@
+import type { CloudInstanceInfo } from "@edgeever/shared";
 import type { Bindings } from "./api-context";
 import { AppError } from "./app-error";
 import type { DatabaseAdapter } from "./storage-contract";
@@ -119,4 +120,44 @@ export const buildPublicShareReportHref = (
   const target = new URL(base);
   target.searchParams.set("url", pageUrl);
   return target.toString();
+};
+
+export const isManagedCloudEdition = (env: Pick<Bindings, "EDGE_EVER_EDITION">): boolean =>
+  env.EDGE_EVER_EDITION?.trim().toLowerCase() === "cloud";
+
+export const getCloudDisplayName = (
+  env: Pick<Bindings, "EDGE_EVER_EDITION" | "EDGE_EVER_CLOUD_NAME">,
+): string | null => {
+  if (!isManagedCloudEdition(env)) return null;
+  const trimmed = env.EDGE_EVER_CLOUD_NAME?.trim();
+  return trimmed || "EdgeEver Cloud";
+};
+
+export const normalizeBillingUrl = (value: string | null | undefined): string | null => {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  return normalizeHttpUrl(trimmed);
+};
+
+export const getCloudInstanceInfo = (
+  env: Pick<
+    Bindings,
+    | "EDGE_EVER_EDITION"
+    | "EDGE_EVER_CLOUD_NAME"
+    | "EDGE_EVER_CLOUD_PLAN"
+    | "EDGE_EVER_CLOUD_TRIAL"
+    | "EDGE_EVER_CLOUD_BILLING_URL"
+  >,
+): CloudInstanceInfo | null => {
+  const name = getCloudDisplayName(env);
+  if (!name) return null;
+  const planCode = env.EDGE_EVER_CLOUD_PLAN?.trim().toLowerCase() || null;
+  const billingUrl = normalizeBillingUrl(env.EDGE_EVER_CLOUD_BILLING_URL);
+  return {
+    name,
+    ...(planCode ? { planCode } : {}),
+    ...(isTrueFlag(env.EDGE_EVER_CLOUD_TRIAL) ? { isTrial: true } : {}),
+    ...(billingUrl ? { billingUrl } : {}),
+  };
 };

@@ -64,6 +64,13 @@ describe("system information diagnostic fields", () => {
     expect(source).toContain('t("systemInfo.neverSynced")');
     expect(source).toContain("formatLastSuccessfulSync");
   });
+
+  test("identifies managed EdgeEver Cloud instances in diagnostics and update hints", () => {
+    expect(source).toContain('diagnostics.instance?.edition === "cloud"');
+    expect(source).toContain('t("systemInfo.serviceEdition")');
+    expect(source).toContain('t("systemInfo.clientAheadOfCloudInstance")');
+    expect(source).toContain('data-cloud-edition-badge="true"');
+  });
 });
 
 describe("system information copy feedback", () => {

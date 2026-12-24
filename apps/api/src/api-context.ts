@@ -60,6 +60,16 @@ export type Bindings = {
   EDGE_EVER_READ_ONLY?: string;
   /** Set to "false" to disallow configuring external S3/OSS object storage on this instance. */
   EDGE_EVER_ALLOW_EXTERNAL_OBJECT_STORAGE?: string;
+  /** Set to "cloud" when running as a managed EdgeEver Cloud workspace. */
+  EDGE_EVER_EDITION?: string;
+  /** Optional display name for managed cloud deployments (defaults to "EdgeEver Cloud"). */
+  EDGE_EVER_CLOUD_NAME?: string;
+  /** Optional commercial plan code exposed to authenticated workspace sessions (e.g. "personal", "pro"). */
+  EDGE_EVER_CLOUD_PLAN?: string;
+  /** Set to "true" when the managed cloud workspace is currently in a trial period. */
+  EDGE_EVER_CLOUD_TRIAL?: string;
+  /** Optional billing management URL (HTTPS URL or same-origin path like "/_cloud/billing"). */
+  EDGE_EVER_CLOUD_BILLING_URL?: string;
 };
 
 export type WorkerBindings = Omit<
@@ -78,6 +88,7 @@ export type AuthContext = {
   actorId: string | null;
   username: string;
   displayName: string | null;
+  avatarUrl?: string | null;
   scopes: string[];
   workspaceId: string;
   role: "owner" | "member";

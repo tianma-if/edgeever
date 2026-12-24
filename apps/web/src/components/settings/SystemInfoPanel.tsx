@@ -35,7 +35,7 @@ export type SystemInfoItem = {
   breakAll?: boolean;
 };
 
-type InstanceSystemDiagnostics = Pick<InstanceHealth, "build" | "buildCreatedAt" | "buildProvenance" | "containerImageSource" | "deployment" | "deploymentVersionCreatedAt" | "migration" | "objectStorageProvider" | "storage"> & {
+type InstanceSystemDiagnostics = Pick<InstanceHealth, "build" | "buildCreatedAt" | "buildProvenance" | "cloudName" | "containerImageSource" | "deployment" | "deploymentVersionCreatedAt" | "edition" | "migration" | "objectStorageProvider" | "storage"> & {
   runtime?: string | null;
 };
 
@@ -164,6 +164,12 @@ const getWebSystemInfoGroups = (
               value: instanceUrl,
               colSpan: "full" as const,
               localOnly: true,
+            }]
+          : []),
+        ...(diagnostics.instance?.edition === "cloud"
+          ? [{
+              label: t("systemInfo.serviceEdition"),
+              value: diagnostics.instance.cloudName?.trim() || "EdgeEver Cloud",
             }]
           : []),
         {
@@ -459,9 +465,11 @@ export const SystemInfoPanel = ({ active = true }: { active?: boolean }) => {
     clientRuntimeQuery.data?.appVersion ?? __EDGEEVER_APP_VERSION__,
     release?.version,
   );
-  const clientAheadHint = t(
-    `systemInfo.clientAheadOfInstanceByPlatform.${resolveDeploymentPlatform(healthQuery.data?.health?.runtime)}`,
-  );
+  const isManagedCloudInstance = healthQuery.data?.health?.edition === "cloud";
+  const managedCloudDisplayName = healthQuery.data?.health?.cloudName?.trim() || "EdgeEver Cloud";
+  const clientAheadHint = isManagedCloudInstance
+    ? t("systemInfo.clientAheadOfCloudInstance")
+    : t(`systemInfo.clientAheadOfInstanceByPlatform.${resolveDeploymentPlatform(healthQuery.data?.health?.runtime)}`);
   const desktopUpdateState = desktopUpdateStatusQuery.data?.state ?? "idle";
   const desktopAutoUpdateSupported = clientRuntimeQuery.data?.autoUpdateSupported !== false;
   const desktopUpdateDownloadLabel = t(desktopUpdateStatusQuery.data?.progress?.percent === 100
@@ -545,8 +553,16 @@ export const SystemInfoPanel = ({ active = true }: { active?: boolean }) => {
                       ? <MonitorSmartphone className="h-3.5 w-3.5" />
                       : <Activity className="h-3.5 w-3.5" />}
                 </div>
-                <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-2">
                   <h3 id={headingId} className="text-xs font-semibold text-slate-800">{group.title}</h3>
+                  {isCloud && isManagedCloudInstance ? (
+                    <span
+                      data-cloud-edition-badge="true"
+                      className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-slate-100/90 px-2 py-0.5 text-[10px] font-medium leading-none text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      {managedCloudDisplayName}
+                    </span>
+                  ) : null}
                 </div>
               </div>
               {isClient && desktopAvailable && desktopAutoUpdateSupported ? (

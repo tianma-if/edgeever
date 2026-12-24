@@ -2415,7 +2415,14 @@ export const es = {
     }
   },
   "accountInfo": {
-    "title": "Cuenta actual"
+    "title": "Cuenta actual",
+    "cloudService": "Servicio gestionado",
+    "cloudBilling": "Plan y facturación",
+    "cloudTrial": "Prueba",
+    "cloudPlans": {
+      "personal": "Personal",
+      "pro": "Pro"
+    }
   },
   "systemInfo": {
     "title": "Información del sistema",
@@ -2457,6 +2464,7 @@ export const es = {
       "web": "Web"
     },
     "deploymentPlatform": "Plataforma de implementación",
+    "serviceEdition": "Tipo de servicio",
     "deploymentPlatforms": {
       "cloudflare": "Cloudflare",
       "docker": "Docker",
@@ -2518,6 +2526,7 @@ export const es = {
     "copyFailed": "Error al copiar. Comprueba los permisos del portapapeles e inténtalo de nuevo.",
     "copyFieldLabel": "Campo",
     "copyValueLabel": "Valor",
+    "clientAheadOfCloudInstance": "Este cliente es más reciente que la instancia de EdgeEver Cloud conectada. Las actualizaciones del servidor se aplican automáticamente; vuelve a comprobarlo en breve.",
     "clientAheadOfInstanceByPlatform": {
       "cloudflare": "Este cliente es más reciente que la instancia en la nube conectada. Puedes esperar a la actualización automática diaria de la instancia o ejecutar el flujo de trabajo Update deployed EdgeEver.",
       "docker": "Este cliente es más reciente que la instancia en la nube conectada. Puedes esperar a la actualización automática diaria de la instancia o ejecutar ./update.sh en el directorio de instalación (por defecto ~/edgeever).",

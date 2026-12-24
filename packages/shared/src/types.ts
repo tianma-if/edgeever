@@ -372,6 +372,7 @@ export type AuthUser = {
   id: string;
   username: string;
   displayName: string | null;
+  avatarUrl?: string | null;
   role: "owner" | "member";
 };
 
@@ -379,6 +380,17 @@ export type InstanceUser = AuthUser & {
   isDisabled: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+};
+
+export type CloudInstanceInfo = {
+  /** Display name of the managed cloud service (e.g. "EdgeEver Cloud"). */
+  name: string;
+  /** Optional commercial plan code (e.g. "personal", "pro"). */
+  planCode?: string | null;
+  /** Whether the workspace is currently in a trial period. */
+  isTrial?: boolean;
+  /** Optional billing / plan management URL (HTTPS URL or same-origin path). */
+  billingUrl?: string | null;
 };
 
 export type AuthSession = {
@@ -389,6 +401,8 @@ export type AuthSession = {
   sessionToken?: string;
   /** Signed in with a recovery code: only TOTP rebinding is allowed until done. */
   mfaRebindRequired?: boolean;
+  /** Present when connected to a managed EdgeEver Cloud instance; absent on self-hosted instances. */
+  cloud?: CloudInstanceInfo | null;
 };
 
 export type MfaMethod = "totp" | "recovery_code";

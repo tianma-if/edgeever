@@ -2267,6 +2267,13 @@ export const zhCN = {
   },
   accountInfo: {
     title: "当前账号",
+    cloudService: "托管服务",
+    cloudBilling: "管理方案与账单",
+    cloudTrial: "试用中",
+    cloudPlans: {
+      personal: "Personal",
+      pro: "Pro",
+    },
   },
   systemInfo: {
     title: "系统信息",
@@ -2308,6 +2315,7 @@ export const zhCN = {
       web: "网页",
     },
     deploymentPlatform: "部署平台",
+    serviceEdition: "服务类型",
     deploymentPlatforms: {
       cloudflare: "Cloudflare",
       docker: "Docker",
@@ -2369,6 +2377,7 @@ export const zhCN = {
     copyFailed: "复制失败，请检查剪贴板权限后重试。",
     copyFieldLabel: "项目",
     copyValueLabel: "信息",
+    clientAheadOfCloudInstance: "当前客户端版本高于云端实例。EdgeEver Cloud 将自动完成服务端更新，请稍后再试。",
     clientAheadOfInstanceByPlatform: {
       cloudflare: "当前客户端版本高于云端实例。可等待每天自动更新，或手动运行 Update deployed EdgeEver 工作流。",
       docker: "当前客户端版本高于云端实例。可等待每天自动更新，或在安装目录执行 ./update.sh（默认 ~/edgeever）。",

@@ -86,6 +86,7 @@ describe("auth route contracts", () => {
         id: "local",
         username: "owner",
         displayName: "Owner",
+        avatarUrl: null,
         role: "owner",
       },
     });
@@ -617,5 +618,26 @@ describe("login session management with a real database", () => {
 
     expect(instance.session(a.id)).toEqual({ device_label: null, revoked_at: null });
     expect(instance.session(b.id)).toEqual({ device_label: null, revoked_at: null });
+  });
+
+  test("returns avatarUrl on login and /api/v1/auth/session when set on the user row", async () => {
+    const instance = await createInstance();
+    const avatarUrl = "https://lh3.googleusercontent.com/a/example-owner=s96-c";
+    instance.sqlite.query("UPDATE users SET avatar_url = ? WHERE id = 'usr_owner'").run(avatarUrl);
+
+    const loginResponse = await instance.request("/api/v1/auth/login", {
+      method: "POST",
+      body: { username: "owner", password: "owner-password", deviceId: DEVICE_A },
+    });
+    expect(loginResponse.status).toBe(200);
+    const loginBody = await loginResponse.json();
+    expect(loginBody.user.avatarUrl).toBe(avatarUrl);
+
+    const sessionResponse = await instance.request("/api/v1/auth/session", {
+      token: loginBody.sessionToken,
+    });
+    expect(sessionResponse.status).toBe(200);
+    const sessionBody = await sessionResponse.json();
+    expect(sessionBody.user.avatarUrl).toBe(avatarUrl);
   });
 });

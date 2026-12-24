@@ -30,6 +30,7 @@ type SessionRow = {
   user_id: string;
   username: string;
   display_name: string | null;
+  avatar_url: string | null;
   expires_at: string;
   last_seen_at: string | null;
   workspace_id: string | null;
@@ -206,7 +207,7 @@ export const verifyLogin = async (env: Bindings, username: string, password: str
 const getUserByUsername = async (db: DatabaseAdapter, username: string) =>
   db
     .prepare(
-      `SELECT id, username, password_hash, display_name, is_disabled
+      `SELECT id, username, password_hash, display_name, avatar_url, is_disabled
        FROM users
        WHERE username = ? AND is_disabled = 0`
     )
@@ -215,7 +216,7 @@ const getUserByUsername = async (db: DatabaseAdapter, username: string) =>
 
 export const getInstanceUser = (db: DatabaseAdapter, userId: string) =>
   db.prepare(
-    `SELECT u.id, u.username, u.password_hash, u.display_name, u.is_disabled,
+    `SELECT u.id, u.username, u.password_hash, u.display_name, u.avatar_url, u.is_disabled,
             u.last_login_at, u.created_at, wm.role
      FROM users u
      INNER JOIN workspace_members wm ON wm.user_id = u.id
@@ -474,7 +475,7 @@ export const authenticateSessionToken = async (c: AppContext, token: string, tou
   const now = isoNow();
   const hashes = await sessionTokenHashes(token);
   const row = await c.env.storage.db.prepare(
-    `SELECT s.id, s.user_id, u.username, u.display_name, s.expires_at, s.last_seen_at,
+    `SELECT s.id, s.user_id, u.username, u.display_name, u.avatar_url, s.expires_at, s.last_seen_at,
             wm.workspace_id, wm.role, s.mfa_restricted, s.token_hash
      FROM sessions s
      INNER JOIN users u ON u.id = s.user_id
@@ -525,6 +526,7 @@ export const authenticateSessionToken = async (c: AppContext, token: string, tou
     actorId: row.user_id,
     username: row.username,
     displayName: row.display_name,
+    avatarUrl: row.avatar_url ?? null,
     scopes: [],
     workspaceId: workspace.workspaceId,
     role: workspace.role,

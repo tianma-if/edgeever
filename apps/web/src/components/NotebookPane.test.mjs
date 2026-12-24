@@ -122,6 +122,7 @@ describe("NotebookPane sidebar collapse", () => {
     expect(source).toContain("<ChevronsRight");
     expect(profileRow).toContain("<SidebarCollapseButton");
     expect(profileRow.indexOf('t("notebookPane.profile")')).toBeLessThan(profileRow.indexOf("<SidebarCollapseButton"));
+    expect(profileRow).toContain('data-cloud-badge="true"');
   });
 
   test("renders an icon rail of primary destinations while the notebook tree is collapsed", () => {

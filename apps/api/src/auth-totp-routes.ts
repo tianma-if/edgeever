@@ -95,7 +95,7 @@ const requireSession = async (
 
 const getActiveUser = (context: AppContext, userId: string) =>
   context.env.storage.db.prepare(
-    `SELECT id, username, password_hash, display_name, is_disabled
+    `SELECT id, username, password_hash, display_name, avatar_url, is_disabled
      FROM users WHERE id = ? AND is_disabled = 0`,
   ).bind(userId).first<UserRow>();
 

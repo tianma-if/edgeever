@@ -68,9 +68,11 @@ import {
 } from "./http-errors";
 import { clampNumber } from "./entity-utils";
 import {
+  getCloudDisplayName,
   getPublicShareOrigin,
   getPublicShareReportUrl,
   isInstanceReadOnly,
+  isManagedCloudEdition,
   isPublicSharingEnabled,
 } from "./instance-policy";
 import { acquireMaintenanceLease } from "./maintenance-lease";
@@ -288,10 +290,17 @@ app.get("/api/health", async (c) => {
   const runtime = c.env.EDGE_EVER_RUNTIME ?? "cloudflare-workers";
   const { migration, supportsV4 } = await getAppliedMigration(c.env);
   const telemetryDescriptor = await getHealthTelemetryDescriptor(c.env);
+  const cloudName = getCloudDisplayName(c.env);
 
   return c.json({
     ok: true,
     name: "edgeever",
+    ...(isManagedCloudEdition(c.env)
+      ? {
+          edition: "cloud",
+          ...(cloudName ? { cloudName } : {}),
+        }
+      : {}),
     tableSchemaVersion: supportsV4 ? TABLE_ENGINE_SCHEMA_VERSION : 3,
     tableViewLayouts: [...TABLE_VIEW_SUPPORTED_LAYOUTS],
     tableCapabilities: [...TABLE_SUPPORTED_CAPABILITIES],

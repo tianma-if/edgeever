@@ -86,3 +86,118 @@ test("account sign-out stays available while the remote device list loads or fai
     else globalThis.window = previousWindow;
   }
 });
+
+test("managed cloud sessions show EdgeEver Cloud badge, plan details, and billing link", async () => {
+  const i18n = createInstance();
+  await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
+  const previousWindow = globalThis.window;
+  try {
+    const cloud = {
+      name: "EdgeEver Cloud",
+      planCode: "pro",
+      isTrial: true,
+      billingUrl: "https://app.edgeever.app/_cloud/billing",
+    };
+
+    // Same-origin web opens /_cloud/billing directly in the same tab
+    globalThis.window = {
+      location: { origin: "https://app.edgeever.app" },
+      edgeeverDesktop: { isAvailable: false },
+      localStorage: { getItem: () => null },
+    };
+    const webHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+      createElement(AccountInfoCard, {
+        user: { id: "user-1", username: "alice", displayName: "Alice", role: "owner" },
+        cloud,
+        isLoggingOut: false,
+        onLogout() {},
+      }),
+    ));
+    const webDoc = parseHTML(webHtml).document;
+    const webText = webDoc.querySelector("div")?.textContent ?? "";
+    expect(webDoc.querySelector('[data-cloud-edition-badge="true"]')?.textContent).toContain("EdgeEver Cloud");
+    expect(webText).toContain(enUS.accountInfo.cloudService);
+    expect(webText).toContain("Pro");
+    expect(webText).toContain(enUS.accountInfo.cloudTrial);
+    const webLink = webDoc.querySelector("a");
+    expect(webLink?.getAttribute("href")).toBe("/_cloud/billing");
+    expect(webLink?.getAttribute("target")).toBeNull();
+
+    // Desktop opens the full billing URL in an external browser tab
+    globalThis.window = {
+      location: { origin: "http://127.0.0.1:5173" },
+      edgeeverDesktop: { isAvailable: true, apiBaseUrl: "https://app.edgeever.app" },
+      localStorage: { getItem: () => null },
+    };
+    const desktopHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+      createElement(AccountInfoCard, {
+        user: { id: "user-1", username: "alice", displayName: "Alice", role: "owner" },
+        cloud,
+        isLoggingOut: false,
+        onLogout() {},
+      }),
+    ));
+    const desktopLink = parseHTML(desktopHtml).document.querySelector("a");
+    expect(desktopLink?.getAttribute("href")).toBe("https://app.edgeever.app/_cloud/billing");
+    expect(desktopLink?.getAttribute("target")).toBe("_blank");
+    expect(desktopLink?.getAttribute("rel")).toBe("noopener noreferrer");
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
+
+test("renders user avatar image when avatarUrl is valid and ignores unsafe schemes", async () => {
+  const i18n = createInstance();
+  await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
+  const previousWindow = globalThis.window;
+  try {
+    globalThis.window = {
+      location: { origin: "http://127.0.0.1:5173" },
+      edgeeverDesktop: { isAvailable: false },
+      localStorage: { getItem: () => null },
+    };
+
+    const avatarUrl = "https://lh3.googleusercontent.com/a/example-avatar=s96-c";
+    const withAvatarHtml = renderToStaticMarkup(
+      createElement(I18nextProvider, { i18n },
+        createElement(AccountInfoCard, {
+          user: {
+            id: "user-1",
+            username: "alice@gmail.com",
+            displayName: "Alice",
+            avatarUrl,
+            role: "owner",
+          },
+          isLoggingOut: false,
+          onLogout() {},
+        }),
+      ),
+    );
+    const img = parseHTML(withAvatarHtml).document.querySelector("img");
+    expect(img).not.toBeNull();
+    expect(img.getAttribute("src")).toBe(avatarUrl);
+    expect(img.getAttribute("referrerPolicy") ?? img.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(img.getAttribute("alt")).toBe("Alice");
+
+    const unsafeHtml = renderToStaticMarkup(
+      createElement(I18nextProvider, { i18n },
+        createElement(AccountInfoCard, {
+          user: {
+            id: "user-1",
+            username: "alice@gmail.com",
+            displayName: "Alice",
+            avatarUrl: "javascript:alert(1)",
+            role: "owner",
+          },
+          isLoggingOut: false,
+          onLogout() {},
+        }),
+      ),
+    );
+    expect(parseHTML(unsafeHtml).document.querySelector("img")).toBeNull();
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});

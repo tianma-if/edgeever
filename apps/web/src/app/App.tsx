@@ -22,6 +22,7 @@ import { resetRememberedCodeBlockLanguage } from "@/lib/code-block-language-memo
 import { ApiRequestError, getMfaChallenge } from "@edgeever/client";
 import type { AuthSession, MfaChallenge } from "@edgeever/shared";
 import { twoFactorErrorKey } from "@/components/two-factor/TwoFactorSteps";
+import { withEnvironmentTitlePrefix } from "@/lib/environment-title";
 
 const EvernoteImportGuidePane = lazy(() =>
   import("@/components/EvernoteImportGuidePane").then((module) => ({ default: module.EvernoteImportGuidePane }))
@@ -123,10 +124,19 @@ const AuthenticatedWorkspace = ({
   }, [desktopAccountId, isDemoSession]);
 
   const sessionUserId = sessionQuery.data?.user?.id ?? null;
+  const sessionCloudName = sessionQuery.data?.authenticated ? sessionQuery.data.cloud?.name?.trim() || null : null;
   useEffect(() => {
     // Code block language memory lasts for one editing session only.
     resetRememberedCodeBlockLanguage();
   }, [sessionUserId]);
+
+  useEffect(() => {
+    if (siteManagement || oauthAuthorize) return;
+    document.title = withEnvironmentTitlePrefix(sessionCloudName || "EdgeEver", {
+      development: import.meta.env.DEV,
+      profile: __EDGEEVER_DEVELOPMENT_PROFILE__,
+    });
+  }, [oauthAuthorize, sessionCloudName, siteManagement]);
 
   useEffect(() => {
     if (!desktopBridge?.isAvailable || sessionQuery.isLoading) return;
@@ -357,6 +367,7 @@ const AuthenticatedWorkspace = ({
           key={JSON.stringify([getConfiguredDesktopApiBaseUrl(), session.user?.id])}
           authRequired={session.authRequired}
           demoMode={session.demoMode}
+          cloud={session.cloud ?? null}
           isLoggingOut={logoutMutation.isPending}
           user={session.user}
           onLogout={() => logoutMutation.mutate()}

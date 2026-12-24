@@ -26,6 +26,7 @@ export type InstanceUserRow = {
   username: string;
   password_hash: string;
   display_name: string | null;
+  avatar_url?: string | null;
   is_disabled: number;
   last_login_at: string | null;
   created_at: string;
@@ -41,6 +42,7 @@ export const mapInstanceUser = (row: InstanceUserRow): InstanceUser => ({
   id: row.id,
   username: row.username,
   displayName: row.display_name,
+  avatarUrl: row.avatar_url ?? null,
   role: row.role,
   isDisabled: Boolean(row.is_disabled),
   lastLoginAt: row.last_login_at,
@@ -101,7 +103,7 @@ export const registerUserRoutes = (
     if (denied) return denied;
 
     const rows = await context.env.storage.db.prepare(
-      `SELECT u.id, u.username, u.password_hash, u.display_name, u.is_disabled,
+      `SELECT u.id, u.username, u.password_hash, u.display_name, u.avatar_url, u.is_disabled,
               u.last_login_at, u.created_at, wm.role
        FROM users u
        INNER JOIN workspace_members wm ON wm.user_id = u.id

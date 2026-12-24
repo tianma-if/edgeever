@@ -36,7 +36,7 @@ import { NotebookTreeItem } from "./NotebookTreeItem";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useShowDescendantNotesPreference } from "@/lib/descendant-notes-preference";
-import type { Notebook, AuthUser, NoteCreateKind } from "@edgeever/shared";
+import type { Notebook, AuthUser, CloudInstanceInfo, NoteCreateKind } from "@edgeever/shared";
 import type { NotebookDropPosition, NotebookSortMode } from "@/lib/app-helpers";
 import type { SyncQueueSummary } from "@/lib/sync-queue";
 import {
@@ -108,6 +108,7 @@ export const NotebookPane = ({
   onSyncQueuedChanges,
   onDiscardConflicts,
   demoMode = false,
+  cloud = null,
   onResetDemo,
   isResettingDemo = false,
   collapsed = false,
@@ -156,6 +157,7 @@ export const NotebookPane = ({
   onLogout: () => void;
   isLoggingOut: boolean;
   demoMode?: boolean;
+  cloud?: CloudInstanceInfo | null;
   onResetDemo?: () => void;
   isResettingDemo?: boolean;
   collapsed?: boolean;
@@ -671,6 +673,15 @@ export const NotebookPane = ({
                 {deployedUpdateUnseen ? <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-[var(--workspace-sidebar)]" /> : null}
               </span>
               <span className="min-w-0 flex-1 truncate">{t("notebookPane.profile")}</span>
+              {cloud ? (
+                <span
+                  data-cloud-badge="true"
+                  title={cloud.name}
+                  className="inline-flex shrink-0 items-center rounded-full border border-slate-200/90 bg-slate-100/90 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-600 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300"
+                >
+                  Cloud
+                </span>
+              ) : null}
             </button>
             <DesktopUpdateNotice />
             {onToggleCollapsed ? (

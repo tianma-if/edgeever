@@ -2256,6 +2256,13 @@ export const pl = {
   },
   accountInfo: {
     title: "Bieżące konto",
+    cloudService: "Usługa zarządzana",
+    cloudBilling: "Plan i rozliczenia",
+    cloudTrial: "Okres próbny",
+    cloudPlans: {
+      personal: "Personal",
+      pro: "Pro",
+    },
   },
   systemInfo: {
     title: "Informacje o systemie",
@@ -2297,6 +2304,7 @@ export const pl = {
       web: "Przeglądarka",
     },
     deploymentPlatform: "Platforma wdrożenia",
+    serviceEdition: "Typ usługi",
     deploymentPlatforms: {
       cloudflare: "Cloudflare",
       docker: "Docker",
@@ -2358,6 +2366,7 @@ export const pl = {
     copyFailed: "Nie udało się skopiować. Sprawdź uprawnienia do schowka i spróbuj ponownie.",
     copyFieldLabel: "Pole",
     copyValueLabel: "Wartość",
+    clientAheadOfCloudInstance: "Ten klient jest nowszy niż połączona instancja EdgeEver Cloud. Aktualizacje serwera są wdrażane automatycznie — sprawdź ponownie za chwilę.",
     clientAheadOfInstanceByPlatform: {
       cloudflare: "Ten klient jest nowszy niż połączona instancja w chmurze. Możesz poczekać na codzienną automatyczną aktualizację instancji lub uruchomić workflow Update deployed EdgeEver.",
       docker: "Ten klient jest nowszy niż połączona instancja w chmurze. Możesz poczekać na codzienną automatyczną aktualizację instancji lub uruchomić ./update.sh w katalogu instalacji (domyślnie ~/edgeever).",
