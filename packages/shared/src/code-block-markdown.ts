@@ -20,7 +20,8 @@ export const EdgeEverStarterKit = StarterKit.extend({
         renderMarkdown(node: JSONContent, helpers: MarkdownRendererHelpers, context: RenderContext): string {
           const markdown = parentRenderMarkdown.call(this as never, node, helpers, context);
           const fence = outerFence(node);
-          return fence.length > 3 ? `${fence}${markdown.slice(3, -3)}${fence}` : markdown;
+          if (fence.length === 3 || !markdown.startsWith("```") || !markdown.endsWith("```")) return markdown;
+          return `${fence}${markdown.slice(3, -3)}${fence}`;
         },
       });
     });

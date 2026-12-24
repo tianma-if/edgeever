@@ -24,6 +24,23 @@ describe("code block Markdown fences", () => {
     expect(roundTrip([block])).toEqual([block]);
   });
 
+  test("an unclosed longer run or struck-through code does not expose the next block", () => {
+    const code = "a\n\n\n\nb";
+    for (const intro of ["Use ```` here", "~~```npm i```~~"]) {
+      const doc = markdownToDoc(`${intro}\n\n\`\`\`\n${code}\n\`\`\``);
+      expect(doc.content.at(-1)).toEqual(codeBlock(code));
+    }
+  });
+
+  test("a long unclosed run does not slow down parsing", () => {
+    for (const mark of ["`", "~"]) {
+      const markdown = `x ${mark.repeat(20_000)}\n${"a".repeat(500_000)}`;
+      const start = performance.now();
+      markdownToDoc(markdown);
+      expect(performance.now() - start).toBeLessThan(1_000);
+    }
+  });
+
   test("ordinary code keeps the three-backtick fence", () => {
     expect(docToMarkdown({ type: "doc", content: [codeBlock("echo `date` ```", "sh")] }))
       .toBe("```sh\necho `date` ```\n```");
