@@ -39,10 +39,11 @@ export const getWorkspaceStats = async (
     database.prepare(
       `SELECT COUNT(*) AS count FROM notebooks WHERE workspace_id = ? AND is_deleted = 0 ${notebookFilter}`,
     ).bind(workspaceId, ...notebookBinds).first<{ count: number }>(),
+    // CROSS JOIN and unary + force the memo lookup by id; matching on workspace_id reads tags x notes rows.
     database.prepare(
       `SELECT COUNT(DISTINCT mt.name) AS count
        FROM memo_tags mt
-       INNER JOIN memos m ON m.id = mt.memo_id AND m.workspace_id = mt.workspace_id
+       CROSS JOIN memos m ON m.id = mt.memo_id AND +m.workspace_id = mt.workspace_id
        WHERE mt.workspace_id = ? AND m.is_deleted = 0 ${joinedMemoFilter}`,
     ).bind(workspaceId, ...memoAccessBinds).first<{ count: number }>(),
     database.prepare(
