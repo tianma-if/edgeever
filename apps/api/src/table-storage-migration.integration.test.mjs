@@ -1,3 +1,5 @@
+import { executeWorkspaceTool } from "./mcp-tool-executor";
+import { readMcpTablePage } from "./mcp-table-records";
 import { fixtureDatabase, meterD1 } from "./test-fixtures/metered-d1.mjs";
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
@@ -8,7 +10,7 @@ import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  addTableRecord, clearTableDocumentHistory, setTableHistoryTracking, tableFieldHistory, updateTableCell,
+  addTableRecord, applyTableView, clearTableDocumentHistory, setTableHistoryTracking, tableFieldHistory, updateTableCell,
   DEFAULT_MEMO_TITLE,
   docToText,
   getTablePageField,
@@ -24,6 +26,8 @@ import {
   emptyTrashMemosRecord,
   getMemoDetail,
   getMemoDetailRow,
+  getSharedMemoWriteState,
+  getTableMemoSource,
   mapMemoDetail,
   mergeMemosRecord,
   updateMemoRecord,
@@ -2035,6 +2039,127 @@ async function meteredD1Fixture(d1Databases) {
     dispose: () => worker.dispose(),
   };
 }
+
+test("MCP shared pages detect concurrent changes, handle position gaps and retain history semantics", async () => {
+  const fixture = await seededInstallation();
+  const { db } = fixture;
+  try {
+    const tracked = setTableHistoryTracking({ ...tables[1], fields: [fields[0]], records: [] }, "name", true);
+    const historyMemo = await seedLegacyMemo(db, addTableRecord(tracked, "task", { name: "before" }), "mcp_history");
+    const migration = new SharedTableMigration(db);
+    let state = await migration.start();
+    while (state.phase === "copying") state = await migration.advance();
+    await migration.activate();
+    const { id } = fixture.memos[0];
+    const store = new SharedTableStore(db);
+    const page = { recordId: null, viewId: null, offset: 1, limit: 2, includeHistory: false };
+    let changed = false;
+    const readers = { clampNumber, getTableMemoSource, getSharedMemoWriteState: async (...args) => {
+      const head = await getSharedMemoWriteState(...args);
+      if (!changed) {
+        changed = true;
+        await store.apply(workspace, id, { expectedRevision: head.shared_table_revision, deletes: [records[0].id], puts: [] });
+      }
+      return head;
+    } };
+    await expect(readMcpTablePage(db, workspace, id, page, () => {}, readers)).rejects.toMatchObject({ code: "revision_conflict" });
+    const sparse = await readMcpTablePage(db, workspace, id, page, () => {}, readers);
+    expect(sparse.totalRecords).toBe(records.length - 1);
+    expect(sparse.pageRecords).toEqual(records.slice(2, 4));
+    const auth = { ...actor, kind: "user", workspaceId: workspace, scopes: ["read:memos", "write:memos"], role: "owner" };
+    const call = (tool, args) => executeWorkspaceTool(
+      { env: { storage: { db } }, get: key => key === "auth" ? auth : undefined }, auth, tool,
+      { memoId: historyMemo.id, recordId: "task", ...args },
+    );
+    const saved = await call("update_table_record", { expectedRevision: 0, cells: { name: "after" } });
+    const withHistory = await call("get_table_records", { includeHistory: true });
+    expect(withHistory.history.totalEvents).toBe(2);
+    expect(withHistory.records).toEqual([saved.record]);
+    expect((await call("get_table_records", {})).records).toEqual(withHistory.records);
+  } finally {
+    fixture.sqlite.close();
+    fixture.cleanup();
+  }
+});
+
+test("MCP shared record lookups, paging, saved-view polls and updates bound cumulative D1 reads", async () => {
+  const fixture = await meteredD1Fixture(["SMALL", "LARGE"]);
+  try {
+    for (const [binding, count] of [["SMALL", 250], ["LARGE", 500]]) {
+      const { db, report, reset } = await fixture.open(binding);
+      const pending = { id: "pending", name: "Pending", match: "all", filters: [{ fieldId: "name", operator: "empty" }], sorts: [] };
+      const sorted = { ...pending, name: "Sorted", id: "sorted", filters: [{ fieldId: "score", operator: "gte", value: 2 }],
+        sorts: [{ fieldId: "name", direction: "asc" }] };
+      const table = { schemaVersion: 2, fields: [fields[0], { id: "score", name: "Score", type: "number" }], views: [pending, sorted],
+        records: Array.from({ length: count }, (_, i) => ({ id: `row_${i}`, cells: { name: ["é", "B", "a", "中"][i % 4], score: i } })) };
+      const { id: memoId } = await seedLegacyMemo(db, table, "mcp_budget");
+      const migration = new SharedTableMigration(db);
+      let state = await migration.start();
+      while (state.phase === "copying") state = await migration.advance();
+      await migration.activate();
+      const auth = { kind: "agent", actorId: "tok_test", actorType: "agent", username: "test", workspaceId: workspace, scopes: ["read:memos", "write:memos"] };
+      const call = (tool, args, token = auth) => executeWorkspaceTool(
+        { env: { storage: { db } }, get: key => key === "auth" ? token : undefined }, token, tool, { memoId, ...args },
+      );
+      const read = args => call("get_table_records", args);
+      reset();
+      const one = await read({ recordId: "row_7", viewId: "pending" });
+      expect(one.records).toEqual([table.records[7]]);
+      expect(one.totalRecords).toBe(1);
+      expect(report().readRows).toBeLessThan(40);
+      reset();
+      const last = await read({ offset: count - 5, limit: 10 });
+      expect(last.records).toEqual(table.records.slice(-5));
+      expect(last.totalRecords).toBe(count);
+      expect(report().readRows).toBeLessThan(50);
+      reset();
+      const expected = applyTableView(table, table.records, sorted);
+      for (let offset = 0; offset < count; offset += 50) {
+        const page = await read({ viewId: "sorted", offset, limit: 50 });
+        expect(page.records).toEqual(expected.slice(offset, offset + 50));
+        expect(page.totalRecords).toBe(expected.length);
+      }
+      expect(report().readRows).toBeLessThan(7 * count);
+      reset();
+      expect((await read({ viewId: "pending" })).totalRecords).toBe(0);
+      expect(report().readRows).toBeLessThan(count + 40);
+      reset();
+      for (let i = 0; i < 8; i++) expect((await read({ viewId: "pending" })).records).toEqual([]);
+      expect(report().readRows).toBeLessThan(8 * 30);
+      await expect(call("get_table_records", { viewId: "pending" }, { ...auth, notebookAccess: [] })).rejects.toMatchObject({ status: 403 });
+      await expect(read({ viewId: "removed", recordId: "row_7" })).rejects.toMatchObject({ status: 404 });
+      await expect(read({ recordId: "missing" })).rejects.toMatchObject({ status: 404 });
+      reset();
+      const updated = await call("batch_table_records", { expectedRevision: one.revision, operations: [
+        { op: "update_record", recordId: "row_7", cells: { name: "" } },
+        { op: "update_record", recordId: "row_8", cells: { score: 1000 } },
+      ] });
+      expect(report().readRows).toBeLessThan(120);
+      const changed = await read({ viewId: "pending" });
+      expect(changed.revision).toBe(updated.revision);
+      expect(changed.records.map(row => row.id)).toEqual(["row_7"]);
+      expect((await read({ recordId: "row_8" })).records[0].cells.score).toBe(1000);
+      expect((await read({ offset: count + 20 })).offset).toBe(count);
+      const edit = { recordId: "row_7", expectedRevision: updated.revision, cells: { name: "done" } };
+      reset();
+      await expect(call("update_table_record", edit, { ...auth, notebookAccess: [] })).rejects.toMatchObject({ status: 403 });
+      await expect(call("update_table_record", { ...edit, expectedRevision: one.revision })).rejects.toMatchObject({ code: "revision_conflict" });
+      await expect(call("batch_table_records", { expectedRevision: updated.revision, operations: [
+        { op: "update_record", recordId: "row_7", cells: edit.cells },
+        { op: "update_record", recordId: "missing", cells: edit.cells },
+      ] })).rejects.toMatchObject({ status: 404 });
+      expect((await read({ viewId: "pending" })).totalRecords).toBe(1);
+      expect(report().writeRows).toBe(0);
+      reset();
+      const saved = await call("update_table_record", edit);
+      expect(saved.record.cells).toEqual({ name: "done", score: 7 });
+      expect(report().readRows).toBeLessThan(100);
+      expect((await read({ viewId: "pending" })).records).toEqual([]);
+    }
+  } finally {
+    await fixture.dispose();
+  }
+}, 60_000);
 
 test("local D1 meters cumulative migration, saved-view pages, deltas and backups as rows and history grow", async () => {
   const fixture = await meteredD1Fixture(["SMALL", "LARGE"]);

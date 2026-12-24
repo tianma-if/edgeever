@@ -1,6 +1,5 @@
 import {
   addTableField,
-  applyTableView,
   createTableId,
   formatTableRuleSummary,
   getTableViews,
@@ -22,6 +21,7 @@ import type { AppContext, AuthContext } from "./api-context";
 import { AppError } from "./app-error";
 import { parseJsonArray } from "./entity-utils";
 import { getOptionalString, getOptionalStringArray, getRequiredString } from "./mcp-json-rpc";
+import { assertSameHead, isCurrentHead, readMcpTablePage, readSharedRecordsById } from "./mcp-table-records";
 import {
   applyMcpTableOperations,
   applyTableSchemaOperations,
@@ -33,6 +33,7 @@ import {
   tableSchemaImpact,
 } from "./mcp-table-tools";
 import type { McpToolDependencies } from "./mcp-tool-service";
+import { applySharedMemoRecords } from "./memo-write-service";
 import { assertScope, getActorLabel, getAuditActor } from "./request-auth";
 import { listActiveRowPageMemoIds, openTableRowPage } from "./table-row-pages";
 import { assertNotebookAccess, type NotebookAccess } from "./token-notebook-access";
@@ -59,6 +60,37 @@ type TableMcpHelpers = {
   >;
 };
 
+function recordOperations(name: string, args: Record<string, unknown>) {
+  if (name !== "batch_table_records") {
+    const recordId = name === "add_table_record" ? createTableId("rec") : getRequiredString(args.recordId, "recordId");
+    const op = name === "add_table_record" ? "add_record" : name === "update_table_record" ? "update_record" : "remove_record";
+    return [{ op, recordId, ...(op === "remove_record" ? {} : { cells: args.cells }) }];
+  }
+  if (!Array.isArray(args.operations) || args.operations.length < 1 || args.operations.length > 50) {
+    throw new AppError("invalid_params", "operations must include 1–50 record changes", 400);
+  }
+  return args.operations.map((raw) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      throw new AppError("invalid_params", "Each operation must be an object", 400);
+    }
+    const opObj = raw as Record<string, unknown>;
+    if (!["add_record", "update_record", "remove_record"].includes(String(opObj.op))) {
+      throw new AppError("invalid_params", "batch_table_records only accepts add_record, update_record, or remove_record", 400);
+    }
+    if (opObj.op === "add_record") {
+      return {
+        op: "add_record" as const,
+        recordId: typeof opObj.recordId === "string" && opObj.recordId.trim() ? opObj.recordId : createTableId("rec"),
+        cells: opObj.cells ?? {},
+      };
+    }
+    const recordId = getRequiredString(opObj.recordId, "recordId");
+    return opObj.op === "remove_record"
+      ? { op: "remove_record" as const, recordId }
+      : { op: "update_record" as const, recordId, cells: opObj.cells };
+  });
+}
+
 export const callTableMcpTool = async (
   c: AppContext,
   auth: AuthContext,
@@ -73,27 +105,14 @@ export const callTableMcpTool = async (
     case "get_table_records": {
       assertScope(auth, "read:memos");
       const memoId = getRequiredString(args.memoId, "memoId");
-      const memo = await getTableMemoSource(c.env.storage.db, auth.workspaceId, memoId);
-      if (!memo) throw new AppError("not_found", "Memo not found", 404);
-      assertMemoAccess(memo, "read", "read this table");
-      const document = parseTableDocument(memo.contentMarkdown);
-      if (!document) throw new AppError("not_table", "Memo is not a structured table", 400);
       const recordId = getOptionalString(args.recordId);
       const viewId = getOptionalString(args.viewId);
-      const views = getTableViews(document);
-      const activeView = viewId ? views.find((item) => item.id === viewId) : undefined;
-      if (viewId && !activeView) throw new AppError("not_found", `Table view not found: ${viewId}`, 404);
-      const record = recordId ? document.records.find((item) => item.id === recordId) : undefined;
-      if (recordId && !record) throw new AppError("not_found", "Table record not found", 404);
-      const allDisplayed = record
-        ? [tableDisplayRecord(document, record)]
-        : (() => {
-            const displayed = document.records.map((row) => tableDisplayRecord(document, row));
-            return activeView ? applyTableView(document, displayed, activeView) : displayed;
-          })();
-      const offset = clampNumber(Number(args.offset ?? 0), 0, allDisplayed.length);
       const limit = clampNumber(Number(args.limit ?? 50), 1, 100);
-      const pageRecords = record ? allDisplayed : allDisplayed.slice(offset, offset + limit);
+      const { document, revision, pageRecords, totalRecords, offset } = await readMcpTablePage(
+        c.env.storage.db, auth.workspaceId, memoId,
+        { recordId, viewId, offset: clampNumber(Number(args.offset ?? 0), 0, Number.MAX_SAFE_INTEGER), limit, includeHistory: args.includeHistory === true },
+        memo => assertMemoAccess(memo, "read", "read this table"), dependencies,
+      );
       const rowMemoIds = await listActiveRowPageMemoIds(
         c.env.storage.db,
         auth.workspaceId,
@@ -131,14 +150,14 @@ export const callTableMcpTool = async (
       }
       return {
         memoId,
-        revision: memo.revision,
+        revision,
         schemaVersion: document.schemaVersion,
         fields: projectMcpTableFields(document),
-        views,
+        views: getTableViews(document),
         rules: (document.rules ?? []).map(formatTableRuleSummary),
         ...(document.functions?.length ? { functions: document.functions.map((fn) => ({ name: fn.name, version: fn.version, parameters: fn.parameters })) } : {}),
         records: recordsWithRowMemo,
-        totalRecords: allDisplayed.length,
+        totalRecords,
         ...(viewId ? { viewId } : {}),
         ...(recordId ? {} : { offset, limit }),
         ...(historyResult ? { history: historyResult } : {}),
@@ -229,84 +248,65 @@ export const callTableMcpTool = async (
     }
     case "add_table_record":
     case "update_table_record":
-    case "delete_table_record": {
-      assertScope(auth, "write:memos");
-      const memoId = getRequiredString(args.memoId, "memoId");
-      const expectedRevision = requiredTableRevision(args.expectedRevision);
-      const memo = await getTableMemoSource(c.env.storage.db, auth.workspaceId, memoId);
-      if (!memo) throw new AppError("not_found", "Memo not found", 404);
-      assertMemoAccess(memo, "write", "change this table's records");
-      const document = parseTableDocument(memo.contentMarkdown);
-      if (!document) throw new AppError("not_table", "Memo is not a structured table", 400);
-      if (memo.revision !== expectedRevision) {
-        throw new AppError("revision_conflict", "Table changed since it was read. Read it again before writing.", 409);
-      }
-      const recordId = name === "add_table_record" ? createTableId("rec") : getRequiredString(args.recordId, "recordId");
-      const operation = name === "add_table_record" ? "add_record" : name === "update_table_record" ? "update_record" : "remove_record";
-      const { document: next } = await applyMcpTableOperations(c.env.storage.db, memoId, document, [{
-        op: operation, recordId, ...(operation === "remove_record" ? {} : { cells: args.cells }),
-      }]);
-      const result = await updateMemoRecord(c.env.storage.db, auth.workspaceId, memoId, {
-        expectedRevision,
-        contentMarkdown: serializeTableDocument(next),
-        contentJson: markdownToDoc(tableFallbackMarkdown(next)),
-        tags: parseJsonArray(memo.tags_json),
-      }, getAuditActor(c), getActorLabel(c));
-      if (!("memo" in result)) throw new AppError(result.error, result.message, result.status ?? 409);
-      return {
-        memoId,
-        revision: result.memo.revision,
-        recordId,
-        ...(name === "delete_table_record" ? { deleted: true } : { record: tableDisplayRecord(next, next.records.find((item) => item.id === recordId)!) }),
-      };
-    }
+    case "delete_table_record":
     case "batch_table_records": {
       assertScope(auth, "write:memos");
       const memoId = getRequiredString(args.memoId, "memoId");
       const expectedRevision = requiredTableRevision(args.expectedRevision);
-      const memo = await getTableMemoSource(c.env.storage.db, auth.workspaceId, memoId);
-      if (!memo) throw new AppError("not_found", "Memo not found", 404);
-      assertMemoAccess(memo, "write", "change this table's records");
-      const document = parseTableDocument(memo.contentMarkdown);
-      if (!document) throw new AppError("not_table", "Memo is not a structured table", 400);
-      if (memo.revision !== expectedRevision) {
-        throw new AppError("revision_conflict", "Table changed since it was read. Read it again before writing.", 409);
+      const db = c.env.storage.db;
+      const workspace = auth.workspaceId;
+      const current = await getSharedMemoWriteState(db, workspace, memoId);
+      const check = (notebookId: string, revision: number) => {
+        assertMemoAccess({ notebookId }, "write", "change this table's records");
+        if (revision !== expectedRevision) {
+          throw new AppError("revision_conflict", "Table changed since it was read. Read it again before writing.", 409);
+        }
+      };
+      if (current) check(current.notebook_id, current.revision);
+      const normalizedOps = recordOperations(name, args);
+      const header: TableDocument | null = current && JSON.parse(current.header_json);
+      let next: TableDocument;
+      let revision: number;
+      // Updates are row-local. Inserts/deletes need full ordering and limit checks,
+      // and tracked edits need hydrated history, so keep their document path.
+      if (current && isCurrentHead(current) && header && header.historyRef === undefined && !header.fields.some(field => field.trackHistory)
+        && normalizedOps.every(operation => operation.op === "update_record")) {
+        const ids = [...new Set(normalizedOps.map(operation => operation.recordId))];
+        const records = await readSharedRecordsById(db, workspace, memoId, ids);
+        assertSameHead(current, await getSharedMemoWriteState(db, workspace, memoId));
+        const document: TableDocument = { ...header, cellEncoding: "nullable-v1", records };
+        next = (await applyMcpTableOperations(db, memoId, document, normalizedOps)).document;
+        const puts = next.records.filter((row, i) => JSON.stringify(row.cells) !== JSON.stringify(records[i]!.cells));
+        revision = puts.length
+          ? (await applySharedMemoRecords(db, workspace, current, header, { puts, deletes: [] }, getAuditActor(c), getActorLabel(c))).revision
+          : current.revision;
+      } else {
+        const memo = await getTableMemoSource(db, workspace, memoId);
+        if (!memo) throw new AppError("not_found", "Memo not found", 404);
+        check(memo.notebookId, memo.revision);
+        const document = parseTableDocument(memo.contentMarkdown);
+        if (!document) throw new AppError("not_table", "Memo is not a structured table", 400);
+        next = (await applyMcpTableOperations(db, memoId, document, normalizedOps)).document;
+        const result = await updateMemoRecord(db, workspace, memoId, {
+          expectedRevision,
+          contentMarkdown: serializeTableDocument(next),
+          contentJson: markdownToDoc(tableFallbackMarkdown(next)),
+          tags: parseJsonArray(memo.tags_json),
+        }, getAuditActor(c), getActorLabel(c));
+        if (!("memo" in result)) throw new AppError(result.error, result.message, result.status ?? 409);
+        revision = result.memo.revision;
       }
-      if (!Array.isArray(args.operations) || args.operations.length < 1 || args.operations.length > 50) {
-        throw new AppError("invalid_params", "operations must include 1–50 record changes", 400);
+      const byId = new Map(next.records.map(row => [row.id, row]));
+      if (name !== "batch_table_records") {
+        const { recordId } = normalizedOps[0]!;
+        return {
+          memoId, revision, recordId,
+          ...(name === "delete_table_record" ? { deleted: true } : { record: tableDisplayRecord(next, byId.get(recordId)!) }),
+        };
       }
-      const normalizedOps = args.operations.map((raw) => {
-        if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-          throw new AppError("invalid_params", "Each operation must be an object", 400);
-        }
-        const opObj = raw as Record<string, unknown>;
-        if (!["add_record", "update_record", "remove_record"].includes(String(opObj.op))) {
-          throw new AppError("invalid_params", "batch_table_records only accepts add_record, update_record, or remove_record", 400);
-        }
-        if (opObj.op === "add_record") {
-          return {
-            op: "add_record" as const,
-            recordId: typeof opObj.recordId === "string" && opObj.recordId.trim() ? opObj.recordId : createTableId("rec"),
-            cells: opObj.cells ?? {},
-          };
-        }
-        const recordId = getRequiredString(opObj.recordId, "recordId");
-        return opObj.op === "remove_record"
-          ? { op: "remove_record" as const, recordId }
-          : { op: "update_record" as const, recordId, cells: opObj.cells };
-      });
-      const { document: next } = await applyMcpTableOperations(c.env.storage.db, memoId, document, normalizedOps);
-      const result = await updateMemoRecord(c.env.storage.db, auth.workspaceId, memoId, {
-        expectedRevision,
-        contentMarkdown: serializeTableDocument(next),
-        contentJson: markdownToDoc(tableFallbackMarkdown(next)),
-        tags: parseJsonArray(memo.tags_json),
-      }, getAuditActor(c), getActorLabel(c));
-      if (!("memo" in result)) throw new AppError(result.error, result.message, result.status ?? 409);
-      const byId = new Map(next.records.map((row) => [row.id, row]));
       return {
         memoId,
-        revision: result.memo.revision,
+        revision,
         results: normalizedOps.map((op) => {
           if (op.op === "remove_record") return { op: op.op, recordId: op.recordId, deleted: true };
           const row = byId.get(op.recordId);
