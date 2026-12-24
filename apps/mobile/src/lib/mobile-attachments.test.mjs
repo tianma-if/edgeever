@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   buildMobileResourceDownloadRequest,
   clearMobileAttachmentCache,
@@ -20,6 +22,7 @@ import {
   readBlobAsUint8Array,
   renameMobileAttachmentInDoc,
   renameMobileResourceInDoc,
+  resolveEffectiveResourceMimeType,
   resolveExportFilename,
   resolveResourceMimeType,
   saveMobileResourceAs,
@@ -180,6 +183,12 @@ describe("mobile attachments", () => {
     expect(resolveResourceMimeType("deck.pptx", "")).toBe("application/vnd.openxmlformats-officedocument.presentationml.presentation");
     expect(resolveExportFilename("recording", "video/mp4")).toBe("recording.mp4");
     expect(resolveExportFilename("deck", "application/vnd.openxmlformats-officedocument.presentationml.presentation")).toBe("deck.pptx");
+    expect(resolveResourceMimeType("photo.heic", "")).toBe("image/heic");
+    expect(resolveResourceMimeType("photo.avif", "")).toBe("image/avif");
+    expect(resolveResourceMimeType("image-abc", "image/jpeg; charset=utf-8")).toBe("image/jpeg");
+    expect(resolveEffectiveResourceMimeType("image-abc", "application/octet-stream", "image/webp; charset=binary")).toBe("image/webp");
+    expect(resolveExportFilename("image-abc", "image/jpeg; charset=utf-8")).toBe("image-abc.jpg");
+    expect(resolveExportFilename("Screenshot 2026.04.01", "image/png")).toBe("Screenshot 2026.04.01.png");
   });
 
   test("redacts native FileSystem and Java socket exceptions into user-friendly copy", () => {
@@ -847,5 +856,125 @@ describe("mobile attachments", () => {
     );
     expect(iosResult.kind).toBe("share");
     expect(iosShareCalls).toHaveLength(1);
+  });
+
+  test("preserves HTTP Content-Type across cache hits so extensionless images and videos export with gallery MIME and extension", async () => {
+    const files = new Map();
+    let index = [];
+    const storage = {
+      ensureDirectory: async () => undefined,
+      listFiles: async () => [...files.entries()].map(([name, size]) => ({ name, size })),
+      fileExists: async (name) => files.has(name),
+      getFileSize: async (name) => files.get(name) ?? null,
+      readIndex: async () => structuredClone(index),
+      writeIndex: async (entries) => { index = structuredClone(entries); },
+      deleteFile: async (name) => { files.delete(name); },
+      renameFile: async (fromName, toName) => {
+        const size = files.get(fromName);
+        files.delete(fromName);
+        if (size !== undefined) files.set(toName, size);
+      },
+      getFileUri: (name) => `file:///cache/edgeever-attachments/${name}`,
+      downloadToFile: async ({ fileName, url }) => {
+        files.set(fileName, 4096);
+        const contentType = url.includes("res_vid") ? "video/mp4" : "image/jpeg; charset=utf-8";
+        return { status: 200, byteSize: 4096, etag: "\"v1\"", contentType };
+      },
+    };
+    const client = {
+      getResourceBlob: async () => new Blob(),
+      getResourceMetadata: async () => ({ byteSize: 4096, updatedAt: "t1" }),
+    };
+    const options = { baseUrl: "https://notes.example.com", token: "tok" };
+
+    // Extensionless image (e.g. pasted screenshot with no alt)
+    const imageTarget = {
+      kind: "image",
+      filename: "image-res_noext",
+      href: "/api/v1/resources/res_noext/blob",
+      resourceId: "res_noext",
+    };
+    const received = [];
+    const firstSave = await saveMobileResourceAs(client, imageTarget, options, undefined, {
+      platformOs: "android",
+      storage,
+      now: () => 100,
+      saveToAndroidDownloads: async (sourceUri, filename, mimeType) => {
+        received.push({ sourceUri, filename, mimeType });
+        return {
+          uri: "content://media/external/images/media/99",
+          filename,
+          displayPath: `Pictures/EdgeEver/${filename}`,
+        };
+      },
+    });
+    expect(firstSave.displayPath).toBe("Pictures/EdgeEver/image-res_noext.jpg");
+
+    // Second save hits cache and must still remember Content-Type -> image/jpeg + .jpg
+    const secondSave = await saveMobileResourceAs(client, imageTarget, options, undefined, {
+      platformOs: "android",
+      storage,
+      now: () => 200,
+      saveToAndroidDownloads: async (sourceUri, filename, mimeType) => {
+        received.push({ sourceUri, filename, mimeType });
+        return {
+          uri: "content://media/external/images/media/100",
+          filename,
+          displayPath: `Pictures/EdgeEver/${filename}`,
+        };
+      },
+    });
+    expect(secondSave.displayPath).toBe("Pictures/EdgeEver/image-res_noext.jpg");
+    expect(received).toEqual([
+      {
+        sourceUri: "file:///cache/edgeever-attachments/res_noext-image-res_noext",
+        filename: "image-res_noext.jpg",
+        mimeType: "image/jpeg",
+      },
+      {
+        sourceUri: "file:///cache/edgeever-attachments/res_noext-image-res_noext",
+        filename: "image-res_noext.jpg",
+        mimeType: "image/jpeg",
+      },
+    ]);
+
+    // Extensionless video resolves video/mp4 + .mp4
+    const videoTarget = {
+      kind: "attachment",
+      filename: "recording",
+      href: "/api/v1/resources/res_vid/blob",
+      resourceId: "res_vid",
+    };
+    const videoSaved = await saveMobileResourceAs(client, videoTarget, options, undefined, {
+      platformOs: "android",
+      storage,
+      now: () => 300,
+      saveToAndroidDownloads: async (_sourceUri, filename, mimeType) => {
+        expect(mimeType).toBe("video/mp4");
+        expect(filename).toBe("recording.mp4");
+        return {
+          uri: "content://media/external/video/media/7",
+          filename,
+          displayPath: `Movies/EdgeEver/${filename}`,
+        };
+      },
+    });
+    expect(videoSaved.displayPath).toBe("Movies/EdgeEver/recording.mp4");
+  });
+
+  test("Android native MediaStore module routes images to Pictures, videos to Movies, sniffs magic bytes, and falls back to Downloads", () => {
+    const kotlinSource = readFileSync(
+      resolve(import.meta.dir, "../../modules/edgeever-downloads/android/src/main/java/org/edgeever/downloads/EdgeEverDownloadsModule.kt"),
+      "utf8",
+    );
+    expect(kotlinSource).toContain("MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)");
+    expect(kotlinSource).toContain("Environment.DIRECTORY_PICTURES");
+    expect(kotlinSource).toContain("MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)");
+    expect(kotlinSource).toContain("Environment.DIRECTORY_MOVIES");
+    expect(kotlinSource).toContain("MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)");
+    expect(kotlinSource).toContain("MediaStore.MediaColumns.DATE_TAKEN");
+    expect(kotlinSource).toContain('mimeType != "image/svg+xml"');
+    expect(kotlinSource).toContain("sniffMediaMimeType");
+    expect(kotlinSource).toContain("ensureMediaFilenameExtension");
   });
 });

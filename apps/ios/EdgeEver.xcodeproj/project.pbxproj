@@ -108,6 +108,7 @@
 		C2196E01733BC58D5242C897 /* TotpModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C5FAA35597F311BA8BB926D /* TotpModels.swift */; };
 		C37DA99E090A783562506CDA /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EFF10CDC8FB8C97DA0103AA0 /* PrivacyInfo.xcprivacy */; };
 		C8A4FA6119134F68F5DC7415 /* LocalMirrorRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDEF3A661FA08F338EC96C74 /* LocalMirrorRepository.swift */; };
+		C8E178158D6A7DD915A8966A /* PhotoLibrarySaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD31298EF78E2390881790C /* PhotoLibrarySaver.swift */; };
 		C8ED8D6620BC657699331527 /* ResourceActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9182F742B06FB1713E27C2A /* ResourceActions.swift */; };
 		C9BF35556AE18A69B4D8AE4C /* APIClient+AI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18C6B49F222D97683FA05884 /* APIClient+AI.swift */; };
 		CA033464E43E9CF7C86585E6 /* MemoDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 387980E9CCA7C1C52EAAB6A0 /* MemoDetailView.swift */; };
@@ -221,6 +222,7 @@
 		5CB54673617E14F28B7608BD /* Typography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Typography.swift; sourceTree = "<group>"; };
 		5D7D3262D1E3E40E38361E84 /* WebClipperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebClipperTests.swift; sourceTree = "<group>"; };
 		5D9D4A4CCC2B1CF5534F7AA7 /* MemoEditPickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoEditPickers.swift; sourceTree = "<group>"; };
+		5DD31298EF78E2390881790C /* PhotoLibrarySaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibrarySaver.swift; sourceTree = "<group>"; };
 		61F395901EE4D496CD049CF3 /* MemoOutlineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoOutlineTests.swift; sourceTree = "<group>"; };
 		62B460B6BFE4CFB23073C7E1 /* SyncOutboxRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncOutboxRepository.swift; sourceTree = "<group>"; };
 		649EBF00E216DC79305BD6DC /* VideoPlayerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlayerSheet.swift; sourceTree = "<group>"; };
@@ -621,6 +623,7 @@
 			isa = PBXGroup;
 			children = (
 				F01CF1D403DB46FB8784062E /* EditorContentCodec.swift */,
+				5DD31298EF78E2390881790C /* PhotoLibrarySaver.swift */,
 				F9182F742B06FB1713E27C2A /* ResourceActions.swift */,
 				EA9305413739F81EA39395F7 /* ResourceBlobStore.swift */,
 				17A2092411EFC3765B97DF88 /* SystemImagePicker.swift */,
@@ -908,6 +911,7 @@
 				0614453E8E9EC13B212B5A2F /* NotebookPickerSheet.swift in Sources */,
 				B08E58823845817F84C52A52 /* NotesListView.swift in Sources */,
 				4A771542C5AD2E6A907187AD /* OutboxFlusher.swift in Sources */,
+				C8E178158D6A7DD915A8966A /* PhotoLibrarySaver.swift in Sources */,
 				D6FD6B00023FC1A830684385 /* PreferencesStore.swift in Sources */,
 				C8ED8D6620BC657699331527 /* ResourceActions.swift in Sources */,
 				541297DC463B8FC593ECB5F6 /* ResourceBlobStore.swift in Sources */,
@@ -1034,7 +1038,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.74.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1123,7 +1126,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.74.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

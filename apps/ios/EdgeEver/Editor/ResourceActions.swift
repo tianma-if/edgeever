@@ -39,6 +39,22 @@ struct ResourceTarget: Equatable, Hashable, Identifiable {
         return Self.videoExtensions.contains(ext)
     }
 
+    var isSvgImage: Bool {
+        guard kind == .image else { return false }
+        let normalizedMime = (mimeType ?? "")
+            .split(separator: ";", maxSplits: 1)
+            .first?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased() ?? ""
+        if normalizedMime.contains("svg") {
+            return true
+        }
+        let ext = (filename as NSString).pathExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        return ext == "svg"
+    }
+
     /// Extract resource id from `/api/v1/resources/:id/blob` — matches shared `getResourceIdFromUrl`.
     static func resourceId(from href: String) -> String? {
         if let id = ResourceCache.resourceId(from: href), id != "blob", !id.isEmpty {
@@ -153,6 +169,10 @@ struct ResourceActionSheet: View {
         let id = UUID()
         let title: String
         let message: String
+    }
+
+    private var prefersPhotosSave: Bool {
+        (target.kind == .image && !target.isSvgImage) || target.isVideo
     }
 
     private var actionsTitle: String {
@@ -356,8 +376,10 @@ struct ResourceActionSheet: View {
                 Task { await runShare() }
             }
             actionRow(
-                systemImage: "arrow.down.circle",
-                label: env.preferences.t("下载", en: "Download", pl: "Pobierz"),
+                systemImage: prefersPhotosSave ? "photo.badge.arrow.down" : "arrow.down.circle",
+                label: prefersPhotosSave
+                    ? env.preferences.t("保存到相册", en: "Save to Photos", ja: "写真に保存", pl: "Zapisz w Zdjęciach")
+                    : env.preferences.t("下载", en: "Download", pl: "Pobierz"),
                 danger: false,
                 disabled: false
             ) {
@@ -525,6 +547,34 @@ struct ResourceActionSheet: View {
         defer { pending = false }
         do {
             let fileURL = try await fetchResourceFile()
+            if prefersPhotosSave, let mediaKind = PhotoLibrarySaver.mediaKind(for: fileURL) {
+                do {
+                    try await PhotoLibrarySaver.saveMedia(at: fileURL, kind: mediaKind)
+                    feedback = ActionFeedback(
+                        title: env.preferences.t("已保存到相册", en: "Saved to Photos", ja: "写真に保存しました", pl: "Zapisano w Zdjęciach"),
+                        message: env.preferences.t(
+                            "已保存到系统相册：\(fileURL.lastPathComponent)",
+                            en: "Saved to Photos: \(fileURL.lastPathComponent)",
+                            ja: "写真ライブラリに保存しました: \(fileURL.lastPathComponent)",
+                            pl: "Zapisano w Zdjęciach: \(fileURL.lastPathComponent)"
+                        )
+                    )
+                    return
+                } catch PhotoLibrarySaveError.unsupportedMedia {
+                    // Fall through to Files export for containers Photos cannot import (e.g. MKV/WebM).
+                } catch PhotoLibrarySaveError.permissionDenied {
+                    feedback = ActionFeedback(
+                        title: env.preferences.t("无法保存到相册", en: "Photos access denied", ja: "写真へのアクセスが必要です", pl: "Brak dostępu do Zdjęć"),
+                        message: env.preferences.t(
+                            "请在「设置 > 隐私与安全性 > 照片」中允许 EdgeEver 添加照片。",
+                            en: "Allow EdgeEver to add photos in Settings > Privacy & Security > Photos.",
+                            ja: "「設定 > プライバシーとセキュリティ > 写真」で EdgeEver に写真の追加を許可してください。",
+                            pl: "Zezwól EdgeEver na dodawanie zdjęć w Ustawienia > Prywatność i ochrona > Zdjęcia."
+                        )
+                    )
+                    return
+                }
+            }
             // System Files export picker — user chooses a folder, then we toast success.
             exportFile = ExportFile(url: fileURL)
         } catch {

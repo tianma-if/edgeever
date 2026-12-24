@@ -201,14 +201,14 @@ extension APIClient {
             }
         }
 
-        if let headerDataPrefix, headerDataPrefix.starts(with: Data([0x25, 0x50, 0x44, 0x46, 0x2D])) {
-            return "\(baseName).pdf"
+        if let headerDataPrefix, let sniffedExt = PhotoLibrarySaver.sniffedExtension(for: headerDataPrefix) {
+            return "\(baseName).\(sniffedExt)"
         }
 
         return safeName.isEmpty ? "resource.bin" : baseName
     }
 
-    nonisolated private static func readHeaderPrefix(from fileURL: URL, count: Int = 8) -> Data? {
+    nonisolated private static func readHeaderPrefix(from fileURL: URL, count: Int = 64) -> Data? {
         guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return nil }
         defer { try? handle.close() }
         return try? handle.read(upToCount: count)

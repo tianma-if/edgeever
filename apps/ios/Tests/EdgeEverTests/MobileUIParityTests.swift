@@ -668,6 +668,61 @@ final class MobileUIParityTests: XCTestCase {
             APIClient.resolvedDownloadFilename(suggestedFilename: "", mimeType: "application/octet-stream"),
             "resource.bin"
         )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(
+                suggestedFilename: "image-res_1",
+                mimeType: "application/octet-stream",
+                headerDataPrefix: Data([0xFF, 0xD8, 0xFF, 0xE0])
+            ),
+            "image-res_1.jpg"
+        )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(
+                suggestedFilename: "image-res_2",
+                mimeType: "application/octet-stream",
+                headerDataPrefix: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+            ),
+            "image-res_2.png"
+        )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(
+                suggestedFilename: "clip",
+                mimeType: "application/octet-stream",
+                headerDataPrefix: Data([0x00, 0x00, 0x00, 0x18]) + Data("ftypisom".utf8)
+            ),
+            "clip.mp4"
+        )
+    }
+
+    func testPhotoLibrarySaverClassifiesMediaAndSniffsMagicBytes() throws {
+        XCTAssertEqual(PhotoLibrarySaver.sniffedExtension(for: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])), "png")
+        XCTAssertEqual(PhotoLibrarySaver.sniffedExtension(for: Data([0xFF, 0xD8, 0xFF, 0xDB])), "jpg")
+        XCTAssertEqual(PhotoLibrarySaver.sniffedExtension(for: Data("GIF89a".utf8)), "gif")
+        XCTAssertEqual(PhotoLibrarySaver.sniffedExtension(for: Data("RIFF\u{00}\u{00}\u{00}\u{00}WEBP".utf8)), "webp")
+        XCTAssertEqual(PhotoLibrarySaver.sniffedExtension(for: Data([0x00, 0x00, 0x00, 0x18]) + Data("ftypheic".utf8)), "heic")
+        XCTAssertEqual(PhotoLibrarySaver.sniffedExtension(for: Data([0x00, 0x00, 0x00, 0x18]) + Data("ftypqt  ".utf8)), "mov")
+        XCTAssertEqual(PhotoLibrarySaver.sniffedExtension(for: Data([0x00, 0x00, 0x00, 0x18]) + Data("ftypmp42".utf8)), "mp4")
+        XCTAssertEqual(PhotoLibrarySaver.sniffedExtension(for: Data([0x1A, 0x45, 0xDF, 0xA3]) + Data("webm".utf8)), "webm")
+
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        XCTAssertEqual(PhotoLibrarySaver.mediaKind(for: tempDir.appendingPathComponent("photo.jpg")), .photo)
+        XCTAssertEqual(PhotoLibrarySaver.mediaKind(for: tempDir.appendingPathComponent("note.png")), .photo)
+        XCTAssertEqual(PhotoLibrarySaver.mediaKind(for: tempDir.appendingPathComponent("clip.mp4")), .video)
+        XCTAssertEqual(PhotoLibrarySaver.mediaKind(for: tempDir.appendingPathComponent("clip.mov")), .video)
+        XCTAssertNil(PhotoLibrarySaver.mediaKind(for: tempDir.appendingPathComponent("cat.svg")))
+        XCTAssertNil(PhotoLibrarySaver.mediaKind(for: tempDir.appendingPathComponent("movie.mkv")))
+        XCTAssertNil(PhotoLibrarySaver.mediaKind(for: tempDir.appendingPathComponent("doc.pdf")))
+
+        let extensionlessPng = tempDir.appendingPathComponent("image-123")
+        try Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00]).write(to: extensionlessPng)
+        XCTAssertEqual(PhotoLibrarySaver.mediaKind(for: extensionlessPng), .photo)
+
+        let extensionlessMp4 = tempDir.appendingPathComponent("video-123")
+        try (Data([0x00, 0x00, 0x00, 0x18]) + Data("ftypisom".utf8)).write(to: extensionlessMp4)
+        XCTAssertEqual(PhotoLibrarySaver.mediaKind(for: extensionlessMp4), .video)
     }
 
     private func makeNotebook(id: String, parent: String?, name: String, order: Int, memoCount: Int = 0) -> Notebook {

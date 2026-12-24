@@ -361,6 +361,20 @@ final class ChromeParityTests: XCTestCase {
         XCTAssertTrue(actions.contains("runPreview()"))
     }
 
+    func testPhotoLibraryAddUsageAndSavingAreWiredForMediaAndNoteExports() throws {
+        let infoPlist = try readIOSFile("EdgeEver/Resources/Info.plist")
+        XCTAssertTrue(infoPlist.contains("NSPhotoLibraryAddUsageDescription"))
+        let projectYml = try readIOSFile("project.yml")
+        XCTAssertTrue(projectYml.contains("NSPhotoLibraryAddUsageDescription"))
+
+        let actions = try readShippedSource("Editor/ResourceActions.swift")
+        XCTAssertTrue(actions.contains("PhotoLibrarySaver.mediaKind(for: fileURL)"))
+        XCTAssertTrue(actions.contains("PhotoLibrarySaver.saveMedia(at: fileURL, kind: mediaKind)"))
+
+        let detail = try readShippedSource("Features/Workspace/MemoDetailView.swift")
+        XCTAssertTrue(detail.contains("PhotoLibrarySaver.saveMedia(at: fileURL, kind: .photo)"))
+    }
+
     func testDarkModePrimaryButtonsUseAdaptiveContrastAndSheetImagePicker() throws {
         let theme = try readShippedSource("DesignSystem/Theme.swift")
         XCTAssertTrue(theme.contains("static let primaryActionText = Color(light: 0xFFFFFF, dark: 0x121315)"))

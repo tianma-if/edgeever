@@ -31,7 +31,11 @@ export const isAndroidDownloadsApiUnsupportedError = (error: unknown): boolean =
 };
 
 /**
- * Save a cached file directly into Android's public `Download/EdgeEver/` folder via MediaStore.
+ * Save a cached file directly into Android's public MediaStore folders:
+ * - Raster images (`image/*` except SVG) -> `Pictures/EdgeEver/` (`MediaStore.Images`, visible in Google Photos / Gallery / WeChat)
+ * - Videos (`video/*`) -> `Movies/EdgeEver/` (`MediaStore.Video`, visible in Gallery / Google Photos / WeChat)
+ * - Other files -> `Download/EdgeEver/` (`MediaStore.Downloads`)
+ *
  * Returns `null` when the native module is absent (e.g. non-Android or an older APK receiving
  * an OTA JS bundle) or when running on Android 9 and below, so callers can fall back to SAF.
  */
