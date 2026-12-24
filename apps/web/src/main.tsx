@@ -2,11 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, HashRouter } from "react-router";
-import { registerSW } from "virtual:pwa-register";
 import { App, warmWebWorkspace } from "./app/App";
 import { isWorkspaceNavigation } from "./lib/workspace-route";
 import { bootstrapI18n } from "./i18n";
-import { emitPwaUpdateNotice } from "./lib/pwa-update-notice";
 import { withEnvironmentTitlePrefix } from "./lib/environment-title";
 import { initializeTheme, ThemeProvider } from "./components/ThemeProvider";
 import { installPhoneImageFillStyle } from "@edgeever/shared/image-display";
@@ -23,7 +21,6 @@ import "./styles/editor-body-fonts.css";
 installPhoneImageFillStyle();
 installDesktopClipboardBridge();
 
-const PWA_UPDATE_CHECK_INTERVAL_MS = 10 * 60 * 1_000;
 const DEVELOPMENT_PWA_RELOAD_KEY = "edgeever.dev-pwa-reset";
 const isDesktopRenderer = __EDGEEVER_DESKTOP_BUILD__ || window.edgeeverDesktop?.isAvailable === true;
 
@@ -42,7 +39,7 @@ if (import.meta.env.DEV) {
   });
 }
 
-const clearDevelopmentPwaState = async () => {
+const clearLegacyServiceWorkers = async (options: { reloadIfControlled: boolean }) => {
   if (!("serviceWorker" in navigator)) {
     return false;
   }
@@ -51,59 +48,40 @@ const clearDevelopmentPwaState = async () => {
 
   try {
     const registrations = await navigator.serviceWorker.getRegistrations();
-    await Promise.all(registrations.map((registration) => registration.unregister()));
+    await Promise.all(
+      registrations.map(async (registration) => {
+        try {
+          if (registration.navigationPreload) {
+            await registration.navigationPreload.disable();
+          }
+        } catch {
+          // Ignore unsupported or already-disabled navigation preload.
+        }
+        await registration.unregister();
+      }),
+    );
 
     if ("caches" in window) {
       const cacheNames = await window.caches.keys();
       await Promise.all(cacheNames.map((cacheName) => window.caches.delete(cacheName)));
     }
   } catch (error) {
-    console.warn("Failed to clear development service worker state", error);
+    console.warn("Failed to clear legacy service worker state", error);
   }
 
-  // A still-controlling worker can keep serving a broken HMR shell after a
-  // runtime crash. Force one clean reload once the worker is unregistered.
-  if (hadController && window.sessionStorage.getItem(DEVELOPMENT_PWA_RELOAD_KEY) !== "1") {
-    window.sessionStorage.setItem(DEVELOPMENT_PWA_RELOAD_KEY, "1");
-    window.location.reload();
-    return true;
-  }
-
-  window.sessionStorage.removeItem(DEVELOPMENT_PWA_RELOAD_KEY);
-  return false;
-};
-
-const registerProductionServiceWorker = () => {
-  let updateServiceWorker: ReturnType<typeof registerSW>;
-
-  updateServiceWorker = registerSW({
-    immediate: true,
-    onNeedRefresh() {
-      emitPwaUpdateNotice({ kind: "checking" });
-      void updateServiceWorker(true);
-    },
-    onNeedReload() {
+  if (options.reloadIfControlled) {
+    // A still-controlling worker can keep serving a broken HMR shell after a
+    // runtime crash. Force one clean reload once the worker is unregistered.
+    if (hadController && window.sessionStorage.getItem(DEVELOPMENT_PWA_RELOAD_KEY) !== "1") {
+      window.sessionStorage.setItem(DEVELOPMENT_PWA_RELOAD_KEY, "1");
       window.location.reload();
-    },
-    onRegisteredSW(_swScriptUrl, registration) {
-      if (!registration) {
-        return;
-      }
+      return true;
+    }
 
-      const checkForUpdate = () => {
-        if (document.visibilityState === "visible") {
-          void registration.update().catch(() => undefined);
-        }
-      };
+    window.sessionStorage.removeItem(DEVELOPMENT_PWA_RELOAD_KEY);
+  }
 
-      const updateInterval = window.setInterval(checkForUpdate, PWA_UPDATE_CHECK_INTERVAL_MS);
-      window.addEventListener("beforeunload", () => window.clearInterval(updateInterval), { once: true });
-      document.addEventListener("visibilitychange", checkForUpdate);
-    },
-    onRegisterError(error) {
-      console.warn("PWA service worker registration failed", error);
-    },
-  });
+  return false;
 };
 
 const mountApp = (queryClient: QueryClient) => {
@@ -156,12 +134,12 @@ const bootstrap = async () => {
   }
   await bootstrapI18n();
   if (import.meta.env.DEV) {
-    const reloading = await clearDevelopmentPwaState();
+    const reloading = await clearLegacyServiceWorkers({ reloadIfControlled: true });
     if (reloading) {
       return;
     }
   } else if (!isDesktopRenderer) {
-    registerProductionServiceWorker();
+    void clearLegacyServiceWorkers({ reloadIfControlled: false });
     startWebTelemetry();
   }
 
