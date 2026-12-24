@@ -1,6 +1,5 @@
 import { forwardRef, type ComponentType } from "react";
 import { Extension, type Editor, type Range } from "@tiptap/core";
-import { ReactRenderer } from "@tiptap/react";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import {
@@ -39,7 +38,12 @@ import {
   CommandShortcut,
   COMMAND_ITEM_STRONG_SELECTED_CLASS_NAME,
 } from "@/components/ui/command";
-import { useCommandSuggestionMenu, type CommandSuggestionMenuHandle } from "./command-menu-scroll";
+import {
+  createSuggestionPopupRenderer,
+  useCommandSuggestionMenu,
+  type CommandSuggestionMenuHandle,
+} from "./command-menu-scroll";
+import { getPreferredCodeBlockLanguage } from "@/lib/code-block";
 
 export type SlashCommandId =
   | "ai"
@@ -247,7 +251,7 @@ const runSlashCommand = ({
     case "ordered-list": chain.toggleOrderedList().run(); break;
     case "task-list": chain.toggleTaskList().run(); break;
     case "blockquote": chain.toggleBlockquote().run(); break;
-    case "code-block": chain.setCodeBlock().run(); break;
+    case "code-block": chain.setCodeBlock({ language: getPreferredCodeBlockLanguage() }).run(); break;
     case "divider": chain.setHorizontalRule().run(); break;
     case "fold": chain.setDetails().run(); break;
     case "table": chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); break;
@@ -311,27 +315,9 @@ export const createSlashCommandExtension = ({
       },
       items: ({ query }) => filterSlashCommandItems(createSlashCommandItems(getLabels()), query),
       command: ({ editor, range, props }) => runSlashCommand({ actions, editor, item: props, range }),
-      render: () => {
-        let renderer: ReactRenderer<SlashCommandMenuHandle, SlashCommandMenuProps> | null = null;
-        let unmount: (() => void) | null = null;
-        return {
-          onStart: (props) => {
-            renderer = new ReactRenderer(SlashCommandMenu, {
-              editor: props.editor,
-              props: { ...props, labels: getLabels() },
-            });
-            unmount = props.mount(renderer.element);
-          },
-          onUpdate: (props) => renderer?.updateProps({ ...props, labels: getLabels() }),
-          onKeyDown: (props) => renderer?.ref?.onKeyDown(props) ?? false,
-          onExit: () => {
-            unmount?.();
-            renderer?.destroy();
-            unmount = null;
-            renderer = null;
-          },
-        };
-      },
+      render: createSuggestionPopupRenderer(SlashCommandMenu, () => ({
+        labels: getLabels(),
+      })),
     })];
   },
 });

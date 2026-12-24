@@ -112,6 +112,7 @@ const SharedRichText = ({ content, site = false }: { content: PublicMemoShare["c
     extensions: [
       ...createEdgeEverDocumentExtensions({
         mathematics: createEdgeEverMathematics(),
+        codeBlock: false,
         starterKit: { codeBlock: false, link: { openOnClick: true } },
         image: SharedImage.configure({ allowBase64: false, inline: false }),
         pdf: PdfAttachment,

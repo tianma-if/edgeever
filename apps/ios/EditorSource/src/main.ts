@@ -3,7 +3,6 @@ import "katex/dist/katex.min.css";
 import { Graph } from "@antv/x6";
 import { Editor } from "@tiptap/core";
 import Placeholder from "@tiptap/extension-placeholder";
-import CodeBlock from "@tiptap/extension-code-block";
 import {
   createEdgeEverDocumentExtensions,
   createNativeUnsupportedContentExtensions,
@@ -203,9 +202,6 @@ function buildExtensions(placeholder: string) {
         locale === "zh-CN" || locale === "zh-TW"
           ? `播放视频：${filename}`
           : `Play video: ${filename}`,
-    }),
-    CodeBlock.configure({
-      languageClassPrefix: "language-",
     }),
     ...createNativeUnsupportedContentExtensions(),
     Placeholder.configure({
