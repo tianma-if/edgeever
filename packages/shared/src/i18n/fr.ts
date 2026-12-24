@@ -4182,6 +4182,8 @@ export const fr = {
     errorInvalidCode: "Le code est incorrect ou a déjà été utilisé. Attendez le code suivant et réessayez.",
     errorInvalidRecoveryCode: "Le code de récupération est incorrect ou a déjà été utilisé.",
     errorSetupExpired: "Cette configuration a expiré. Veuillez recommencer.",
+    setupExpiredBadge: "Expiré",
+    restartSetup: "Recommencer",
     errorRateLimited: "Trop de tentatives. Veuillez réessayer plus tard.",
     errorUnavailable: "Le serveur ne peut pas lire le secret de votre authentificateur. Utilisez plutôt un code de récupération.",
     errorFailed: "Une erreur est survenue. Veuillez réessayer.",

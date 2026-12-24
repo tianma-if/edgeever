@@ -18,9 +18,9 @@ export const normalizeRecoveryCodeInput = (value: string) => value.trim().toUppe
 
 export const isPlausibleRecoveryCode = (value: string) => value.replace(/[\s-]/g, "").length >= 10;
 
-/** Base32 setup key in 4-character groups for manual entry. */
+/** Base32 setup key as a single continuous string so display and clipboard match. */
 export const formatTotpManualKey = (secret: string) =>
-  (secret.replace(/\s+/g, "").toUpperCase().match(/.{1,4}/g) ?? []).join(" ");
+  secret.replace(/\s+/g, "").toUpperCase();
 
 export const formatRecoveryCodesText = (codes: readonly string[]) => codes.join("\n");
 

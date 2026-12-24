@@ -3982,6 +3982,8 @@ export const ja = {
     errorInvalidCode: "コードが正しくないか、すでに使用されています。次のコードを待ってからもう一度お試しください。",
     errorInvalidRecoveryCode: "リカバリーコードが正しくないか、すでに使用されています。",
     errorSetupExpired: "この設定は期限切れです。最初からやり直してください。",
+    setupExpiredBadge: "期限切れ",
+    restartSetup: "最初からやり直す",
     errorRateLimited: "試行回数が多すぎます。しばらくしてからお試しください。",
     errorUnavailable: "サーバーが認証アプリのシークレットを読み取れません。リカバリーコードを使用してください。",
     errorFailed: "問題が発生しました。もう一度お試しください。",

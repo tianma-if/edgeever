@@ -4182,6 +4182,8 @@ export const es = {
     "errorInvalidCode": "El código es incorrecto o ya se ha utilizado. Espera al siguiente código e inténtalo de nuevo.",
     "errorInvalidRecoveryCode": "El código de recuperación es incorrecto o ya se ha utilizado.",
     "errorSetupExpired": "Esta configuración ha caducado. Vuelve a empezar.",
+    "setupExpiredBadge": "Caducado",
+    "restartSetup": "Volver a empezar",
     "errorRateLimited": "Demasiados intentos. Inténtalo de nuevo más tarde.",
     "errorUnavailable": "El servidor no puede leer el secreto de tu autenticador. Usa un código de recuperación en su lugar.",
     "errorFailed": "Algo salió mal. Inténtalo de nuevo.",

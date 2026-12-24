@@ -36,7 +36,7 @@ struct TotpSettingsPanel: View {
             if let notice {
                 Text(notice)
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(AppTheme.accentStrong)
+                    .foregroundStyle(AppTheme.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -60,7 +60,7 @@ struct TotpSettingsPanel: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "lock.shield.fill")
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(AppTheme.accentStrong)
+                .foregroundStyle(AppTheme.meta)
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 Text(env.preferences.t(
@@ -85,10 +85,10 @@ struct TotpSettingsPanel: View {
             ? env.preferences.t("已开启", en: "On", ja: "オン", pl: "Włączone")
             : env.preferences.t("未开启", en: "Off", ja: "オフ", pl: "Wyłączone"))
             .font(.system(size: 11, weight: .heavy))
-            .foregroundStyle(enabled ? AppTheme.accentText : AppTheme.secondary)
+            .foregroundStyle(enabled ? AppTheme.primaryActionText : AppTheme.secondary)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
-            .background(enabled ? AppTheme.accentSoft : AppTheme.searchFill)
+            .background(enabled ? AppTheme.title : AppTheme.searchFill)
             .clipShape(Capsule())
     }
 

@@ -15,7 +15,7 @@ import {
 import { ActivityIndicator, AlertTriangle, Check, CheckSquare, Copy, ExternalLink, Share2, Square } from "./icons";
 import { Pressable, Text, TextInput } from "./LocalizedText";
 
-export const TOTP_PRIMARY_COLOR = "#10b981";
+export const TOTP_PRIMARY_COLOR = "#334155";
 
 /**
  * Primary buttons follow the surrounding flow: the sign-in flow (including the
@@ -214,7 +214,7 @@ export const TotpBindStep = ({
           <Text style={[totpStyles.help, totpStyles.flex]}>
             {formatMobileCopy(t.accountInfo, { issuer: setup.issuer, account: setup.accountName })}
           </Text>
-          <Pressable accessibilityRole="button" onPress={() => void copy(setup.secret.replace(/\s+/g, ""))} style={({ pressed }) => [totpStyles.secondaryButtonSmall, pressed && totpStyles.pressed]}>
+          <Pressable accessibilityRole="button" onPress={() => void copy(manualKey)} style={({ pressed }) => [totpStyles.secondaryButtonSmall, pressed && totpStyles.pressed]}>
             {copied ? <Check color={TOTP_PRIMARY_COLOR} size={14} /> : <Copy color="#334155" size={14} />}
             <Text style={totpStyles.secondaryButtonText}>{copied ? t.copied : t.copy}</Text>
           </Pressable>
@@ -339,7 +339,7 @@ const baseTotpFlowStyles = StyleSheet.create({
   field: { gap: 7 },
   label: { color: "#334155", fontSize: 13, fontWeight: "700" },
   help: { color: "#64748b", fontSize: 12, lineHeight: 18 },
-  input: { backgroundColor: "#ffffff", borderColor: "#cad8cc", borderRadius: 10, borderWidth: 1, color: "#17211a", fontSize: 16, minHeight: 48, paddingHorizontal: 13 },
+  input: { backgroundColor: "#ffffff", borderColor: "#cbd5e1", borderRadius: 10, borderWidth: 1, color: "#17211a", fontSize: 16, minHeight: 48, paddingHorizontal: 13 },
   codeInput: { fontSize: 22, fontVariant: ["tabular-nums"], fontWeight: "700", letterSpacing: 6, textAlign: "center" },
   monoInput: { fontFamily: "monospace", letterSpacing: 1 },
   progress: { flexDirection: "row", gap: 8 },
@@ -364,18 +364,16 @@ const baseTotpFlowStyles = StyleSheet.create({
   codeCell: { color: "#17211a", fontFamily: "monospace", fontSize: 14, fontWeight: "600", paddingHorizontal: 6, paddingVertical: 7, textAlign: "center", width: "50%" },
   checkboxRow: { alignItems: "center", flexDirection: "row", gap: 10, minHeight: 44 },
   checkboxLabel: { color: "#17211a", fontSize: 13, fontWeight: "600", lineHeight: 19 },
-  // Settings flow: same green as the change-password button on the sign-in settings page.
-  primaryButton: { alignItems: "center", backgroundColor: "#15803d", borderRadius: 10, flexDirection: "row", gap: 8, justifyContent: "center", minHeight: 48, paddingHorizontal: 16 },
-  // Sign-in flow: same green as the login button.
+  primaryButton: { alignItems: "center", backgroundColor: TOTP_PRIMARY_COLOR, borderRadius: 10, flexDirection: "row", gap: 8, justifyContent: "center", minHeight: 48, paddingHorizontal: 16 },
   primaryButtonLogin: { alignItems: "center", backgroundColor: TOTP_PRIMARY_COLOR, borderRadius: 10, flexDirection: "row", gap: 8, justifyContent: "center", minHeight: 48, paddingHorizontal: 16 },
   primaryButtonText: { color: "#ffffff", fontSize: 14, fontWeight: "800" },
-  secondaryButton: { alignItems: "center", backgroundColor: "#ffffff", borderColor: "#cad8cc", borderRadius: 10, borderWidth: 1, flexDirection: "row", gap: 6, justifyContent: "center", minHeight: 44, paddingHorizontal: 14 },
-  secondaryButtonSmall: { alignItems: "center", backgroundColor: "#ffffff", borderColor: "#cad8cc", borderRadius: 8, borderWidth: 1, flexDirection: "row", gap: 5, minHeight: 34, paddingHorizontal: 10 },
+  secondaryButton: { alignItems: "center", backgroundColor: "#ffffff", borderColor: "#cbd5e1", borderRadius: 10, borderWidth: 1, flexDirection: "row", gap: 6, justifyContent: "center", minHeight: 44, paddingHorizontal: 14 },
+  secondaryButtonSmall: { alignItems: "center", backgroundColor: "#ffffff", borderColor: "#cbd5e1", borderRadius: 8, borderWidth: 1, flexDirection: "row", gap: 5, minHeight: 34, paddingHorizontal: 10 },
   secondaryButtonText: { color: "#334155", fontSize: 13, fontWeight: "700" },
   dangerButton: { alignItems: "center", backgroundColor: "#fff1f2", borderColor: "#fecdd3", borderRadius: 10, borderWidth: 1, justifyContent: "center", minHeight: 48, paddingHorizontal: 16 },
   dangerButtonText: { color: "#be123c", fontSize: 14, fontWeight: "800" },
   linkButton: { alignSelf: "flex-start", minHeight: 32, justifyContent: "center" },
-  linkText: { color: "#047857", fontSize: 13, fontWeight: "700" },
+  linkText: { color: TOTP_PRIMARY_COLOR, fontSize: 13, fontWeight: "700" },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.82 },
 });

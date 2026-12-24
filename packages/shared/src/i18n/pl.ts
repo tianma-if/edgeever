@@ -3982,6 +3982,8 @@ export const pl = {
     errorInvalidCode: "Kod jest nieprawidłowy lub został już użyty. Poczekaj na następny kod i spróbuj ponownie.",
     errorInvalidRecoveryCode: "Kod odzyskiwania jest nieprawidłowy lub został już użyty.",
     errorSetupExpired: "Ta konfiguracja wygasła. Zacznij od nowa.",
+    setupExpiredBadge: "Wygasł",
+    restartSetup: "Zacznij od nowa",
     errorRateLimited: "Zbyt wiele prób. Spróbuj ponownie później.",
     errorUnavailable: "Serwer nie może odczytać sekretu aplikacji uwierzytelniającej. Użyj kodu odzyskiwania.",
     errorFailed: "Coś poszło nie tak. Spróbuj ponownie.",

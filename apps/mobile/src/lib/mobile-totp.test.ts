@@ -27,9 +27,9 @@ describe("TOTP input helpers", () => {
     expect(isPlausibleRecoveryCode("ABCD-EF")).toBe(false);
   });
 
-  test("groups the manual setup key in fours", () => {
-    expect(formatTotpManualKey("jbswy3dpehpk3pxp")).toBe("JBSW Y3DP EHPK 3PXP");
-    expect(formatTotpManualKey("JBSW Y3DP EH")).toBe("JBSW Y3DP EH");
+  test("normalizes the manual setup key without spaces", () => {
+    expect(formatTotpManualKey("jbswy3dpehpk3pxp")).toBe("JBSWY3DPEHPK3PXP");
+    expect(formatTotpManualKey("JBSW Y3DP EH")).toBe("JBSWY3DPEH");
   });
 
   test("puts one recovery code per line for copy and share", () => {

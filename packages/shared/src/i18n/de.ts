@@ -4182,6 +4182,8 @@ export const de = {
     "errorInvalidCode": "Der Code ist falsch oder wurde bereits verwendet. Warten Sie auf den nächsten Code und versuchen Sie es erneut.",
     "errorInvalidRecoveryCode": "Der Wiederherstellungscode ist falsch oder wurde bereits verwendet.",
     "errorSetupExpired": "Diese Einrichtung ist abgelaufen. Beginnen Sie von vorn.",
+    "setupExpiredBadge": "Abgelaufen",
+    "restartSetup": "Neu starten",
     "errorRateLimited": "Zu viele Versuche. Versuchen Sie es später erneut.",
     "errorUnavailable": "Der Server kann Ihr Authentifikator-Geheimnis nicht lesen. Verwenden Sie stattdessen einen Wiederherstellungscode.",
     "errorFailed": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",

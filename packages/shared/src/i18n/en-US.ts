@@ -3969,6 +3969,8 @@ export const enUS = {
     errorInvalidCode: "The code is incorrect or was already used. Wait for the next code and try again.",
     errorInvalidRecoveryCode: "The recovery code is incorrect or was already used.",
     errorSetupExpired: "This setup has expired. Start again.",
+    setupExpiredBadge: "Expired",
+    restartSetup: "Start again",
     errorRateLimited: "Too many attempts. Try again later.",
     errorUnavailable: "The server can't read your authenticator secret. Use a recovery code instead.",
     errorFailed: "Something went wrong. Try again.",

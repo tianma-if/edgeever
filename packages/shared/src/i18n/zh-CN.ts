@@ -3992,6 +3992,8 @@ export const zhCN = {
     errorInvalidCode: "验证码不正确或已使用。请等待下一个验证码后重试。",
     errorInvalidRecoveryCode: "恢复码无效或已使用。",
     errorSetupExpired: "本次设置已过期，请重新开始。",
+    setupExpiredBadge: "已过期",
+    restartSetup: "重新开始",
     errorRateLimited: "尝试次数过多，请稍后再试。",
     errorUnavailable: "服务器无法读取验证器密钥，请改用恢复码。",
     errorFailed: "操作失败，请重试。",

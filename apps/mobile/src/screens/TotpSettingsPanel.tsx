@@ -169,7 +169,7 @@ export const TotpSettingsPanel = ({ active }: { active: boolean }) => {
 
   const header = (
     <View style={styles.hero}>
-      <ShieldCheck color="#15803d" size={22} />
+      <ShieldCheck color={TOTP_PRIMARY_COLOR} size={22} />
       <View style={styles.flex}>
         <View style={styles.titleRow}>
           <Text style={styles.cardTitle}>{t.title}</Text>
@@ -326,16 +326,16 @@ const baseTotpSettingsStyles = StyleSheet.create({
   cardTitle: { color: "#17211a", fontSize: 16, fontWeight: "800" },
   help: { color: "#64748b", fontSize: 12, lineHeight: 18, marginTop: 3 },
   badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  badgeOn: { backgroundColor: "#d1fae5" },
+  badgeOn: { backgroundColor: TOTP_PRIMARY_COLOR },
   badgeOff: { backgroundColor: "#f1f5f9" },
   badgeText: { fontSize: 11, fontWeight: "800" },
-  badgeTextOn: { color: "#047857" },
+  badgeTextOn: { color: "#ffffff" },
   badgeTextOff: { color: "#64748b" },
-  flowCard: { backgroundColor: "#ffffff", borderColor: "#dce7dd", borderRadius: 12, borderWidth: 1, gap: 14, padding: 14 },
+  flowCard: { backgroundColor: "#ffffff", borderColor: "#e2e8f0", borderRadius: 12, borderWidth: 1, gap: 14, padding: 14 },
   flowTitle: { color: "#17211a", fontSize: 15, fontWeight: "800" },
   notice: { backgroundColor: "#f8fafc", borderColor: "#e2e8f0", borderRadius: 10, borderWidth: 1, color: "#475569", fontSize: 13, lineHeight: 19, padding: 12 },
   error: { color: "#be123c", fontSize: 13, lineHeight: 19 },
-  success: { color: "#15803d", fontSize: 13, fontWeight: "700", lineHeight: 19 },
+  success: { color: TOTP_PRIMARY_COLOR, fontSize: 13, fontWeight: "700", lineHeight: 19 },
 });
 
 let styles = baseTotpSettingsStyles;

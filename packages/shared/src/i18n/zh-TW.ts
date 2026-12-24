@@ -3992,6 +3992,8 @@ export const zhTW = {
     errorInvalidCode: "驗證碼不正確或已使用。請等待下一個驗證碼後重試。",
     errorInvalidRecoveryCode: "恢復碼無效或已使用。",
     errorSetupExpired: "本次設定已過期，請重新開始。",
+    setupExpiredBadge: "已過期",
+    restartSetup: "重新開始",
     errorRateLimited: "嘗試次數過多，請稍後再試。",
     errorUnavailable: "伺服器無法讀取驗證器金鑰，請改用恢復碼。",
     errorFailed: "操作失敗，請重試。",
