@@ -309,11 +309,11 @@ export const ApiTokenCreateSchema = z.object({
 export const McpOAuthAuthorizeSchema = z.object({
   clientId: z.string().trim().min(1).max(2048),
   redirectUri: z.string().trim().min(1).max(2048),
-  state: z.string().max(1024).optional().default(""),
+  state: z.string().max(16384).optional().default(""),
   codeChallenge: z.string().trim().min(43).max(128),
   codeChallengeMethod: z.literal("S256"),
   resource: z.string().trim().max(2048).nullable().optional(),
-  scope: z.string().trim().max(512).nullable().optional(),
+  scope: z.string().trim().max(1024).nullable().optional(),
   decision: z.enum(["approve", "deny"]),
   scopes: z.array(z.string().trim().min(1).max(80)).min(1).max(32).optional(),
   notebookAccess: TokenNotebookAccessListSchema.nullable().optional(),

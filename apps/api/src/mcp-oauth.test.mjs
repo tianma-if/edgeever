@@ -147,7 +147,8 @@ describe("Remote MCP OAuth 2.1 with CIMD and PKCE (#1223)", () => {
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
-      token_endpoint_auth_methods_supported: ["none"],
+      token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+      token_endpoint_auth_signing_alg_values_supported: ["RS256", "PS256", "ES256", "ES384", "ES512"],
       client_id_metadata_document_supported: true,
     });
 
@@ -523,5 +524,464 @@ describe("Remote MCP OAuth 2.1 with CIMD and PKCE (#1223)", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     expect(mcpAfterRevoke.status).toBe(401);
+  });
+
+  test("accepts long OAuth state values (e.g. Google Account Linking) up to 16384 chars and rejects oversized state", async () => {
+    const { callApp, loginAsOwner } = createTestEnv({
+      publicNetworkFetch: async (url) => {
+        if (url === "https://accountlinking.google.com/oauth/client.json") {
+          return Response.json({
+            client_id: "https://accountlinking.google.com/oauth/client.json",
+            client_name: "Gemini",
+            redirect_uris: ["https://oauth-redirect.googleusercontent.com/r/edgeever"],
+            token_endpoint_auth_method: "none",
+          });
+        }
+        return new Response("not found", { status: 404 });
+      },
+    });
+    const { cookie } = await loginAsOwner();
+    const pkce = await createPkcePair("verifier_google_long_state_abcdefghijklmnopqrstuvwxyz_0123456");
+    const longState = "g".repeat(4096);
+
+    const approveRes = await callApp("/api/v1/oauth/authorize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        clientId: "https://accountlinking.google.com/oauth/client.json",
+        redirectUri: "https://oauth-redirect.googleusercontent.com/r/edgeever",
+        state: longState,
+        codeChallenge: pkce.challenge,
+        codeChallengeMethod: "S256",
+        decision: "approve",
+        notebookAccess: null,
+      }),
+    });
+    const approveBody = await approveRes.json();
+    expect(approveRes.status, JSON.stringify(approveBody)).toBe(200);
+    const redirectUrl = new URL(approveBody.redirectUrl);
+    expect(redirectUrl.searchParams.get("state")).toBe(longState);
+    expect(redirectUrl.searchParams.get("code")).toMatch(/^eec_/);
+
+    const oversizedRes = await callApp("/api/v1/oauth/authorize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        clientId: "https://accountlinking.google.com/oauth/client.json",
+        redirectUri: "https://oauth-redirect.googleusercontent.com/r/edgeever",
+        state: "x".repeat(16385),
+        codeChallenge: pkce.challenge,
+        codeChallengeMethod: "S256",
+        decision: "approve",
+        notebookAccess: null,
+      }),
+    });
+    expect(oversizedRes.status).toBe(400);
+  });
+
+  test("supports RFC 7523 private_key_jwt with jwks_uri (RS256), jti replay defense, key rotation, and authenticated revoke", async () => {
+    const encodeBase64Url = (bytes) => {
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    };
+    const encodeJsonBase64Url = (obj) => encodeBase64Url(new TextEncoder().encode(JSON.stringify(obj)));
+    const signRsaJwt = async (privateKey, header, payload) => {
+      const signingInput = `${encodeJsonBase64Url(header)}.${encodeJsonBase64Url(payload)}`;
+      const sig = new Uint8Array(
+        await crypto.subtle.sign(
+          { name: "RSASSA-PKCS1-v1_5" },
+          privateKey,
+          new TextEncoder().encode(signingInput),
+        ),
+      );
+      return `${signingInput}.${encodeBase64Url(sig)}`;
+    };
+
+    const keyPair1 = await crypto.subtle.generateKey(
+      {
+        name: "RSASSA-PKCS1-v1_5",
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      true,
+      ["sign", "verify"],
+    );
+    const keyPair2 = await crypto.subtle.generateKey(
+      {
+        name: "RSASSA-PKCS1-v1_5",
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      true,
+      ["sign", "verify"],
+    );
+    const pubJwk1 = { ...(await crypto.subtle.exportKey("jwk", keyPair1.publicKey)), kid: "chatgpt-k1", use: "sig", alg: "RS256" };
+    const pubJwk2 = { ...(await crypto.subtle.exportKey("jwk", keyPair2.publicKey)), kid: "chatgpt-k2", use: "sig", alg: "RS256" };
+
+    const clientId = "https://oauth.chatgpt.com/connectors/client.json";
+    const redirectUri = "https://chatgpt.com/connector/oauth/callback";
+    let activeJwksUri = "https://oauth.chatgpt.com/oauth/jwks-v1.json";
+
+    const { callApp, loginAsOwner } = createTestEnv({
+      publicNetworkFetch: async (url) => {
+        if (url === clientId) {
+          return Response.json({
+            client_id: clientId,
+            client_name: "ChatGPT",
+            client_uri: "https://chatgpt.com",
+            redirect_uris: [redirectUri],
+            grant_types: ["authorization_code", "refresh_token"],
+            response_types: ["code"],
+            token_endpoint_auth_method: "private_key_jwt",
+            token_endpoint_auth_signing_alg: "RS256",
+            jwks_uri: activeJwksUri,
+          });
+        }
+        if (url === "https://oauth.chatgpt.com/oauth/jwks-v1.json") {
+          return Response.json({ keys: [pubJwk1] });
+        }
+        if (url === "https://oauth.chatgpt.com/oauth/jwks-v2.json") {
+          return Response.json({ keys: [pubJwk2] });
+        }
+        return new Response("not found", { status: 404 });
+      },
+    });
+
+    const { cookie } = await loginAsOwner();
+    const pkce = await createPkcePair("verifier_chatgpt_private_key_jwt_abcdefghijklmnopqrstuvwxyz_01");
+
+    // 1. Metadata endpoint accepts private_key_jwt CIMD and hides internal JWKS details from consent UI payload.
+    const metaQuery = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      code_challenge: pkce.challenge,
+      code_challenge_method: "S256",
+    });
+    const metaRes = await callApp(`/api/v1/oauth/client-metadata?${metaQuery.toString()}`, {
+      headers: { Cookie: cookie },
+    });
+    expect(metaRes.status).toBe(200);
+    const metaBody = await metaRes.json();
+    expect(metaBody.clientName).toBe("ChatGPT");
+    expect(metaBody.jwksUri).toBeUndefined();
+    expect(metaBody.jwks).toBeUndefined();
+
+    // 2. Approve consent to obtain authorization code.
+    const approveRes = await callApp("/api/v1/oauth/authorize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        clientId,
+        redirectUri,
+        state: "chatgpt_state",
+        codeChallenge: pkce.challenge,
+        codeChallengeMethod: "S256",
+        decision: "approve",
+        notebookAccess: null,
+      }),
+    });
+    expect(approveRes.status).toBe(200);
+    const code = new URL((await approveRes.json()).redirectUrl).searchParams.get("code");
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const assertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+
+    // 3. Missing client_assertion is rejected without consuming the authorization code.
+    const missingAssertionRes = await callApp("/api/v1/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+        client_id: clientId,
+        code_verifier: pkce.verifier,
+      }).toString(),
+    });
+    expect(missingAssertionRes.status).toBe(400);
+    expect((await missingAssertionRes.json()).error).toBe("invalid_client");
+
+    // 4. Wrong audience & wrong signature are rejected.
+    const badAudAssertion = await signRsaJwt(
+      keyPair1.privateKey,
+      { alg: "RS256", typ: "JWT", kid: "chatgpt-k1" },
+      { iss: clientId, sub: clientId, aud: "https://other.example/token", exp: nowSec + 120, iat: nowSec, jti: "jti_bad_aud" },
+    );
+    const badAudRes = await callApp("/api/v1/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: pkce.verifier,
+        client_assertion_type: assertionType,
+        client_assertion: badAudAssertion,
+      }).toString(),
+    });
+    expect(badAudRes.status).toBe(400);
+    expect((await badAudRes.json()).error).toBe("invalid_client");
+
+    // 5. Valid RS256 client_assertion (with client_id omitted per RFC 7523 §2.2) exchanges code for tokens.
+    const validAssertion1 = await signRsaJwt(
+      keyPair1.privateKey,
+      { alg: "RS256", typ: "client-authentication+jwt", kid: "chatgpt-k1" },
+      {
+        iss: clientId,
+        sub: clientId,
+        aud: "https://notes.example/api/v1/oauth/token",
+        exp: nowSec + 120,
+        iat: nowSec,
+        jti: "jti_exchange_1",
+      },
+    );
+    const tokenRes = await callApp("/api/v1/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: pkce.verifier,
+        client_assertion_type: assertionType,
+        client_assertion: validAssertion1,
+      }).toString(),
+    });
+    const tokens = await tokenRes.json();
+    expect(tokenRes.status, JSON.stringify(tokens)).toBe(200);
+    expect(tokens.access_token).toMatch(/^eeo_/);
+    expect(tokens.refresh_token).toMatch(/^eer_/);
+
+    // 6. Replaying the same jti on refresh_token must be rejected.
+    const replayJtiRes = await callApp("/api/v1/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: tokens.refresh_token,
+        client_assertion_type: assertionType,
+        client_assertion: validAssertion1,
+      }).toString(),
+    });
+    expect(replayJtiRes.status).toBe(400);
+    expect((await replayJtiRes.json()).error).toBe("invalid_client");
+
+    // 7. Refreshing after CIMD rotates to a new jwks_uri + new kid succeeds via metadata refresh.
+    activeJwksUri = "https://oauth.chatgpt.com/oauth/jwks-v2.json";
+    const rotatedKeyAssertion = await signRsaJwt(
+      keyPair2.privateKey,
+      { alg: "RS256", typ: "JWT", kid: "chatgpt-k2" },
+      {
+        iss: clientId,
+        sub: clientId,
+        aud: "https://notes.example",
+        exp: nowSec + 120,
+        iat: nowSec,
+        jti: "jti_refresh_rotated_key",
+      },
+    );
+    const refreshRes = await callApp("/api/v1/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: tokens.refresh_token,
+        client_assertion_type: assertionType,
+        client_assertion: rotatedKeyAssertion,
+      }).toString(),
+    });
+    const refreshed = await refreshRes.json();
+    expect(refreshRes.status, JSON.stringify(refreshed)).toBe(200);
+    expect(refreshed.access_token).toMatch(/^eeo_/);
+    expect(refreshed.refresh_token).toMatch(/^eer_/);
+
+    // 8. Revoking a private_key_jwt grant requires valid client_assertion.
+    const unauthRevoke = await callApp("/api/v1/oauth/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token: refreshed.refresh_token }).toString(),
+    });
+    expect(unauthRevoke.status).toBe(400);
+    expect((await unauthRevoke.json()).error).toBe("invalid_client");
+
+    const revokeAssertion = await signRsaJwt(
+      keyPair2.privateKey,
+      { alg: "RS256", typ: "JWT", kid: "chatgpt-k2" },
+      {
+        iss: clientId,
+        sub: clientId,
+        aud: "https://notes.example/api/v1/oauth/revoke",
+        exp: nowSec + 120,
+        iat: nowSec,
+        jti: "jti_revoke_1",
+      },
+    );
+    const authRevoke = await callApp("/api/v1/oauth/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        token: refreshed.refresh_token,
+        client_assertion_type: assertionType,
+        client_assertion: revokeAssertion,
+      }).toString(),
+    });
+    expect(authRevoke.status).toBe(200);
+
+    const mcpAfterRevoke = await callApp("/mcp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        Authorization: `Bearer ${refreshed.access_token}`,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    expect(mcpAfterRevoke.status).toBe(401);
+  });
+
+  test("supports inline jwks with ES256 private_key_jwt and rejects invalid private_key_jwt metadata", async () => {
+    const encodeBase64Url = (bytes) => {
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    };
+    const encodeJsonBase64Url = (obj) => encodeBase64Url(new TextEncoder().encode(JSON.stringify(obj)));
+
+    const ecKeyPair = await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"],
+    );
+    const ecPublicJwk = { ...(await crypto.subtle.exportKey("jwk", ecKeyPair.publicKey)), kid: "ec-1", use: "sig" };
+    const ecPrivateJwk = await crypto.subtle.exportKey("jwk", ecKeyPair.privateKey);
+
+    const goodClientId = "https://ec-client.anthropic.com/oauth/client.json";
+    const missingJwksClientId = "https://missing-jwks.anthropic.com/client.json";
+    const privateJwkClientId = "https://private-jwk.anthropic.com/client.json";
+    const unsupportedMethodClientId = "https://secret-client.anthropic.com/client.json";
+    const badAlgClientId = "https://hs256-client.anthropic.com/client.json";
+
+    const { callApp, loginAsOwner } = createTestEnv({
+      publicNetworkFetch: async (url) => {
+        if (url === goodClientId) {
+          return Response.json({
+            client_id: goodClientId,
+            client_name: "EC Client",
+            redirect_uris: ["https://ec-client.anthropic.com/cb"],
+            token_endpoint_auth_method: "private_key_jwt",
+            token_endpoint_auth_signing_alg: "ES256",
+            jwks: { keys: [ecPublicJwk] },
+          });
+        }
+        if (url === missingJwksClientId) {
+          return Response.json({
+            client_id: missingJwksClientId,
+            redirect_uris: ["https://missing-jwks.anthropic.com/cb"],
+            token_endpoint_auth_method: "private_key_jwt",
+          });
+        }
+        if (url === privateJwkClientId) {
+          return Response.json({
+            client_id: privateJwkClientId,
+            redirect_uris: ["https://private-jwk.anthropic.com/cb"],
+            token_endpoint_auth_method: "private_key_jwt",
+            jwks: { keys: [ecPrivateJwk] },
+          });
+        }
+        if (url === unsupportedMethodClientId) {
+          return Response.json({
+            client_id: unsupportedMethodClientId,
+            redirect_uris: ["https://secret-client.anthropic.com/cb"],
+            token_endpoint_auth_method: "client_secret_post",
+          });
+        }
+        if (url === badAlgClientId) {
+          return Response.json({
+            client_id: badAlgClientId,
+            redirect_uris: ["https://hs256-client.anthropic.com/cb"],
+            token_endpoint_auth_method: "private_key_jwt",
+            token_endpoint_auth_signing_alg: "HS256",
+            jwks: { keys: [ecPublicJwk] },
+          });
+        }
+        return new Response("not found", { status: 404 });
+      },
+    });
+
+    const { cookie } = await loginAsOwner();
+    const pkce = await createPkcePair("verifier_ec_inline_jwks_abcdefghijklmnopqrstuvwxyz_0123456789");
+
+    // Invalid private_key_jwt metadata documents are rejected at consent time.
+    for (const [badClient, cb] of [
+      [missingJwksClientId, "https://missing-jwks.anthropic.com/cb"],
+      [privateJwkClientId, "https://private-jwk.anthropic.com/cb"],
+      [unsupportedMethodClientId, "https://secret-client.anthropic.com/cb"],
+      [badAlgClientId, "https://hs256-client.anthropic.com/cb"],
+    ]) {
+      const q = new URLSearchParams({
+        client_id: badClient,
+        redirect_uri: cb,
+        code_challenge: pkce.challenge,
+        code_challenge_method: "S256",
+      });
+      const res = await callApp(`/api/v1/oauth/client-metadata?${q.toString()}`, { headers: { Cookie: cookie } });
+      expect(res.status, badClient).toBe(400);
+    }
+
+    // Valid inline JWKS + ES256 succeeds end-to-end.
+    const approveRes = await callApp("/api/v1/oauth/authorize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        clientId: goodClientId,
+        redirectUri: "https://ec-client.anthropic.com/cb",
+        codeChallenge: pkce.challenge,
+        codeChallengeMethod: "S256",
+        decision: "approve",
+        notebookAccess: null,
+      }),
+    });
+    expect(approveRes.status).toBe(200);
+    const code = new URL((await approveRes.json()).redirectUrl).searchParams.get("code");
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const header = { alg: "ES256", typ: "JWT", kid: "ec-1" };
+    const payload = {
+      iss: goodClientId,
+      sub: goodClientId,
+      aud: ["https://notes.example/api/v1/oauth/token"],
+      exp: nowSec + 120,
+      iat: nowSec,
+      jti: "ec_jti_1",
+    };
+    const signingInput = `${encodeJsonBase64Url(header)}.${encodeJsonBase64Url(payload)}`;
+    const sig = new Uint8Array(
+      await crypto.subtle.sign(
+        { name: "ECDSA", hash: "SHA-256" },
+        ecKeyPair.privateKey,
+        new TextEncoder().encode(signingInput),
+      ),
+    );
+    const assertion = `${signingInput}.${encodeBase64Url(sig)}`;
+
+    const tokenRes = await callApp("/api/v1/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: "https://ec-client.anthropic.com/cb",
+        client_id: goodClientId,
+        code_verifier: pkce.verifier,
+        client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+        client_assertion: assertion,
+      }).toString(),
+    });
+    const tokens = await tokenRes.json();
+    expect(tokenRes.status, JSON.stringify(tokens)).toBe(200);
+    expect(tokens.access_token).toMatch(/^eeo_/);
   });
 });

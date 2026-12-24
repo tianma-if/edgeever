@@ -9,11 +9,21 @@ import { createId, isoNow, parseJsonArray } from "./entity-utils";
 import { apiError, badRequest } from "./http-errors";
 import {
   fetchAndVerifyClientMetadata,
+  isSupportedSigningAlg,
   MCP_OAUTH_SUPPORTED_SCOPES,
+  MCP_OAUTH_SUPPORTED_SIGNING_ALGS,
+  MCP_OAUTH_SUPPORTED_TOKEN_AUTH_METHODS,
+  type McpOAuthSigningAlg,
+  type McpOAuthTokenAuthMethod,
   resolveOAuthResource,
   validateCodeChallenge,
   verifyPkceS256,
 } from "./mcp-oauth-cimd";
+import {
+  extractClientIdFromAssertion,
+  parseStoredJwksJson,
+  verifyPrivateKeyJwtClientAssertion,
+} from "./mcp-oauth-jwt";
 import { ALL_TOKEN_SCOPES, getWorkspaceId, normalizeTokenScopes, requireUser } from "./request-auth";
 import { resolvePublicRequestOrigin } from "./request-origin";
 import {
@@ -45,6 +55,10 @@ type McpOAuthCodeRow = {
   scopes_json: string;
   notebook_access_json: string | null;
   notebook_access_level: string;
+  token_endpoint_auth_method: McpOAuthTokenAuthMethod;
+  client_jwks_uri: string | null;
+  client_jwks_json: string | null;
+  client_auth_signing_alg: string | null;
   expires_at: string;
   used_at: string | null;
 };
@@ -61,6 +75,10 @@ export type McpOAuthGrantRow = {
   scopes_json: string;
   notebook_access_json: string | null;
   notebook_access_level: string;
+  token_endpoint_auth_method?: McpOAuthTokenAuthMethod;
+  client_jwks_uri?: string | null;
+  client_jwks_json?: string | null;
+  client_auth_signing_alg?: string | null;
   access_token_hash: string;
   access_token_expires_at: string;
   refresh_token_hash: string | null;
@@ -196,11 +214,87 @@ const buildAuthorizationServerMetadata = (origin: string) => ({
   response_types_supported: ["code"],
   response_modes_supported: ["query"],
   grant_types_supported: ["authorization_code", "refresh_token"],
-  token_endpoint_auth_methods_supported: ["none"],
+  token_endpoint_auth_methods_supported: [...MCP_OAUTH_SUPPORTED_TOKEN_AUTH_METHODS],
+  token_endpoint_auth_signing_alg_values_supported: [...MCP_OAUTH_SUPPORTED_SIGNING_ALGS],
   code_challenge_methods_supported: ["S256"],
   scopes_supported: [...MCP_OAUTH_SUPPORTED_SCOPES],
   client_id_metadata_document_supported: true,
 });
+
+const parseStoredSigningAlg = (raw: string | null | undefined): McpOAuthSigningAlg | null =>
+  isSupportedSigningAlg(raw) ? raw : null;
+
+const authenticateConfidentialClient = async (
+  context: AppContext,
+  dependencies: McpOAuthRouteDependencies,
+  input: {
+    clientId: string;
+    authMethod: McpOAuthTokenAuthMethod | undefined;
+    jwksUri: string | null | undefined;
+    jwksJson: string | null | undefined;
+    signingAlg: string | null | undefined;
+    body: Record<string, string>;
+    expectedAudiences: string[];
+    nowMs: number;
+  },
+): Promise<{
+  jwksUri: string | null;
+  jwksJson: string | null;
+  signingAlg: McpOAuthSigningAlg | null;
+} | null> => {
+  if (input.authMethod !== "private_key_jwt") {
+    return null;
+  }
+
+  const verified = await verifyPrivateKeyJwtClientAssertion({
+    clientAssertionType: input.body.client_assertion_type ?? "",
+    clientAssertion: input.body.client_assertion ?? "",
+    expectedClientId: input.clientId,
+    expectedAudiences: input.expectedAudiences,
+    jwksUri: input.jwksUri ?? null,
+    jwks: parseStoredJwksJson(input.jwksJson ?? null),
+    expectedSigningAlg: parseStoredSigningAlg(input.signingAlg),
+    publicNetworkFetch: context.env.publicNetworkFetch,
+    nowMs: input.nowMs,
+  });
+
+  const now = new Date(input.nowMs).toISOString();
+  const jtiHash = await dependencies.sha256(`${input.clientId}\0${verified.jti}`);
+
+  await context.env.storage.db
+    .prepare(
+      `DELETE FROM mcp_oauth_assertion_jtis
+       WHERE jti_hash IN (SELECT jti_hash FROM mcp_oauth_assertion_jtis WHERE expires_at <= ? LIMIT 50)`,
+    )
+    .bind(now)
+    .run();
+
+  const inserted = await context.env.storage.db
+    .prepare(
+      `INSERT INTO mcp_oauth_assertion_jtis (jti_hash, client_id, expires_at, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(jti_hash) DO NOTHING
+       RETURNING jti_hash`,
+    )
+    .bind(jtiHash, input.clientId, verified.expiresAt, now)
+    .first<{ jti_hash: string }>();
+
+  if (!inserted) {
+    throw new AppError("invalid_client", "Client assertion jti has already been used.", 400);
+  }
+
+  if (!verified.refreshedAuthMetadata) {
+    return null;
+  }
+
+  return {
+    jwksUri: verified.refreshedAuthMetadata.jwksUri,
+    jwksJson: verified.refreshedAuthMetadata.jwks
+      ? JSON.stringify(verified.refreshedAuthMetadata.jwks)
+      : null,
+    signingAlg: verified.refreshedAuthMetadata.signingAlg,
+  };
+};
 
 const handleProtectedResourceMetadata = (context: AppContext) => {
   withPublicOAuthCors(context, "GET, OPTIONS");
@@ -254,7 +348,12 @@ export const registerMcpOAuthRoutes = (
         publicNetworkFetch: context.env.publicNetworkFetch,
       });
       return context.json({
-        ...metadata,
+        clientId: metadata.clientId,
+        clientName: metadata.clientName,
+        clientUri: metadata.clientUri,
+        logoUri: metadata.logoUri,
+        redirectUri: metadata.redirectUri,
+        requestedScopes: metadata.requestedScopes,
         defaultGrantedScopes: resolveDefaultGrantedScopes(metadata.requestedScopes),
       });
     } catch (error) {
@@ -343,8 +442,9 @@ export const registerMcpOAuthRoutes = (
           `INSERT INTO mcp_oauth_codes (
             code_hash, workspace_id, user_id, client_id, client_name, client_uri, logo_uri,
             redirect_uri, code_challenge, resource, scopes_json, notebook_access_json,
-            notebook_access_level, expires_at, used_at, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+            notebook_access_level, token_endpoint_auth_method, client_jwks_uri,
+            client_jwks_json, client_auth_signing_alg, expires_at, used_at, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
         )
         .bind(
           codeHash,
@@ -360,6 +460,10 @@ export const registerMcpOAuthRoutes = (
           JSON.stringify(scopes),
           notebookAccessJson,
           notebookAccessLevel,
+          metadata.tokenEndpointAuthMethod,
+          metadata.jwksUri,
+          metadata.jwks ? JSON.stringify(metadata.jwks) : null,
+          metadata.tokenEndpointAuthSigningAlg,
           expiresAt,
           now,
         ),
@@ -391,7 +495,10 @@ export const registerMcpOAuthRoutes = (
     if (grantType === "authorization_code") {
       const code = body.code ?? "";
       const redirectUri = body.redirect_uri ?? "";
-      const clientId = body.client_id ?? "";
+      const assertionClientId = body.client_assertion
+        ? extractClientIdFromAssertion(body.client_assertion)
+        : null;
+      const clientId = body.client_id || assertionClientId || "";
       const codeVerifier = body.code_verifier ?? "";
       if (!code || !redirectUri || !clientId || !codeVerifier) {
         return oauthError(
@@ -420,6 +527,46 @@ export const registerMcpOAuthRoutes = (
       const codeHash = await dependencies.sha256(code);
       const nowMs = Date.now();
       const now = new Date(nowMs).toISOString();
+      const pendingRow = await context.env.storage.db
+        .prepare(
+          `SELECT * FROM mcp_oauth_codes
+           WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?`,
+        )
+        .bind(codeHash, now)
+        .first<McpOAuthCodeRow>();
+
+      if (!pendingRow) {
+        return oauthError(context, "invalid_grant", "Authorization code is invalid, expired, or already used.", 400);
+      }
+
+      let refreshedAuth: {
+        jwksUri: string | null;
+        jwksJson: string | null;
+        signingAlg: McpOAuthSigningAlg | null;
+      } | null = null;
+      if (pendingRow.token_endpoint_auth_method === "private_key_jwt") {
+        if (body.client_id && body.client_id !== pendingRow.client_id) {
+          return oauthError(context, "invalid_client", "client_id does not match authorization.", 400);
+        }
+        try {
+          refreshedAuth = await authenticateConfidentialClient(context, dependencies, {
+            clientId: pendingRow.client_id,
+            authMethod: pendingRow.token_endpoint_auth_method,
+            jwksUri: pendingRow.client_jwks_uri,
+            jwksJson: pendingRow.client_jwks_json,
+            signingAlg: pendingRow.client_auth_signing_alg,
+            body,
+            expectedAudiences: [`${origin}/api/v1/oauth/token`, origin],
+            nowMs,
+          });
+        } catch (error) {
+          if (error instanceof AppError) {
+            return oauthError(context, error.code, error.message, error.status);
+          }
+          throw error;
+        }
+      }
+
       const row = await context.env.storage.db
         .prepare(
           `UPDATE mcp_oauth_codes
@@ -453,6 +600,9 @@ export const registerMcpOAuthRoutes = (
       const accessExpiresAt = new Date(nowMs + OAUTH_ACCESS_TOKEN_TTL_SECONDS * 1000).toISOString();
       const refreshExpiresAt = new Date(nowMs + OAUTH_REFRESH_TOKEN_TTL_MS).toISOString();
       const scopes = parseJsonArray(row.scopes_json);
+      const effectiveJwksUri = refreshedAuth ? refreshedAuth.jwksUri : row.client_jwks_uri;
+      const effectiveJwksJson = refreshedAuth ? refreshedAuth.jwksJson : row.client_jwks_json;
+      const effectiveSigningAlg = refreshedAuth ? refreshedAuth.signingAlg : row.client_auth_signing_alg;
 
       await context.env.storage.db.batch([
         context.env.storage.db
@@ -460,9 +610,10 @@ export const registerMcpOAuthRoutes = (
             `INSERT INTO mcp_oauth_grants (
               id, workspace_id, user_id, client_id, client_name, client_uri, logo_uri, redirect_uri,
               scopes_json, notebook_access_json, notebook_access_level,
+              token_endpoint_auth_method, client_jwks_uri, client_jwks_json, client_auth_signing_alg,
               access_token_hash, access_token_expires_at, refresh_token_hash, refresh_token_expires_at,
               last_used_at, revoked_at, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)`,
           )
           .bind(
             grantId,
@@ -476,6 +627,10 @@ export const registerMcpOAuthRoutes = (
             row.scopes_json,
             row.notebook_access_json,
             row.notebook_access_level,
+            row.token_endpoint_auth_method,
+            effectiveJwksUri,
+            effectiveJwksJson,
+            effectiveSigningAlg,
             accessHash,
             accessExpiresAt,
             refreshHash,
@@ -503,7 +658,10 @@ export const registerMcpOAuthRoutes = (
 
     if (grantType === "refresh_token") {
       const refreshToken = body.refresh_token ?? "";
-      const clientId = body.client_id ?? "";
+      const assertionClientId = body.client_assertion
+        ? extractClientIdFromAssertion(body.client_assertion)
+        : null;
+      const clientId = body.client_id || assertionClientId || "";
       if (!refreshToken || !refreshToken.startsWith("eer_")) {
         return oauthError(context, "invalid_grant", "Refresh token is invalid or expired.", 400);
       }
@@ -513,7 +671,8 @@ export const registerMcpOAuthRoutes = (
       const now = new Date(nowMs).toISOString();
       const grant = await context.env.storage.db
         .prepare(
-          `SELECT t.id, t.workspace_id, t.client_id, t.scopes_json
+          `SELECT t.id, t.workspace_id, t.client_id, t.scopes_json,
+                  t.token_endpoint_auth_method, t.client_jwks_uri, t.client_jwks_json, t.client_auth_signing_alg
            FROM mcp_oauth_grants t
            WHERE t.refresh_token_hash = ?
              AND t.revoked_at IS NULL
@@ -521,10 +680,47 @@ export const registerMcpOAuthRoutes = (
              AND ${API_TOKEN_WORKSPACE_ENABLED_SQL}`,
         )
         .bind(oldRefreshHash, now)
-        .first<Pick<McpOAuthGrantRow, "id" | "workspace_id" | "client_id" | "scopes_json">>();
+        .first<
+          Pick<
+            McpOAuthGrantRow,
+            | "id"
+            | "workspace_id"
+            | "client_id"
+            | "scopes_json"
+            | "token_endpoint_auth_method"
+            | "client_jwks_uri"
+            | "client_jwks_json"
+            | "client_auth_signing_alg"
+          >
+        >();
 
       if (!grant || (clientId && grant.client_id !== clientId)) {
         return oauthError(context, "invalid_grant", "Refresh token is invalid, expired, or revoked.", 400);
+      }
+
+      let refreshedAuth: {
+        jwksUri: string | null;
+        jwksJson: string | null;
+        signingAlg: McpOAuthSigningAlg | null;
+      } | null = null;
+      if (grant.token_endpoint_auth_method === "private_key_jwt") {
+        try {
+          refreshedAuth = await authenticateConfidentialClient(context, dependencies, {
+            clientId: grant.client_id,
+            authMethod: grant.token_endpoint_auth_method,
+            jwksUri: grant.client_jwks_uri,
+            jwksJson: grant.client_jwks_json,
+            signingAlg: grant.client_auth_signing_alg,
+            body,
+            expectedAudiences: [`${origin}/api/v1/oauth/token`, origin],
+            nowMs,
+          });
+        } catch (error) {
+          if (error instanceof AppError) {
+            return oauthError(context, error.code, error.message, error.status);
+          }
+          throw error;
+        }
       }
 
       const nextAccessToken = `eeo_${randomToken(32)}`;
@@ -535,6 +731,9 @@ export const registerMcpOAuthRoutes = (
       ]);
       const accessExpiresAt = new Date(nowMs + OAUTH_ACCESS_TOKEN_TTL_SECONDS * 1000).toISOString();
       const refreshExpiresAt = new Date(nowMs + OAUTH_REFRESH_TOKEN_TTL_MS).toISOString();
+      const nextJwksUri = refreshedAuth ? refreshedAuth.jwksUri : (grant.client_jwks_uri ?? null);
+      const nextJwksJson = refreshedAuth ? refreshedAuth.jwksJson : (grant.client_jwks_json ?? null);
+      const nextSigningAlg = refreshedAuth ? refreshedAuth.signingAlg : (grant.client_auth_signing_alg ?? null);
 
       const updated = await context.env.storage.db
         .prepare(
@@ -543,6 +742,9 @@ export const registerMcpOAuthRoutes = (
                access_token_expires_at = ?,
                refresh_token_hash = ?,
                refresh_token_expires_at = ?,
+               client_jwks_uri = ?,
+               client_jwks_json = ?,
+               client_auth_signing_alg = ?,
                updated_at = ?
            WHERE id = ? AND refresh_token_hash = ? AND revoked_at IS NULL
            RETURNING id`,
@@ -552,6 +754,9 @@ export const registerMcpOAuthRoutes = (
           accessExpiresAt,
           nextRefreshHash,
           refreshExpiresAt,
+          nextJwksUri,
+          nextJwksJson,
+          nextSigningAlg,
           now,
           grant.id,
           oldRefreshHash,
@@ -598,16 +803,59 @@ export const registerMcpOAuthRoutes = (
     }
 
     const tokenHash = await dependencies.sha256(token);
-    const now = isoNow();
-    await context.env.storage.db
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const existingGrant = await context.env.storage.db
       .prepare(
-        `UPDATE mcp_oauth_grants
-         SET revoked_at = ?, updated_at = ?
+        `SELECT id, client_id, token_endpoint_auth_method, client_jwks_uri, client_jwks_json, client_auth_signing_alg
+         FROM mcp_oauth_grants
          WHERE revoked_at IS NULL
            AND (access_token_hash = ? OR refresh_token_hash = ?)`,
       )
-      .bind(now, now, tokenHash, tokenHash)
-      .run();
+      .bind(tokenHash, tokenHash)
+      .first<
+        Pick<
+          McpOAuthGrantRow,
+          | "id"
+          | "client_id"
+          | "token_endpoint_auth_method"
+          | "client_jwks_uri"
+          | "client_jwks_json"
+          | "client_auth_signing_alg"
+        >
+      >();
+
+    if (existingGrant) {
+      if (existingGrant.token_endpoint_auth_method === "private_key_jwt") {
+        const origin = resolvePublicRequestOrigin(context);
+        try {
+          await authenticateConfidentialClient(context, dependencies, {
+            clientId: existingGrant.client_id,
+            authMethod: existingGrant.token_endpoint_auth_method,
+            jwksUri: existingGrant.client_jwks_uri,
+            jwksJson: existingGrant.client_jwks_json,
+            signingAlg: existingGrant.client_auth_signing_alg,
+            body,
+            expectedAudiences: [`${origin}/api/v1/oauth/revoke`, `${origin}/api/v1/oauth/token`, origin],
+            nowMs,
+          });
+        } catch (error) {
+          if (error instanceof AppError) {
+            return oauthError(context, error.code, error.message, error.status);
+          }
+          throw error;
+        }
+      }
+
+      await context.env.storage.db
+        .prepare(
+          `UPDATE mcp_oauth_grants
+           SET revoked_at = ?, updated_at = ?
+           WHERE id = ? AND revoked_at IS NULL`,
+        )
+        .bind(now, now, existingGrant.id)
+        .run();
+    }
 
     withPublicOAuthCors(context, "POST, OPTIONS");
     context.header("Cache-Control", NO_STORE_HEADERS["Cache-Control"]);

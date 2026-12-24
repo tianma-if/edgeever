@@ -3,8 +3,27 @@ import { PUBLIC_NETWORK_TIMEOUT_MS, publicRequestHeaders, readPublicBody, valida
 
 export const MCP_OAUTH_CLIENT_METADATA_MAX_BYTES = 64 * 1024;
 export const MCP_OAUTH_SUPPORTED_SCOPES = ["mcp:read", "mcp:write"] as const;
+export const MCP_OAUTH_SUPPORTED_TOKEN_AUTH_METHODS = ["none", "private_key_jwt"] as const;
+export const MCP_OAUTH_SUPPORTED_SIGNING_ALGS = ["RS256", "PS256", "ES256", "ES384", "ES512"] as const;
+
+export type McpOAuthTokenAuthMethod = (typeof MCP_OAUTH_SUPPORTED_TOKEN_AUTH_METHODS)[number];
+export type McpOAuthSigningAlg = (typeof MCP_OAUTH_SUPPORTED_SIGNING_ALGS)[number];
+export type McpOAuthJwksDocument = { keys: Record<string, unknown>[] };
 
 export type PublicNetworkFetch = (input: string, init: RequestInit) => Promise<Response>;
+
+export type ResolvedOAuthClientMetadataDocument = {
+  clientId: string;
+  clientName: string;
+  clientUri: string | null;
+  logoUri: string | null;
+  redirectUris: string[];
+  defaultScope: string | undefined;
+  tokenEndpointAuthMethod: McpOAuthTokenAuthMethod;
+  jwksUri: string | null;
+  jwks: McpOAuthJwksDocument | null;
+  tokenEndpointAuthSigningAlg: McpOAuthSigningAlg | null;
+};
 
 export type ResolvedOAuthClientMetadata = {
   clientId: string;
@@ -13,6 +32,10 @@ export type ResolvedOAuthClientMetadata = {
   logoUri: string | null;
   redirectUri: string;
   requestedScopes: string[];
+  tokenEndpointAuthMethod: McpOAuthTokenAuthMethod;
+  jwksUri: string | null;
+  jwks: McpOAuthJwksDocument | null;
+  tokenEndpointAuthSigningAlg: McpOAuthSigningAlg | null;
 };
 
 const DANGEROUS_REDIRECT_SCHEMES = new Set([
@@ -182,14 +205,73 @@ export const parseRequestedOAuthScopes = (scopeInput: string | null | undefined)
   return Array.from(unique);
 };
 
-export const fetchAndVerifyClientMetadata = async (input: {
+const SUPPORTED_SIGNING_ALG_SET = new Set<string>(MCP_OAUTH_SUPPORTED_SIGNING_ALGS);
+const PRIVATE_JWK_FIELDS = ["d", "p", "q", "dp", "dq", "qi", "oth", "k"] as const;
+const MAX_INLINE_JWKS_KEYS = 64;
+
+export const isSupportedSigningAlg = (value: unknown): value is McpOAuthSigningAlg =>
+  typeof value === "string" && SUPPORTED_SIGNING_ALG_SET.has(value);
+
+export const validateJwksUri = (rawJwksUri: unknown): string => {
+  if (typeof rawJwksUri !== "string") {
+    throw new AppError("invalid_client_metadata", "jwks_uri must be a valid https URL.", 400);
+  }
+  const trimmed = rawJwksUri.trim();
+  if (!trimmed || trimmed.length > 2048) {
+    throw new AppError("invalid_client_metadata", "jwks_uri must be a valid https URL.", 400);
+  }
+  let url: URL;
+  try {
+    url = validatePublicUrl(trimmed);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid jwks_uri URL.";
+    throw new AppError("invalid_client_metadata", message, 400);
+  }
+  if (url.protocol !== "https:") {
+    throw new AppError("invalid_client_metadata", "jwks_uri must use https.", 400);
+  }
+  if (url.hash || url.username || url.password) {
+    throw new AppError("invalid_client_metadata", "jwks_uri must not contain fragments or credentials.", 400);
+  }
+  return url.toString();
+};
+
+export const validateInlineJwks = (rawJwks: unknown): McpOAuthJwksDocument => {
+  if (!rawJwks || typeof rawJwks !== "object" || Array.isArray(rawJwks)) {
+    throw new AppError("invalid_client_metadata", "jwks must be a JSON object with a keys array.", 400);
+  }
+  const keys = (rawJwks as Record<string, unknown>).keys;
+  if (!Array.isArray(keys) || keys.length === 0 || keys.length > MAX_INLINE_JWKS_KEYS) {
+    throw new AppError("invalid_client_metadata", "jwks.keys must be a non-empty array of public keys.", 400);
+  }
+  const normalizedKeys: Record<string, unknown>[] = [];
+  for (const entry of keys) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const keyObj = entry as Record<string, unknown>;
+    for (const privateField of PRIVATE_JWK_FIELDS) {
+      if (keyObj[privateField] !== undefined) {
+        throw new AppError("invalid_client_metadata", "jwks must contain public keys only.", 400);
+      }
+    }
+    if (keyObj.kty === "RSA" || keyObj.kty === "EC") {
+      normalizedKeys.push(keyObj);
+    }
+  }
+  if (normalizedKeys.length === 0) {
+    throw new AppError("invalid_client_metadata", "jwks must contain at least one supported RSA or EC public key.", 400);
+  }
+  const serialized = JSON.stringify({ keys: normalizedKeys });
+  if (new TextEncoder().encode(serialized).byteLength > MCP_OAUTH_CLIENT_METADATA_MAX_BYTES) {
+    throw new AppError("invalid_client_metadata", "Inline jwks exceeds size limit.", 400);
+  }
+  return { keys: normalizedKeys };
+};
+
+export const fetchClientMetadataDocument = async (input: {
   clientId: string;
-  redirectUri: string;
-  scope?: string | null;
   publicNetworkFetch?: PublicNetworkFetch;
-}): Promise<ResolvedOAuthClientMetadata> => {
+}): Promise<ResolvedOAuthClientMetadataDocument> => {
   const clientUrl = validateCimdClientId(input.clientId);
-  validateOAuthRedirectUri(input.redirectUri);
 
   const fetcher = input.publicNetworkFetch ?? ((target: string, init: RequestInit) => fetch(target, init));
   const controller = new AbortController();
@@ -257,36 +339,107 @@ export const fetchAndVerifyClientMetadata = async (input: {
         400,
       );
     }
-    if (!matchesRegisteredRedirectUri(input.redirectUri.trim(), doc.redirect_uris)) {
-      throw new AppError(
-        "invalid_request",
-        "redirect_uri is not registered in the client metadata document.",
-        400,
-      );
-    }
-    if (doc.token_endpoint_auth_method !== undefined && doc.token_endpoint_auth_method !== "none") {
+    const redirectUris = doc.redirect_uris.filter((entry): entry is string => typeof entry === "string");
+    if (redirectUris.length === 0) {
       throw new AppError(
         "invalid_client_metadata",
-        "Only public PKCE clients (token_endpoint_auth_method = none) are supported.",
+        "Client metadata document must declare at least one redirect_uri.",
         400,
       );
     }
 
+    let tokenEndpointAuthMethod: McpOAuthTokenAuthMethod = "none";
+    if (doc.token_endpoint_auth_method !== undefined) {
+      if (doc.token_endpoint_auth_method === "none" || doc.token_endpoint_auth_method === "private_key_jwt") {
+        tokenEndpointAuthMethod = doc.token_endpoint_auth_method;
+      } else {
+        throw new AppError(
+          "invalid_client_metadata",
+          'Only "none" and "private_key_jwt" token_endpoint_auth_method values are supported.',
+          400,
+        );
+      }
+    }
+
+    let jwksUri: string | null = null;
+    let jwks: McpOAuthJwksDocument | null = null;
+    let tokenEndpointAuthSigningAlg: McpOAuthSigningAlg | null = null;
+
+    if (tokenEndpointAuthMethod === "private_key_jwt") {
+      if (doc.jwks_uri !== undefined && doc.jwks_uri !== null) {
+        jwksUri = validateJwksUri(doc.jwks_uri);
+      }
+      if (doc.jwks !== undefined && doc.jwks !== null) {
+        jwks = validateInlineJwks(doc.jwks);
+      }
+      if (!jwksUri && !jwks) {
+        throw new AppError(
+          "invalid_client_metadata",
+          "Clients using private_key_jwt must declare jwks_uri or jwks.",
+          400,
+        );
+      }
+      if (doc.token_endpoint_auth_signing_alg !== undefined && doc.token_endpoint_auth_signing_alg !== null) {
+        if (!isSupportedSigningAlg(doc.token_endpoint_auth_signing_alg)) {
+          throw new AppError(
+            "invalid_client_metadata",
+            `Unsupported token_endpoint_auth_signing_alg: ${String(doc.token_endpoint_auth_signing_alg)}.`,
+            400,
+          );
+        }
+        tokenEndpointAuthSigningAlg = doc.token_endpoint_auth_signing_alg;
+      }
+    }
+
     const rawName = typeof doc.client_name === "string" ? doc.client_name.trim() : "";
     const clientName = rawName ? rawName.slice(0, 120) : clientUrl.hostname;
-    const requestedScopes = parseRequestedOAuthScopes(
-      input.scope ?? (typeof doc.scope === "string" ? doc.scope : undefined),
-    );
 
     return {
       clientId: input.clientId.trim(),
       clientName,
       clientUri: sanitizeOptionalHttpsUrl(doc.client_uri),
       logoUri: sanitizeOptionalHttpsUrl(doc.logo_uri),
-      redirectUri: input.redirectUri.trim(),
-      requestedScopes,
+      redirectUris,
+      defaultScope: typeof doc.scope === "string" ? doc.scope : undefined,
+      tokenEndpointAuthMethod,
+      jwksUri,
+      jwks,
+      tokenEndpointAuthSigningAlg,
     };
   } finally {
     clearTimeout(timer);
   }
+};
+
+export const fetchAndVerifyClientMetadata = async (input: {
+  clientId: string;
+  redirectUri: string;
+  scope?: string | null;
+  publicNetworkFetch?: PublicNetworkFetch;
+}): Promise<ResolvedOAuthClientMetadata> => {
+  validateOAuthRedirectUri(input.redirectUri);
+  const doc = await fetchClientMetadataDocument({
+    clientId: input.clientId,
+    publicNetworkFetch: input.publicNetworkFetch,
+  });
+  if (!matchesRegisteredRedirectUri(input.redirectUri.trim(), doc.redirectUris)) {
+    throw new AppError(
+      "invalid_request",
+      "redirect_uri is not registered in the client metadata document.",
+      400,
+    );
+  }
+
+  return {
+    clientId: doc.clientId,
+    clientName: doc.clientName,
+    clientUri: doc.clientUri,
+    logoUri: doc.logoUri,
+    redirectUri: input.redirectUri.trim(),
+    requestedScopes: parseRequestedOAuthScopes(input.scope ?? doc.defaultScope),
+    tokenEndpointAuthMethod: doc.tokenEndpointAuthMethod,
+    jwksUri: doc.jwksUri,
+    jwks: doc.jwks,
+    tokenEndpointAuthSigningAlg: doc.tokenEndpointAuthSigningAlg,
+  };
 };
