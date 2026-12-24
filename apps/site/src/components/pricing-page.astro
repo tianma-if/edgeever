@@ -18,14 +18,13 @@ const termsHref = getCanonicalContentPath(siteLocale, "/terms");
 const privacyHref = getLocalizedPath(siteLocale, "/privacy");
 const refundHref = getCanonicalContentPath(siteLocale, "/refund");
 const contactHref = getLocalizedPath(siteLocale, "/contact");
-const cloudAppHref = "https://app.edgeever.app";
 
 const copy = isZh
   ? {
-      badge: "EdgeEver Cloud · 30 天免费试用，免绑定银行卡",
+      badge: "EdgeEver Cloud · 早鸟分批放号中",
       title: "简单透明的定价，开源永不阉割",
       subtitle:
-        "不想折腾 Cloudflare / Docker 部署与运维？直接使用官方托管云——独立实例、全端不限设备同步、自动更新与云端恢复兜底。所有方案均为一次性按年买断，不自动续费；随时可导出原生 ZIP 无损迁回 100% 免费自托管。",
+        "不想折腾 Cloudflare / Docker 部署与运维？选择官方托管云——独立实例、全端不限设备同步、自动更新与云端恢复兜底。所有方案均为一次性按年买断，不自动续费；随时可导出原生 ZIP 无损迁回 100% 免费自托管。",
       passBadge: "一次性 1 年使用权 · 不自动扣费",
       demoCta: "或先体验在线 Live Demo",
       popularBadge: "推荐主力",
@@ -39,7 +38,6 @@ const copy = isZh
           sub: "与官方云核心功能完全一致，自带 BYOK 与全端同步",
           cta: "免费自托管部署",
           ctaHref: deployHref,
-          external: false,
           highlighted: false,
           features: [
             "完整 AGPL-3.0 开源应用，绝不阉割功能",
@@ -57,12 +55,11 @@ const copy = isZh
           price: "¥128",
           unit: "/ 年",
           sub: "折合 ¥10.7/月 · 一次性按年买断（不自动续费）· 海外参考 $48/年",
-          cta: "开始 30 天免费试用",
-          ctaHref: cloudAppHref,
-          external: true,
+          cta: "申请早鸟名额",
+          ctaPlanValue: "pro",
           highlighted: true,
           features: [
-            "独立托管实例与物理隔离 SQLite 分库（app.edgeever.app）",
+            "独立托管实例与物理隔离 SQLite 分库",
             "不限设备同步数量、不限笔记数与稳定 Remote MCP",
             "10 GB 云端存储空间（单文件上限 100 MiB）",
             "1 个独立个人空间（单人多设备全端同步）",
@@ -78,9 +75,8 @@ const copy = isZh
           price: "¥258",
           unit: "/ 年",
           sub: "折合 ¥21.5/月 · 一次性按年买断（不自动续费）· 海外参考 $96/年",
-          cta: "开始 30 天免费试用",
-          ctaHref: cloudAppHref,
-          external: true,
+          cta: "申请早鸟名额",
+          ctaPlanValue: "ultra",
           highlighted: false,
           features: [
             "包含 Pro 全部托管、全端同步与公开分享权益",
@@ -108,11 +104,43 @@ const copy = isZh
           desc: "购买或续费后 14 天内不满意可申请全额退款；到期前邮件提醒手动续费，绝无静默扣款。",
         },
       ],
-      trialTitle: "先免费试用 30 天，满意再买年卡",
-      trialDesc:
-        "支持邮箱验证码、Google 或 Apple 账号一键登录，注册即获 30 天免费试用空间（512 MiB 配额，无需绑卡）。随时可在工作区「设置 → 账号 → 管理方案与账单」升级为 Pro 或 Ultra，提前续费将在剩余有效期上顺延 1 年。",
-      trialPrimaryCta: "立即登录 EdgeEver Cloud",
-      trialSecondaryCta: "查看自托管文档",
+      formBadge: "Early Access · 首批早鸟预约",
+      formTitle: "申请 EdgeEver Cloud 早鸟开通名额",
+      formSubtitle:
+        "我们正在完成最后阶段的计费与稳定性验收，并分批邀请首批早鸟用户开通 EdgeEver Cloud。填写以下简短信息即可排队预约，名额就绪后将通过邮件通知。",
+      emailLabel: "接收开通通知的邮箱",
+      emailPlaceholder: "you@example.com",
+      planLabel: "意向套餐",
+      planOptions: [
+        { value: "pro", label: "Pro（¥128/年 · 一次性按年买断）" },
+        { value: "ultra", label: "Ultra（¥258/年 · 一次性按年买断）" },
+        { value: "undecided", label: "暂未确定，先占早鸟名额" },
+      ],
+      painLabel: "你最看重官方云的哪一点？",
+      painOptions: [
+        { value: "no-ops", label: "省心免部署、自动升级与云端恢复兜底" },
+        { value: "cn-speed", label: "国内稳定直连、全端同步低延迟" },
+        { value: "no-card", label: "不想自己配置 Cloudflare / 海外服务器" },
+        { value: "mcp", label: "需要 7×24 稳定的 Remote MCP 接入 AI Agent" },
+        { value: "custom-domain", label: "需要大空间、自定义域名或外挂 S3" },
+      ],
+      regionLabel: "期望的访问与网络环境",
+      regionOptions: [
+        { value: "cn-optimized", label: "中国大陆直连" },
+        { value: "global", label: "海外直连（美西 / 全球节点）" },
+        { value: "both", label: "国内外跨区出差/办公均需稳定访问" },
+      ],
+      storageLabel: "预计附件空间需求（图片 / PDF / 文档）",
+      storageOptions: [
+        { value: "under-5gb", label: "5 GB 以内" },
+        { value: "5-20gb", label: "5 GB ~ 20 GB" },
+        { value: "over-20gb", label: "20 GB 以上" },
+      ],
+      submitButton: "提交早鸟预约",
+      submittingButton: "正在提交...",
+      successMessage: "预约已收到！我们会在本批早鸟名额开放时发送邮件通知至你的邮箱。",
+      errorMessage: "提交暂未成功，请稍后重试，或直接发邮件至 support@edgeever.org。",
+      invalidEmailMessage: "请输入有效的邮箱地址。",
       legalPrefix: "EdgeEver Cloud 托管服务由 Zhengzhou Binggui Network Technology Co., Ltd. 运营，国际在线收款由 Paddle.com 作为 Merchant of Record 处理。查看：",
       termsLink: "服务条款",
       privacyLink: "隐私政策",
@@ -121,7 +149,7 @@ const copy = isZh
       dockerAlt: "或查看 Docker 自托管指南",
     }
   : {
-      badge: "EdgeEver Cloud · 30-Day Free Trial, No Card Required",
+      badge: "EdgeEver Cloud · Early Access Onboarding",
       title: "Simple, transparent pricing. Open source stays 100% free.",
       subtitle:
         "Skip server setup, SSL, and backup maintenance with our official managed cloud—isolated workspaces, unlimited device sync, automatic updates, and always-on Remote MCP. Annual passes are one-time purchases with zero auto-renewal; export a lossless native ZIP anytime.",
@@ -138,7 +166,6 @@ const copy = isZh
           sub: "Full feature parity with EdgeEver Cloud—bring your own infrastructure",
           cta: "Deploy Free",
           ctaHref: deployHref,
-          external: false,
           highlighted: false,
           features: [
             "Complete AGPL-3.0 open-source core with zero gated features",
@@ -156,12 +183,11 @@ const copy = isZh
           price: "$48",
           unit: "/ year",
           sub: "$4/mo equivalent · One-time 1-year pass (no auto-renewal)",
-          cta: "Start 30-Day Free Trial",
-          ctaHref: cloudAppHref,
-          external: true,
+          cta: "Join Early Access",
+          ctaPlanValue: "pro",
           highlighted: true,
           features: [
-            "Dedicated isolated tenant workspace (app.edgeever.app)",
+            "Dedicated isolated tenant workspace",
             "Unlimited synced devices, unlimited notes, and 24/7 Remote MCP",
             "10 GB cloud storage (100 MiB max per file)",
             "1 private workspace synced across all your devices",
@@ -177,9 +203,8 @@ const copy = isZh
           price: "$96",
           unit: "/ year",
           sub: "$8/mo equivalent · One-time 1-year pass (no auto-renewal)",
-          cta: "Start 30-Day Free Trial",
-          ctaHref: cloudAppHref,
-          external: true,
+          cta: "Join Early Access",
+          ctaPlanValue: "ultra",
           highlighted: false,
           features: [
             "Everything in Pro with unlimited devices & MCP",
@@ -207,11 +232,42 @@ const copy = isZh
           desc: "Request a full refund within 14 calendar days of purchase. We email you before expiry to renew manually—never any surprise auto-charges.",
         },
       ],
-      trialTitle: "Try free for 30 days—upgrade only when it clicks",
-      trialDesc:
-        "Sign in instantly with Email OTP, Google, or Apple to get a 30-day free trial workspace (512 MiB storage, no credit card required). Upgrade to Pro or Ultra anytime inside Settings → Account → Plan & Billing; early renewals extend your expiry date by a full year.",
-      trialPrimaryCta: "Open EdgeEver Cloud",
-      trialSecondaryCta: "Read self-hosting docs",
+      formBadge: "Early Access · Initial Cohort Onboarding",
+      formTitle: "Request Early Access to EdgeEver Cloud",
+      formSubtitle:
+        "We are completing final billing verification and onboarding our initial cohorts to ensure rock-solid sync and backups. Share your email and preferences below and we will invite you as slots open.",
+      emailLabel: "Work or personal email",
+      emailPlaceholder: "you@example.com",
+      planLabel: "Preferred plan",
+      planOptions: [
+        { value: "pro", label: "Pro ($48/year · one-time annual pass)" },
+        { value: "ultra", label: "Ultra ($96/year · one-time annual pass)" },
+        { value: "undecided", label: "Not sure yet" },
+      ],
+      painLabel: "What matters most to you in managed hosting?",
+      painOptions: [
+        { value: "no-ops", label: "Zero setup, automatic upgrades & managed backups" },
+        { value: "mcp", label: "Always-on Remote MCP endpoint for AI agents" },
+        { value: "global-sync", label: "Fast, reliable sync across desktop, mobile & web" },
+        { value: "custom-domain", label: "Higher storage quota, custom domain, or external S3" },
+      ],
+      regionLabel: "Preferred region",
+      regionOptions: [
+        { value: "global", label: "US West / Global direct" },
+        { value: "asia-pacific", label: "Asia-Pacific low latency" },
+        { value: "eu", label: "Europe" },
+      ],
+      storageLabel: "Estimated attachment storage",
+      storageOptions: [
+        { value: "under-5gb", label: "Under 5 GB" },
+        { value: "5-20gb", label: "5 GB – 20 GB" },
+        { value: "over-20gb", label: "Over 20 GB" },
+      ],
+      submitButton: "Request Early Access",
+      submittingButton: "Submitting...",
+      successMessage: "You're on the Early Access list! We will email you as soon as your onboarding slot opens.",
+      errorMessage: "Could not submit right now. Please try again or email support@edgeever.org directly.",
+      invalidEmailMessage: "Please enter a valid email address.",
       legalPrefix: "EdgeEver Cloud is operated by Zhengzhou Binggui Network Technology Co., Ltd. Online order processing, tax handling, and invoicing are handled by Paddle.com as Merchant of Record. Review our:",
       termsLink: "Terms of Service",
       privacyLink: "Privacy Policy",
@@ -291,21 +347,27 @@ const copy = isZh
             </div>
 
             <div class="mt-6 min-h-[68px]">
-              <a
-                href={plan.ctaHref}
-                target={plan.external ? "_blank" : undefined}
-                rel={plan.external ? "noopener noreferrer" : undefined}
-                class:list={[
-                  "inline-flex w-full items-center justify-center rounded-full px-5 py-3 text-sm font-semibold transition-colors",
-                  plan.id === "self-hosted"
-                    ? "bg-surface text-ink hover:bg-surface-strong"
-                    : plan.highlighted
+              {plan.ctaHref ? (
+                <a
+                  href={plan.ctaHref}
+                  class="inline-flex w-full items-center justify-center rounded-full bg-surface px-5 py-3 text-sm font-semibold text-ink hover:bg-surface-strong transition-colors"
+                >
+                  {plan.cta}
+                </a>
+              ) : (
+                <a
+                  href="#early-access"
+                  data-select-plan={plan.ctaPlanValue}
+                  class:list={[
+                    "plan-cta-link inline-flex w-full items-center justify-center rounded-full px-5 py-3 text-sm font-semibold transition-colors",
+                    plan.highlighted
                       ? "bg-brand text-white hover:bg-brand-hover"
                       : "bg-ink text-white hover:bg-brand-hover",
-                ]}
-              >
-                {plan.cta}
-              </a>
+                  ]}
+                >
+                  {plan.cta}
+                </a>
+              )}
               {plan.id === "self-hosted" && (
                 <p class="mt-2 text-center text-xs text-ink-muted">
                   <a href={dockerHref} class="underline hover:text-brand-text transition-colors">
@@ -343,34 +405,124 @@ const copy = isZh
       </div>
     </section>
 
-    <!-- Direct 30-Day Free Trial CTA -->
+    <!-- Early Access Request Form -->
     <section
-      id="start-trial"
-      class="mt-14 rounded-[32px] bg-white p-7 sm:p-10 text-center shadow-[0_14px_40px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.06]"
+      id="early-access"
+      class="mt-16 scroll-mt-24 rounded-[32px] bg-white p-7 sm:p-10 shadow-[0_14px_40px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.06]"
     >
       <div class="mx-auto max-w-2xl">
-        <h2 class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
-          {copy.trialTitle}
-        </h2>
-        <p class="mt-3 text-sm sm:text-base leading-relaxed text-ink-muted">
-          {copy.trialDesc}
-        </p>
-        <div class="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <a
-            href={cloudAppHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center justify-center rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
-          >
-            {copy.trialPrimaryCta}
-          </a>
-          <a
-            href={deployHref}
-            class="inline-flex items-center justify-center rounded-full bg-surface px-6 py-3 text-sm font-semibold text-ink hover:bg-surface-strong transition-colors"
-          >
-            {copy.trialSecondaryCta}
-          </a>
+        <div class="text-center">
+          <span class="inline-flex items-center rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-text">
+            {copy.formBadge}
+          </span>
+          <h2 class="mt-3 font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+            {copy.formTitle}
+          </h2>
+          <p class="mt-3 text-sm sm:text-base leading-relaxed text-ink-muted">
+            {copy.formSubtitle}
+          </p>
         </div>
+
+        <form
+          id="early-access-form"
+          class="mt-8 space-y-5"
+          data-locale={locale}
+          data-submitting={copy.submittingButton}
+          data-submit={copy.submitButton}
+          data-success={copy.successMessage}
+          data-error={copy.errorMessage}
+          data-invalid-email={copy.invalidEmailMessage}
+          novalidate
+        >
+          <!-- Honeypot field for basic anti-spam -->
+          <div class="hidden" aria-hidden="true">
+            <label for="ea-company">Website</label>
+            <input id="ea-company" name="website" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label for="ea-email" class="block text-sm font-semibold text-ink">
+                {copy.emailLabel} <span class="text-red-600">*</span>
+              </label>
+              <input
+                id="ea-email"
+                name="email"
+                type="email"
+                required
+                autocomplete="email"
+                placeholder={copy.emailPlaceholder}
+                class="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+              />
+            </div>
+
+            <div>
+              <label for="ea-plan" class="block text-sm font-semibold text-ink">
+                {copy.planLabel}
+              </label>
+              <select
+                id="ea-plan"
+                name="plan"
+                class="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+              >
+                {copy.planOptions.map((opt) => <option value={opt.value}>{opt.label}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="ea-pain" class="block text-sm font-semibold text-ink">
+              {copy.painLabel}
+            </label>
+            <select
+              id="ea-pain"
+              name="primaryNeed"
+              class="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+            >
+              {copy.painOptions.map((opt) => <option value={opt.value}>{opt.label}</option>)}
+            </select>
+          </div>
+
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label for="ea-region" class="block text-sm font-semibold text-ink">
+                {copy.regionLabel}
+              </label>
+              <select
+                id="ea-region"
+                name="region"
+                class="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+              >
+                {copy.regionOptions.map((opt) => <option value={opt.value}>{opt.label}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label for="ea-storage" class="block text-sm font-semibold text-ink">
+                {copy.storageLabel}
+              </label>
+              <select
+                id="ea-storage"
+                name="storageEstimate"
+                class="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+              >
+                {copy.storageOptions.map((opt) => <option value={opt.value}>{opt.label}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <button
+              id="ea-submit"
+              type="submit"
+              class="inline-flex w-full items-center justify-center rounded-full bg-brand px-6 py-3 text-sm font-semibold text-white hover:bg-brand-hover transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {copy.submitButton}
+            </button>
+          </div>
+
+          <p id="ea-status" class="hidden rounded-xl px-4 py-3 text-center text-sm font-medium" role="status" aria-live="polite"></p>
+        </form>
       </div>
     </section>
 
@@ -390,3 +542,78 @@ const copy = isZh
     </section>
   </main>
 </Container>
+
+<script is:inline>
+  (function () {
+    const planSelect = document.getElementById("ea-plan");
+    document.querySelectorAll("[data-select-plan]").forEach(function (link) {
+      link.addEventListener("click", function () {
+        const plan = link.getAttribute("data-select-plan");
+        if (planSelect && plan) {
+          planSelect.value = plan;
+        }
+      });
+    });
+
+    const form = document.getElementById("early-access-form");
+    const statusEl = document.getElementById("ea-status");
+    const submitBtn = document.getElementById("ea-submit");
+    if (!form || !statusEl || !submitBtn) return;
+
+    function showStatus(message, isError) {
+      statusEl.textContent = message;
+      statusEl.classList.remove("hidden", "bg-brand-soft", "text-brand-text", "bg-red-50", "text-red-700");
+      if (isError) {
+        statusEl.classList.add("bg-red-50", "text-red-700");
+      } else {
+        statusEl.classList.add("bg-brand-soft", "text-brand-text");
+      }
+    }
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const emailInput = document.getElementById("ea-email");
+      const email = emailInput ? emailInput.value.trim() : "";
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        showStatus(form.getAttribute("data-invalid-email") || "Invalid email", true);
+        if (emailInput) emailInput.focus();
+        return;
+      }
+
+      const payload = {
+        email: email,
+        plan: document.getElementById("ea-plan")?.value || "pro",
+        billingCycle: "annual",
+        primaryNeed: document.getElementById("ea-pain")?.value || "",
+        region: document.getElementById("ea-region")?.value || "",
+        storageEstimate: document.getElementById("ea-storage")?.value || "",
+        locale: form.getAttribute("data-locale") || "en-US",
+        website: document.getElementById("ea-company")?.value || "",
+      };
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = form.getAttribute("data-submitting") || "Submitting...";
+
+      try {
+        const res = await fetch("/api/early-access", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(function () {
+          return {};
+        });
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "request_failed");
+        }
+        showStatus(form.getAttribute("data-success") || "Submitted", false);
+        form.reset();
+      } catch (_err) {
+        showStatus(form.getAttribute("data-error") || "Submission failed", true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = form.getAttribute("data-submit") || "Submit";
+      }
+    });
+  })();
+</script>
