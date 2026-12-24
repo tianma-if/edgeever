@@ -64,7 +64,7 @@ export type Bindings = {
   EDGE_EVER_EDITION?: string;
   /** Optional display name for managed cloud deployments (defaults to "EdgeEver Cloud"). */
   EDGE_EVER_CLOUD_NAME?: string;
-  /** Optional commercial plan code exposed to authenticated workspace sessions (e.g. "personal", "pro"). */
+  /** Optional commercial plan code exposed to authenticated workspace sessions (e.g. "pro", "ultra"). */
   EDGE_EVER_CLOUD_PLAN?: string;
   /** Set to "true" when the managed cloud workspace is currently in a trial period. */
   EDGE_EVER_CLOUD_TRIAL?: string;

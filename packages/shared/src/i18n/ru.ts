@@ -2269,10 +2269,16 @@ export const ru = {
     title: "Текущий аккаунт",
     cloudService: "Управляемый сервис",
     cloudBilling: "Тариф и оплата",
+    cloudUpgrade: "Выбрать тариф",
     cloudTrial: "Пробный период",
+    cloudTierBadge: {
+      trial: "Пробный",
+      free: "Free",
+    },
     cloudPlans: {
-      personal: "Personal",
+      free: "Free",
       pro: "Pro",
+      ultra: "Ultra",
     },
   },
   systemInfo: {

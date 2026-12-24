@@ -2418,10 +2418,16 @@ export const de = {
     "title": "Aktuelles Konto",
     "cloudService": "Verwalteter Dienst",
     "cloudBilling": "Tarif & Abrechnung",
+    "cloudUpgrade": "Tarif wählen",
     "cloudTrial": "Testphase",
+    "cloudTierBadge": {
+      "trial": "Test",
+      "free": "Free"
+    },
     "cloudPlans": {
-      "personal": "Personal",
-      "pro": "Pro"
+      "free": "Free",
+      "pro": "Pro",
+      "ultra": "Ultra"
     }
   },
   "systemInfo": {

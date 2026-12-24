@@ -1,5 +1,5 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const ALLOWED_PLANS = new Set(["personal", "pro", "undecided"]);
+const ALLOWED_PLANS = new Set(["pro", "ultra", "undecided"]);
 const ALLOWED_CYCLES = new Set(["annual", "monthly"]);
 
 function jsonResponse(payload, status = 200) {
@@ -123,7 +123,7 @@ export default {
     const record = {
       id: crypto.randomUUID(),
       email,
-      plan: ALLOWED_PLANS.has(rawPlan) ? rawPlan : "personal",
+      plan: ALLOWED_PLANS.has(rawPlan) ? rawPlan : "pro",
       billingCycle: ALLOWED_CYCLES.has(rawCycle) ? rawCycle : "annual",
       primaryNeed: sanitizeField(body?.primaryNeed, 80),
       region: sanitizeField(body?.region, 80),

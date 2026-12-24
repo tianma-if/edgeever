@@ -2418,10 +2418,16 @@ export const es = {
     "title": "Cuenta actual",
     "cloudService": "Servicio gestionado",
     "cloudBilling": "Plan y facturación",
+    "cloudUpgrade": "Elegir plan",
     "cloudTrial": "Prueba",
+    "cloudTierBadge": {
+      "trial": "Prueba",
+      "free": "Free"
+    },
     "cloudPlans": {
-      "personal": "Personal",
-      "pro": "Pro"
+      "free": "Free",
+      "pro": "Pro",
+      "ultra": "Ultra"
     }
   },
   "systemInfo": {

@@ -2258,10 +2258,16 @@ export const pl = {
     title: "Bieżące konto",
     cloudService: "Usługa zarządzana",
     cloudBilling: "Plan i rozliczenia",
+    cloudUpgrade: "Wybierz plan",
     cloudTrial: "Okres próbny",
+    cloudTierBadge: {
+      trial: "Test",
+      free: "Free",
+    },
     cloudPlans: {
-      personal: "Personal",
+      free: "Free",
       pro: "Pro",
+      ultra: "Ultra",
     },
   },
   systemInfo: {

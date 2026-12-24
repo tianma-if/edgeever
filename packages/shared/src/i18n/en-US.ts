@@ -2244,10 +2244,16 @@ export const enUS = {
     title: "Current account",
     cloudService: "Managed service",
     cloudBilling: "Plan & billing",
+    cloudUpgrade: "Choose plan",
     cloudTrial: "Trial",
+    cloudTierBadge: {
+      trial: "Trial",
+      free: "Free",
+    },
     cloudPlans: {
-      personal: "Personal",
+      free: "Free",
       pro: "Pro",
+      ultra: "Ultra",
     },
   },
   systemInfo: {

@@ -53,6 +53,7 @@ import {
 } from "@/lib/app-helpers";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 import { ClientDownloadLinks } from "./ClientDownloadLinks";
+import { getCloudTierBadgeClassName, resolveCloudTierKind } from "@/lib/cloud-tier";
 import { DesktopUpdateNotice } from "./DesktopUpdateNotice";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
 import { PluginToolbarMenu } from "./plugins/PluginToolbarMenu";
@@ -170,6 +171,16 @@ export const NotebookPane = ({
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
   // Temporarily keep template actions out of the primary workspace navigation.
   const showTemplateEntry = true;
+  const cloudTier = resolveCloudTierKind(cloud);
+  const cloudBadgeLabel = cloudTier === "trial"
+    ? t("accountInfo.cloudTierBadge.trial")
+    : cloudTier === "free"
+      ? t("accountInfo.cloudTierBadge.free")
+      : cloudTier === "ultra"
+        ? t("accountInfo.cloudPlans.ultra")
+        : cloudTier === "pro"
+          ? t("accountInfo.cloudPlans.pro")
+          : "Cloud";
   const notebookScrollRef = useRef<HTMLDivElement | null>(null);
   const notebookDragScrollFrameRef = useRef<number | null>(null);
   const [expandSiblingsRequest, setExpandSiblingsRequest] = useState<{ parentId: string | null; token: number } | null>(null);
@@ -673,13 +684,17 @@ export const NotebookPane = ({
                 {deployedUpdateUnseen ? <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-[var(--workspace-sidebar)]" /> : null}
               </span>
               <span className="min-w-0 flex-1 truncate">{t("notebookPane.profile")}</span>
-              {cloud ? (
+              {cloud && cloudTier ? (
                 <span
                   data-cloud-badge="true"
-                  title={cloud.name}
-                  className="inline-flex shrink-0 items-center rounded-full border border-slate-200/90 bg-slate-100/90 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-600 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300"
+                  data-cloud-tier={cloudTier}
+                  title={cloudTier === "cloud" ? cloud.name : `${cloud.name} · ${cloudBadgeLabel}`}
+                  className={cn(
+                    "inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-none",
+                    getCloudTierBadgeClassName(cloudTier),
+                  )}
                 >
-                  Cloud
+                  {cloudBadgeLabel}
                 </span>
               ) : null}
             </button>

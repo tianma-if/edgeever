@@ -385,7 +385,7 @@ export type InstanceUser = AuthUser & {
 export type CloudInstanceInfo = {
   /** Display name of the managed cloud service (e.g. "EdgeEver Cloud"). */
   name: string;
-  /** Optional commercial plan code (e.g. "personal", "pro"). */
+  /** Optional commercial plan code (e.g. "pro", "ultra"). */
   planCode?: string | null;
   /** Whether the workspace is currently in a trial period. */
   isTrial?: boolean;

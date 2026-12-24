@@ -87,60 +87,96 @@ test("account sign-out stays available while the remote device list loads or fai
   }
 });
 
-test("managed cloud sessions show EdgeEver Cloud badge, plan details, and billing link", async () => {
+test("managed cloud sessions show EdgeEver Cloud tier badges, billing link, and hide billing on mobile shells", async () => {
   const i18n = createInstance();
   await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
   const previousWindow = globalThis.window;
   try {
-    const cloud = {
+    const trialCloud = {
       name: "EdgeEver Cloud",
       planCode: "pro",
       isTrial: true,
       billingUrl: "https://app.edgeever.app/_cloud/billing",
     };
 
-    // Same-origin web opens /_cloud/billing directly in the same tab
+    // Trial user on same-origin web sees Trial badge + "Choose plan" CTA opening /_cloud/billing directly
     globalThis.window = {
       location: { origin: "https://app.edgeever.app" },
       edgeeverDesktop: { isAvailable: false },
       localStorage: { getItem: () => null },
     };
-    const webHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+    const trialHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
       createElement(AccountInfoCard, {
         user: { id: "user-1", username: "alice", displayName: "Alice", role: "owner" },
-        cloud,
+        cloud: trialCloud,
         isLoggingOut: false,
         onLogout() {},
       }),
     ));
-    const webDoc = parseHTML(webHtml).document;
-    const webText = webDoc.querySelector("div")?.textContent ?? "";
-    expect(webDoc.querySelector('[data-cloud-edition-badge="true"]')?.textContent).toContain("EdgeEver Cloud");
-    expect(webText).toContain(enUS.accountInfo.cloudService);
-    expect(webText).toContain("Pro");
-    expect(webText).toContain(enUS.accountInfo.cloudTrial);
-    const webLink = webDoc.querySelector("a");
-    expect(webLink?.getAttribute("href")).toBe("/_cloud/billing");
-    expect(webLink?.getAttribute("target")).toBeNull();
+    const trialDoc = parseHTML(trialHtml).document;
+    const trialText = trialDoc.querySelector("div")?.textContent ?? "";
+    expect(trialDoc.querySelector('[data-cloud-edition-badge="true"]')?.textContent).toContain("EdgeEver Cloud");
+    expect(trialDoc.querySelector('[data-cloud-tier-badge="true"]')?.getAttribute("data-cloud-tier")).toBe("trial");
+    expect(trialText).toContain(enUS.accountInfo.cloudService);
+    expect(trialText).toContain(enUS.accountInfo.cloudTrial);
+    const trialLink = trialDoc.querySelector("a");
+    expect(trialLink?.getAttribute("href")).toBe("/_cloud/billing");
+    expect(trialLink?.getAttribute("target")).toBeNull();
+    expect(trialLink?.textContent).toContain(enUS.accountInfo.cloudUpgrade);
 
-    // Desktop opens the full billing URL in an external browser tab
+    // Paid Ultra user on Desktop sees Ultra flagship badge + "Plan & billing" CTA in external browser
     globalThis.window = {
       location: { origin: "http://127.0.0.1:5173" },
       edgeeverDesktop: { isAvailable: true, apiBaseUrl: "https://app.edgeever.app" },
       localStorage: { getItem: () => null },
     };
-    const desktopHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+    const ultraHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
       createElement(AccountInfoCard, {
         user: { id: "user-1", username: "alice", displayName: "Alice", role: "owner" },
-        cloud,
+        cloud: {
+          name: "EdgeEver Cloud",
+          planCode: "ultra",
+          isTrial: false,
+          billingUrl: "https://app.edgeever.app/_cloud/billing",
+        },
         isLoggingOut: false,
         onLogout() {},
       }),
     ));
-    const desktopLink = parseHTML(desktopHtml).document.querySelector("a");
+    const ultraDoc = parseHTML(ultraHtml).document;
+    const ultraBadge = ultraDoc.querySelector('[data-cloud-tier-badge="true"]');
+    expect(ultraBadge?.getAttribute("data-cloud-tier")).toBe("ultra");
+    expect(ultraBadge?.textContent).toBe("Ultra");
+    expect(ultraBadge?.getAttribute("class")).toContain("bg-[#2a3037]");
+    const desktopLink = ultraDoc.querySelector("a");
     expect(desktopLink?.getAttribute("href")).toBe("https://app.edgeever.app/_cloud/billing");
     expect(desktopLink?.getAttribute("target")).toBe("_blank");
     expect(desktopLink?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(desktopLink?.textContent).toContain(enUS.accountInfo.cloudBilling);
+
+    // Mobile app shells suppress external billing links (App Store compliance)
+    globalThis.window = {
+      location: { origin: "https://app.edgeever.app" },
+      Capacitor: {},
+      edgeeverDesktop: { isAvailable: false },
+      localStorage: { getItem: () => null },
+    };
+    const mobileHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+      createElement(AccountInfoCard, {
+        user: { id: "user-1", username: "alice", displayName: "Alice", role: "owner" },
+        cloud: {
+          name: "EdgeEver Cloud",
+          planCode: "pro",
+          isTrial: false,
+          billingUrl: "https://app.edgeever.app/_cloud/billing",
+        },
+        isLoggingOut: false,
+        onLogout() {},
+      }),
+    ));
+    const mobileDoc = parseHTML(mobileHtml).document;
+    expect(mobileDoc.querySelector('[data-cloud-tier-badge="true"]')?.getAttribute("data-cloud-tier")).toBe("pro");
+    expect(mobileDoc.querySelector("a")).toBeNull();
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;

@@ -2258,10 +2258,16 @@ export const ja = {
     title: "現在のアカウント",
     cloudService: "マネージドサービス",
     cloudBilling: "プランと請求",
+    cloudUpgrade: "プランを選択",
     cloudTrial: "トライアル中",
+    cloudTierBadge: {
+      trial: "試用",
+      free: "Free",
+    },
     cloudPlans: {
-      personal: "Personal",
+      free: "Free",
       pro: "Pro",
+      ultra: "Ultra",
     },
   },
   systemInfo: {

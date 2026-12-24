@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { getCloudTierBadgeClassName, isMobileAppShell, resolveCloudTierKind } from "@/lib/cloud-tier";
 import { cn } from "@/lib/utils";
 import {
   SETTINGS_CARD_HEADER_CLASSNAME,
@@ -58,15 +59,24 @@ export const AccountInfoCard = ({ user, cloud = null, isLoggingOut, onLogout }: 
   }, [avatarUrl]);
 
   const desktopClient = typeof window !== "undefined" && window.edgeeverDesktop?.isAvailable === true;
+  const mobileShell = isMobileAppShell();
   const instanceUrl = desktopClient
     ? getConfiguredDesktopApiBaseUrl()
     : typeof window !== "undefined" ? window.location.origin : "";
-  const billingLink = resolveBillingLink(cloud?.billingUrl, desktopClient);
-  const planLabel = cloud?.planCode
-    ? t(`accountInfo.cloudPlans.${cloud.planCode}`, {
-        defaultValue: cloud.planCode.charAt(0).toUpperCase() + cloud.planCode.slice(1),
-      })
-    : null;
+  const billingLink = mobileShell ? null : resolveBillingLink(cloud?.billingUrl, desktopClient);
+  const cloudTier = resolveCloudTierKind(cloud);
+  const tierLabel = cloudTier === "trial"
+    ? t("accountInfo.cloudTrial")
+    : cloudTier === "ultra"
+      ? t("accountInfo.cloudPlans.ultra")
+      : cloudTier === "pro"
+        ? t("accountInfo.cloudPlans.pro")
+        : cloudTier === "free"
+          ? t("accountInfo.cloudPlans.free")
+          : null;
+  const billingCtaLabel = cloudTier === "trial" || cloudTier === "free"
+    ? t("accountInfo.cloudUpgrade")
+    : t("accountInfo.cloudBilling");
 
   if (!user) return null;
 
@@ -77,14 +87,28 @@ export const AccountInfoCard = ({ user, cloud = null, isLoggingOut, onLogout }: 
           <UserRound className={SETTINGS_CARD_ICON_CLASSNAME} />
           {t("accountInfo.title")}
         </CardTitle>
-        {cloud ? (
-          <span
-            data-cloud-edition-badge="true"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100/90 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <Cloud className="h-3 w-3 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
-            <span>{cloud.name}</span>
-          </span>
+        {cloud && cloudTier ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span
+              data-cloud-edition-badge="true"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100/90 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <Cloud className="h-3 w-3 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+              <span>{cloud.name}</span>
+            </span>
+            {tierLabel ? (
+              <span
+                data-cloud-tier-badge="true"
+                data-cloud-tier={cloudTier}
+                className={cn(
+                  "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium leading-none",
+                  getCloudTierBadgeClassName(cloudTier),
+                )}
+              >
+                {tierLabel}
+              </span>
+            ) : null}
+          </div>
         ) : null}
       </CardHeader>
       <CardContent className="grid gap-3 p-4 pt-0">
@@ -129,19 +153,19 @@ export const AccountInfoCard = ({ user, cloud = null, isLoggingOut, onLogout }: 
         </div>
         {(cloud || instanceUrl) && (
           <div className="space-y-2 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">
-            {cloud ? (
+            {cloud && cloudTier ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span>{t("accountInfo.cloudService")}</span>
                   <span className="font-medium text-slate-700">{cloud.name}</span>
-                  {planLabel ? (
-                    <span className="inline-flex shrink-0 items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                      {planLabel}
-                    </span>
-                  ) : null}
-                  {cloud.isTrial ? (
-                    <span className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-card px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                      {t("accountInfo.cloudTrial")}
+                  {tierLabel ? (
+                    <span
+                      className={cn(
+                        "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium leading-none",
+                        getCloudTierBadgeClassName(cloudTier),
+                      )}
+                    >
+                      {tierLabel}
                     </span>
                   ) : null}
                 </div>
@@ -152,7 +176,7 @@ export const AccountInfoCard = ({ user, cloud = null, isLoggingOut, onLogout }: 
                     rel={billingLink.openInNewTab ? "noopener noreferrer" : undefined}
                     className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-card px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
-                    <span>{t("accountInfo.cloudBilling")}</span>
+                    <span>{billingCtaLabel}</span>
                     {billingLink.openInNewTab ? <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" /> : null}
                   </a>
                 ) : null}
