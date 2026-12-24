@@ -16,20 +16,83 @@ const ARCHITECTURE_LAYOUT_SPACING = { rank: 96, node: 40 };
 const ARCHITECTURE_META_SPACING = { rank: 128, node: 56 };
 const ARCHITECTURE_ORIGIN = 32;
 
+export const ARCHITECTURE_COMPONENT_MIN_WIDTH = 120;
+export const ARCHITECTURE_COMPONENT_MIN_HEIGHT = 48;
+export const ARCHITECTURE_BOUNDARY_MIN_WIDTH = 200;
+export const ARCHITECTURE_BOUNDARY_MIN_HEIGHT = 140;
+
 export const compactArchitectureNodeSize = (
   shape: DiagramNodeShape,
   authored?: { width: number; height: number },
 ) => {
-  if (shape === "boundary") return authored ?? { width: 560, height: 320 };
-  if (shape === "database") return { width: 150, height: 72 };
-  if (shape === "queue") return { width: 156, height: 60 };
-  if (shape === "security") return { width: 148, height: 60 };
-  return { width: 156, height: 56 };
+  if (shape === "boundary") {
+    return authored && Number.isFinite(authored.width) && Number.isFinite(authored.height) && authored.width > 0 && authored.height > 0
+      ? {
+        width: Math.max(ARCHITECTURE_BOUNDARY_MIN_WIDTH, Math.round(authored.width)),
+        height: Math.max(ARCHITECTURE_BOUNDARY_MIN_HEIGHT, Math.round(authored.height)),
+      }
+      : { width: 560, height: 320 };
+  }
+  const defaults = shape === "database"
+    ? { width: 150, height: 72 }
+    : shape === "queue"
+      ? { width: 156, height: 60 }
+      : shape === "security"
+        ? { width: 148, height: 60 }
+        : { width: 156, height: 56 };
+  if (authored && Number.isFinite(authored.width) && Number.isFinite(authored.height) && authored.width > 0 && authored.height > 0) {
+    return {
+      width: Math.max(ARCHITECTURE_COMPONENT_MIN_WIDTH, Math.round(authored.width)),
+      height: Math.max(ARCHITECTURE_COMPONENT_MIN_HEIGHT, Math.round(authored.height)),
+    };
+  }
+  return defaults;
 };
 
-export const architectureNodeHeight = (shape: DiagramNodeShape, lineCount: number) => {
+export const architectureNodeHeight = (
+  shape: DiagramNodeShape,
+  lineCount: number,
+  authoredHeight?: number,
+) => {
+  if (authoredHeight !== undefined && Number.isFinite(authoredHeight) && authoredHeight > 0) {
+    const requiredTextHeight = lineCount <= 1
+      ? ARCHITECTURE_COMPONENT_MIN_HEIGHT
+      : lineCount === 2
+        ? 60
+        : lineCount * 17 + 20;
+    return Math.max(ARCHITECTURE_COMPONENT_MIN_HEIGHT, Math.round(authoredHeight), requiredTextHeight);
+  }
   const baseHeight = compactArchitectureNodeSize(shape).height;
   return Math.max(baseHeight, lineCount <= 1 ? 56 : lineCount === 2 ? 60 : lineCount * 17 + 20);
+};
+
+export const clampArchitectureBoundaryRect = (
+  boundary: { x: number; y: number; width: number; height: number },
+  children: Array<{ x: number; y: number; width: number; height: number }>,
+  padding = { horizontal: 18, top: 40, bottom: 18 },
+) => {
+  const minWidth = children.length > 0 ? 260 : ARCHITECTURE_BOUNDARY_MIN_WIDTH;
+  const minHeight = children.length > 0 ? 180 : ARCHITECTURE_BOUNDARY_MIN_HEIGHT;
+  let left = Math.round(boundary.x);
+  let top = Math.round(boundary.y);
+  let right = Math.round(boundary.x + Math.max(minWidth, boundary.width));
+  let bottom = Math.round(boundary.y + Math.max(minHeight, boundary.height));
+  if (children.length > 0) {
+    const minChildLeft = Math.min(...children.map((child) => child.x)) - padding.horizontal;
+    const minChildTop = Math.min(...children.map((child) => child.y)) - padding.top;
+    const maxChildRight = Math.max(...children.map((child) => child.x + child.width)) + padding.horizontal;
+    const maxChildBottom = Math.max(...children.map((child) => child.y + child.height)) + padding.bottom;
+    left = Math.min(left, Math.round(minChildLeft));
+    top = Math.min(top, Math.round(minChildTop));
+    right = Math.max(right, Math.round(maxChildRight));
+    bottom = Math.max(bottom, Math.round(maxChildBottom));
+  }
+  return {
+    x: left,
+    y: top,
+    width: Math.max(minWidth, right - left),
+    height: Math.max(minHeight, bottom - top),
+  };
 };
 
 export const architectureNodeSizeForLabel = (shape: DiagramNodeShape, label: string) => {

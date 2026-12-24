@@ -1,5 +1,5 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import { Export, Graph, History, Keyboard, Scroller, Selection, type Edge, type Node } from "@antv/x6";
+import { Export, Graph, History, Keyboard, Scroller, Selection, Transform, type Edge, type Node } from "@antv/x6";
 import {
   FLOWCHART_EDGE_ROUTER,
   MIND_MAP_CONNECTOR_NAME,
@@ -11,7 +11,14 @@ import {
 import type { DiagramImage } from "@/components/DiagramImagePreview";
 import { focusArchitectureRelations } from "@/lib/architecture-relations";
 import { diagramEditorSnapshot } from "@/lib/diagram-editor-snapshot";
-import { compactFlowchartNodeSize } from "@/lib/diagram-layout";
+import {
+  ARCHITECTURE_BOUNDARY_MIN_HEIGHT,
+  ARCHITECTURE_BOUNDARY_MIN_WIDTH,
+  ARCHITECTURE_COMPONENT_MIN_HEIGHT,
+  ARCHITECTURE_COMPONENT_MIN_WIDTH,
+  clampArchitectureBoundaryRect,
+  compactFlowchartNodeSize,
+} from "@/lib/diagram-layout";
 import { diagramCanvasIsReady } from "@/lib/diagram-scroller-fit";
 import type { DiagramAppearance } from "@/lib/diagram-theme";
 import { DIAGRAM_ZOOM_SCALE_MAX, DIAGRAM_ZOOM_SCALE_MIN } from "@/lib/diagram-zoom";
@@ -21,6 +28,7 @@ import {
   edgeMetadata,
   graphToDocument,
   nodeMetadata,
+  refreshNodeLabel,
 } from "./diagram-graph-cells";
 import {
   applyGraphPalette,
@@ -227,6 +235,26 @@ export const useDiagramGraphLifecycle = ({
       showNodeSelectionBox: true,
       showEdgeSelectionBox: true,
     }));
+    const transformPlugin = document.kind === "architecture" && !readOnly
+      ? new Transform({
+        rotating: false,
+        resizing: {
+          enabled: true,
+          orthogonal: (node) => node.getData<NodeData>()?.shape === "boundary",
+          minWidth: (node) => (node.getData<NodeData>()?.shape === "boundary"
+            ? ARCHITECTURE_BOUNDARY_MIN_WIDTH
+            : ARCHITECTURE_COMPONENT_MIN_WIDTH),
+          minHeight: (node) => (node.getData<NodeData>()?.shape === "boundary"
+            ? ARCHITECTURE_BOUNDARY_MIN_HEIGHT
+            : ARCHITECTURE_COMPONENT_MIN_HEIGHT),
+          maxWidth: 2400,
+          maxHeight: 2400,
+          allowReverse: false,
+          autoScroll: true,
+        },
+      })
+      : null;
+    if (transformPlugin) graph.use(transformPlugin);
     let relationHover: { type: "node" | "edge"; id: string } | null = null;
     let relationSelection: { type: "node" | "edge"; id: string } | null = null;
     const refreshRelationFocus = () => {
@@ -329,6 +357,7 @@ export const useDiagramGraphLifecycle = ({
       updateHistory();
     };
     const clearSelectionAfterHistory = () => {
+      transformPlugin?.clearWidgets();
       relationSelection = null;
       relationHover = null;
       refreshRelationFocus();
@@ -350,6 +379,56 @@ export const useDiagramGraphLifecycle = ({
     graph.on("history:change", updateHistory);
     graph.on("history:undo", clearSelectionAfterHistory);
     graph.on("history:redo", clearSelectionAfterHistory);
+    if (transformPlugin) {
+      const syncBoundaryContainment = (node: Node) => {
+        if (node.getData<NodeData>()?.shape !== "boundary") return;
+        const children = graph.getNodes().filter((candidate) => candidate.getData<NodeData>()?.parentId === node.id);
+        if (children.length === 0) return;
+        const current = { ...node.getPosition(), ...node.getSize() };
+        const clamped = clampArchitectureBoundaryRect(
+          current,
+          children.map((child) => ({ ...child.getPosition(), ...child.getSize() })),
+        );
+        if (
+          clamped.x !== current.x
+          || clamped.y !== current.y
+          || clamped.width !== current.width
+          || clamped.height !== current.height
+        ) {
+          node.prop({
+            position: { x: clamped.x, y: clamped.y },
+            size: { width: clamped.width, height: clamped.height },
+          });
+        }
+      };
+      const syncResizedArchitectureNode = (node: Node) => {
+        const data = node.getData<NodeData>();
+        if (data?.shape === "boundary") {
+          syncBoundaryContainment(node);
+          return;
+        }
+        const historyEnabled = graph.isHistoryEnabled();
+        if (historyEnabled) graph.disableHistory();
+        try {
+          refreshNodeLabel(node, data?.label ?? "", structureRef.current);
+          refreshArchitecturePorts();
+        } finally {
+          if (historyEnabled) graph.enableHistory();
+        }
+      };
+      graph.on("node:resizing", ({ node }: { node: Node }) => {
+        syncResizedArchitectureNode(node);
+      });
+      graph.on("node:resized", ({ node }: { node: Node }) => {
+        syncResizedArchitectureNode(node);
+        ensureDiagramPaperContainsNodes(graph);
+        markDirty();
+      });
+      graph.on("selection:changed", ({ selected }) => {
+        const selectedNodes = selected.filter((cell): cell is Node => cell.isNode());
+        if (selectedNodes.length !== 1) transformPlugin.clearWidgets();
+      });
+    }
     graph.on("node:selected", ({ node }: { node: Node }) => {
       if (isConnectableDiagram(document.kind)) setFlowNodePortsActive(graph, node, true);
     });
@@ -377,6 +456,9 @@ export const useDiagramGraphLifecycle = ({
       setSelectedEdgeId(null);
       setSelectedEdgeLabel("");
       setHasSelection(true);
+      if (transformPlugin && graph.getSelectedCells().filter((cell) => cell.isNode()).length > 1) {
+        transformPlugin.clearWidgets();
+      }
       // Keep the toolbar selection in sync even when X6 emits a tap as a click.
       const eventType = e.originalEvent?.type;
       if ((readOnly && eventType === "mouseup") || (singleTouchRef.current && eventType === "touchend")) {
@@ -403,6 +485,7 @@ export const useDiagramGraphLifecycle = ({
       }
     });
     graph.on("edge:click", ({ edge }: { edge: Edge }) => {
+      transformPlugin?.clearWidgets();
       relationSelection = { type: "edge", id: edge.id };
       refreshRelationFocus();
       dismissFlowQuickCreate();

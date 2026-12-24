@@ -21,7 +21,15 @@ import {
   finalizeArchitectureLayout,
   layoutDagreGraph,
 } from "./diagram-architecture-layout";
-export { architectureNodeHeight, compactArchitectureNodeSize } from "./diagram-architecture-layout";
+export {
+  ARCHITECTURE_BOUNDARY_MIN_HEIGHT,
+  ARCHITECTURE_BOUNDARY_MIN_WIDTH,
+  ARCHITECTURE_COMPONENT_MIN_HEIGHT,
+  ARCHITECTURE_COMPONENT_MIN_WIDTH,
+  architectureNodeHeight,
+  clampArchitectureBoundaryRect,
+  compactArchitectureNodeSize,
+} from "./diagram-architecture-layout";
 import { computeMindMapLayout } from "./diagram-mindmap-layout";
 import {
   ARCHITECTURE_DIAGRAM_SCHEMA_VERSION,

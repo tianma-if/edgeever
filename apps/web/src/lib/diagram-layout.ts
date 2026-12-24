@@ -1,6 +1,11 @@
 export {
   compileDiagramIr,
+  ARCHITECTURE_BOUNDARY_MIN_HEIGHT,
+  ARCHITECTURE_BOUNDARY_MIN_WIDTH,
+  ARCHITECTURE_COMPONENT_MIN_HEIGHT,
+  ARCHITECTURE_COMPONENT_MIN_WIDTH,
   architectureNodeHeight,
+  clampArchitectureBoundaryRect,
   compactArchitectureNodeSize,
   compactFlowchartNodeSize,
   flowchartNodePresentation,

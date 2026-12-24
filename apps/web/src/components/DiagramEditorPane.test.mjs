@@ -361,6 +361,16 @@ describe("diagram editor canvas surface", () => {
     expect(globalStyles).toContain('[data-diagram-kind="architecture"] .x6-port-body');
   });
 
+  test("supports manual resizing of architecture components and boundaries while keeping ports accessible", () => {
+    expect(source).toContain("new Transform({");
+    expect(source).toContain('orthogonal: (node) => node.getData<NodeData>()?.shape === "boundary"');
+    expect(source).toContain("clampArchitectureBoundaryRect");
+    expect(source).toContain('graph.on("node:resizing"');
+    expect(source).toContain('graph.on("node:resized"');
+    expect(source).toContain('data-node-editing={nodeEditor ? "true" : undefined}');
+    expect(globalStyles).toContain(".x6-widget-transform-resize");
+  });
+
   test("organizes architecture resources in a searchable category library", () => {
     expect(source).toContain("ARCHITECTURE_LIBRARY_CATEGORIES");
     expect(source).toContain('onPointerEnter={() => setOpen(true)}');

@@ -812,6 +812,7 @@ export const DiagramEditorPane = ({
             data-diagram-kind={document.kind}
             data-label-mode={denseArchitecture && !showAllArchitectureLabels ? "focus" : "all"}
             data-diagram-theme={theme}
+            data-node-editing={nodeEditor ? "true" : undefined}
             data-shift-select={shiftSelectActive ? "active" : undefined}
             data-space-pan={spacePanActive ? "active" : undefined}
             tabIndex={0}

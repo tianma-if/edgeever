@@ -399,6 +399,39 @@ html[data-edgeever-extension-theme] body {
   pointer-events: none !important;
 }
 
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-widget-transform {
+  border: 1px dashed rgba(37, 99, 235, 0.55);
+  border-radius: 6px;
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="architecture"][data-node-editing="true"] .x6-widget-transform {
+  display: none;
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-widget-transform-resize {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  border: 1.5px solid #2563eb;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.22);
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-widget-transform-resize:hover,
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-widget-transform-active-handle {
+  background-color: #2563eb;
+  border-color: #ffffff;
+}
+
+:root.dark .edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-widget-transform {
+  border-color: rgba(96, 165, 250, 0.65);
+}
+
+:root.dark .edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-widget-transform-resize {
+  border-color: #60a5fa;
+  background-color: #0f172a;
+}
+
 /* Flowchart node modern card elevation */
 .edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node rect[selector="body"],
 .edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node polygon[selector="body"],

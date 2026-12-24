@@ -1,5 +1,5 @@
 import { useCallback, type Dispatch, type DragEvent as ReactDragEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type SetStateAction } from "react";
-import type { Graph, Node } from "@antv/x6";
+import type { Graph, Node, Transform } from "@antv/x6";
 import {
   MIND_MAP_HORIZONTAL_GAP,
   MIND_MAP_VERTICAL_GAP,
@@ -399,7 +399,7 @@ export const useDiagramGraphActions = ({
       node.setMarkup(visual.markup);
       node.replaceAttrs({
         body: visual.body,
-        label: { ...visual.label, text: label },
+        label: { ...visual.label, text: node.attr("label/text") ?? label },
         ...visual.attrs,
       });
     }
@@ -539,6 +539,7 @@ export const useDiagramGraphActions = ({
   const applyAutoLayout = () => {
     const graph = graphRef.current;
     if (!graph || !document || readOnly || graph.getNodes().length === 0) return;
+    graph.getPlugin<Transform>("transform")?.clearWidgets();
     const layout = computeDiagramLayoutResult(graphToDocument(graph, document.kind, themeRef.current, structureRef.current));
     graph.startBatch("layout");
     let changed = false;

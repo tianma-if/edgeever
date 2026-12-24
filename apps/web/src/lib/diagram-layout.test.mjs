@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { createDefaultDiagramDocument } from "@edgeever/shared";
 import {
   compileDiagramIr,
+  architectureNodeHeight,
+  clampArchitectureBoundaryRect,
   compactArchitectureNodeSize,
   compactFlowchartNodeSize,
   compactMindMapNodeSize,
@@ -179,6 +181,18 @@ describe("diagram auto layout", () => {
     expect(positions.system).toEqual({ x: 220, y: 64 });
     expect(compactArchitectureNodeSize("database")).toEqual({ width: 150, height: 72 });
     expect(compactArchitectureNodeSize("boundary", { width: 640, height: 360 })).toEqual({ width: 640, height: 360 });
+  });
+
+  test("preserves custom architecture component sizes and boundary containment envelopes", () => {
+    expect(compactArchitectureNodeSize("service", { width: 240, height: 96 })).toEqual({ width: 240, height: 96 });
+    expect(compactArchitectureNodeSize("service", { width: 80, height: 30 })).toEqual({ width: 120, height: 48 });
+    expect(compactArchitectureNodeSize("boundary", { width: 120, height: 80 })).toEqual({ width: 200, height: 140 });
+    expect(architectureNodeHeight("service", 1, 96)).toBe(96);
+    expect(architectureNodeHeight("service", 3, 56)).toBe(71);
+    expect(clampArchitectureBoundaryRect(
+      { x: 250, y: 150, width: 260, height: 180 },
+      [{ x: 220, y: 120, width: 156, height: 56 }],
+    )).toEqual({ x: 202, y: 80, width: 308, height: 250 });
   });
 
   test("reserves height for wrapped architecture labels while shortening compact nodes", () => {
