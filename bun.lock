@@ -347,6 +347,7 @@
         "@joplin/turndown-plugin-gfm": "1.0.68",
         "@mixmark-io/domino": "2.2.0",
         "@tiptap/core": "3.31.4",
+        "@tiptap/extension-code-block": "3.31.4",
         "@tiptap/extension-details": "3.31.4",
         "@tiptap/extension-image": "3.31.4",
         "@tiptap/extension-link": "3.31.4",

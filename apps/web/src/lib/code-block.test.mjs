@@ -4,13 +4,23 @@ import { EditorState } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { FRONT_MATTER_LANGUAGE } from "@edgeever/shared";
 import {
+  CODE_BLOCK_LANGUAGE_ALIASES,
+  CODE_BLOCK_LANGUAGES,
   codeBlockLowlight,
+  deleteCodeBlockAt,
   EdgeEverCodeBlock,
+  getCodeBlockLanguageLabel,
   getCodeBlockLanguageValue,
+  getNotebookSiteCodeBlockKind,
+  getPreferredCodeBlockLanguage,
   insertCodeBlockIndentedNewline,
+  rememberCodeBlockLanguage,
+  searchCodeBlockLanguages,
   selectCurrentCodeBlockContent,
+  shouldUpdateCodeBlockLanguage,
   syncNoteCodeBlockLanguages,
 } from "./code-block.ts";
+import { resetRememberedCodeBlockLanguage } from "./code-block-language-memory.ts";
 
 const createEditor = (source = "flowchart TD\n  A --> B") => new Editor({
   extensions: [
@@ -149,9 +159,12 @@ const createMultiCodeBlockEditor = (blocks) => {
     ],
     content: {
       type: "doc",
-      content: blocks.map(({ language, text = "code" }) => ({
+      content: blocks.map(({ language, title, text = "code" }) => ({
         type: "codeBlock",
-        attrs: language === undefined ? {} : { language },
+        attrs: {
+          ...(language === undefined ? {} : { language }),
+          ...(title === undefined ? {} : { title }),
+        },
         content: text ? [{ type: "text", text }] : [],
       })),
     },
@@ -180,6 +193,10 @@ describe("getCodeBlockLanguageValue", () => {
     ["c++", "cpp"],
     ["md", "markdown"],
     ["mmd", "mermaid"],
+    ["toml", "ini"],
+    ["docker", "dockerfile"],
+    ["ps1", "powershell"],
+    ["objc", "objectivec"],
     ["  PY3 ", "python"],
     ["unknown-lang", "plaintext"],
     ["", "plaintext"],
@@ -188,6 +205,167 @@ describe("getCodeBlockLanguageValue", () => {
     [undefined, "plaintext"],
   ])("normalizes %p to %p", (input, expected) => {
     expect(getCodeBlockLanguageValue(input)).toBe(expected);
+  });
+  test("keeps front matter dispatch before language normalization", () => {
+    expect(getNotebookSiteCodeBlockKind(FRONT_MATTER_LANGUAGE)).toBe("frontMatter");
+    expect(getNotebookSiteCodeBlockKind("mermaid")).toBe("mermaid");
+    expect(getNotebookSiteCodeBlockKind("mmd")).toBe("mermaid");
+    expect(getNotebookSiteCodeBlockKind("python")).toBe("code");
+    expect(getNotebookSiteCodeBlockKind(null)).toBe("code");
+  });
+});
+
+describe("code block language memory", () => {
+  test("falls back to plaintext, remembers canonical languages, and resets", () => {
+    resetRememberedCodeBlockLanguage();
+    expect(getPreferredCodeBlockLanguage()).toBe("plaintext");
+
+    rememberCodeBlockLanguage("py");
+    expect(getPreferredCodeBlockLanguage()).toBe("python");
+
+    rememberCodeBlockLanguage("unknown-lang");
+    expect(getPreferredCodeBlockLanguage()).toBe("plaintext");
+
+    rememberCodeBlockLanguage("ts");
+    expect(getPreferredCodeBlockLanguage()).toBe("typescript");
+
+    resetRememberedCodeBlockLanguage();
+    expect(getPreferredCodeBlockLanguage()).toBe("plaintext");
+  });
+});
+
+describe("searchCodeBlockLanguages", () => {
+  test("returns the original catalog for an empty query without copying it", () => {
+    expect(searchCodeBlockLanguages("")).toBe(CODE_BLOCK_LANGUAGES);
+    expect(searchCodeBlockLanguages("   ")).toBe(CODE_BLOCK_LANGUAGES);
+  });
+
+  test("fuzzy matches labels, values, aliases, and the localized plain text label", () => {
+    expect(searchCodeBlockLanguages("pyt")[0]?.value).toBe("python");
+    expect(searchCodeBlockLanguages("ts")[0]?.value).toBe("typescript");
+    expect(searchCodeBlockLanguages("c++")[0]?.value).toBe("cpp");
+    expect(searchCodeBlockLanguages("shell")[0]?.value).toBe("bash");
+    expect(searchCodeBlockLanguages("obj c")[0]?.value).toBe("objectivec");
+    expect(searchCodeBlockLanguages("纯文本", "纯文本")[0]?.value).toBe("plaintext");
+    expect(searchCodeBlockLanguages("zzzz")).toEqual([]);
+  });
+
+  test("ranks exact and prefix matches ahead of loose subsequence matches", () => {
+    expect(searchCodeBlockLanguages("c")[0]?.value).toBe("c");
+    expect(searchCodeBlockLanguages("java").map((option) => option.value)).toContain("javascript");
+    expect(searchCodeBlockLanguages("java")[0]?.value).toBe("java");
+    expect(searchCodeBlockLanguages("java")[1]?.value).toBe("javascript");
+    expect(searchCodeBlockLanguages("json")[0]?.value).toBe("json");
+  });
+});
+
+describe("code block language catalog", () => {
+  test.each([
+    "plaintext",
+    "bash",
+    "c",
+    "cpp",
+    "csharp",
+    "css",
+    "dart",
+    "dockerfile",
+    "elixir",
+    "erlang",
+    "go",
+    "graphql",
+    "haskell",
+    "html",
+    "ini",
+    "java",
+    "javascript",
+    "json",
+    "kotlin",
+    "lua",
+    "makefile",
+    "markdown",
+    "matlab",
+    "mermaid",
+    "nginx",
+    "objectivec",
+    "perl",
+    "php",
+    "powershell",
+    "python",
+    "r",
+    "ruby",
+    "rust",
+    "scala",
+    "scss",
+    "sql",
+    "swift",
+    "typescript",
+    "vbnet",
+    "xml",
+    "yaml",
+  ])("supports mainstream language %s", (language) => {
+    expect(CODE_BLOCK_LANGUAGES.some((option) => option.value === language)).toBe(true);
+    if (language !== "mermaid") {
+      expect(codeBlockLowlight.registered(language)).toBe(true);
+    }
+  });
+
+  test("provides display labels and localizes plain text", () => {
+    expect(getCodeBlockLanguageLabel("typescript")).toBe("TypeScript");
+    expect(getCodeBlockLanguageLabel("js")).toBe("JavaScript");
+    expect(getCodeBlockLanguageLabel("plaintext", "纯文本")).toBe("纯文本");
+    expect(getCodeBlockLanguageLabel("txt", "纯文本")).toBe("纯文本");
+    expect(getCodeBlockLanguageLabel("unknown", "纯文本")).toBe("unknown");
+    expect(getCodeBlockLanguageLabel("  ", "纯文本")).toBe("纯文本");
+  });
+
+  test("allows clearing an unrecognized raw language to plain text", () => {
+    expect(shouldUpdateCodeBlockLanguage("unknown-lang", "plaintext")).toBe(true);
+    expect(shouldUpdateCodeBlockLanguage("text", "plaintext")).toBe(true);
+    expect(shouldUpdateCodeBlockLanguage("plaintext", "plaintext")).toBe(false);
+    expect(shouldUpdateCodeBlockLanguage("", "plaintext")).toBe(false);
+    expect(shouldUpdateCodeBlockLanguage(null, "plaintext")).toBe(false);
+    expect(shouldUpdateCodeBlockLanguage("javascript", "java")).toBe(true);
+    expect(shouldUpdateCodeBlockLanguage("javascript", "javascript")).toBe(false);
+    expect(shouldUpdateCodeBlockLanguage("js", "javascript")).toBe(false);
+  });
+
+  test("registers every catalog language and resolves every alias", () => {
+    for (const option of CODE_BLOCK_LANGUAGES) {
+      expect(getCodeBlockLanguageValue(option.value)).toBe(option.value);
+      if (option.value !== "mermaid") {
+        expect(codeBlockLowlight.registered(option.value)).toBe(true);
+      }
+    }
+    for (const [alias, target] of Object.entries(CODE_BLOCK_LANGUAGE_ALIASES)) {
+      expect(CODE_BLOCK_LANGUAGES.some((option) => option.value === target)).toBe(true);
+      expect(getCodeBlockLanguageValue(alias)).toBe(target);
+    }
+  });
+
+  test("updates language and description attributes independently", () => {
+    const editor = createMultiCodeBlockEditor([{ language: "plaintext", title: "示例.py", text: "void main() {}" }]);
+    const range = getCodeBlockRange(editor);
+    editor.commands.setTextSelection(range.from);
+
+    expect(editor.commands.updateAttributes("codeBlock", { language: "dart" })).toBe(true);
+    expect(editor.state.doc.firstChild.attrs).toMatchObject({ language: "dart", title: "示例.py" });
+    expect(editor.commands.updateAttributes("codeBlock", { title: "示例.dart" })).toBe(true);
+    expect(editor.state.doc.firstChild.attrs).toMatchObject({ language: "dart", title: "示例.dart" });
+    expect(editor.commands.updateAttributes("codeBlock", { title: null })).toBe(true);
+    expect(editor.state.doc.firstChild.attrs.title).toBeNull();
+    editor.destroy();
+  });
+
+  test("keeps descriptions when syncing code block languages", () => {
+    const editor = createMultiCodeBlockEditor([
+      { language: "plaintext", title: "示例.js", text: "const x = 1;" },
+      { language: "python", title: "script.py", text: "print(1)" },
+    ]);
+
+    expect(syncNoteCodeBlockLanguages(editor, "typescript", "all")).toBe(2);
+    expect(editor.state.doc.child(0).attrs).toMatchObject({ language: "typescript", title: "示例.js" });
+    expect(editor.state.doc.child(1).attrs).toMatchObject({ language: "typescript", title: "script.py" });
+    editor.destroy();
   });
 });
 
@@ -401,5 +579,155 @@ describe("code block Enter auto-indentation", () => {
     outsideEditor.commands.setTextSelection(2);
     expect(insertCodeBlockIndentedNewline(outsideEditor)).toBe(false);
     outsideEditor.destroy();
+  });
+});
+
+describe("deleteCodeBlockAt", () => {
+  const adjacentBlocks = [
+    { language: "javascript", title: "first.js", text: "const first = 1;" },
+    { language: "python", title: "middle.py", text: 'print("middle")' },
+    { language: "typescript", title: "last.ts", text: "const last = 3;" },
+  ];
+  const createDeletionEditor = (content) => {
+    const editor = new Editor({
+      extensions: [
+        StarterKit.configure({ codeBlock: false, trailingNode: false }),
+        EdgeEverCodeBlock.configure({ lowlight: codeBlockLowlight }),
+      ],
+      content,
+    });
+    editor.view.updateState(EditorState.create({
+      schema: editor.schema,
+      doc: editor.state.doc,
+      plugins: editor.extensionManager.plugins,
+    }));
+    return editor;
+  };
+  const codeBlockDoc = (blocks) => ({
+    type: "doc",
+    content: blocks.map(({ language, title, text }) => ({
+      type: "codeBlock",
+      attrs: { language, title },
+      content: text ? [{ type: "text", text }] : [],
+    })),
+  });
+
+  for (const index of [0, 1, 2]) {
+    test(`deletes only block ${index} from tightly adjacent code blocks and undoes in one step`, () => {
+      const editor = createDeletionEditor(codeBlockDoc(adjacentBlocks));
+      let position = 0;
+      for (let offset = 0; offset < index; offset += 1) {
+        position += editor.state.doc.child(offset).nodeSize;
+      }
+      const before = editor.state.doc.toJSON();
+
+      expect(deleteCodeBlockAt(editor, position)).toBe(true);
+      expect(editor.state.doc.childCount).toBe(2);
+
+      const remaining = adjacentBlocks.filter((_, offset) => offset !== index);
+      remaining.forEach((expected, offset) => {
+        const child = editor.state.doc.child(offset);
+        expect(child.type.name).toBe("codeBlock");
+        expect(child.textContent).toBe(expected.text);
+        expect(child.attrs).toMatchObject({
+          language: expected.language,
+          title: expected.title,
+        });
+      });
+
+      expect(editor.commands.undo()).toBe(true);
+      expect(editor.state.doc.toJSON()).toEqual(before);
+      editor.destroy();
+    });
+  }
+
+  test("replaces the only code block with an empty editable paragraph and restores it on undo", () => {
+    const editor = createDeletionEditor(codeBlockDoc([
+      { language: "python", title: "only.py", text: 'print("only")' },
+    ]));
+    const before = editor.state.doc.toJSON();
+
+    expect(deleteCodeBlockAt(editor, 0)).toBe(true);
+    expect(editor.state.doc.childCount).toBe(1);
+    expect(editor.state.doc.firstChild.type.name).toBe("paragraph");
+    expect(editor.state.doc.firstChild.content.size).toBe(0);
+
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.state.doc.toJSON()).toEqual(before);
+    editor.destroy();
+  });
+
+  test("removes the last code block without touching surrounding paragraphs", () => {
+    const editor = createEditor();
+
+    expect(deleteCodeBlockAt(editor, editor.state.doc.firstChild.nodeSize)).toBe(true);
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.child(0).textContent).toBe("before");
+    expect(editor.state.doc.child(1).textContent).toBe("after");
+    expect(getCodeBlockLanguages(editor)).toEqual([]);
+    editor.destroy();
+  });
+
+  test("keeps a container valid when its only code block is deleted", () => {
+    const editor = createDeletionEditor({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "outside" }] },
+        {
+          type: "blockquote",
+          content: [
+            {
+              type: "codeBlock",
+              attrs: { language: "python", title: "nested.py" },
+              content: [{ type: "text", text: "print(1)" }],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(deleteCodeBlockAt(editor, editor.state.doc.firstChild.nodeSize + 1)).toBe(true);
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.child(0).textContent).toBe("outside");
+    expect(editor.state.doc.child(1).type.name).toBe("blockquote");
+    expect(editor.state.doc.child(1).firstChild.type.name).toBe("paragraph");
+    expect(editor.state.doc.child(1).firstChild.content.size).toBe(0);
+    editor.destroy();
+  });
+
+  test("refuses invalid positions, non-code blocks, front matter, and read-only editors", () => {
+    const editor = createDeletionEditor({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "text" }] },
+        {
+          type: "codeBlock",
+          attrs: { language: FRONT_MATTER_LANGUAGE },
+          content: [{ type: "text", text: "title: Note" }],
+        },
+        {
+          type: "codeBlock",
+          attrs: { language: "python" },
+          content: [{ type: "text", text: "print(1)" }],
+        },
+      ],
+    });
+
+    expect(deleteCodeBlockAt(editor, -1)).toBe(false);
+    expect(deleteCodeBlockAt(editor, 999)).toBe(false);
+    expect(deleteCodeBlockAt(editor, 0)).toBe(false);
+    const frontMatterPosition = editor.state.doc.firstChild.nodeSize;
+    expect(deleteCodeBlockAt(editor, frontMatterPosition)).toBe(false);
+    const codePosition = frontMatterPosition + editor.state.doc.child(1).nodeSize;
+
+    editor.setEditable(false);
+    expect(deleteCodeBlockAt(editor, codePosition)).toBe(false);
+    expect(editor.state.doc.childCount).toBe(3);
+
+    editor.setEditable(true);
+    expect(deleteCodeBlockAt(editor, codePosition)).toBe(true);
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.child(1).attrs.language).toBe(FRONT_MATTER_LANGUAGE);
+    editor.destroy();
   });
 });

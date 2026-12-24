@@ -21,6 +21,7 @@ import { classifyLoginError, getLoginProblemMessageKey } from "@/lib/login-error
 import { EVERNOTE_MIGRATION_PATH } from "@/lib/routes";
 import { syncPublishedNoteBodyFont } from "@/lib/published-note-body-font";
 import { getNoteWindowMemoId } from "@/lib/desktop-note-windows";
+import { resetRememberedCodeBlockLanguage } from "@/lib/code-block-language-memory";
 import { ApiRequestError, getMfaChallenge } from "@edgeever/client";
 import type { AuthSession, MfaChallenge } from "@edgeever/shared";
 import { twoFactorErrorKey } from "@/components/two-factor/TwoFactorSteps";
@@ -116,6 +117,12 @@ const AuthenticatedWorkspace = ({ siteManagement = false }: { siteManagement?: b
     if (!desktopAccountId || isDemoSession) return;
     void syncPublishedNoteBodyFont();
   }, [desktopAccountId, isDemoSession]);
+
+  const sessionUserId = sessionQuery.data?.user?.id ?? null;
+  useEffect(() => {
+    // Code block language memory lasts for one editing session only.
+    resetRememberedCodeBlockLanguage();
+  }, [sessionUserId]);
 
   useEffect(() => {
     if (!desktopBridge?.isAvailable || sessionQuery.isLoading) return;
