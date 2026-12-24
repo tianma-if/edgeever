@@ -3819,6 +3819,7 @@ export const fr = {
     deleteCodeBlock: "Supprimer le bloc de code",
     deleteCodeBlockConfirmTitle: "Supprimer le bloc de code ?",
     deleteCodeBlockConfirmDescription: "Seul le bloc de code sélectionné sera supprimé. Les blocs adjacents et le reste du contenu de la note seront conservés.",
+    insertBlankLineBetweenCodeBlocks: "Insérer une ligne vide entre les blocs de code",
     codeCopied: "Copié",
     codeCopyFailed: "Échec de la copie",
     codeLanguage: "Langage du code",

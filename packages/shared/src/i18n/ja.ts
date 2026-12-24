@@ -3621,6 +3621,7 @@ export const ja = {
     deleteCodeBlock: "コードブロックを削除",
     deleteCodeBlockConfirmTitle: "コードブロックを削除しますか？",
     deleteCodeBlockConfirmDescription: "選択したコードブロックのみを削除します。隣接するコードブロックやノートの他の内容は保持されます。",
+    insertBlankLineBetweenCodeBlocks: "コードブロックの間に空行を挿入",
     codeCopied: "コピーしました",
     codeCopyFailed: "コピーに失敗",
     codeLanguage: "コード言語",

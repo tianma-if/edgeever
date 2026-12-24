@@ -92,6 +92,90 @@ export const insertCodeBlockIndentedNewline = (editor: Editor): boolean => {
   });
 };
 
+/**
+ * Inserts an empty paragraph directly between two adjacent non-frontmatter
+ * code blocks. The code blocks themselves are never modified.
+ */
+export const insertBlankLineBetweenCodeBlocks = (editor: Editor, position: number): boolean => {
+  if (!editor.isEditable || !Number.isInteger(position) || position < 0) {
+    return false;
+  }
+
+  const { doc } = editor.state;
+  if (position >= doc.content.size) {
+    return false;
+  }
+
+  const first = doc.nodeAt(position);
+  if (!first || first.type.name !== "codeBlock" || first.attrs.language === FRONT_MATTER_LANGUAGE) {
+    return false;
+  }
+
+  const boundary = position + first.nodeSize;
+  if (boundary >= doc.content.size) {
+    return false;
+  }
+
+  const $boundary = doc.resolve(boundary);
+  const second = $boundary.nodeAfter;
+  if (
+    $boundary.nodeBefore !== first
+    || second?.type.name !== "codeBlock"
+    || second.attrs.language === FRONT_MATTER_LANGUAGE
+  ) {
+    return false;
+  }
+
+  const paragraph = editor.schema.nodes.paragraph;
+  if (!paragraph) return false;
+
+  const index = $boundary.index();
+  if (!$boundary.parent.canReplaceWith(index, index, paragraph)) return false;
+
+  const { tr } = editor.state;
+  tr.insert(boundary, paragraph.create());
+  tr.setSelection(TextSelection.create(tr.doc, boundary + 1)).scrollIntoView();
+  editor.view.dispatch(tr);
+  return true;
+};
+
+/**
+ * Removes an empty paragraph that sits between two code blocks without
+ * touching either neighboring code block. ProseMirror's default Backspace
+ * would otherwise delete an empty code block before the paragraph.
+ */
+export const deleteBlankLineBetweenCodeBlocks = (editor: Editor): boolean => {
+  if (!editor.isEditable) {
+    return false;
+  }
+
+  const { state } = editor;
+  const { $from, empty } = state.selection;
+  if (!empty || $from.parent.type.name !== "paragraph" || $from.parent.content.size !== 0) {
+    return false;
+  }
+
+  const parent = $from.node($from.depth - 1);
+  const index = $from.index($from.depth - 1);
+  const before = parent.maybeChild(index - 1);
+  const after = parent.maybeChild(index + 1);
+  if (
+    before?.type.name !== "codeBlock"
+    || after?.type.name !== "codeBlock"
+    || before.attrs.language === FRONT_MATTER_LANGUAGE
+    || after.attrs.language === FRONT_MATTER_LANGUAGE
+  ) {
+    return false;
+  }
+
+  const paragraphPosition = $from.before();
+  const { tr } = state;
+  tr.delete(paragraphPosition, paragraphPosition + $from.parent.nodeSize);
+  tr.setSelection(TextSelection.create(tr.doc, paragraphPosition - 1)).scrollIntoView();
+  editor.view.dispatch(tr);
+  return true;
+};
+
 export const deleteCodeBlockAt = (editor: Editor, position: number): boolean => {
   if (!editor.isEditable) return false;
   if (!Number.isInteger(position) || position < 0 || position >= editor.state.doc.content.size) {
@@ -141,6 +225,12 @@ export const EdgeEverCodeBlock = CodeBlockLowlight.extend({
           return true;
         }
         return insertCodeBlockIndentedNewline(props.editor);
+      },
+      Backspace: (props) => {
+        if (deleteBlankLineBetweenCodeBlocks(props.editor)) {
+          return true;
+        }
+        return parentShortcuts.Backspace?.(props) ?? false;
       },
       "Mod-Alt-c": () => this.editor.commands.toggleCodeBlock({
         language: getPreferredCodeBlockLanguage(),

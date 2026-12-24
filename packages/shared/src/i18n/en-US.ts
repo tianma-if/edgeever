@@ -3608,6 +3608,7 @@ export const enUS = {
     deleteCodeBlock: "Delete code block",
     deleteCodeBlockConfirmTitle: "Delete code block?",
     deleteCodeBlockConfirmDescription: "Only the selected code block will be deleted. Adjacent code blocks and other note content will be kept.",
+    insertBlankLineBetweenCodeBlocks: "Insert a blank line between code blocks",
     codeCopied: "Copied",
     codeCopyFailed: "Copy failed",
     codeLanguage: "Code language",

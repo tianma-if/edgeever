@@ -3631,6 +3631,7 @@ export const zhCN = {
     deleteCodeBlock: "删除代码块",
     deleteCodeBlockConfirmTitle: "确认删除代码块？",
     deleteCodeBlockConfirmDescription: "仅删除当前选中的代码块，不会影响相邻代码块或笔记中的其他内容。",
+    insertBlankLineBetweenCodeBlocks: "在代码块之间插入空行",
     codeCopied: "已复制",
     codeCopyFailed: "复制失败",
     codeLanguage: "代码语言",
