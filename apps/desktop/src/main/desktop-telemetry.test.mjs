@@ -72,6 +72,7 @@ describe("desktop telemetry reporter", () => {
         locale: "zh-CN",
         deployment: "self_hosted_lan",
         server_runtime: "docker",
+        instance_id: "srv_desk_lan_01",
       });
       expect(sent[1].body).toEqual({
         kind: "instance",
@@ -94,6 +95,60 @@ describe("desktop telemetry reporter", () => {
       expect(sent).toHaveLength(3);
       expect(sent[2].body.install_id).toBe(firstInstallId);
       expect(sent[2].body.app_version).toBe("2.74.0");
+      expect(sent[2].body.instance_id).toBe("srv_desk_lan_01");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("attaches SaaS tenant instance_id with origin-bound auth headers without self-hosted relay", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "edgeever-desk-cloud-telemetry-"));
+    try {
+      const sent = [];
+      let authHeaderSeen = "";
+      const reporter = createDesktopTelemetryReporter({
+        app: {
+          isPackaged: true,
+          getPath: () => dir,
+          getVersion: () => "2.74.0",
+          getLocale: () => "en-US",
+          runningUnderARM64Translation: false,
+        },
+        getConfiguredApiBaseUrl: () => "https://app.edgeever.app",
+        getRequestHeadersForOrigin: async () => ({ Authorization: "Bearer cloud_tok_123" }),
+        platform: "darwin",
+        arch: "arm64",
+        getSystemVersion: () => "15.3.1",
+        now: () => new Date("2026-12-24T12:00:00Z"),
+        fetchImpl: async (url, init) => {
+          if (String(url) === "https://app.edgeever.app/api/health") {
+            authHeaderSeen = init?.headers?.Authorization ?? "";
+            return new Response(
+              JSON.stringify({
+                ok: true,
+                deploymentRuntime: "cloudflare",
+                runtime: "cloudflare-workers",
+                serverVersion: "2.74.0",
+                telemetryInstanceId: "srv_saas_desk_01",
+              }),
+              { status: 200 },
+            );
+          }
+          sent.push({ url, body: JSON.parse(init.body) });
+          return new Response(JSON.stringify({ ok: true }), { status: 202 });
+        },
+      });
+
+      expect(await reporter.report()).toBe(true);
+      expect(authHeaderSeen).toBe("Bearer cloud_tok_123");
+      expect(sent).toHaveLength(1);
+      expect(sent[0].body).toMatchObject({
+        kind: "install",
+        client: "desktop",
+        deployment: "cloud",
+        server_runtime: "cloud",
+        instance_id: "srv_saas_desk_01",
+      });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

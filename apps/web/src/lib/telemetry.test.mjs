@@ -64,6 +64,7 @@ describe("web telemetry reporter", () => {
       locale: "zh-CN",
       deployment: "self_hosted_lan",
       server_runtime: "docker",
+      instance_id: "srv_lan_docker_01",
     });
     expect(sent[1]).toEqual({
       kind: "instance",
@@ -109,5 +110,59 @@ describe("web telemetry reporter", () => {
       now: new Date("2026-12-24T10:00:00Z"),
     });
     expect(bot).toBe(false);
+  });
+
+  test("attaches SaaS tenant instance_id on app.edgeever.app without relaying self-hosted instance ping", async () => {
+    const map = new Map();
+    const storage = {
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => {
+        map.set(k, v);
+      },
+    };
+    const sent = [];
+    let sawIncludeCredentials = false;
+    const fetchImpl = async (url, init) => {
+      if (String(url) === "https://app.edgeever.app/api/health") {
+        sawIncludeCredentials = init?.credentials === "include";
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            runtime: "cloudflare-workers",
+            deploymentRuntime: "cloudflare",
+            serverVersion: "2.74.0",
+            telemetryInstanceId: "srv_saas_web_01",
+          }),
+          { status: 200 },
+        );
+      }
+      sent.push(JSON.parse(String(init?.body ?? "{}")));
+      return new Response(JSON.stringify({ ok: true }), { status: 202 });
+    };
+
+    const ok = await reportWebTelemetry({
+      skipDesktopCheck: true,
+      appVersion: "2.74.0",
+      locale: "en-US",
+      originUrl: "https://app.edgeever.app",
+      storage,
+      navigatorObj: {
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+        language: "en-US",
+        webdriver: false,
+      },
+      fetchImpl,
+      now: new Date("2026-12-24T10:00:00Z"),
+    });
+    expect(ok).toBe(true);
+    expect(sawIncludeCredentials).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      kind: "install",
+      client: "web",
+      deployment: "cloud",
+      server_runtime: "cloud",
+      instance_id: "srv_saas_web_01",
+    });
   });
 });

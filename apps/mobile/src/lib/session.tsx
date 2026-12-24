@@ -7,6 +7,7 @@ import * as SecureStore from "expo-secure-store";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MISSING_MOBILE_SESSION_MESSAGE } from "./login-error";
 import { writeMobileLastInstanceUrl } from "./preferences";
+import { reportMobileTelemetry } from "./telemetry";
 
 const SESSION_KEY = "edgeever.mobile.session";
 const DEVICE_ID_KEY = "edgeever.mobile.device-id";
@@ -85,6 +86,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
         setSession(restored);
         if (restored.baseUrl) {
           void writeMobileLastInstanceUrl(restored.baseUrl);
+          void reportMobileTelemetry({ baseUrl: restored.baseUrl, authToken: restored.token });
         }
       })
       .finally(() => {
@@ -143,6 +145,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       ...(authSession.mfaRebindRequired ? { mfaRebindRequired: true } : {}),
     });
     void writeMobileLastInstanceUrl(baseUrl);
+    void reportMobileTelemetry({ baseUrl, authToken: authSession.sessionToken });
   }, [persistSession, queryClient]);
 
   const signIn = useCallback(async (input: { baseUrl: string; username: string; password: string; locale?: string }) => {

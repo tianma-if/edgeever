@@ -86,5 +86,49 @@ describe("extension telemetry reporter", () => {
     });
     expect(dup).toBe(false);
     expect(sent).toHaveLength(1);
+
+    // Once signed in with a cloud token, extension probes /api/health and attaches instance_id.
+    store.token = "cloud_ext_token_1";
+    let sawBearer = "";
+    const authedOk = await reportExtensionTelemetry({
+      chromeApi,
+      navigatorObj: {
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+        language: "zh-CN",
+        userAgentData: {
+          platform: "macOS",
+          platformVersion: "15.2.0",
+          architecture: "arm",
+          bitness: "64",
+        },
+      },
+      fetchImpl: async (url, init) => {
+        if (String(url) === "https://app.edgeever.app/api/health") {
+          sawBearer = String(init?.headers?.Authorization ?? "");
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              runtime: "cloudflare-workers",
+              deploymentRuntime: "cloudflare",
+              telemetryInstanceId: "srv_saas_ext_01",
+            }),
+            { status: 200 },
+          );
+        }
+        sent.push(JSON.parse(String(init?.body ?? "{}")));
+        return new Response(JSON.stringify({ ok: true }), { status: 202 });
+      },
+      now: new Date("2026-12-23T19:00:00Z"),
+    });
+    expect(authedOk).toBe(true);
+    expect(sawBearer).toBe("Bearer cloud_ext_token_1");
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({
+      kind: "install",
+      client: "extension",
+      deployment: "cloud",
+      server_runtime: "cloud",
+      instance_id: "srv_saas_ext_01",
+    });
   });
 });

@@ -170,7 +170,15 @@ export const classifyDesktopTarget = (baseUrl) => {
 
 const SELF_HOSTED_RUNTIMES = new Set(["cloudflare", "docker", "node", "bun", "binary", "kubernetes", "other"]);
 
-const probeDesktopServerTelemetry = async (origin, fetchImpl) => {
+const isUnifiedCloudOrigin = (origin) => {
+  try {
+    return new URL(origin).hostname.toLowerCase().replace(/\.$/, "") === "app.edgeever.app";
+  } catch {
+    return false;
+  }
+};
+
+const probeDesktopServerTelemetry = async (origin, fetchImpl, extraHeaders = {}) => {
   if (!origin || typeof fetchImpl !== "function") {
     return { instanceId: null, runtime: "unknown", serverVersion: "unknown" };
   }
@@ -180,7 +188,7 @@ const probeDesktopServerTelemetry = async (origin, fetchImpl) => {
   try {
     const response = await fetchImpl(`${origin}/api/health`, {
       method: "GET",
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", ...extraHeaders },
       signal: controller.signal,
     });
     if (!response.ok) return { instanceId: null, runtime: "unknown", serverVersion: "unknown" };
@@ -234,6 +242,7 @@ const postTelemetryPayload = async (endpoint, payload, fetchImpl) => {
 export const createDesktopTelemetryReporter = ({
   app,
   getConfiguredApiBaseUrl = () => "",
+  getRequestHeadersForOrigin = null,
   fetchImpl = globalThis.fetch,
   platform = process.platform,
   arch = process.arch,
@@ -260,6 +269,7 @@ export const createDesktopTelemetryReporter = ({
           lastFingerprint: typeof parsed.lastFingerprint === "string" ? parsed.lastFingerprint : "",
           lastDeployment: typeof parsed.lastDeployment === "string" ? parsed.lastDeployment : "",
           lastServerRuntime: typeof parsed.lastServerRuntime === "string" ? parsed.lastServerRuntime : "",
+          lastInstanceOrigin: typeof parsed.lastInstanceOrigin === "string" ? parsed.lastInstanceOrigin : "",
           lastInstanceId: OPAQUE_ID_RE.test(parsed.lastInstanceId) ? parsed.lastInstanceId : "",
           lastServerVersion: typeof parsed.lastServerVersion === "string" ? parsed.lastServerVersion : "",
           lastInstanceSentDay: typeof parsed.lastInstanceSentDay === "string" ? parsed.lastInstanceSentDay : "",
@@ -275,6 +285,7 @@ export const createDesktopTelemetryReporter = ({
       lastFingerprint: "",
       lastDeployment: "",
       lastServerRuntime: "",
+      lastInstanceOrigin: "",
       lastInstanceId: "",
       lastServerVersion: "",
       lastInstanceSentDay: "",
@@ -304,22 +315,59 @@ export const createDesktopTelemetryReporter = ({
 
       const configuredBaseUrl = await Promise.resolve(getConfiguredApiBaseUrl?.()).catch(() => "");
       const target = classifyDesktopTarget(configuredBaseUrl);
+      const sameOriginCache = Boolean(
+        target.origin &&
+          state.lastInstanceOrigin &&
+          state.lastInstanceOrigin === target.origin,
+      );
       let serverRuntime = target.inferredRuntime;
       let probedInstanceId = null;
       let probedServerVersion = "unknown";
       if (
         target.origin &&
-        (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan")
+        (target.deployment === "cloud" ||
+          target.deployment === "self_hosted" ||
+          target.deployment === "self_hosted_lan")
       ) {
-        const probed = await probeDesktopServerTelemetry(target.origin, fetchImpl);
-        if (probed.runtime !== "unknown") {
-          serverRuntime = probed.runtime;
-        } else if (serverRuntime === "unknown" && state.lastDeployment === target.deployment && state.lastServerRuntime) {
-          serverRuntime = state.lastServerRuntime;
+        let extraHeaders = {};
+        if (target.deployment === "cloud" && typeof getRequestHeadersForOrigin === "function") {
+          extraHeaders =
+            (await Promise.resolve(getRequestHeadersForOrigin(target.origin)).catch(() => ({}))) ||
+            {};
         }
-        probedInstanceId = probed.instanceId;
-        probedServerVersion = probed.serverVersion;
+        const hasAuthHeaders = Object.keys(extraHeaders).some((k) => {
+          const lower = k.toLowerCase();
+          return (lower === "authorization" || lower === "cookie") && Boolean(extraHeaders[k]);
+        });
+        const shouldProbe =
+          target.deployment !== "cloud" ||
+          !isUnifiedCloudOrigin(target.origin) ||
+          hasAuthHeaders;
+        if (shouldProbe) {
+          const probed = await probeDesktopServerTelemetry(target.origin, fetchImpl, extraHeaders);
+          if (target.deployment !== "cloud") {
+            if (probed.runtime !== "unknown") {
+              serverRuntime = probed.runtime;
+            } else if (
+              serverRuntime === "unknown" &&
+              state.lastDeployment === target.deployment &&
+              state.lastServerRuntime
+            ) {
+              serverRuntime = state.lastServerRuntime;
+            }
+          }
+          probedInstanceId = probed.instanceId;
+          probedServerVersion = probed.serverVersion;
+        }
       }
+
+      const resolvedInstanceId =
+        target.deployment === "local"
+          ? ""
+          : probedInstanceId ||
+            (sameOriginCache || (!state.lastInstanceOrigin && state.lastDeployment === target.deployment)
+              ? state.lastInstanceId
+              : "");
 
       const linuxOsReleaseText = await readLinuxOsRelease();
       const rawVersion = String(app.getVersion?.() ?? "").trim().replace(/^v(?=\d)/i, "");
@@ -340,6 +388,7 @@ export const createDesktopTelemetryReporter = ({
         locale: normalizeDesktopLocale(app.getLocale?.()),
         deployment: target.deployment,
         server_runtime: serverRuntime,
+        ...(resolvedInstanceId ? { instance_id: resolvedInstanceId } : {}),
       };
 
       const today = utcDay(now());
@@ -352,6 +401,7 @@ export const createDesktopTelemetryReporter = ({
         payload.locale,
         payload.deployment,
         payload.server_runtime,
+        payload.instance_id ?? "",
       ].join("|");
 
       const nextState = {
@@ -359,7 +409,8 @@ export const createDesktopTelemetryReporter = ({
         installId,
         lastDeployment: payload.deployment,
         ...(serverRuntime !== "unknown" ? { lastServerRuntime: serverRuntime } : {}),
-        ...(probedInstanceId ? { lastInstanceId: probedInstanceId } : {}),
+        ...(target.origin ? { lastInstanceOrigin: target.origin } : {}),
+        ...(resolvedInstanceId ? { lastInstanceId: resolvedInstanceId } : {}),
         ...(probedServerVersion !== "unknown" ? { lastServerVersion: probedServerVersion } : {}),
       };
 
@@ -374,7 +425,7 @@ export const createDesktopTelemetryReporter = ({
 
       let instanceSent = false;
       if (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan") {
-        const relayInstanceId = probedInstanceId || nextState.lastInstanceId;
+        const relayInstanceId = resolvedInstanceId;
         const relayRuntime = SELF_HOSTED_RUNTIMES.has(serverRuntime)
           ? serverRuntime
           : SELF_HOSTED_RUNTIMES.has(nextState.lastServerRuntime)

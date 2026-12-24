@@ -14,6 +14,7 @@ actor TelemetryReporter {
     private static let lastFingerprintKey = "edgeever.telemetry.lastFingerprint"
     private static let lastDeploymentKey = "edgeever.telemetry.lastDeployment"
     private static let lastServerRuntimeKey = "edgeever.telemetry.lastServerRuntime"
+    private static let lastInstanceOriginKey = "edgeever.telemetry.lastInstanceOrigin"
     private static let lastInstanceIdKey = "edgeever.telemetry.lastInstanceId"
     private static let lastServerVersionKey = "edgeever.telemetry.lastServerVersion"
     private static let lastInstanceSentDayKey = "edgeever.telemetry.lastInstanceSentDay"
@@ -35,6 +36,7 @@ actor TelemetryReporter {
         let locale: String
         let deployment: String
         let server_runtime: String
+        let instance_id: String?
     }
 
     private struct InstancePingPayload: Encodable {
@@ -63,7 +65,7 @@ actor TelemetryReporter {
 
     private var inFlight = false
 
-    func reportIfNeeded(instanceBaseUrl: String? = nil) async {
+    func reportIfNeeded(instanceBaseUrl: String? = nil, authToken: String? = nil) async {
         #if DEBUG
         return
         #else
@@ -83,25 +85,52 @@ actor TelemetryReporter {
 
         let cachedDeployment = defaults.string(forKey: Self.lastDeploymentKey) ?? "unknown"
         let cachedRuntime = defaults.string(forKey: Self.lastServerRuntimeKey) ?? "unknown"
+        let cachedOrigin = defaults.string(forKey: Self.lastInstanceOriginKey)
         let classified = Self.classifyTarget(instanceBaseUrl, fallbackDeployment: cachedDeployment, fallbackRuntime: cachedRuntime)
+        let sameOriginCache = classified.origin != nil && cachedOrigin == classified.origin
         var serverRuntime = classified.inferredRuntime
         var probedInstanceId: String? = nil
         var probedServerVersion = "unknown"
 
+        let trimmedToken = authToken?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nonEmptyToken = (trimmedToken?.isEmpty == false) ? trimmedToken : nil
+
         if let origin = classified.origin,
-           (classified.deployment == "self_hosted" || classified.deployment == "self_hosted_lan") {
-            let probed = await Self.probeServerTelemetry(origin: origin)
-            if probed.runtime != "unknown" {
-                serverRuntime = probed.runtime
-            } else if serverRuntime == "unknown" && cachedDeployment == classified.deployment && !cachedRuntime.isEmpty {
-                serverRuntime = cachedRuntime
+           (classified.deployment == "cloud" || classified.deployment == "self_hosted" || classified.deployment == "self_hosted_lan") {
+            let isUnifiedCloud = Self.isUnifiedCloudOrigin(origin)
+            let shouldProbe = classified.deployment != "cloud" || !isUnifiedCloud || nonEmptyToken != nil
+            if shouldProbe {
+                let probed = await Self.probeServerTelemetry(
+                    origin: origin,
+                    authToken: classified.deployment == "cloud" ? nonEmptyToken : nil
+                )
+                if classified.deployment != "cloud" {
+                    if probed.runtime != "unknown" {
+                        serverRuntime = probed.runtime
+                    } else if serverRuntime == "unknown" && cachedDeployment == classified.deployment && !cachedRuntime.isEmpty {
+                        serverRuntime = cachedRuntime
+                    }
+                }
+                probedInstanceId = probed.instanceId
+                probedServerVersion = probed.serverVersion
             }
-            probedInstanceId = probed.instanceId
-            probedServerVersion = probed.serverVersion
         }
 
-        if let probedInstanceId {
-            defaults.set(probedInstanceId, forKey: Self.lastInstanceIdKey)
+        let resolvedInstanceId: String? = {
+            if classified.deployment == "local" { return nil }
+            if let probedInstanceId { return probedInstanceId }
+            if sameOriginCache || (cachedOrigin == nil && cachedDeployment == classified.deployment) {
+                let cached = defaults.string(forKey: Self.lastInstanceIdKey)
+                return (cached?.isEmpty == false) ? cached : nil
+            }
+            return nil
+        }()
+
+        if let origin = classified.origin {
+            defaults.set(origin, forKey: Self.lastInstanceOriginKey)
+        }
+        if let resolvedInstanceId {
+            defaults.set(resolvedInstanceId, forKey: Self.lastInstanceIdKey)
         }
         if probedServerVersion != "unknown" {
             defaults.set(probedServerVersion, forKey: Self.lastServerVersionKey)
@@ -128,11 +157,12 @@ actor TelemetryReporter {
             app_version: appVersion.isEmpty ? "unknown" : appVersion,
             locale: locale,
             deployment: classified.deployment,
-            server_runtime: serverRuntime
+            server_runtime: serverRuntime,
+            instance_id: resolvedInstanceId
         )
 
         let today = Self.utcDayString()
-        let fingerprint = "\(payload.client)|\(payload.os)|\(payload.os_version)|\(payload.arch)|\(payload.app_version)|\(payload.locale)|\(payload.deployment)|\(payload.server_runtime)"
+        let fingerprint = "\(payload.client)|\(payload.os)|\(payload.os_version)|\(payload.arch)|\(payload.app_version)|\(payload.locale)|\(payload.deployment)|\(payload.server_runtime)|\(payload.instance_id ?? "")"
         let lastDay = defaults.string(forKey: Self.lastSentDayKey) ?? ""
         let lastFp = defaults.string(forKey: Self.lastFingerprintKey) ?? ""
         if lastDay != today || lastFp != fingerprint {
@@ -145,7 +175,7 @@ actor TelemetryReporter {
         }
 
         if classified.deployment == "self_hosted" || classified.deployment == "self_hosted_lan" {
-            let relayInstanceId = probedInstanceId ?? defaults.string(forKey: Self.lastInstanceIdKey)
+            let relayInstanceId = resolvedInstanceId
             let candidateRuntime = Self.selfHostedRuntimes.contains(serverRuntime)
                 ? serverRuntime
                 : (Self.selfHostedRuntimes.contains(cachedRuntime) ? cachedRuntime : nil)
@@ -250,7 +280,13 @@ actor TelemetryReporter {
         return false
     }
 
-    private static func probeServerTelemetry(origin: String) async -> ProbedServerInfo {
+    private static func isUnifiedCloudOrigin(_ origin: String) -> Bool {
+        guard let host = URL(string: origin)?.host?.lowercased() else { return false }
+        let normalized = host.hasSuffix(".") ? String(host.dropLast()) : host
+        return normalized == "app.edgeever.app"
+    }
+
+    private static func probeServerTelemetry(origin: String, authToken: String? = nil) async -> ProbedServerInfo {
         guard let url = URL(string: "\(origin)/api/health") else {
             return ProbedServerInfo(instanceId: nil, runtime: "unknown", serverVersion: "unknown")
         }
@@ -258,6 +294,9 @@ actor TelemetryReporter {
         req.httpMethod = "GET"
         req.timeoutInterval = 3
         req.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let authToken, !authToken.isEmpty {
+            req.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
+        }
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {

@@ -47,6 +47,7 @@ const readState = (storage: Pick<Storage, "getItem">): PersistedTelemetryState |
       lastFingerprint: typeof parsed.lastFingerprint === "string" ? parsed.lastFingerprint : "",
       lastDeployment: typeof parsed.lastDeployment === "string" ? (parsed.lastDeployment as TelemetryDeploymentType) : undefined,
       lastServerRuntime: typeof parsed.lastServerRuntime === "string" ? (parsed.lastServerRuntime as TelemetryServerRuntimeType) : undefined,
+      lastInstanceOrigin: typeof parsed.lastInstanceOrigin === "string" ? parsed.lastInstanceOrigin : undefined,
       lastInstanceId: isValidTelemetryId(parsed.lastInstanceId) ? parsed.lastInstanceId : undefined,
       lastServerVersion: typeof parsed.lastServerVersion === "string" ? parsed.lastServerVersion : undefined,
       lastInstanceSentDay: typeof parsed.lastInstanceSentDay === "string" ? parsed.lastInstanceSentDay : undefined,
@@ -136,24 +137,46 @@ export async function reportWebTelemetry(options?: {
       options?.originUrl ??
       (typeof window !== "undefined" ? window.location.origin : "");
     const target = classifyDeploymentTarget(originUrl);
+    const sameOriginCache = Boolean(
+      target.origin &&
+        existing?.lastInstanceOrigin &&
+        existing.lastInstanceOrigin === target.origin,
+    );
     let serverRuntime: TelemetryServerRuntimeType = target.inferredRuntime;
     let probedInstanceId: string | null = null;
     let probedServerVersion = "unknown";
     if (
       target.origin &&
-      (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan")
+      (target.deployment === "cloud" ||
+        target.deployment === "self_hosted" ||
+        target.deployment === "self_hosted_lan")
     ) {
       const probed = await probeServerTelemetryFromHealth(target.origin, {
         fetchImpl: options?.fetchImpl,
+        ...(target.deployment === "cloud" ? { credentials: "include" as const } : {}),
       });
-      if (probed.runtime !== "unknown") {
-        serverRuntime = probed.runtime;
-      } else if (serverRuntime === "unknown" && existing?.lastDeployment === target.deployment && existing.lastServerRuntime) {
-        serverRuntime = existing.lastServerRuntime;
+      if (target.deployment !== "cloud") {
+        if (probed.runtime !== "unknown") {
+          serverRuntime = probed.runtime;
+        } else if (
+          serverRuntime === "unknown" &&
+          existing?.lastDeployment === target.deployment &&
+          existing.lastServerRuntime
+        ) {
+          serverRuntime = existing.lastServerRuntime;
+        }
       }
       probedInstanceId = probed.instanceId;
       probedServerVersion = probed.serverVersion;
     }
+
+    const resolvedInstanceId =
+      target.deployment === "local"
+        ? null
+        : probedInstanceId ??
+          (sameOriginCache || (!existing?.lastInstanceOrigin && existing?.lastDeployment === target.deployment)
+            ? (existing?.lastInstanceId ?? null)
+            : null);
 
     const payload = buildInstallPingPayload({
       installId,
@@ -165,6 +188,7 @@ export async function reportWebTelemetry(options?: {
       locale,
       deployment: target.deployment,
       serverRuntime,
+      instanceId: resolvedInstanceId,
     });
 
     const today = utcTelemetryDay(options?.now);
@@ -174,6 +198,8 @@ export async function reportWebTelemetry(options?: {
       installId,
       lastDeployment: payload.deployment,
       ...(serverRuntime !== "unknown" ? { lastServerRuntime: serverRuntime } : {}),
+      ...(target.origin ? { lastInstanceOrigin: target.origin } : {}),
+      ...(resolvedInstanceId ? { lastInstanceId: resolvedInstanceId } : {}),
     };
 
     let installSent = false;
@@ -191,7 +217,7 @@ export async function reportWebTelemetry(options?: {
     const relay = await relaySelfHostedInstanceTelemetry({
       state: currentState,
       deployment: target.deployment,
-      instanceId: probedInstanceId,
+      instanceId: resolvedInstanceId,
       serverRuntime,
       serverVersion: probedServerVersion,
       todayUtc: today,

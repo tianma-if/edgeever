@@ -69,6 +69,7 @@ export interface TelemetryInstallPingPayload {
   locale: string;
   deployment: TelemetryDeploymentType;
   server_runtime: TelemetryServerRuntimeType;
+  instance_id?: string;
 }
 
 export interface TelemetryInstancePingPayload {
@@ -91,6 +92,7 @@ export interface PersistedTelemetryState {
   lastFingerprint: string;
   lastDeployment?: TelemetryDeploymentType;
   lastServerRuntime?: TelemetryServerRuntimeType;
+  lastInstanceOrigin?: string;
   lastInstanceId?: string;
   lastServerVersion?: string;
   lastInstanceSentDay?: string;
@@ -311,6 +313,17 @@ export function isOfficialCloudHost(hostname: string): boolean {
   return host === "app.edgeever.app" || host.endsWith(".edgeever.app");
 }
 
+export function isUnifiedCloudOrigin(originOrUrl?: string | null): boolean {
+  const raw = (originOrUrl ?? "").trim();
+  if (!raw) return false;
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    return parsed.hostname.toLowerCase().replace(/\.$/, "") === "app.edgeever.app";
+  } catch {
+    return false;
+  }
+}
+
 export function isPrivateOrLanHost(hostname: string): boolean {
   const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!host) return false;
@@ -432,7 +445,13 @@ export function parseServerTelemetryFromHealthPayload(body: unknown): ProbedServ
 
 export async function probeServerTelemetryFromHealth(
   originOrUrl: string,
-  options?: { fetchImpl?: typeof fetch; timeoutMs?: number },
+  options?: {
+    fetchImpl?: typeof fetch;
+    timeoutMs?: number;
+    authToken?: string | null;
+    credentials?: RequestCredentials;
+    headers?: Record<string, string>;
+  },
 ): Promise<ProbedServerTelemetry> {
   const fetchFn = options?.fetchImpl ?? globalThis.fetch;
   if (typeof fetchFn !== "function") {
@@ -454,10 +473,20 @@ export async function probeServerTelemetryFromHealth(
     (timer as unknown as { unref: () => void }).unref();
   }
 
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...options?.headers,
+  };
+  const token = options?.authToken?.trim();
+  if (token && !headers.Authorization && !headers.authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   try {
     const response = await fetchFn(healthUrl, {
       method: "GET",
-      headers: { Accept: "application/json" },
+      headers,
+      ...(options?.credentials ? { credentials: options.credentials } : {}),
       signal: controller?.signal,
     });
     if (!response.ok) {
@@ -583,8 +612,14 @@ export function buildInstallPingPayload(input: {
   locale?: string | null;
   deployment?: TelemetryDeploymentType | null;
   serverRuntime?: TelemetryServerRuntimeType | null;
+  instanceId?: string | null;
   appId?: string;
 }): TelemetryInstallPingPayload {
+  const deployment = input.deployment ?? "unknown";
+  const instanceId =
+    deployment !== "local" && isValidTelemetryId(input.instanceId)
+      ? input.instanceId
+      : undefined;
   return {
     kind: "install",
     app_id: input.appId || TELEMETRY_APP_ID,
@@ -597,8 +632,9 @@ export function buildInstallPingPayload(input: {
     arch: input.arch ?? "unknown",
     app_version: normalizeTelemetryAppVersion(input.appVersion),
     locale: normalizeTelemetryLocale(input.locale),
-    deployment: input.deployment ?? "unknown",
+    deployment,
     server_runtime: input.serverRuntime ?? "unknown",
+    ...(instanceId ? { instance_id: instanceId } : {}),
   };
 }
 
@@ -636,6 +672,7 @@ export function computeTelemetryFingerprint(payload: TelemetryPingPayload): stri
       payload.locale,
       payload.deployment,
       payload.server_runtime,
+      payload.instance_id ?? "",
     ].join("|");
   }
   return [

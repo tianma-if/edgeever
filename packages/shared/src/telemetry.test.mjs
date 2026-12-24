@@ -105,6 +105,7 @@ describe("shared zero-PII telemetry helpers", () => {
       locale: "zh_CN",
       deployment: "self_hosted_lan",
       serverRuntime: "docker",
+      instanceId: "srv_lan_0001",
     });
     expect(install).toEqual({
       kind: "install",
@@ -118,7 +119,18 @@ describe("shared zero-PII telemetry helpers", () => {
       locale: "zh-CN",
       deployment: "self_hosted_lan",
       server_runtime: "docker",
+      instance_id: "srv_lan_0001",
     });
+
+    const localInstall = buildInstallPingPayload({
+      installId: "desk_local_01",
+      client: "desktop",
+      os: "macos",
+      deployment: "local",
+      serverRuntime: "local",
+      instanceId: "srv_ignored_01",
+    });
+    expect(localInstall.instance_id).toBeUndefined();
 
     const fp = computeTelemetryFingerprint(install);
     expect(shouldSendDailyTelemetry({ lastSentDay: "2026-12-23", lastFingerprint: fp }, fp, "2026-12-23")).toBe(false);

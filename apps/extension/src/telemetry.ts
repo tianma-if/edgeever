@@ -3,6 +3,7 @@ import {
   classifyDeploymentTarget,
   computeTelemetryFingerprint,
   createAnonymousTelemetryId,
+  isUnifiedCloudOrigin,
   isValidTelemetryId,
   normalizeTelemetryArch,
   parseBrowserOsAndVersion,
@@ -60,20 +61,23 @@ const mapChromeOs = (os?: string): TelemetryOsType | null => {
 
 const readExtensionStorage = async (
   chromeApi: typeof chrome,
-): Promise<{ state: PersistedTelemetryState | null; instanceUrl: string }> => {
+): Promise<{ state: PersistedTelemetryState | null; instanceUrl: string; token: string }> => {
   try {
-    const result = await chromeApi?.storage?.local?.get?.([STORAGE_KEY, "instanceUrl"]);
+    const result = await chromeApi?.storage?.local?.get?.([STORAGE_KEY, "instanceUrl", "token"]);
     const instanceUrl = typeof result?.instanceUrl === "string" ? result.instanceUrl.trim() : "";
+    const token = typeof result?.token === "string" ? result.token.trim() : "";
     const raw = result?.[STORAGE_KEY];
-    if (!raw || typeof raw !== "object") return { state: null, instanceUrl };
+    if (!raw || typeof raw !== "object") return { state: null, instanceUrl, token };
     return {
       instanceUrl,
+      token,
       state: {
         installId: isValidTelemetryId(raw.installId) ? raw.installId : "",
         lastSentDay: typeof raw.lastSentDay === "string" ? raw.lastSentDay : "",
         lastFingerprint: typeof raw.lastFingerprint === "string" ? raw.lastFingerprint : "",
         lastDeployment: typeof raw.lastDeployment === "string" ? (raw.lastDeployment as TelemetryDeploymentType) : undefined,
         lastServerRuntime: typeof raw.lastServerRuntime === "string" ? (raw.lastServerRuntime as TelemetryServerRuntimeType) : undefined,
+        lastInstanceOrigin: typeof raw.lastInstanceOrigin === "string" ? raw.lastInstanceOrigin : undefined,
         lastInstanceId: isValidTelemetryId(raw.lastInstanceId) ? raw.lastInstanceId : undefined,
         lastServerVersion: typeof raw.lastServerVersion === "string" ? raw.lastServerVersion : undefined,
         lastInstanceSentDay: typeof raw.lastInstanceSentDay === "string" ? raw.lastInstanceSentDay : undefined,
@@ -81,7 +85,7 @@ const readExtensionStorage = async (
       },
     };
   } catch {
-    return { state: null, instanceUrl: "" };
+    return { state: null, instanceUrl: "", token: "" };
   }
 };
 
@@ -158,7 +162,7 @@ export async function reportExtensionTelemetry(options?: {
   if (inFlight && !options?.fetchImpl) return inFlight;
 
   const run = (async () => {
-    const { state: existing, instanceUrl } = await readExtensionStorage(chromeApi);
+    const { state: existing, instanceUrl, token } = await readExtensionStorage(chromeApi);
     const installId = existing?.installId || createAnonymousTelemetryId("ext");
     if (!existing?.installId) {
       await writeExtensionStorage(chromeApi, {
@@ -189,25 +193,52 @@ export async function reportExtensionTelemetry(options?: {
     const target = instanceUrl
       ? classifyDeploymentTarget(instanceUrl)
       : { deployment: "unknown" as TelemetryDeploymentType, inferredRuntime: "unknown" as TelemetryServerRuntimeType, origin: null };
+    const sameOriginCache = Boolean(
+      target.origin &&
+        existing?.lastInstanceOrigin &&
+        existing.lastInstanceOrigin === target.origin,
+    );
     let serverRuntime: TelemetryServerRuntimeType = target.inferredRuntime;
     let probedInstanceId: string | null = null;
     let probedServerVersion = "unknown";
     if (
       target.origin &&
-      (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan")
+      (target.deployment === "cloud" ||
+        target.deployment === "self_hosted" ||
+        target.deployment === "self_hosted_lan")
     ) {
-      if (await hasOriginPermission(chromeApi, target.origin)) {
+      const shouldProbe =
+        target.deployment !== "cloud" ||
+        !isUnifiedCloudOrigin(target.origin) ||
+        Boolean(token);
+      if (shouldProbe && (await hasOriginPermission(chromeApi, target.origin))) {
         const probed = await probeServerTelemetryFromHealth(target.origin, {
           fetchImpl: options?.fetchImpl,
+          ...(target.deployment === "cloud" && token ? { authToken: token } : {}),
         });
-        if (probed.runtime !== "unknown") serverRuntime = probed.runtime;
+        if (target.deployment !== "cloud" && probed.runtime !== "unknown") {
+          serverRuntime = probed.runtime;
+        }
         probedInstanceId = probed.instanceId;
         probedServerVersion = probed.serverVersion;
       }
-      if (serverRuntime === "unknown" && existing?.lastDeployment === target.deployment && existing.lastServerRuntime) {
+      if (
+        target.deployment !== "cloud" &&
+        serverRuntime === "unknown" &&
+        existing?.lastDeployment === target.deployment &&
+        existing.lastServerRuntime
+      ) {
         serverRuntime = existing.lastServerRuntime;
       }
     }
+
+    const resolvedInstanceId =
+      target.deployment === "local"
+        ? null
+        : probedInstanceId ??
+          (sameOriginCache || (!existing?.lastInstanceOrigin && existing?.lastDeployment === target.deployment)
+            ? (existing?.lastInstanceId ?? null)
+            : null);
 
     const payload = buildInstallPingPayload({
       installId,
@@ -219,6 +250,7 @@ export async function reportExtensionTelemetry(options?: {
       locale,
       deployment: target.deployment,
       serverRuntime,
+      instanceId: resolvedInstanceId,
     });
 
     const today = utcTelemetryDay(options?.now);
@@ -228,6 +260,8 @@ export async function reportExtensionTelemetry(options?: {
       installId,
       lastDeployment: payload.deployment,
       ...(serverRuntime !== "unknown" ? { lastServerRuntime: serverRuntime } : {}),
+      ...(target.origin ? { lastInstanceOrigin: target.origin } : {}),
+      ...(resolvedInstanceId ? { lastInstanceId: resolvedInstanceId } : {}),
     };
 
     let installSent = false;
@@ -245,7 +279,7 @@ export async function reportExtensionTelemetry(options?: {
     const relay = await relaySelfHostedInstanceTelemetry({
       state: currentState,
       deployment: target.deployment,
-      instanceId: probedInstanceId,
+      instanceId: resolvedInstanceId,
       serverRuntime,
       serverVersion: probedServerVersion,
       todayUtc: today,
