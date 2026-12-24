@@ -3161,6 +3161,9 @@ export const zhCN = {
       imageEmbedFailed: "图片已导出，但笔记中的 {{total}} 张图片均未能包含。",
     },
     imageShare: {
+      scope: "导出范围",
+      selectionOnly: "仅选中内容",
+      wholeNote: "整篇笔记",
       title: "分享为图片",
       description: "生成精美分享卡片，自定义主题、字体与版式。",
       previewAlt: "笔记分享图片预览",

@@ -3355,6 +3355,9 @@ export const es = {
       "imageEmbedFailed": "Imagen exportada, pero no se pudo incluir ninguna de las {{total}} imágenes de la nota."
     },
     "imageShare": {
+      "scope": "Contenido a exportar",
+      "selectionOnly": "Solo selección",
+      "wholeNote": "Nota completa",
       "title": "Compartir como imagen",
       "description": "Genera una atractiva tarjeta para compartir con temas, tipografía y diseño personalizables.",
       "previewAlt": "Vista previa de la tarjeta de imagen de la nota",

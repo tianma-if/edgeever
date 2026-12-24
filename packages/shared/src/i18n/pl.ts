@@ -3151,6 +3151,9 @@ export const pl = {
         "Wyeksportowano obraz, ale nie udało się dołączyć żadnego z obrazów notatki (łącznie: {{total}}).",
     },
     imageShare: {
+      scope: "Zakres eksportu",
+      selectionOnly: "Zaznaczenie",
+      wholeNote: "Cała notatka",
       title: "Udostępnij jako obraz",
       description: "Wygeneruj estetyczną kartę do udostępnienia z własnym motywem, typografią i układem.",
       previewAlt: "Podgląd notatki udostępnianej jako obraz",

@@ -204,6 +204,7 @@ export type EditorPaneHeaderProps = {
   onExportHtml: () => void;
   onExportPdf: () => void;
   onOpenImageShare: () => void;
+  onMoreMenuOpenChange: (open: boolean) => void;
   onRestoreMemo: () => void;
   onPermanentDeleteMemo: () => void;
   onSaveAsTemplate: () => void;
@@ -345,6 +346,7 @@ export const EditorPaneHeader = ({
   onExportHtml,
   onExportPdf,
   onOpenImageShare,
+  onMoreMenuOpenChange,
   onRestoreMemo,
   onPermanentDeleteMemo,
   onSaveAsTemplate,
@@ -780,6 +782,7 @@ export const EditorPaneHeader = ({
               onExportHtml={onExportHtml}
               onExportPdf={onExportPdf}
               onOpenImageShare={onOpenImageShare}
+              onMoreMenuOpenChange={onMoreMenuOpenChange}
               onRestoreMemo={onRestoreMemo}
               onPermanentDeleteMemo={onPermanentDeleteMemo}
               onSaveAsTemplate={onSaveAsTemplate}

@@ -3151,6 +3151,9 @@ export const ja = {
         "画像をエクスポートしましたが、ノート画像 {{total}} 件をいずれも含められませんでした。",
     },
     imageShare: {
+      scope: "エクスポート範囲",
+      selectionOnly: "選択範囲のみ",
+      wholeNote: "ノート全体",
       title: "画像として共有",
       description: "テーマ、書体、レイアウトを選べる、きれいな共有カードを生成します。",
       previewAlt: "ノート画像共有のプレビュー",

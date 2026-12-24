@@ -3355,6 +3355,9 @@ export const fr = {
       imageEmbedFailed: "Image exportée, mais aucune des {{total}} images de la note n'a pu être incluse."
     },
     imageShare: {
+      scope: "Contenu à exporter",
+      selectionOnly: "Sélection seule",
+      wholeNote: "Note entière",
       title: "Partager sous forme d'image",
       description: "Générez une superbe carte de partage avec des thèmes, une typographie et une mise en page personnalisables.",
       previewAlt: "Aperçu du partage d'image de la note",
