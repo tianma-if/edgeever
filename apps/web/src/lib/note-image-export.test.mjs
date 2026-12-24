@@ -68,7 +68,7 @@ describe("note image export helpers", () => {
     expect(midnightCss).toContain("JetBrains Mono");
   });
 
-  test("resolves legacy editorial exports to the frame template", () => {
+  test("resolves legacy editorial exports to the book template", () => {
     const markup = buildNoteImageCardMarkup({
       title: "Editorial Note",
       notebook: "Work",
@@ -82,7 +82,7 @@ describe("note image export helpers", () => {
       showBranding: true,
     });
 
-    expect(markup).toContain('data-theme="frame"');
+    expect(markup).toContain('data-theme="book"');
     expect(markup).toContain("edgeever-brand-logo");
     expect(markup).not.toContain("edgeever-meta-notebook");
 
@@ -92,7 +92,7 @@ describe("note image export helpers", () => {
       fontSize: "lg",
       cardWidth: "standard",
     });
-    expect(editorialCss).toContain('data-theme="frame"');
+    expect(editorialCss).toContain('data-theme="book"');
     expect(editorialCss).toContain("edgeever-brand-logo");
   });
 

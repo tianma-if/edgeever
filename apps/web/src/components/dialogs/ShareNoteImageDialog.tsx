@@ -31,7 +31,15 @@ import {
   type NoteImageTheme,
   type PreparedNoteImage,
 } from "@/lib/note-image-export";
-import { NOTE_IMAGE_BUNDLED_FONTS, NOTE_IMAGE_TEMPLATE_TYPOGRAPHY, resolveTheme, NOTE_IMAGE_THEME_OPTIONS, buildNoteImageCardMarkup, escapeCardHtml, generateCardCss } from "@edgeever/shared/note-image-card";
+import {
+  NOTE_IMAGE_BUNDLED_FONTS,
+  NOTE_IMAGE_TEMPLATE_TYPOGRAPHY,
+  buildNoteImageCardMarkup,
+  escapeCardHtml,
+  generateCardCss,
+  getNoteImageTemplates,
+  resolveTheme,
+} from "@edgeever/shared/note-image-card";
 import { getHtmlImageEmbedNoticeKind } from "@/lib/note-html-export";
 import { NOTE_HTML_FULL_STYLES } from "@/lib/note-html-export-assets";
 import { readNoteImagePreferences, writeNoteImagePreferences, type NoteImagePreferences } from "@/lib/note-image-preference";
@@ -162,6 +170,7 @@ export const ShareNoteImageDialog = ({
   const [retry, setRetry] = useState(0);
   const [copyState, setCopyState] = useState<"idle" | "copying" | "copied" | "failed">("idle");
   const [contentFontStatus, setContentFontStatus] = useState<FontLoadStatus>("loading");
+  const selectableTemplates = useMemo(() => getNoteImageTemplates({ includePro: false }), []);
   const themeFontLabel = NOTE_IMAGE_TEMPLATE_TYPOGRAPHY[resolveTheme(undefined, theme)].body
     .map(font => t(NOTE_IMAGE_BUNDLED_FONTS[font].labelKey))
     .join(" / ");
@@ -376,7 +385,7 @@ export const ShareNoteImageDialog = ({
                 {t("editor.imageShare.theme")}
               </legend>
               <div className="grid grid-cols-2 gap-2">
-                {NOTE_IMAGE_THEME_OPTIONS.map((id) => {
+                {selectableTemplates.map(({ id }) => {
                   const isSelected = theme === id;
                   const label = t(`editor.imageShare.themes.${id}`);
                   return (

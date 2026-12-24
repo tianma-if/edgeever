@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import {
   NOTE_IMAGE_BACKGROUND_COLORS,
   NOTE_IMAGE_THEMES,
-  NOTE_IMAGE_THEME_OPTIONS,
+  getNoteImageTemplates,
 } from "@edgeever/shared/note-image-card";
 import { Image as RNImage, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,7 +19,7 @@ import type { ExportMemoImageOptions, MobilePreparedNoteImage } from "./useMemoI
 
 const ANDROID_SYSTEM_NAVIGATION_FALLBACK = 48;
 
-const MOBILE_THEME_OPTIONS = NOTE_IMAGE_THEME_OPTIONS.map((id) => ({
+const MOBILE_THEME_OPTIONS = getNoteImageTemplates({ includePro: false }).map(({ id }) => ({
   id,
   previewBg: NOTE_IMAGE_BACKGROUND_COLORS[id],
 }));

@@ -35,6 +35,20 @@ final class MobileUIParityTests: XCTestCase {
         XCTAssertFalse(settings.showTitle)
     }
 
+    func testImageShareKeepsSixCoreTemplatesAndMigratesRetiredOnes() throws {
+        XCTAssertEqual(
+            NoteImageSharePreferences.selectableTemplates(includePro: false).map(\.id),
+            ["glass", "quote", "book", "memo", "black-sun", "code"]
+        )
+        for (retired, expected) in [("bento", "glass"), ("frame", "memo"), ("handwritten", "book")] {
+            let raw = "{\"theme\":\"\(retired)\",\"fontStyle\":\"serif\",\"showTitle\":true}"
+            let settings = try JSONDecoder().decode(NoteImageSharePreferences.self, from: Data(raw.utf8))
+            XCTAssertEqual(settings.theme, expected)
+            XCTAssertEqual(settings.fontStyle, "serif")
+            XCTAssertTrue(settings.showTitle)
+        }
+    }
+
     func testImageShareInvalidFieldsDoNotDiscardValidChoices() throws {
         let raw = #"{"theme":"removed","fontStyle":"serif","fontSize":12,"cardWidth":"compact","format":"svg","showTitle":false,"showNotebook":true,"showTags":"true","showUpdatedAt":false,"showBranding":false}"#
         let settings = try JSONDecoder().decode(NoteImageSharePreferences.self, from: Data(raw.utf8))

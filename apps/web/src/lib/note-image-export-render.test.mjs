@@ -285,7 +285,7 @@ describe("createNoteImage", () => {
     expect(canvasLog[0]).toMatchObject({
       type: "image/jpeg",
       quality: 0.92,
-      background: mod.NOTE_IMAGE_BACKGROUND_COLORS.frame,
+      background: mod.NOTE_IMAGE_BACKGROUND_COLORS.book,
     });
   });
 

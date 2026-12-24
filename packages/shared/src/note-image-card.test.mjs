@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { parseHTML } from "linkedom";
 import {
-  NOTE_IMAGE_BUNDLED_FONTS, NOTE_IMAGE_TEMPLATE_TYPOGRAPHY, NOTE_IMAGE_THEME_OPTIONS, NOTE_IMAGE_THEMES, NOTE_IMAGE_BACKGROUND_COLORS, NOTE_IMAGE_FONT_FAMILIES,
+  NOTE_IMAGE_BUNDLED_FONTS, NOTE_IMAGE_TEMPLATES, NOTE_IMAGE_TEMPLATE_TYPOGRAPHY, NOTE_IMAGE_THEME_OPTIONS,
+  NOTE_IMAGE_THEMES, NOTE_IMAGE_BACKGROUND_COLORS, NOTE_IMAGE_FONT_FAMILIES,
+  filterNoteImageTemplates, getNoteImageTemplates, getNoteImageTemplateTier, getNoteImageThemeOptions, isProNoteImageTheme,
   resolveTheme, resolveNoteImageTypography, buildImageExportBasename, buildNoteImageCardMarkup,
   estimateReadingStats, generateCardCss,
 } from "./note-image-card";
@@ -45,22 +47,42 @@ describe("note image templates", () => {
   });
 
   test("every selectable template is localized and has renderable colors", () => {
+    expect(NOTE_IMAGE_THEME_OPTIONS).toEqual(["glass", "quote", "book", "memo", "black-sun", "code"]);
+    expect(NOTE_IMAGE_TEMPLATES).toHaveLength(6);
+    expect(getNoteImageTemplates({ includePro: false }).map((item) => item.id)).toEqual(NOTE_IMAGE_THEME_OPTIONS);
+    expect(getNoteImageThemeOptions({ includePro: true })).toEqual(NOTE_IMAGE_THEME_OPTIONS);
     for (const theme of NOTE_IMAGE_THEME_OPTIONS) {
+      expect(getNoteImageTemplateTier(theme)).toBe("free");
+      expect(isProNoteImageTheme(theme)).toBe(false);
       expect(NOTE_IMAGE_THEMES[theme]).toBeDefined();
       expect(NOTE_IMAGE_BACKGROUND_COLORS[theme]).toMatch(/^#[\da-f]{6}$/i);
       for (const locale of [zhCN, zhTW, enUS, ja, pl, ru, es, de]) expect(locale.editor.imageShare.themes[theme]).toBeTruthy();
     }
-    for (const retired of ["paper", "press", "highlight", "slate", "mint", "aurora", "sunset", "terminal"]) {
+    for (const retired of ["bento", "frame", "handwritten", "paper", "press", "highlight", "slate", "mint", "aurora", "sunset", "terminal"]) {
       expect(NOTE_IMAGE_THEME_OPTIONS).not.toContain(retired);
     }
   });
 
+  test("template catalog filtering separates free templates from future Pro templates", () => {
+    const sampleCatalog = [
+      { id: "glass", tier: "free" },
+      { id: "editorial-pro", tier: "pro" },
+      { id: "book", tier: "free" },
+      { id: "gallery-pro", tier: "pro" },
+    ];
+    expect(filterNoteImageTemplates(sampleCatalog).map((item) => item.id)).toEqual(["glass", "book"]);
+    expect(filterNoteImageTemplates(sampleCatalog, { includePro: false }).map((item) => item.id)).toEqual(["glass", "book"]);
+    expect(filterNoteImageTemplates(sampleCatalog, { includePro: true }).map((item) => item.id)).toEqual([
+      "glass", "editorial-pro", "book", "gallery-pro",
+    ]);
+  });
+
   test("old export settings resolve to supported templates through either input", () => {
     const mapping = {
-      gradient: "glass",
-      paper: "handwritten", press: "book", highlight: "memo", slate: "frame", mint: "quote",
-      aurora: "glass", sunset: "glass", terminal: "code", midnight: "black-sun", editorial: "frame",
-      film: "book", lavender: "glass", notepad: "memo", xuan: "handwritten", polaroid: "frame", warm: "glass",
+      gradient: "glass", bento: "glass", frame: "memo", handwritten: "book",
+      paper: "book", press: "book", highlight: "memo", slate: "memo", mint: "quote",
+      aurora: "glass", sunset: "glass", terminal: "code", midnight: "black-sun", editorial: "book",
+      film: "book", lavender: "glass", notepad: "memo", xuan: "book", polaroid: "memo", warm: "glass",
     };
     for (const [old, active] of Object.entries(mapping)) {
       expect(resolveTheme(old)).toBe(active);
@@ -74,7 +96,7 @@ describe("note image templates", () => {
 
   test("explicit fonts override both heading and body for every template", () => {
     expect(resolveNoteImageTypography("book").bodyFamily).toContain("SourceHanSerifCN_SemiBold");
-    expect(resolveNoteImageTypography("handwritten").bodyFamily).toContain("Long Cang");
+    expect(resolveNoteImageTypography("quote").bodyFamily).toContain("Huiwen_mingchao");
     expect(resolveNoteImageTypography("code").bodyFamily).toContain("Geist Mono Variable");
     for (const theme of NOTE_IMAGE_THEME_OPTIONS) for (const font of ["sans", "serif", "kai", "mono"]) {
       const typography = resolveNoteImageTypography(theme, font);
@@ -96,7 +118,7 @@ describe("note image templates", () => {
 
   test("escapes enabled metadata while preserving prepared rich text", () => {
     const markup = buildNoteImageCardMarkup({
-      theme: "frame", title: '<img src=x onerror="x">', notebook: "A&B", tags: ["<tag>"],
+      theme: "memo", title: '<img src=x onerror="x">', notebook: "A&B", tags: ["<tag>"],
       author: "<author>", updatedAt: "<date>", bodyHtml: '<p><strong>Kept</strong></p><img src="data:image/png;base64,AA==">',
       showTitle: true, showNotebook: true, showTags: true, showAuthor: true,
     });
@@ -133,7 +155,7 @@ describe("note image templates", () => {
         expect(markup.match(/class="edgeever-brand-badge"/g)).toHaveLength(1);
       }
     }
-    const signed = buildNoteImageCardMarkup({ theme: "bento", title: "Note", bodyHtml: "", author: "天马", showAuthor: true, showBranding: false });
+    const signed = buildNoteImageCardMarkup({ theme: "glass", title: "Note", bodyHtml: "", author: "天马", showAuthor: true, showBranding: false });
     expect(signed).not.toContain('class="edgeever-card-avatar"');
     expect(signed).toContain('<span>天马</span>');
     expect(signed).toContain('<span>天马</span>');
