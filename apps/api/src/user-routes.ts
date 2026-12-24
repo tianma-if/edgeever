@@ -8,7 +8,7 @@ import { hashPasswordForUser } from "./auth-totp";
 import { isProtectedDemoAccount } from "./demo-mode";
 import { createId, isoNow } from "./entity-utils";
 import { apiError, badRequest, conflict, forbidden, notFound, unauthorized } from "./http-errors";
-import { getMaxUsers } from "./instance-policy";
+import { getMaxUsers, isManagedCloudEdition } from "./instance-policy";
 import { deleteStoredObjects } from "./object-storage";
 import { requireOwner } from "./request-auth";
 import { mapResourceStorageSummary, type ResourceStatsRow } from "./resource-service";
@@ -59,6 +59,16 @@ const requireOwnerRequest = async (
   return requireOwner(context);
 };
 
+const rejectUserManagementInManagedCloud = (context: AppContext) =>
+  isManagedCloudEdition(context.env)
+    ? apiError(
+        context,
+        "user_management_disabled",
+        "Member management is not available in EdgeEver Cloud.",
+        403,
+      )
+    : null;
+
 export const registerUserRoutes = (
   app: Hono<AppEnv>,
   dependencies: UserRouteDependencies,
@@ -101,6 +111,8 @@ export const registerUserRoutes = (
   app.get("/api/v1/users", async (context) => {
     const denied = await requireOwnerRequest(context, dependencies.authenticateRequest);
     if (denied) return denied;
+    const cloudDenied = rejectUserManagementInManagedCloud(context);
+    if (cloudDenied) return cloudDenied;
 
     const rows = await context.env.storage.db.prepare(
       `SELECT u.id, u.username, u.password_hash, u.display_name, u.avatar_url, u.is_disabled,
@@ -116,6 +128,8 @@ export const registerUserRoutes = (
   app.post("/api/v1/users", zValidator("json", UserCreateSchema), async (context) => {
     const denied = await requireOwnerRequest(context, dependencies.authenticateRequest);
     if (denied) return denied;
+    const cloudDenied = rejectUserManagementInManagedCloud(context);
+    if (cloudDenied) return cloudDenied;
 
     const input = context.req.valid("json");
     const maxUsers = getMaxUsers(context.env);
@@ -175,6 +189,8 @@ export const registerUserRoutes = (
   app.patch("/api/v1/users/:id", zValidator("json", UserUpdateSchema), async (context) => {
     const denied = await requireOwnerRequest(context, dependencies.authenticateRequest);
     if (denied) return denied;
+    const cloudDenied = rejectUserManagementInManagedCloud(context);
+    if (cloudDenied) return cloudDenied;
 
     const userId = context.req.param("id");
     const input = context.req.valid("json");
@@ -233,6 +249,8 @@ export const registerUserRoutes = (
   app.delete("/api/v1/users/:id", async (context) => {
     const denied = await requireOwnerRequest(context, dependencies.authenticateRequest);
     if (denied) return denied;
+    const cloudDenied = rejectUserManagementInManagedCloud(context);
+    if (cloudDenied) return cloudDenied;
 
     const userId = context.req.param("id");
     const db = context.env.storage.db;

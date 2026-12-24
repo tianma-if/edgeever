@@ -150,6 +150,7 @@ export const SettingsPane = ({
   const selectTab = (tab: TabKey | null) => setSearchParams(tab ? { tab } : {}, { replace: true });
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
   const canClearLocalData = Boolean(window.edgeeverDesktop?.canClearLocalData);
+  const canManageUsers = isOwner && !cloud;
   const [devShowWebExport, setDevShowWebExport] = useState(false);
 
   const tabItems: TabItem[] = [
@@ -204,7 +205,7 @@ export const SettingsPane = ({
       label: t("sharing.managementTitle"),
       icon: Share2,
     },
-    ...(isOwner
+    ...(canManageUsers
       ? [
           {
             key: "users" as const,
@@ -305,7 +306,7 @@ export const SettingsPane = ({
           </div>
         );
       case "users":
-        return isOwner ? (
+        return canManageUsers ? (
           <SettingsGroup>
             <UserManagementCard demoMode={demoMode} />
           </SettingsGroup>
