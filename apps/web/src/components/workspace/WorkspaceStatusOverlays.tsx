@@ -1,4 +1,4 @@
-import { Bell, RefreshCw, X } from "lucide-react";
+import { Bell, Info, RefreshCw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { PluginProgressOverlay } from "@/components/plugins/PluginProgressOverlay";
@@ -8,7 +8,12 @@ import { cn } from "@/lib/utils";
 
 type WorkspacePluginOverlayHandle = Pick<
   ReturnType<typeof useWorkspacePluginHost>,
-  "activePluginNotification" | "setActivePluginNotification" | "activePluginProgress" | "pluginHost"
+  | "activePluginNotification"
+  | "setActivePluginNotification"
+  | "pluginNotices"
+  | "dismissPluginNotice"
+  | "activePluginProgress"
+  | "pluginHost"
 >;
 
 type WorkspaceStatusOverlaysProps = {
@@ -37,7 +42,14 @@ export const WorkspaceStatusOverlays = ({
   pullToRefreshLabel,
 }: WorkspaceStatusOverlaysProps) => {
   const { t } = useTranslation();
-  const { activePluginNotification, activePluginProgress, pluginHost, setActivePluginNotification } = plugin;
+  const {
+    activePluginNotification,
+    activePluginProgress,
+    dismissPluginNotice,
+    pluginHost,
+    pluginNotices,
+    setActivePluginNotification,
+  } = plugin;
   const onDismissPluginNotification = () => setActivePluginNotification(null);
 
   return (
@@ -56,7 +68,7 @@ export const WorkspaceStatusOverlays = ({
           </div>
         </div>
       )}
-      {(activePluginProgress.length > 0 || activePluginNotification) && (
+      {(activePluginProgress.length > 0 || pluginNotices.length > 0 || activePluginNotification) && (
         <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
           <PluginProgressOverlay
             items={activePluginProgress}
@@ -64,6 +76,36 @@ export const WorkspaceStatusOverlays = ({
             onDismiss={(progressId) => { pluginHost.dismissProgress(progressId); }}
             onOpenLogs={onOpenPluginLogs}
           />
+          {pluginNotices.map((notice) => (
+            <div
+              key={notice.id}
+              className="w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-card p-3.5 shadow-xl"
+              role="status"
+              aria-live="polite"
+            >
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
+                  <Info className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-slate-900">
+                    {t("plugins.noticeTitle")}
+                  </div>
+                  <div className="mt-0.5 break-words text-xs leading-5 text-slate-700">
+                    {notice.message}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label={t("common.close")}
+                  onClick={() => dismissPluginNotice(notice.id)}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
           {activePluginNotification && (
             <div className="w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-emerald-200 bg-card p-3.5 shadow-xl" role="status" aria-live="polite">
               <div className="flex items-start gap-2.5">

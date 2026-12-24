@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { PluginNotificationInput, PluginPanelOpenOptions } from "@edgeever/plugin-api";
 import { api, getOrCreateClientDeviceId } from "@/lib/api";
-import type { AppNoticeDialogState } from "@/lib/app-helpers";
 import { isBrowserOffline } from "@/lib/network-status";
 import { createPluginAiAdapter, formatPluginLocalAgentError } from "@/lib/plugins/plugin-ai-adapter";
 import { createPluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
 import { EdgeEverPluginHost, type RegisteredPluginPanel, type RegisteredPluginSidebarView } from "@/lib/plugins/plugin-host";
 import { loadResolvedPluginMarketplace } from "@/lib/plugins/plugin-marketplace";
+import { PluginNoticeManager } from "@/lib/plugins/plugin-notice-toast";
 import { createPluginScheduleAdapter } from "@/lib/plugins/plugin-schedule-adapter";
 import { createDesktopAgentSessionsAdapter } from "@/lib/plugins/plugin-agent-sessions-adapter";
 import { createDesktopWindowMaterialAdapter } from "@/lib/plugins/plugin-window-material-adapter";
@@ -51,7 +51,6 @@ type UseWorkspacePluginHostOptions = {
   localDataScope: string;
   demoMode: boolean;
   queryClient: QueryClient;
-  setAppNoticeDialog: Dispatch<SetStateAction<AppNoticeDialogState | null>>;
   t: (key: string) => string;
   onOpenWorkspacePluginPanel?: () => void;
   onWorkspacePluginPanelClosed?: () => void;
@@ -63,13 +62,21 @@ export const useWorkspacePluginHost = ({
   localDataScope,
   demoMode,
   queryClient,
-  setAppNoticeDialog,
   t,
   onOpenWorkspacePluginPanel,
   onWorkspacePluginPanelClosed,
   onOpenPluginSidebarView,
 }: UseWorkspacePluginHostOptions) => {
   const [pendingCatalogTrustPluginIds, setPendingCatalogTrustPluginIds] = useState<string[]>([]);
+  const pluginNoticeManager = useMemo(() => new PluginNoticeManager(), []);
+  const pluginNotices = useSyncExternalStore(
+    pluginNoticeManager.subscribe,
+    pluginNoticeManager.getSnapshot,
+    pluginNoticeManager.getSnapshot,
+  );
+  useEffect(() => () => {
+    pluginNoticeManager.dispose();
+  }, [pluginNoticeManager]);
   const scheduledTaskDeviceId = useMemo(
     () => window.edgeeverDesktop?.isAvailable ? getOrCreateClientDeviceId() : null,
     [],
@@ -100,7 +107,9 @@ export const useWorkspacePluginHost = ({
     aiAdapter: pluginAiAdapter,
     agentSessionsAdapter: pluginAgentSessionsAdapter,
     publicNetworkAdapter: pluginPublicNetworkAdapter,
-    onNotice: (message) => setAppNoticeDialog({ title: t("plugins.noticeTitle"), description: message }),
+    onNotice: (message) => {
+      pluginNoticeManager.push(message);
+    },
     scheduleAdapter: pluginScheduleAdapter,
     catalogAdapter: pluginCatalogAdapter,
     windowMaterialAdapter: pluginWindowMaterialAdapter,
@@ -119,13 +128,12 @@ export const useWorkspacePluginHost = ({
     pluginAiAdapter,
     pluginAgentSessionsAdapter,
     pluginCatalogAdapter,
+    pluginNoticeManager,
     pluginPublicNetworkAdapter,
     pluginScheduleAdapter,
     pluginWindowMaterialAdapter,
     queryClient,
     repository,
-    setAppNoticeDialog,
-    t,
   ]);
 
   const [pluginHostReady, setPluginHostReady] = useState(false);
@@ -392,6 +400,8 @@ export const useWorkspacePluginHost = ({
     setActiveWorkspacePluginPanel,
     activePluginNotification,
     setActivePluginNotification,
+    pluginNotices,
+    dismissPluginNotice: pluginNoticeManager.dismiss,
     activePluginProgress: pluginHostSnapshot.activeProgress,
     pluginNavigationRequestIdRef,
     pluginNavigationRequest,

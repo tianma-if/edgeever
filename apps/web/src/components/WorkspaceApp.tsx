@@ -218,7 +218,6 @@ export const WorkspaceApp = ({
     localDataScope,
     demoMode,
     queryClient,
-    setAppNoticeDialog,
     t,
     onOpenWorkspacePluginPanel: () => {
       setRightView("plugin-panel");
