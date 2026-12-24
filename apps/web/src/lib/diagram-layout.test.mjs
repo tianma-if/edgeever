@@ -4,12 +4,14 @@ import {
   compileDiagramIr,
   architectureNodeHeight,
   clampArchitectureBoundaryRect,
+  clampNodeInsideArchitectureBoundary,
   compactArchitectureNodeSize,
   compactFlowchartNodeSize,
   compactMindMapNodeSize,
   computeDiagramLayout,
   computeDiagramLayoutResult,
   DIAGRAM_READABLE_MIN_SCALE,
+  findArchitectureContainingBoundary,
   fitDefaultDiagramLabels,
   getDiagramLayoutViewport,
 } from "./diagram-layout.ts";
@@ -193,6 +195,23 @@ describe("diagram auto layout", () => {
       { x: 250, y: 150, width: 260, height: 180 },
       [{ x: 220, y: 120, width: 156, height: 56 }],
     )).toEqual({ x: 202, y: 80, width: 308, height: 250 });
+  });
+
+  test("resolves innermost containing boundary and clamps manually bound nodes inside it", () => {
+    const outer = { id: "vpc", x: 100, y: 80, width: 700, height: 500 };
+    const inner = { id: "subnet", x: 180, y: 140, width: 320, height: 240 };
+    const insideInner = { x: 220, y: 180, width: 156, height: 56 };
+    const insideOuterOnly = { x: 560, y: 200, width: 156, height: 56 };
+    const outside = { x: 900, y: 200, width: 156, height: 56 };
+    expect(findArchitectureContainingBoundary(insideInner, [outer, inner])?.id).toBe("subnet");
+    expect(findArchitectureContainingBoundary(insideOuterOnly, [outer, inner])?.id).toBe("vpc");
+    expect(findArchitectureContainingBoundary(outside, [outer, inner])).toBeUndefined();
+
+    const assigned = clampNodeInsideArchitectureBoundary(outside, inner);
+    expect(assigned.node.x).toBeGreaterThanOrEqual(inner.x + 18);
+    expect(assigned.node.x + 156).toBeLessThanOrEqual(inner.x + inner.width - 18);
+    expect(assigned.node.y).toBeGreaterThanOrEqual(inner.y + 40);
+    expect(assigned.node.y + 56).toBeLessThanOrEqual(inner.y + inner.height - 18);
   });
 
   test("reserves height for wrapped architecture labels while shortening compact nodes", () => {

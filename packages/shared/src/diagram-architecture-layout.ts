@@ -95,6 +95,40 @@ export const clampArchitectureBoundaryRect = (
   };
 };
 
+export const findArchitectureContainingBoundary = <T extends { id: string; x: number; y: number; width: number; height: number }>(
+  node: { x: number; y: number; width: number; height: number },
+  boundaries: T[],
+): T | undefined => {
+  const centerX = node.x + node.width / 2;
+  const centerY = node.y + node.height / 2;
+  return boundaries
+    .filter((boundary) => (
+      centerX >= boundary.x
+      && centerX <= boundary.x + boundary.width
+      && centerY >= boundary.y
+      && centerY <= boundary.y + boundary.height
+    ))
+    .sort((left, right) => left.width * left.height - right.width * right.height)[0];
+};
+
+export const clampNodeInsideArchitectureBoundary = (
+  node: { x: number; y: number; width: number; height: number },
+  boundary: { x: number; y: number; width: number; height: number },
+  existingChildren: Array<{ x: number; y: number; width: number; height: number }> = [],
+  padding = { horizontal: 18, top: 40, bottom: 18 },
+) => {
+  const maxX = Math.max(boundary.x + padding.horizontal, boundary.x + boundary.width - node.width - padding.horizontal);
+  const maxY = Math.max(boundary.y + padding.top, boundary.y + boundary.height - node.height - padding.bottom);
+  const nextNode = {
+    x: Math.round(Math.min(Math.max(node.x, boundary.x + padding.horizontal), maxX)),
+    y: Math.round(Math.min(Math.max(node.y, boundary.y + padding.top), maxY)),
+    width: node.width,
+    height: node.height,
+  };
+  const nextBoundary = clampArchitectureBoundaryRect(boundary, [...existingChildren, nextNode], padding);
+  return { node: { x: nextNode.x, y: nextNode.y }, boundary: nextBoundary };
+};
+
 export const architectureNodeSizeForLabel = (shape: DiagramNodeShape, label: string) => {
   const { width } = compactArchitectureNodeSize(shape);
   if (shape === "boundary") return compactArchitectureNodeSize(shape);

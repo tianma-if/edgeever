@@ -371,6 +371,16 @@ describe("diagram editor canvas surface", () => {
     expect(globalStyles).toContain(".x6-widget-transform-resize");
   });
 
+  test("supports manual boundary embedding on drag and explicit boundary assignment in toolbar", () => {
+    expect(source).toContain("findArchitectureContainingBoundary");
+    expect(source).toContain("clampNodeInsideArchitectureBoundary");
+    expect(source).toContain('graph.on("node:change:parent"');
+    expect(source).toContain('graph.on("node:embedded"');
+    expect(source).toContain("assignSelectedParentBoundary");
+    expect(source).toContain('t("diagram.boundaryMembership")');
+    expect(source).toContain('t("diagram.detachFromBoundary")');
+  });
+
   test("organizes architecture resources in a searchable category library", () => {
     expect(source).toContain("ARCHITECTURE_LIBRARY_CATEGORIES");
     expect(source).toContain('onPointerEnter={() => setOpen(true)}');

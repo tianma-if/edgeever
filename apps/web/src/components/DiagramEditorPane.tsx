@@ -210,6 +210,7 @@ export const DiagramEditorPane = ({
   const [imagePreview, setImagePreview] = useState<DiagramImage | null>(null);
   const [uploadingNodeImage, setUploadingNodeImage] = useState(false);
   const [nodeImageRevision, setNodeImageRevision] = useState(0);
+  const [nodeParentRevision, setNodeParentRevision] = useState(0);
   const nodeImageInputRef = useRef<HTMLInputElement | null>(null);
   const singleTouchRef = useRef(false);
   const [flowQuickCreate, setFlowQuickCreate] = useState<FlowQuickCreateState | null>(null);
@@ -408,6 +409,7 @@ export const DiagramEditorPane = ({
     setSelectedEdgeId,
     setSelectedEdgeLabel,
     setHasSelection,
+    setNodeParentRevision,
     setImagePreview,
     setFlowQuickCreate,
     t,
@@ -439,6 +441,7 @@ export const DiagramEditorPane = ({
     handlePendingArchitecturePlacement,
     updateSelectedLabel,
     updateSelectedResourceIcon,
+    assignSelectedParentBoundary,
     updateSelectedEdgeLabel,
     createConnectedFlowNode,
     removeSelected,
@@ -480,6 +483,7 @@ export const DiagramEditorPane = ({
     setHasSelection,
     setDirty,
     setHistoryState,
+    setNodeParentRevision,
     setOutlineDraft,
     setOutlineError,
     setOutlinePendingBulk,
@@ -781,6 +785,7 @@ export const DiagramEditorPane = ({
               selectedEdgeId={selectedEdgeId}
               selectedEdgeLabel={selectedEdgeLabel}
               nodeImageRevision={nodeImageRevision}
+              nodeParentRevision={nodeParentRevision}
               uploadingNodeImage={uploadingNodeImage}
               graphRef={graphRef}
               nodeImageInputRef={nodeImageInputRef}
@@ -788,6 +793,7 @@ export const DiagramEditorPane = ({
               onPreviewImage={setImagePreview}
               onRemoveImage={removeImageFromSelectedMindMapNode}
               onUpdateResourceIcon={updateSelectedResourceIcon}
+              onAssignParentBoundary={assignSelectedParentBoundary}
               onUpdateLabel={updateSelectedLabel}
               onUpdateEdgeLabel={updateSelectedEdgeLabel}
               t={t}

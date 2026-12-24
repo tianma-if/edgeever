@@ -28,7 +28,9 @@ export {
   ARCHITECTURE_COMPONENT_MIN_WIDTH,
   architectureNodeHeight,
   clampArchitectureBoundaryRect,
+  clampNodeInsideArchitectureBoundary,
   compactArchitectureNodeSize,
+  findArchitectureContainingBoundary,
 } from "./diagram-architecture-layout";
 import { computeMindMapLayout } from "./diagram-mindmap-layout";
 import {

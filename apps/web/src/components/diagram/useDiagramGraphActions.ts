@@ -14,6 +14,8 @@ import {
 } from "@edgeever/shared";
 import { diagramEditorSnapshot } from "@/lib/diagram-editor-snapshot";
 import {
+  clampArchitectureBoundaryRect,
+  clampNodeInsideArchitectureBoundary,
   compactArchitectureNodeSize,
   compactFlowchartNodeSize,
   computeDiagramLayout,
@@ -103,6 +105,7 @@ type UseDiagramGraphActionsOptions = {
   setHasSelection: Dispatch<SetStateAction<boolean>>;
   setDirty: Dispatch<SetStateAction<boolean>>;
   setHistoryState: Dispatch<SetStateAction<{ undo: boolean; redo: boolean }>>;
+  setNodeParentRevision: Dispatch<SetStateAction<number>>;
   setOutlineDraft: Dispatch<SetStateAction<MindMapOutlineDraft | null>>;
   setOutlineError: Dispatch<SetStateAction<MindMapOutlineError | null>>;
   setOutlinePendingBulk: Dispatch<SetStateAction<OutlinePendingBulk>>;
@@ -143,6 +146,7 @@ export const useDiagramGraphActions = ({
   setHasSelection,
   setDirty,
   setHistoryState,
+  setNodeParentRevision,
   setOutlineDraft,
   setOutlineError,
   setOutlinePendingBulk,
@@ -419,6 +423,89 @@ export const useDiagramGraphActions = ({
     });
   };
 
+  const assignSelectedParentBoundary = (boundaryId: string | null) => {
+    const graph = graphRef.current;
+    const node = selectedNodeId ? graph?.getCellById(selectedNodeId) : null;
+    if (!graph || !node?.isNode() || readOnly || document?.kind !== "architecture") return;
+    const data = node.getData<NodeData>();
+    if (!data || data.shape === "boundary") return;
+    const currentParentId = node.getParentId() || data.parentId;
+    if (boundaryId === null) {
+      if (!currentParentId) return;
+      const parent = node.getParent() ?? graph.getCellById(currentParentId);
+      graph.startBatch("assign-boundary");
+      if (parent?.isNode() && node.getParent()?.id === parent.id) {
+        parent.unembed(node, { ui: true });
+      }
+      const { parentId: _prev, ...restData } = node.getData<NodeData>() ?? data;
+      node.replaceData(restData);
+      graph.stopBatch("assign-boundary");
+      applyOrthogonalEdgePorts(graph, "architecture");
+      setNodeParentRevision((current) => current + 1);
+      setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+        titleRef.current,
+        graphToDocument(graph, "architecture", themeRef.current, structureRef.current),
+      ));
+      setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+      return;
+    }
+    const targetBoundary = graph.getCellById(boundaryId);
+    if (!targetBoundary?.isNode() || targetBoundary.getData<NodeData>()?.shape !== "boundary") return;
+    const existingChildren = graph.getNodes()
+      .filter((candidate) => candidate.id !== node.id && (candidate.getParentId() || candidate.getData<NodeData>()?.parentId) === boundaryId)
+      .map((child) => ({ ...child.getPosition(), ...child.getSize() }));
+    const nodeBox = { ...node.getPosition(), ...node.getSize() };
+    const boundaryBox = { ...targetBoundary.getPosition(), ...targetBoundary.getSize() };
+    const placed = clampNodeInsideArchitectureBoundary(nodeBox, boundaryBox, existingChildren);
+    graph.startBatch("assign-boundary");
+    if (placed.node.x !== nodeBox.x || placed.node.y !== nodeBox.y) {
+      node.position(placed.node.x, placed.node.y);
+    }
+    if (
+      placed.boundary.x !== boundaryBox.x
+      || placed.boundary.y !== boundaryBox.y
+      || placed.boundary.width !== boundaryBox.width
+      || placed.boundary.height !== boundaryBox.height
+    ) {
+      targetBoundary.prop({
+        position: { x: placed.boundary.x, y: placed.boundary.y },
+        size: { width: placed.boundary.width, height: placed.boundary.height },
+      });
+    }
+    if (node.getParentId() !== boundaryId) {
+      targetBoundary.insertChild(node, undefined, { ui: true });
+    }
+    const latestData = node.getData<NodeData>() ?? data;
+    if (latestData.parentId !== boundaryId) {
+      node.setData({ ...latestData, parentId: boundaryId });
+    }
+    const updatedBoundaryBox = { ...targetBoundary.getPosition(), ...targetBoundary.getSize() };
+    const allChildren = graph.getNodes()
+      .filter((candidate) => (candidate.getParentId() || candidate.getData<NodeData>()?.parentId) === boundaryId)
+      .map((child) => ({ ...child.getPosition(), ...child.getSize() }));
+    const wrapped = clampArchitectureBoundaryRect(updatedBoundaryBox, allChildren);
+    if (
+      wrapped.x !== updatedBoundaryBox.x
+      || wrapped.y !== updatedBoundaryBox.y
+      || wrapped.width !== updatedBoundaryBox.width
+      || wrapped.height !== updatedBoundaryBox.height
+    ) {
+      targetBoundary.prop({
+        position: { x: wrapped.x, y: wrapped.y },
+        size: { width: wrapped.width, height: wrapped.height },
+      });
+    }
+    graph.stopBatch("assign-boundary");
+    applyOrthogonalEdgePorts(graph, "architecture");
+    ensureDiagramPaperContainsNodes(graph);
+    setNodeParentRevision((current) => current + 1);
+    setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+      titleRef.current,
+      graphToDocument(graph, "architecture", themeRef.current, structureRef.current),
+    ));
+    setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+  };
+
   const updateSelectedEdgeLabel = (label: string) => {
     setSelectedEdgeLabel(label);
     const edge = selectedEdgeId ? graphRef.current?.getCellById(selectedEdgeId) : null;
@@ -616,6 +703,7 @@ export const useDiagramGraphActions = ({
     handlePendingArchitecturePlacement,
     updateSelectedLabel,
     updateSelectedResourceIcon,
+    assignSelectedParentBoundary,
     updateSelectedEdgeLabel,
     createConnectedFlowNode,
     removeSelected,

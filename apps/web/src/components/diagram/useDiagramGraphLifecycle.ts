@@ -1,5 +1,5 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import { Export, Graph, History, Keyboard, Scroller, Selection, Transform, type Edge, type Node } from "@antv/x6";
+import { Export, Graph, History, Keyboard, Scroller, Selection, Transform, type Cell, type Edge, type Node } from "@antv/x6";
 import {
   FLOWCHART_EDGE_ROUTER,
   MIND_MAP_CONNECTOR_NAME,
@@ -18,6 +18,7 @@ import {
   ARCHITECTURE_COMPONENT_MIN_WIDTH,
   clampArchitectureBoundaryRect,
   compactFlowchartNodeSize,
+  findArchitectureContainingBoundary,
 } from "@/lib/diagram-layout";
 import { diagramCanvasIsReady } from "@/lib/diagram-scroller-fit";
 import type { DiagramAppearance } from "@/lib/diagram-theme";
@@ -97,6 +98,7 @@ type UseDiagramGraphLifecycleOptions = {
   setSelectedEdgeId: Dispatch<SetStateAction<string | null>>;
   setSelectedEdgeLabel: Dispatch<SetStateAction<string>>;
   setHasSelection: Dispatch<SetStateAction<boolean>>;
+  setNodeParentRevision: Dispatch<SetStateAction<number>>;
   setImagePreview: Dispatch<SetStateAction<DiagramImage | null>>;
   setFlowQuickCreate: Dispatch<SetStateAction<FlowQuickCreateState | null>>;
   t: (key: string) => string;
@@ -138,6 +140,7 @@ export const useDiagramGraphLifecycle = ({
   setSelectedEdgeId,
   setSelectedEdgeLabel,
   setHasSelection,
+  setNodeParentRevision,
   setImagePreview,
   setFlowQuickCreate,
   t,
@@ -162,6 +165,44 @@ export const useDiagramGraphLifecycle = ({
       panning: false,
       mousewheel: { enabled: true, modifiers: ["ctrl", "meta"], minScale: DIAGRAM_ZOOM_SCALE_MIN, maxScale: DIAGRAM_ZOOM_SCALE_MAX },
       interacting: () => !readOnly && !spacePanActiveRef.current,
+      embedding: document.kind === "architecture" && !readOnly ? {
+        enabled: true,
+        frontOnly: false,
+        findParent({ node }) {
+          const shape = node.getData<NodeData>()?.shape;
+          if (!shape || shape === "boundary") return [];
+          const box = node.getBBox();
+          const candidates = this.getNodes()
+            .filter((candidate) => candidate.id !== node.id && candidate.getData<NodeData>()?.shape === "boundary")
+            .map((candidate) => ({ candidate, ...candidate.getBBox() }));
+          const match = findArchitectureContainingBoundary(box, candidates.map(({ candidate, x, y, width, height }) => ({
+            id: candidate.id,
+            x,
+            y,
+            width,
+            height,
+          })));
+          return match ? [this.getCellById(match.id)] : [];
+        },
+        validate: ({ child, parent }) => {
+          const childShape = child.getData<NodeData>()?.shape;
+          const parentShape = parent.getData<NodeData>()?.shape;
+          return Boolean(childShape && childShape !== "boundary" && parentShape === "boundary" && child.id !== parent.id);
+        },
+      } : false,
+      highlighting: document.kind === "architecture" ? {
+        embedding: {
+          name: "stroke",
+          args: {
+            padding: 4,
+            attrs: {
+              stroke: "#2563eb",
+              "stroke-width": 2.5,
+              "stroke-dasharray": "6 4",
+            },
+          },
+        },
+      } : undefined,
       connecting: {
         // The port's transparent hit area is larger than the visible node.
         // Connect to its center so arrowheads reach the node border.
@@ -382,7 +423,9 @@ export const useDiagramGraphLifecycle = ({
     if (transformPlugin) {
       const syncBoundaryContainment = (node: Node) => {
         if (node.getData<NodeData>()?.shape !== "boundary") return;
-        const children = graph.getNodes().filter((candidate) => candidate.getData<NodeData>()?.parentId === node.id);
+        const children = graph.getNodes().filter((candidate) => (
+          (candidate.getParentId() ?? candidate.getData<NodeData>()?.parentId) === node.id
+        ));
         if (children.length === 0) return;
         const current = { ...node.getPosition(), ...node.getSize() };
         const clamped = clampArchitectureBoundaryRect(
@@ -427,6 +470,47 @@ export const useDiagramGraphLifecycle = ({
       graph.on("selection:changed", ({ selected }) => {
         const selectedNodes = selected.filter((cell): cell is Node => cell.isNode());
         if (selectedNodes.length !== 1) transformPlugin.clearWidgets();
+      });
+    }
+    if (document.kind === "architecture") {
+      graph.on("node:change:parent", ({ node }: { node: Node }) => {
+        const data = node.getData<NodeData>();
+        if (!data || data.shape === "boundary") return;
+        const nextParentId = node.getParentId() || undefined;
+        if (data.parentId === nextParentId) return;
+        const historyEnabled = graph.isHistoryEnabled();
+        if (historyEnabled) graph.disableHistory();
+        try {
+          const { parentId: _previousParentId, ...restData } = data;
+          node.replaceData(nextParentId ? { ...restData, parentId: nextParentId } : restData);
+        } finally {
+          if (historyEnabled) graph.enableHistory();
+        }
+        setNodeParentRevision((current) => current + 1);
+      });
+      graph.on("node:embedded", ({ currentParent }: { currentParent?: Cell | null }) => {
+        if (currentParent?.isNode()) {
+          const children = graph.getNodes().filter((candidate) => candidate.getParentId() === currentParent.id);
+          if (children.length > 0) {
+            const current = { ...currentParent.getPosition(), ...currentParent.getSize() };
+            const clamped = clampArchitectureBoundaryRect(
+              current,
+              children.map((child) => ({ ...child.getPosition(), ...child.getSize() })),
+            );
+            if (
+              clamped.x !== current.x
+              || clamped.y !== current.y
+              || clamped.width !== current.width
+              || clamped.height !== current.height
+            ) {
+              currentParent.prop({
+                position: { x: clamped.x, y: clamped.y },
+                size: { width: clamped.width, height: clamped.height },
+              });
+            }
+          }
+        }
+        refreshArchitecturePorts();
       });
     }
     graph.on("node:selected", ({ node }: { node: Node }) => {

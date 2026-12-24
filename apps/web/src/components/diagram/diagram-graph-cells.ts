@@ -520,6 +520,7 @@ export const graphToDocument = (
     const data = node.getData<NodeData>();
     const position = node.getPosition();
     const size = node.getSize();
+    const parentId = node.getParentId() || data?.parentId;
     return {
       id: node.id,
       label: data?.label ?? String(node.attr("label/text") ?? ""),
@@ -528,7 +529,7 @@ export const graphToDocument = (
       width: Math.round(size.width),
       height: Math.round(size.height),
       shape: data?.shape ?? "process",
-      ...(data?.parentId && graph.getCellById(data.parentId)?.isNode() ? { parentId: data.parentId } : {}),
+      ...(parentId && graph.getCellById(parentId)?.isNode() ? { parentId } : {}),
       ...(data?.resourceIcon ? { resourceIcon: data.resourceIcon } : {}),
       ...(kind === "mind-map" && data?.imageResourceId ? {
         imageResourceId: data.imageResourceId,
