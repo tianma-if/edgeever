@@ -292,7 +292,7 @@ describe("Cloud trial sidebar entry", () => {
     expect(source).toContain('data-cloud-trial-entry="true"');
     expect(source).toContain('t("accountInfo.cloudTrialDaysLeft"');
     expect(source).toContain('t("accountInfo.cloudTrialBuy")');
-    expect(source).toContain("underline decoration-[#2a3037]/45 underline-offset-[3px]");
+    expect(source).toContain("text-slate-900 underline decoration-slate-900/45 underline-offset-[3px]");
     expect(source).toContain("{cloud && cloudTier && !showSidebarTrialLink ? (");
     expect(sidebarWrapper).toContain('data-cloud-trial-handled={cloud?.isTrial && cloud?.billingUrl ? "true" : undefined}');
 

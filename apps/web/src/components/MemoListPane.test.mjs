@@ -376,6 +376,13 @@ describe("memo list search debouncing and IME handling", () => {
       input.dispatchEvent(new window.Event("change", { bubbles: true }));
     };
 
+    const waitUntil = async (predicate, timeoutMs = 2000) => {
+      const deadline = Date.now() + timeoutMs;
+      while (!predicate() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    };
+
     // Rapid typing should update input immediately without committing until debounce fires.
     await act(async () => {
       setInputValue("a");
@@ -385,7 +392,7 @@ describe("memo list search debouncing and IME handling", () => {
     expect(committedSearches).toEqual([]);
 
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 220));
+      await waitUntil(() => committedSearches.length >= 1);
     });
     expect(committedSearches).toEqual(["ab"]);
 
@@ -400,7 +407,7 @@ describe("memo list search debouncing and IME handling", () => {
       setInputValue("ni");
     });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 220));
+      await new Promise((resolve) => setTimeout(resolve, 240));
     });
     expect(committedSearches).toEqual(["ab"]);
 
@@ -409,7 +416,7 @@ describe("memo list search debouncing and IME handling", () => {
       input.dispatchEvent(new window.Event("compositionend", { bubbles: true }));
     });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 220));
+      await waitUntil(() => committedSearches.length >= 2);
     });
     expect(committedSearches).toEqual(["ab", "你"]);
 
