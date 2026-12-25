@@ -486,7 +486,12 @@ const startApplication = async () => {
   sidecarAndStorage.registerResourceProtocol();
   await sidecarAndStorage.preparePackagedRendererOrigin();
   const initialSidecar = await sidecarAndStorage.startSidecar();
-  if (!initialSidecar) throw new Error("EdgeEver sidecar is unavailable");
+  if (!initialSidecar) {
+    throw Object.assign(new Error("EdgeEver sidecar is unavailable"), {
+      sidecarMissing: true,
+      sidecarPath: sidecarAndStorage.sidecarPath,
+    });
+  }
   await initialSidecar.waitUntilReady();
   void writeDiagnostic("sidecar.ready", { scope: sidecarAndStorage.getSidecarScopeKey() });
   shellMenuController.createTray();
