@@ -6,6 +6,7 @@ const readSource = (path: string) => readFileSync(new URL(path, import.meta.url)
 const memoListSource = [
   readSource("../apps/web/src/components/MemoListPane.tsx"),
   readSource("../apps/web/src/components/memo-list/MemoListContextMenu.tsx"),
+  readSource("../apps/web/src/components/memo-list/memo-action-groups.tsx"),
 ].join("\n");
 const workspaceSource = [
   readSource("../apps/web/src/components/WorkspaceApp.tsx"),
@@ -18,8 +19,8 @@ describe("memo list WeChat copy", () => {
     expect(memoListSource).toContain('t("editor.copyToWeChat")');
     expect(memoListSource).toContain('t("editor.copyToWeChatTooltip")');
     expect(memoListSource).toContain("<ClipboardType");
-    expect(memoListSource).toContain("!memoContextMenu.memo.diagramKind && !memoContextMenu.memo.structuredTable && !memoContextMenu.memo.infographic");
-    expect(memoListSource).toContain("void handleCopyContextMemoToWeChat()");
+    expect(memoListSource).toContain("canCopyToWeChat = !memo.diagramKind && !memo.structuredTable && !memo.infographic && !memo.poster && !memo.whiteboard");
+    expect(memoListSource).toContain("onCopyToWeChat: (memo) => void handleCopyContextMemoToWeChat(memo)");
     expect(memoListSource).toContain('wechatCopyNotice === "copied" ? "editor.copiedToWeChatNotice" : "editor.copyToWeChatFailed"');
   });
 
