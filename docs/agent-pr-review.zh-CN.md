@@ -33,7 +33,7 @@
 - **通用前提**：PR 仍打开，目标为 `tianma-if/edgeever:main`。run 位于官方仓库，由 `pull_request` 触发，其 head 仓库、分支和 SHA 与当前 PR 一致（GitHub API 未返回关联 PR 时，用这三项唯一匹配官方仓库的打开 PR）。PR 作业只在 GitHub 托管 Runner 上以只读权限（`contents: read`）运行，无需 secrets 或受保护环境。对应工作流引用的本地 Action 和可复用工作流未被 PR 修改；若当前工作流文件本身被 PR 修改，仅限审阅 diff 确认只改动 `paths` / `paths-ignore` 等触发过滤条件（未改动 `permissions`、`runs-on`、`uses`、`run`、环境变量或检查步骤）时允许自动批准，否则留给维护者核查。条件无法确认时记录原因，留给维护者核查。
 - **一档（基础检查，满足通用前提即可批）**：`.github/workflows/test.yml`。
 - **二档（专项/重型检查，须额外满足门禁）**：`.github/workflows/extension-build.yml`、`.github/workflows/acp-cleanup.yml`、`.github/workflows/deploy-tools.yml`、`.github/workflows/browser-tests.yml`、`.github/workflows/desktop-backup-network.yml`、`.github/workflows/ios-build.yml`、`.github/workflows/docker-test.yml`。须同时满足：
-  1. PR 非 Draft，且当前 head 的 `Test`（`.github/workflows/test.yml`）已通过（本次提交未触发 `Test` 时可直接进入下一项判断）。
+  1. PR 非 Draft（无需等待 `Test` 通过，可与一档同轮批准）。
   2. 巡检已先审阅当前 head diff，确认无恶意命令、可疑脚本/安装钩子、异常外发/挖矿行为或绕过检查的改动；修改 `**/package.json`、`bun.lock`、`patches/**`、`Dockerfile`、`.dockerignore`、`compose.yaml` 或其他无关 workflow 文件不再直接阻止自动批准，纳入本项 diff 审阅核查。
   3. 当前 head 的功能价值评估结论为 `accepted`（未处于 `awaiting-plan-confirmation` 待方向拍板或建议拒绝状态）。
 - **执行与汇报**：重新确认 head SHA 和待批准状态后，通过 `gh api --method POST "repos/tianma-if/edgeever/actions/runs/<run-id>/approve"` 逐个批准符合条件的 run，记录 run 链接、head SHA 和确认后的运行状态。若当前 head 仍有未批准工作流，在巡检汇报中说明跳过原因，明确维护者当前无需或需要手动审批。
