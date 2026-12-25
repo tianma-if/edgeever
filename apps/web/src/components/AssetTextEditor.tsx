@@ -159,7 +159,7 @@ export const AssetTextEditor = ({ resource, repository, onClose, onSaved }: Asse
       savingRef.current = false;
       if (mountedRef.current) setSaving(false);
     }
-  }, [document, filename, resource.id, resource.mimeType, savedValue, t, value]);
+  }, [document, filename, repository, resource.id, resource.mimeType, savedValue, t, value]);
 
   const requestClose = useCallback(() => {
     if (dirtyRef.current) {

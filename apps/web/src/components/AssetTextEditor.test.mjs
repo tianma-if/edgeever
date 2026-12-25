@@ -3,6 +3,12 @@ import { readFileSync } from "node:fs";
 import { enUS } from "../../../../packages/shared/src/i18n/en-US";
 import { zhCN } from "../../../../packages/shared/src/i18n/zh-CN";
 import { zhTW } from "../../../../packages/shared/src/i18n/zh-TW";
+import { es } from "../../../../packages/shared/src/i18n/es";
+import { de } from "../../../../packages/shared/src/i18n/de";
+import { fr } from "../../../../packages/shared/src/i18n/fr";
+import { ja } from "../../../../packages/shared/src/i18n/ja";
+import { pl } from "../../../../packages/shared/src/i18n/pl";
+import { ru } from "../../../../packages/shared/src/i18n/ru";
 
 const readSource = (relativePath) => readFileSync(new URL(relativePath, import.meta.url), "utf8");
 const assetsPaneSource = readSource("./AssetsPane.tsx");
@@ -31,6 +37,7 @@ describe("asset text editor integration", () => {
     expect(editorSource).toContain("document.sourceHash");
     expect(editorSource).toContain("value !== savedValue");
     expect(editorSource).toContain("MAX_EDITABLE_TEXT_BYTES");
+    expect(editorSource).toContain("document, filename, repository, resource.id");
   });
 
   test("guards unsaved changes across browser and in-app navigation", () => {
@@ -48,5 +55,13 @@ describe("asset text editor integration", () => {
     expect(zhCN.assets.editor.binary).toContain("UTF-8");
     expect(zhTW.assets.editor.closeTitle).toContain("放棄");
     expect(enUS.assets.editor.discardAndClose).toBe("Discard and close");
+  });
+
+  test("ships the complete editor catalog in every translated locale", () => {
+    const keys = Object.keys(enUS.assets.editor).sort();
+    for (const catalog of [es, de, fr, ja, pl, ru]) {
+      expect(catalog.assets.editText).toContain("{{filename}}");
+      expect(Object.keys(catalog.assets.editor).sort()).toEqual(keys);
+    }
   });
 });
