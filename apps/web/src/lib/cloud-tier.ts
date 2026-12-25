@@ -34,3 +34,23 @@ export const isMobileAppShell = (): boolean => {
   const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
   return Boolean(win.Capacitor || win.ReactNativeWebView || /EdgeEverMobile/i.test(ua));
 };
+
+export const resolveBillingLink = (
+  billingUrl: string | null | undefined,
+  desktopClient: boolean,
+): { href: string; openInNewTab: boolean } | null => {
+  const trimmed = billingUrl?.trim();
+  if (!trimmed) return null;
+  if (desktopClient || typeof window === "undefined") {
+    return { href: trimmed, openInNewTab: true };
+  }
+  try {
+    const parsed = new URL(trimmed, window.location.origin);
+    if (parsed.origin === window.location.origin) {
+      return { href: `${parsed.pathname}${parsed.search}${parsed.hash}`, openInNewTab: false };
+    }
+    return { href: parsed.toString(), openInNewTab: true };
+  } catch {
+    return { href: trimmed, openInNewTab: true };
+  }
+};

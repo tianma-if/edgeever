@@ -5,7 +5,7 @@ import i18n from "i18next";
 import { PUBLISH_IMAGE_EXTENSIONS, isPublishImageMimeType } from "@edgeever/shared";
 
 export class PublishImageError extends Error {
-  constructor(readonly reason: "address" | "upload" | "render" | "demo", options?: ErrorOptions) {
+  constructor(readonly reason: "address" | "upload" | "render" | "demo" | "sharing_disabled", options?: ErrorOptions) {
     super(`Publication image ${reason} failed`, options);
   }
 }
@@ -32,7 +32,9 @@ export const publishImageErrorMessage = (error: unknown) => error instanceof Pub
   ? i18n.t(
       error.reason === "demo"
         ? "editor.publishImageDemoDisabled"
-        : `editor.publishImage${error.reason === "address" ? "Address" : error.reason === "render" ? "Render" : "Upload"}Failed`,
+        : error.reason === "sharing_disabled"
+          ? "editor.publishImageSharingDisabled"
+          : `editor.publishImage${error.reason === "address" ? "Address" : error.reason === "render" ? "Render" : "Upload"}Failed`,
     )
   : null;
 
@@ -65,6 +67,9 @@ export const createPublishImageUploader = (dependencies: UploadDependencies) => 
           if (error instanceof PublishImageError) throw error;
           if (error instanceof ApiRequestError && error.code === "demo_mode_restricted") {
             throw new PublishImageError("demo", { cause: error });
+          }
+          if (error instanceof ApiRequestError && error.code === "public_sharing_disabled") {
+            throw new PublishImageError("sharing_disabled", { cause: error });
           }
           throw new PublishImageError("upload", { cause: error });
         }

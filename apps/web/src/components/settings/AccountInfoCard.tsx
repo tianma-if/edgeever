@@ -6,33 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { resolveSafeAvatarUrl } from "@/lib/avatar";
-import { getCloudTierBadgeClassName, isMobileAppShell, resolveCloudTierKind } from "@/lib/cloud-tier";
+import { getCloudTierBadgeClassName, isMobileAppShell, resolveBillingLink, resolveCloudTierKind } from "@/lib/cloud-tier";
 import { cn } from "@/lib/utils";
 import {
   SETTINGS_CARD_HEADER_CLASSNAME,
   SETTINGS_CARD_ICON_CLASSNAME,
   SETTINGS_CARD_TITLE_CLASSNAME,
 } from "./settings-ui";
-
-const resolveBillingLink = (
-  billingUrl: string | null | undefined,
-  desktopClient: boolean,
-): { href: string; openInNewTab: boolean } | null => {
-  const trimmed = billingUrl?.trim();
-  if (!trimmed) return null;
-  if (desktopClient || typeof window === "undefined") {
-    return { href: trimmed, openInNewTab: true };
-  }
-  try {
-    const parsed = new URL(trimmed, window.location.origin);
-    if (parsed.origin === window.location.origin) {
-      return { href: `${parsed.pathname}${parsed.search}${parsed.hash}`, openInNewTab: false };
-    }
-    return { href: parsed.toString(), openInNewTab: true };
-  } catch {
-    return { href: trimmed, openInNewTab: true };
-  }
-};
 
 export const AccountInfoCard = ({ user, cloud = null, isLoggingOut, onLogout }: {
   user: AuthUser | null;

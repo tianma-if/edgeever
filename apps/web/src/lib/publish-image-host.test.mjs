@@ -116,4 +116,14 @@ describe("publication image hosting", () => {
     });
     await expect(upload(new Blob(["demo-image"], { type: "image/png" }))).rejects.toMatchObject({ reason: "demo" });
   });
+
+  test("maps public_sharing_disabled upload errors to the sharing_disabled reason", async () => {
+    const upload = createPublishImageUploader({
+      external: false,
+      baseUrl: "https://app.edgeever.app",
+      isCurrent: () => true,
+      upload: async () => { throw new ApiRequestError("Public sharing is disabled on this instance.", 403, "public_sharing_disabled"); },
+    });
+    await expect(upload(new Blob(["trial-image"], { type: "image/png" }))).rejects.toMatchObject({ reason: "sharing_disabled" });
+  });
 });

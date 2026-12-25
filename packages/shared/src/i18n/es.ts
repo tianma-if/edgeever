@@ -1216,7 +1216,7 @@ export const es = {
       "description": "Usa PicGo en este equipo o un PicList remoto, como en un NAS. La dirección debe terminar en /upload; las direcciones con proxy inverso como https://nas.example.com/piclist/upload también funcionan.",
       "serverKey": "Clave del servidor",
       "serverKeyDescription": "Completa este campo cuando PicList requiera una clave. Déjalo en blanco si no se necesita clave. La clave se envía con cada solicitud, por lo que debes usar HTTPS para servidores remotos.",
-      "externalImages": "Las imágenes se guardan en el alojamiento externo y se excluyen de las copias de seguridad de EdgeEver.",
+      "externalImages": "Las imágenes se suben directamente desde este cliente al alojamiento externo como enlaces públicos; los archivos adjuntos y las copias de seguridad de EdgeEver no se incluyen.",
       "test": "Probar conexión",
       "testing": "Probando…",
       "connected": "Conectado a PicGo. Ya puedes guardar esta configuración.",
@@ -1790,7 +1790,11 @@ export const es = {
     "failed": "Error en la operación del almacenamiento de objetos.",
     "authenticationRequired": "Establece EDGE_EVER_AUTH_PASSWORD en el entorno de despliegue antes de guardar credenciales de almacenamiento de terceros. Docker guarda este secreto en el volumen de datos para que las actualizaciones posteriores no lo pierdan.",
     "switchHint": "Cambiar esto solo afecta a las nuevas subidas. Los archivos adjuntos existentes permanecen en su almacenamiento original y no se migran automáticamente.",
-    "demoDisabled": "El almacenamiento de objetos no se puede modificar en la instancia de demostración."
+    "demoDisabled": "El almacenamiento de objetos no se puede modificar en la instancia de demostración.",
+    "externalDisabled": "El almacenamiento de objetos OSS de terceros está desactivado en esta instancia.",
+    "externalPlanRestricted": "El almacenamiento de objetos OSS de terceros está disponible en el plan Ultra. Este espacio de trabajo usa el almacenamiento integrado en la nube.",
+    "externalUpgradeCta": "Mejorar a Ultra",
+    "externalPlanBadge": "Ultra"
   },
   "aiModel": {
     "title": "Servicios de modelos de IA",
@@ -3548,6 +3552,7 @@ export const es = {
     "publishImageUploadFailed": "No se pudo cargar o subir la imagen. Comprueba la imagen y su alojamiento y vuelve a copiar.",
     "publishImageRenderFailed": "No se pudo renderizar el diagrama. Comprueba el código Mermaid y vuelve a copiar.",
     "publishImageDemoDisabled": "El alojamiento público integrado de imágenes está desactivado en el entorno de demostración.",
+    "publishImageSharingDisabled": "El uso compartido público está desactivado en esta instancia, por lo que el alojamiento público integrado de imágenes no está disponible. Configura un alojamiento externo o mejora tu plan.",
     "outline": "Esquema",
     "showOutline": "Mostrar esquema",
     "hideOutline": "Ocultar esquema",

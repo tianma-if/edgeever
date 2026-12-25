@@ -1216,7 +1216,7 @@ export const fr = {
       description: "Utilisez PicGo sur cet ordinateur ou un PicList distant, par exemple sur un NAS. L'adresse doit se terminer par /upload ; les adresses derrière un proxy inverse comme https://nas.example.com/piclist/upload fonctionnent également.",
       serverKey: "Clé du serveur",
       serverKeyDescription: "À renseigner si PicList requiert une clé. Laissez vide s'il n'y a pas de clé. La clé est envoyée avec chaque requête, utilisez donc HTTPS pour un serveur distant.",
-      externalImages: "Les images sont stockées sur l'hébergeur externe et exclues des sauvegardes EdgeEver.",
+      externalImages: "Les images sont téléversées directement depuis ce client vers l'hébergeur externe sous forme de liens publics ; les pièces jointes et les sauvegardes EdgeEver ne sont pas incluses.",
       test: "Tester la connexion",
       testing: "Test en cours…",
       connected: "Connecté à PicGo. Vous pouvez maintenant enregistrer ce paramètre.",
@@ -1790,7 +1790,11 @@ export const fr = {
     failed: "L'opération sur le stockage d'objets a échoué.",
     authenticationRequired: "Définissez EDGE_EVER_AUTH_PASSWORD dans l'environnement de déploiement avant d'enregistrer des identifiants de stockage tiers. Docker conserve ce secret sur le volume de données afin que les futures mises à niveau ne le perdent pas.",
     switchHint: "Changer de stockage ne concerne que les nouveaux téléversements. Les pièces jointes existantes restent dans leur stockage d'origine et ne sont pas migrées automatiquement.",
-    demoDisabled: "Le stockage d'objets ne peut pas être modifié sur l'instance de démonstration."
+    demoDisabled: "Le stockage d'objets ne peut pas être modifié sur l'instance de démonstration.",
+    externalDisabled: "Le stockage d'objets OSS tiers est désactivé sur cette instance.",
+    externalPlanRestricted: "Le stockage d'objets OSS tiers est disponible avec le forfait Ultra. Cet espace de travail utilise le stockage cloud intégré.",
+    externalUpgradeCta: "Passer à Ultra",
+    externalPlanBadge: "Ultra"
   },
   aiModel: {
     title: "Services de modèles d'IA",
@@ -3548,6 +3552,7 @@ export const fr = {
     "publishImageUploadFailed": "Échec de la lecture ou du téléversement de l’image. Vérifiez l’image et le service d’images, puis réessayez la copie.",
     "publishImageRenderFailed": "Échec du rendu du diagramme. Vérifiez le code Mermaid et réessayez la copie.",
     "publishImageDemoDisabled": "L’hébergement public d’images intégré est désactivé dans l’environnement de démonstration.",
+    "publishImageSharingDisabled": "Le partage public est désactivé sur cette instance ; l’hébergement public d’images intégré est donc indisponible. Configurez un hébergeur externe ou passez à un forfait supérieur.",
     outline: "Plan",
     showOutline: "Afficher le plan",
     hideOutline: "Masquer le plan",

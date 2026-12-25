@@ -367,6 +367,7 @@ const AuthenticatedWorkspace = ({
           key={JSON.stringify([getConfiguredDesktopApiBaseUrl(), session.user?.id])}
           authRequired={session.authRequired}
           demoMode={session.demoMode}
+          allowExternalObjectStorage={session.allowExternalObjectStorage ?? true}
           cloud={session.cloud ?? null}
           isLoggingOut={logoutMutation.isPending}
           user={session.user}

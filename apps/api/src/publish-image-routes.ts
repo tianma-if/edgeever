@@ -1,10 +1,12 @@
 import type { Hono } from "hono";
 import { detectPublishImageMimeType, isPublishImageMimeType, PUBLISH_IMAGE_EXTENSIONS, type PublishImageMimeType } from "@edgeever/shared";
 import type { AppEnv, Bindings } from "./api-context";
+import { AppError } from "./app-error";
 import { randomToken } from "./auth-crypto";
 import { isDemoModeEnabled } from "./demo-mode";
 import { sha256Bytes } from "./hash-utils";
 import { apiError, badRequest, notFound } from "./http-errors";
+import { assertInstanceUploadAllowed, getMaxUploadBytes, isPublicSharingEnabled } from "./instance-policy";
 import { resolveObjectStorage } from "./object-storage";
 import { getWorkspaceId, requireUser } from "./request-auth";
 
@@ -25,6 +27,9 @@ export const registerPublicPublishImageRoutes = (
   app.get("/api/public/publish-images/:token", async (c) => {
     c.header("Cache-Control", "no-store");
     if (checkDemoMode(c.env)) return notFound(c, "Image not found");
+    if (!isPublicSharingEnabled(c.env)) {
+      return apiError(c, "public_sharing_disabled", "Public sharing is disabled on this instance.", 403);
+    }
     const token = c.req.param("token");
     if (!TOKEN.test(token)) return notFound(c, "Image not found");
     const row = await c.env.storage.db.prepare(
@@ -56,9 +61,15 @@ export const registerPublishImageRoutes = (
     if (checkDemoMode(c.env)) {
       return apiError(c, "demo_mode_restricted", "Public image hosting is disabled in demo mode.", 403);
     }
+    if (!isPublicSharingEnabled(c.env)) {
+      return apiError(c, "public_sharing_disabled", "Public sharing is disabled on this instance.", 403);
+    }
     const mime = c.req.header("Content-Type")?.split(";")[0].trim();
     if (!mime || !isPublishImageMimeType(mime)) return badRequest(c, "Expected a PNG, JPEG, GIF, WebP or AVIF image.");
-    if (Number(c.req.header("Content-Length")) > MAX_BYTES) return apiError(c, "image_too_large", "Publication images must be at most 10 MiB.", 413);
+    const maxBytes = getMaxUploadBytes(c.env, MAX_BYTES);
+    if (Number(c.req.header("Content-Length")) > maxBytes) {
+      return apiError(c, "image_too_large", `Publication images must be at most ${maxBytes} bytes.`, 413);
+    }
     // Bound actual bytes as well: chunked requests need not declare a length.
     const reader = c.req.raw.body?.getReader();
     if (!reader) return badRequest(c, "Image is empty.");
@@ -69,7 +80,9 @@ export const registerPublishImageRoutes = (
         const { done, value } = await reader.read();
         if (done) break;
         size += value.byteLength;
-        if (size > MAX_BYTES) return apiError(c, "image_too_large", "Publication images must be at most 10 MiB.", 413);
+        if (size > maxBytes) {
+          return apiError(c, "image_too_large", `Publication images must be at most ${maxBytes} bytes.`, 413);
+        }
         chunks.push(value);
       }
     } finally { await reader.cancel().catch(() => undefined); }
@@ -84,6 +97,14 @@ export const registerPublishImageRoutes = (
       .bind(workspace, hash).first<{ token: string }>();
     const existing = await find();
     if (existing) return c.json({ url: pathFor(existing.token) });
+    try {
+      await assertInstanceUploadAllowed(c.env, size, MAX_BYTES);
+    } catch (error) {
+      if (error instanceof AppError) {
+        return apiError(c, error.code, error.message, error.status);
+      }
+      throw error;
+    }
     const token = randomToken(32);
     const storage = await resolveObjectStorage(c.env);
     const key = `workspaces/${workspace}/publish-images/${token}`;

@@ -1216,7 +1216,7 @@ export const de = {
       "description": "Verwenden Sie PicGo auf diesem Computer oder ein entferntes PicList, z. B. auf einem NAS. Die Adresse muss auf /upload enden; Adressen hinter einem Reverse-Proxy wie https://nas.example.com/piclist/upload funktionieren ebenfalls.",
       "serverKey": "Serverschlüssel",
       "serverKeyDescription": "Geben Sie diesen ein, falls PicList einen Schlüssel erfordert. Leer lassen, wenn kein Schlüssel benötigt wird. Der Schlüssel wird bei jeder Anfrage gesendet; verwenden Sie für entfernte Server daher HTTPS.",
-      "externalImages": "Bilder werden auf dem externen Bild-Host gespeichert und sind nicht in EdgeEver-Backups enthalten.",
+      "externalImages": "Bilder werden direkt von diesem Client als öffentliche Links auf den externen Bild-Host hochgeladen; Anhänge und EdgeEver-Backups sind nicht enthalten.",
       "test": "Verbindung testen",
       "testing": "Wird getestet…",
       "connected": "Mit PicGo verbunden. Sie können diese Einstellung jetzt speichern.",
@@ -1790,7 +1790,11 @@ export const de = {
     "failed": "Der Objektspeichervorgang ist fehlgeschlagen.",
     "authenticationRequired": "Legen Sie vor dem Speichern von Drittanbieter-Zugangsdaten EDGE_EVER_AUTH_PASSWORD in der Bereitstellungsumgebung fest. Docker speichert dieses Geheimnis auf dem Daten-Volume, damit spätere Upgrades es nicht verlieren.",
     "switchHint": "Das Umschalten betrifft nur neue Uploads. Vorhandene Anhänge verbleiben im ursprünglichen Speicher und werden nicht automatisch migriert.",
-    "demoDisabled": "Objektspeicher kann auf der Demo-Instanz nicht geändert werden."
+    "demoDisabled": "Objektspeicher kann auf der Demo-Instanz nicht geändert werden.",
+    "externalDisabled": "Drittanbieter-OSS-Objektspeicher ist auf dieser Instanz deaktiviert.",
+    "externalPlanRestricted": "Drittanbieter-OSS-Objektspeicher ist im Ultra-Tarif verfügbar. Dieser Arbeitsbereich nutzt den integrierten Cloud-Speicher.",
+    "externalUpgradeCta": "Auf Ultra upgraden",
+    "externalPlanBadge": "Ultra"
   },
   "aiModel": {
     "title": "KI-Modelldienste",
@@ -3548,6 +3552,7 @@ export const de = {
     "publishImageUploadFailed": "Das Bild konnte nicht geladen oder hochgeladen werden. Prüfe das Bild und den Bilderdienst und kopiere erneut.",
     "publishImageRenderFailed": "Das Diagramm konnte nicht gerendert werden. Prüfe den Mermaid-Code und kopiere erneut.",
     "publishImageDemoDisabled": "Das integrierte öffentliche Bilder-Hosting ist in der Demo-Umgebung deaktiviert.",
+    "publishImageSharingDisabled": "Öffentliches Teilen ist auf dieser Instanz deaktiviert, sodass das integrierte öffentliche Bilder-Hosting nicht verfügbar ist. Konfiguriere einen externen Bild-Host oder führe ein Plan-Upgrade durch.",
     "outline": "Gliederung",
     "showOutline": "Gliederung anzeigen",
     "hideOutline": "Gliederung ausblenden",
