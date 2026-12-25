@@ -4,9 +4,11 @@ import {
   getEditorStateSignature,
 } from "./editor-state-signature.ts";
 
-const fakeEditor = (from, to, doc) => ({
-  state: { selection: { from, to }, doc },
+const fakeEditor = (from, to, doc, storedMarks = null) => ({
+  state: { selection: { from, to }, doc, storedMarks },
 });
+const bold = { type: { name: "bold" }, attrs: {} };
+const italic = { type: { name: "italic" }, attrs: {} };
 
 describe("editor state signature", () => {
   test("identical selection and document do not bump the version", () => {
@@ -33,6 +35,33 @@ describe("editor state signature", () => {
     const doc = { id: "doc-1" };
     const previous = getEditorStateSignature(fakeEditor(3, 3, doc));
     const next = getEditorStateSignature(fakeEditor(3, 9, doc));
+    expect(editorStateSignatureChanged(previous, next)).toBe(true);
+  });
+
+  test("storedMarks changes at an unchanged collapsed caret bump the version", () => {
+    const doc = { id: "doc-1" };
+    const previous = getEditorStateSignature(fakeEditor(3, 3, doc, []));
+    const next = getEditorStateSignature(fakeEditor(3, 3, doc, [bold]));
+    expect(editorStateSignatureChanged(previous, next)).toBe(true);
+
+    const cleared = getEditorStateSignature(fakeEditor(3, 3, doc, []));
+    expect(editorStateSignatureChanged(next, cleared)).toBe(true);
+
+    const withItalic = getEditorStateSignature(fakeEditor(3, 3, doc, [bold, italic]));
+    expect(editorStateSignatureChanged(next, withItalic)).toBe(true);
+  });
+
+  test("identical storedMarks at an unchanged collapsed caret do not bump the version", () => {
+    const doc = { id: "doc-1" };
+    const previous = getEditorStateSignature(fakeEditor(3, 3, doc, [{ type: { name: "bold" }, attrs: {} }]));
+    const next = getEditorStateSignature(fakeEditor(3, 3, doc, [{ type: { name: "bold" }, attrs: {} }]));
+    expect(editorStateSignatureChanged(previous, next)).toBe(false);
+  });
+
+  test("storedMark attribute changes bump the version", () => {
+    const doc = { id: "doc-1" };
+    const previous = getEditorStateSignature(fakeEditor(3, 3, doc, [{ type: { name: "link" }, attrs: { href: "a" } }]));
+    const next = getEditorStateSignature(fakeEditor(3, 3, doc, [{ type: { name: "link" }, attrs: { href: "b" } }]));
     expect(editorStateSignatureChanged(previous, next)).toBe(true);
   });
 

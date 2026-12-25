@@ -206,6 +206,7 @@ export const createResourceProtocolHandler = options => {
           if (value) responseHeaders.set(name, value);
         }
         if (downloadDisposition) responseHeaders.set("Content-Disposition", downloadDisposition);
+        reportSuccess?.(resourceId);
         return new Response(response.body, { status: 206, headers: responseHeaders });
       }
       if (!response.body) return new Response("Resource response body is empty", { status: 502 });
@@ -255,6 +256,7 @@ export const createResourceProtocolHandler = options => {
                 });
                 await cleanup(published);
                 if (cancelled) return;
+                reportSuccess?.(resourceId);
                 controller.close();
                 return;
               }
@@ -306,9 +308,7 @@ export const createResourceProtocolHandler = options => {
     const bytesPath = join(options.getDirectory(), `${resourceId}.bin`);
     const read = cacheWrites.observe(bytesPath);
     try {
-      const response = await serve(request, assertCurrent, resourceId, bytesPath, read);
-      if (response.ok) reportSuccess?.(resourceId);
-      return response;
+      return await serve(request, assertCurrent, resourceId, bytesPath, read);
     } finally { if (!read.streaming) read.release(); }
   };
 };
