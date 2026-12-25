@@ -124,6 +124,11 @@ describe("NotebookPane sidebar collapse", () => {
     expect(profileRow.indexOf('t("notebookPane.profile")')).toBeLessThan(profileRow.indexOf("<SidebarCollapseButton"));
     expect(profileRow).toContain('data-cloud-badge="true"');
     expect(profileRow).toContain('data-cloud-tier={cloudTier}');
+    expect(profileRow).toContain("{profileIcon}");
+    expect(source).toContain("resolveSafeAvatarUrl(user?.avatarUrl)");
+    expect(source).toContain('data-profile-avatar="true"');
+    expect(source).toContain('referrerPolicy="no-referrer"');
+    expect(source).toContain("icon={profileIcon}");
   });
 
   test("renders an icon rail of primary destinations while the notebook tree is collapsed", () => {

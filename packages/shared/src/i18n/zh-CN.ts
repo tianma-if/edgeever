@@ -2269,7 +2269,7 @@ export const zhCN = {
     title: "当前账号",
     cloudService: "托管服务",
     cloudBilling: "管理方案与账单",
-    cloudUpgrade: "选择方案",
+    cloudUpgrade: "升级方案",
     cloudTrial: "试用中",
     cloudTierBadge: {
       trial: "试用",

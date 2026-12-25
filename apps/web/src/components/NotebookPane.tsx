@@ -53,6 +53,7 @@ import {
 } from "@/lib/app-helpers";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 import { ClientDownloadLinks } from "./ClientDownloadLinks";
+import { resolveSafeAvatarUrl } from "@/lib/avatar";
 import { getCloudTierBadgeClassName, resolveCloudTierKind } from "@/lib/cloud-tier";
 import { DesktopUpdateNotice } from "./DesktopUpdateNotice";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
@@ -171,6 +172,25 @@ export const NotebookPane = ({
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
   // Temporarily keep template actions out of the primary workspace navigation.
   const showTemplateEntry = true;
+  const profileAvatarUrl = resolveSafeAvatarUrl(user?.avatarUrl);
+  const [profileAvatarFailed, setProfileAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setProfileAvatarFailed(false);
+  }, [profileAvatarUrl]);
+
+  const profileIcon = profileAvatarUrl && !profileAvatarFailed ? (
+    <img
+      src={profileAvatarUrl}
+      alt={user?.displayName || user?.username || t("notebookPane.profile")}
+      referrerPolicy="no-referrer"
+      data-profile-avatar="true"
+      className="h-[18px] w-[18px] max-w-none shrink-0 rounded-full object-cover ring-1 ring-slate-900/10 dark:ring-white/15"
+      onError={() => setProfileAvatarFailed(true)}
+    />
+  ) : (
+    <CircleUserRound className="h-4 w-4" />
+  );
   const cloudTier = resolveCloudTierKind(cloud);
   const cloudBadgeLabel = cloudTier === "trial"
     ? t("accountInfo.cloudTierBadge.trial")
@@ -628,7 +648,7 @@ export const NotebookPane = ({
               {renderShortcuts(true)}
               <div className="mt-auto flex flex-col items-center gap-1 border-t border-slate-200/80 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
                 <SidebarRailButton
-                  icon={<CircleUserRound className="h-4 w-4" />}
+                  icon={profileIcon}
                   label={t("notebookPane.profile")}
                   notice={deployedUpdateUnseen}
                   onClick={onOpenSettings}
@@ -680,7 +700,7 @@ export const NotebookPane = ({
               aria-label={t("notebookPane.profile")}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-                <CircleUserRound className="h-4 w-4" />
+                {profileIcon}
                 {deployedUpdateUnseen ? <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-[var(--workspace-sidebar)]" /> : null}
               </span>
               <span className="min-w-0 flex-1 truncate">{t("notebookPane.profile")}</span>

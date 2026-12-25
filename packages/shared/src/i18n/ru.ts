@@ -2269,7 +2269,7 @@ export const ru = {
     title: "Текущий аккаунт",
     cloudService: "Управляемый сервис",
     cloudBilling: "Тариф и оплата",
-    cloudUpgrade: "Выбрать тариф",
+    cloudUpgrade: "Улучшить тариф",
     cloudTrial: "Пробный период",
     cloudTierBadge: {
       trial: "Пробный",

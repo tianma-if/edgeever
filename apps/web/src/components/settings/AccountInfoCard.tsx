@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { resolveSafeAvatarUrl } from "@/lib/avatar";
 import { getCloudTierBadgeClassName, isMobileAppShell, resolveCloudTierKind } from "@/lib/cloud-tier";
 import { cn } from "@/lib/utils";
 import {
@@ -30,17 +31,6 @@ const resolveBillingLink = (
     return { href: parsed.toString(), openInNewTab: true };
   } catch {
     return { href: trimmed, openInNewTab: true };
-  }
-};
-
-const resolveSafeAvatarUrl = (raw?: string | null): string | null => {
-  const trimmed = raw?.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : null;
-  } catch {
-    return null;
   }
 };
 
@@ -151,49 +141,29 @@ export const AccountInfoCard = ({ user, cloud = null, isLoggingOut, onLogout }: 
             {isLoggingOut ? t("session.loggingOut") : t("session.logout")}
           </Button>
         </div>
-        {(cloud || instanceUrl) && (
-          <div className="space-y-2 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">
-            {cloud && cloudTier ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span>{t("accountInfo.cloudService")}</span>
-                  <span className="font-medium text-slate-700">{cloud.name}</span>
-                  {tierLabel ? (
-                    <span
-                      className={cn(
-                        "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium leading-none",
-                        getCloudTierBadgeClassName(cloudTier),
-                      )}
-                    >
-                      {tierLabel}
-                    </span>
-                  ) : null}
-                </div>
-                {billingLink ? (
-                  <a
-                    href={billingLink.href}
-                    target={billingLink.openInNewTab ? "_blank" : undefined}
-                    rel={billingLink.openInNewTab ? "noopener noreferrer" : undefined}
-                    className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-card px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    <span>{billingCtaLabel}</span>
-                    {billingLink.openInNewTab ? <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" /> : null}
-                  </a>
-                ) : null}
-              </div>
-            ) : null}
-            {instanceUrl ? (
-              <div className="space-y-1">
+        {(instanceUrl || (cloud && cloudTier && billingLink)) && (
+          <div className="space-y-1 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {instanceUrl ? (
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span>{t("session.currentInstance")}</span>
                   <span className="break-all font-mono text-slate-700">{instanceUrl}</span>
                 </div>
-                <p>
-                  {desktopClient
-                    ? t("session.signOutDescription")
-                    : t("session.webSignOutDescription")}
-                </p>
-              </div>
+              ) : <span />}
+              {cloud && cloudTier && billingLink ? (
+                <a
+                  href={billingLink.href}
+                  target={billingLink.openInNewTab ? "_blank" : undefined}
+                  rel={billingLink.openInNewTab ? "noopener noreferrer" : undefined}
+                  className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-card px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <span>{billingCtaLabel}</span>
+                  {billingLink.openInNewTab ? <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" /> : null}
+                </a>
+              ) : null}
+            </div>
+            {desktopClient && instanceUrl ? (
+              <p>{t("session.signOutDescription")}</p>
             ) : null}
           </div>
         )}

@@ -2269,7 +2269,7 @@ export const zhTW = {
     title: "目前帳號",
     cloudService: "託管服務",
     cloudBilling: "管理方案與帳單",
-    cloudUpgrade: "選擇方案",
+    cloudUpgrade: "升級方案",
     cloudTrial: "試用中",
     cloudTierBadge: {
       trial: "試用",

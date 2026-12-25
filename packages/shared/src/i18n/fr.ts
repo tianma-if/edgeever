@@ -2418,7 +2418,7 @@ export const fr = {
     title: "Compte actuel",
     cloudService: "Service géré",
     cloudBilling: "Forfait et facturation",
-    cloudUpgrade: "Choisir un forfait",
+    cloudUpgrade: "Mettre à niveau",
     cloudTrial: "Essai",
     cloudTierBadge: {
       trial: "Essai",

@@ -34,7 +34,7 @@ test("web and desktop show the current instance with switching instructions", as
         expect(text).toContain(enUS.session.signOutDescription);
         expect(text).not.toContain(enUS.session.webSignOutDescription);
       } else {
-        expect(text).toContain(enUS.session.webSignOutDescription);
+        expect(text).not.toContain(enUS.session.webSignOutDescription);
         expect(text).not.toContain(enUS.session.signOutDescription);
       }
     }
@@ -117,8 +117,9 @@ test("managed cloud sessions show EdgeEver Cloud tier badges, billing link, and 
     const trialText = trialDoc.querySelector("div")?.textContent ?? "";
     expect(trialDoc.querySelector('[data-cloud-edition-badge="true"]')?.textContent).toContain("EdgeEver Cloud");
     expect(trialDoc.querySelector('[data-cloud-tier-badge="true"]')?.getAttribute("data-cloud-tier")).toBe("trial");
-    expect(trialText).toContain(enUS.accountInfo.cloudService);
+    expect(trialText).not.toContain(enUS.accountInfo.cloudService);
     expect(trialText).toContain(enUS.accountInfo.cloudTrial);
+    expect(trialText).not.toContain(enUS.session.webSignOutDescription);
     const trialLink = trialDoc.querySelector("a");
     expect(trialLink?.getAttribute("href")).toBe("/_cloud/billing");
     expect(trialLink?.getAttribute("target")).toBeNull();
