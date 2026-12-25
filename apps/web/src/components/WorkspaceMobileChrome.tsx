@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Globe, Home, MoreHorizontal, Plus, Search, UserRound, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/drawer";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import { buildNotebookActions } from "@/lib/notebook-actions";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
@@ -151,6 +153,7 @@ export const MobileNotebookPicker = ({
   const [notebookSearch, setNotebookSearch] = useState("");
   const [shareNotebook, setShareNotebook] = useState<{ id: string; name: string } | null>(null);
   const [actionsNotebookId, setActionsNotebookId] = useState<string | null>(null);
+  const [idCopyNotice, setIdCopyNotice] = useState<{ id: string; status: "copied" | "error" } | null>(null);
   const openNotebookActionsIdRef = useRef<string | null>(null);
   const notebookSharesQuery = useQuery({
     queryKey: ["notebook-shares", getConfiguredDesktopApiBaseUrl(), userId],
@@ -162,6 +165,17 @@ export const MobileNotebookPicker = ({
     () => new Set(notebookSharesQuery.data?.shares.map((share) => share.notebookId) ?? []),
     [notebookSharesQuery.data],
   );
+
+  useEffect(() => {
+    if (!idCopyNotice) return;
+    const timer = window.setTimeout(() => setIdCopyNotice(null), idCopyNotice.status === "copied" ? 2200 : 3000);
+    return () => window.clearTimeout(timer);
+  }, [idCopyNotice]);
+
+  const handleCopyNotebookId = async (notebookId: string) => {
+    const copied = await copyTextToClipboard(notebookId);
+    setIdCopyNotice({ id: notebookId, status: copied ? "copied" : "error" });
+  };
   const tree = useMemo(() => buildNotebookTree(notebooks), [notebooks]);
   const filteredTree = useMemo(() => filterNotebookTree(tree, notebookSearch), [notebookSearch, tree]);
   const selectedAncestorIds = useMemo(
@@ -327,6 +341,7 @@ export const MobileNotebookPicker = ({
                   onToggleAllNotes={onToggleAllNotes}
                   onDeleteNotebook={onDeleteNotebook}
                   onActionsNotebookIdChange={handleActionsNotebookIdChange}
+                  onCopyNotebookId={handleCopyNotebookId}
                 />
               ))}
             </>
@@ -365,6 +380,11 @@ export const MobileNotebookPicker = ({
           />
         </Suspense>
       )}
+      {idCopyNotice && (
+        <ClipboardCopyNotice status={idCopyNotice.status}>
+          {t(idCopyNotice.status === "copied" ? "notebookTree.idCopied" : "notebookTree.idCopyFailed", { id: idCopyNotice.id })}
+        </ClipboardCopyNotice>
+      )}
     </>
   );
 };
@@ -389,6 +409,7 @@ const MobileNotebookPickerItem = ({
   onToggleAllNotes,
   onDeleteNotebook,
   onActionsNotebookIdChange,
+  onCopyNotebookId,
 }: {
   node: NotebookNode;
   depth: number;
@@ -409,6 +430,7 @@ const MobileNotebookPickerItem = ({
   onToggleAllNotes: (notebook: Notebook) => void;
   onDeleteNotebook: (notebook: Notebook) => void;
   onActionsNotebookIdChange: (notebookId: string | null) => void;
+  onCopyNotebookId: (notebookId: string) => void;
 }) => {
   const { t } = useTranslation();
   const actionsTriggerRef = useRef<HTMLButtonElement>(null);
@@ -424,9 +446,7 @@ const MobileNotebookPickerItem = ({
     onCreateNotebook,
     onImportMarkdown,
     onRenameNotebook,
-    onCopyNotebookId: async (notebookId) => {
-      await navigator.clipboard.writeText(notebookId).catch(() => undefined);
-    },
+    onCopyNotebookId,
     onEditNotebookAppearance,
     onToggleAllNotes,
     onShare: () => onShare({ id: node.id, name: node.name }),
@@ -579,6 +599,7 @@ const MobileNotebookPickerItem = ({
               onToggleAllNotes={onToggleAllNotes}
               onDeleteNotebook={onDeleteNotebook}
               onActionsNotebookIdChange={onActionsNotebookIdChange}
+              onCopyNotebookId={onCopyNotebookId}
             />
           ))}
         </div>

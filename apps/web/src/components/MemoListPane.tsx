@@ -839,7 +839,7 @@ export const MemoListPane = ({
           are not offset by the memo pane's backdrop-filter containing block. */}
       <MemoListContextMenu
         memoContextMenu={memoContextMenu}
-        groups={activeMemoActionGroups.filter((group) => group.id !== "share")}
+        groups={activeMemoActionGroups}
         onClose={clearContextMenu}
       />
 
