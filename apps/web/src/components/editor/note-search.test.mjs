@@ -3,11 +3,14 @@ import { Suspense, act, createElement, lazy, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { Schema } from "@tiptap/pm/model";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { restoreTestGlobal } from "../../lib/restore-test-global.mjs";
 import { EditorNoteSearchBar } from "./EditorNoteSearchBar.tsx";
 import { useEditorNoteSearchController } from "./useEditorNoteSearchController.ts";
 import {
+  NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY,
   compileNoteSearchRegex,
+  createNoteSearchHighlightPlugin,
   expandSearchReplacement,
   formatNoteSearchMatchLabel,
   getNextSearchMatchIndex,
@@ -296,5 +299,145 @@ describe("note search focus behavior", () => {
     expect(window.document.activeElement).toBe(input);
     expect(focusCounts.get(input)).toBeGreaterThan(prevFocusCount);
     expect(selectCounts.get(input)).toBeGreaterThan(prevSelectCount);
+  });
+
+  test("updates ProseMirror search highlight decorations via transaction meta without unregistering the plugin", async () => {
+    const plugin = createNoteSearchHighlightPlugin();
+    let state = EditorState.create({
+      doc: documentWithParagraphs("alpha beta alpha"),
+      plugins: [plugin],
+    });
+
+    const initialPluginState = NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY.getState(state);
+    expect(initialPluginState?.matches).toEqual([]);
+    expect(initialPluginState?.decorations.find()).toEqual([]);
+
+    state = state.apply(
+      state.tr.setMeta(NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY, {
+        query: "alpha",
+        activeIndex: 0,
+        regexEnabled: false,
+      }),
+    );
+    const matchedState = NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY.getState(state);
+    expect(matchedState?.matches).toEqual([
+      { from: 1, to: 6 },
+      { from: 12, to: 17 },
+    ]);
+    expect(matchedState?.decorations.find().length).toBe(2);
+    expect(matchedState?.decorations.find()[0]?.type.attrs.class).toContain("edgeever-search-match-active");
+
+    // Changing only activeIndex preserves cached match positions.
+    state = state.apply(
+      state.tr.setMeta(NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY, {
+        activeIndex: 1,
+      }),
+    );
+    const nextActiveState = NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY.getState(state);
+    expect(nextActiveState?.matches).toBe(matchedState?.matches);
+    expect(nextActiveState?.decorations.find()[1]?.type.attrs.class).toContain("edgeever-search-match-active");
+
+    // Pure selection transactions reuse the exact plugin state without rescanning.
+    state = state.apply(
+      state.tr.setSelection(TextSelection.create(state.doc, 2)),
+    );
+    expect(NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY.getState(state)).toBe(nextActiveState);
+
+    // Document edits recompute matches automatically.
+    state = state.apply(state.tr.insertText(" alpha", 17));
+    expect(NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY.getState(state)?.matches.length).toBe(3);
+
+    // Clearing the query clears decorations.
+    state = state.apply(
+      state.tr.setMeta(NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY, { query: "" }),
+    );
+    expect(NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY.getState(state)?.decorations.find()).toEqual([]);
+
+    // Verify controller registers once and dispatches metadata on contentSearchQuery updates.
+    const { window } = parseHTML("<!DOCTYPE html><html><head></head><body><div id='root'></div></body></html>");
+    window.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+    window.cancelAnimationFrame = (id) => clearTimeout(id);
+    globalThis.window = window;
+    globalThis.document = window.document;
+    globalThis.Node = window.Node;
+    globalThis.Element = window.Element;
+    globalThis.HTMLElement = window.HTMLElement;
+    globalThis.HTMLInputElement = window.HTMLInputElement;
+    globalThis.requestAnimationFrame = window.requestAnimationFrame;
+    globalThis.cancelAnimationFrame = window.cancelAnimationFrame;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+    let registerCount = 0;
+    let unregisterCount = 0;
+    const editorState = {
+      value: EditorState.create({ doc: documentWithParagraphs("alpha beta alpha") }),
+    };
+    const fakeEditor = {
+      isDestroyed: false,
+      extensionManager: {},
+      get state() { return editorState.value; },
+      view: {
+        domAtPos: () => ({ node: window.document.body }),
+        dispatch: (tr) => {
+          editorState.value = editorState.value.apply(tr);
+        },
+      },
+      registerPlugin: (nextPlugin) => {
+        registerCount += 1;
+        editorState.value = editorState.value.reconfigure({
+          plugins: [...editorState.value.plugins, nextPlugin],
+        });
+      },
+      unregisterPlugin: (key) => {
+        unregisterCount += 1;
+        editorState.value = editorState.value.reconfigure({
+          plugins: editorState.value.plugins.filter((item) => item.spec.key !== key),
+        });
+      },
+      chain: () => ({
+        setTextSelection: () => ({ scrollIntoView: () => ({ run: () => true }) }),
+      }),
+    };
+
+    function ControllerHarness({ contentSearchQuery }) {
+      const markdownSourceEditorRef = useRef(null);
+      const scrollRef = useRef(null);
+      useEditorNoteSearchController({
+        markdownMode: false,
+        markdownSource: "",
+        markdownSourceEditorRef,
+        contentSearchQuery,
+        dirtyVersion: 0,
+        editor: fakeEditor,
+        editorInstanceKey: "memo-1",
+        editorScrollContainerRef: scrollRef,
+        memoId: "memo-1",
+        readOnly: false,
+        replaceFocusToken: 0,
+        searchFocusToken: 0,
+      });
+      return null;
+    }
+
+    root = createRoot(window.document.getElementById("root"));
+    await act(async () => {
+      root.render(createElement(ControllerHarness, { contentSearchQuery: "" }));
+    });
+    expect(registerCount).toBe(1);
+    expect(unregisterCount).toBe(0);
+
+    for (const query of ["a", "al", "alp", "alpha"]) {
+      await act(async () => {
+        root.render(createElement(ControllerHarness, { contentSearchQuery: query }));
+      });
+    }
+    expect(registerCount).toBe(1);
+    expect(unregisterCount).toBe(0);
+    expect(NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY.getState(editorState.value)?.query).toBe("alpha");
+    expect(NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY.getState(editorState.value)?.matches.length).toBe(2);
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
   });
 });

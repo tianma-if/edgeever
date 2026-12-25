@@ -51,6 +51,7 @@ import {
   MemoSelectionActionBar,
   MobileSelectionActionBar,
 } from "./memo-list/MemoSelectionActionBar";
+import { useDebouncedMemoSearch } from "./memo-list/useDebouncedMemoSearch";
 import { useMemoListEffects } from "./memo-list/useMemoListEffects";
 
 export { MemoSelectionActionBar };
@@ -276,6 +277,17 @@ export const MemoListPane = ({
   const [searchFocused, setSearchFocused] = useState(false);
   const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
   const listRootRef = useRef<HTMLDivElement | null>(null);
+  const {
+    draftSearch,
+    handleSearchChange,
+    handleSearchCompositionStart,
+    handleSearchCompositionEnd,
+    clearSearchImmediately,
+  } = useDebouncedMemoSearch({
+    search,
+    onSearch,
+    onClearSelection,
+  });
 
   useEffect(() => () => {
     if (wechatCopyNoticeTimerRef.current !== null) {
@@ -565,20 +577,13 @@ export const MemoListPane = ({
   };
 
   const handleClearSearch = () => {
-    onClearSelection();
-    onSearch("");
+    clearSearchImmediately();
     focusSearchInput();
   };
 
-  const handleSearchChange = (value: string) => {
-    if (value !== search) onClearSelection();
-    onSearch(value);
-  };
-
   const handleResetListConstraints = () => {
-    onClearSelection();
+    clearSearchImmediately();
     onFilterModeChange("all");
-    onSearch("");
     if (selectedTag) onClearTag();
     focusSearchInput();
   };
@@ -632,8 +637,8 @@ export const MemoListPane = ({
         canToggleVisibleMemoSelection={canToggleVisibleMemoSelection}
         allVisibleMemosSelected={allVisibleMemosSelected}
         visibleSelectionToggleLabel={visibleSelectionToggleLabel}
-        search={search}
-        searchActive={searchActive}
+        search={draftSearch}
+        searchActive={Boolean(draftSearch.trim())}
         searchFocused={searchFocused}
         mobileSearchActive={mobileSearchActive}
         searchInputRef={searchInputRef}
@@ -660,6 +665,8 @@ export const MemoListPane = ({
         onSelectSharedNotebook={onSelectSharedNotebook}
         onSetSearchFocused={setSearchFocused}
         onSearchChange={handleSearchChange}
+        onSearchCompositionStart={handleSearchCompositionStart}
+        onSearchCompositionEnd={handleSearchCompositionEnd}
         onClearSearch={handleClearSearch}
         onCancelMobileSearch={onCancelMobileSearch}
         onResetListConstraints={handleResetListConstraints}
