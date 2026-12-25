@@ -33,6 +33,8 @@
   </p>
 </div>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-tianma-if-edgeever-3a71a638/badge.svg)](https://www.tensorblock.co/mcp/servers/github-tianma-if-edgeever-3a71a638)
+
 EdgeEver は、オープンソースのノートと知識ベースの作業領域です。クラシックで高効率な三ペインの作業体験（ツリー階層・ノート一覧・エディタ）を継承しつつ、データを自分で持ち、AI Agent と連携できます。
 
 > 💡 **サーバーレス、ずっと無料**

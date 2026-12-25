@@ -33,6 +33,8 @@
   </p>
 </div>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-tianma-if-edgeever-3a71a638/badge.svg)](https://www.tensorblock.co/mcp/servers/github-tianma-if-edgeever-3a71a638)
+
 EdgeEver ist ein moderner, quelloffener Arbeitsbereich für Notizen und persönliches Wissensmanagement. Es bewahrt den klassischen, hocheffizienten Drei-Spalten-Produktivitäts-Workflow (Verzeichnisbaum · Notizliste · Editor) und bietet gleichzeitig eine offene Datenarchitektur sowie nahtlose KI-Agenten-Integration für vollständige Datenhoheit und intelligente Produktivität.
 
 > 💡 **Serverless & dauerhaft 100 % kostenlos**

@@ -33,6 +33,8 @@
   </p>
 </div>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-tianma-if-edgeever-3a71a638/badge.svg)](https://www.tensorblock.co/mcp/servers/github-tianma-if-edgeever-3a71a638)
+
 EdgeEver to nowoczesna, otwartoźródłowa przestrzeń do notatek i zarządzania wiedzą. Zachowuje wygodę klasycznego, wysoce efektywnego układu trzech paneli (drzewo katalogów · lista notatek · edytor), a jednocześnie daje kontrolę nad danymi i bezpośrednią współpracę z agentami AI.
 
 > 💡 **Bez serwera i bez opłat w ramach darmowego planu**
