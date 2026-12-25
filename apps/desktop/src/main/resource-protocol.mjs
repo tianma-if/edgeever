@@ -101,6 +101,8 @@ export const createResourceCacheWrites = () => {
 export const createResourceProtocolHandler = options => {
   const verifiedFiles = new Map();
   const cacheWrites = options.cacheWrites ?? createResourceCacheWrites();
+  const reportError = options.onError;
+  const reportSuccess = options.onSuccess;
   const serve = async (request, assertCurrent, resourceId, bytesPath, cacheRead) => {
     const downloadDisposition = downloadContentDispositionFromRequest(request.url);
     const directory = dirname(bytesPath);
@@ -158,6 +160,7 @@ export const createResourceProtocolHandler = options => {
         verifiedFiles.set(bytesPath, fingerprint);
       }
       assertCurrent();
+      reportSuccess?.(resourceId);
       return fileResponse(bytesPath, metadata.contentType, request);
     };
     if (request.cache !== "reload") {
@@ -165,7 +168,7 @@ export const createResourceProtocolHandler = options => {
         assertCurrent();
         if (error.code !== "ENOENT") {
           damagedCache = true;
-          void options.onError?.(resourceId, error);
+          void reportError?.(resourceId, error);
         }
         // Fall through to the instance while online, then persist the response.
       }
@@ -266,7 +269,7 @@ export const createResourceProtocolHandler = options => {
             } catch (error) {
               await reader.cancel(error).catch(() => {});
               await cleanup();
-              void options.onError?.(resourceId, error);
+              void reportError?.(resourceId, error);
               if (!cancelled) controller.error(error);
             }
           })();
@@ -292,7 +295,7 @@ export const createResourceProtocolHandler = options => {
       if (request.cache === "reload") {
         try { return await cachedResponse(); } catch { /* No offline copy. */ }
       }
-      void options.onError?.(resourceId, error);
+      void reportError?.(resourceId, error);
       return new Response("Resource unavailable", { status: 504 });
     }
   };
@@ -302,7 +305,10 @@ export const createResourceProtocolHandler = options => {
     if (!resourceId) return new Response("Invalid resource", { status: 400 });
     const bytesPath = join(options.getDirectory(), `${resourceId}.bin`);
     const read = cacheWrites.observe(bytesPath);
-    try { return await serve(request, assertCurrent, resourceId, bytesPath, read); }
-    finally { if (!read.streaming) read.release(); }
+    try {
+      const response = await serve(request, assertCurrent, resourceId, bytesPath, read);
+      if (response.ok) reportSuccess?.(resourceId);
+      return response;
+    } finally { if (!read.streaming) read.release(); }
   };
 };
