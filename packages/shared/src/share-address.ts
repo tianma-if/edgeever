@@ -1,5 +1,3 @@
-import { isValidMemoShareSlug, RESERVED_MEMO_SHARE_SLUGS } from "./share-slug";
-
 const PUBLIC_NOTE_SHARE_PREFIX = "/share/note/";
 
 /** Pre-unification random tokens stayed 43 base64url characters. */
@@ -15,7 +13,7 @@ export const isResolvableMemoShareSegment = (value: string) => {
   return slug.length >= 3
     && slug.length <= 40
     && LEGACY_NOTE_SHARE_SLUG_PATTERN.test(slug)
-    && !RESERVED_MEMO_SHARE_SLUGS.includes(slug);
+    && slug !== "notebook";
 };
 
 /** Canonical public address for a standalone note. The random token remains available as an alias. */
@@ -28,4 +26,8 @@ export const publicNoteSharePath = (
 export const publicNoteRawSharePath = (segment: string) => `${publicNoteSharePath(segment)}/raw`;
 
 export const isValidMemoSharePathSegment = (value: string) =>
-  isLegacyShareToken(value) || isValidMemoShareSlug(value);
+  isLegacyShareToken(value) || (
+    /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(value)
+    && !value.includes("--")
+    && value !== "notebook"
+  );

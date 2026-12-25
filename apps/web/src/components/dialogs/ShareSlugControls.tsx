@@ -43,7 +43,7 @@ export const ShareSlugControls = ({
         {t("sharing.customSlugLabel")}
       </label>
       <div className="flex items-center gap-1.5">
-        <span className="shrink-0 font-mono text-xs text-slate-500">/share/</span>
+        <span className="shrink-0 font-mono text-xs text-slate-500">/share/note/</span>
         <Input
           id={inputId}
           value={draft}

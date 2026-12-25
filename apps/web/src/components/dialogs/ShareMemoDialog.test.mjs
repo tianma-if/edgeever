@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { getPublicRawShareUrl, getPublicShareUrl } from "./ShareMemoDialog.tsx";
 
 const source = readFileSync(new URL("./ShareMemoDialog.tsx", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
+const slugControlsSource = readFileSync(new URL("./ShareSlugControls.tsx", import.meta.url), "utf8");
 
 describe("ShareMemoDialog raw markdown link support", () => {
   test("generates public share URLs, canonical /raw links, and .md compatibility", () => {
@@ -34,6 +35,11 @@ describe("ShareMemoDialog raw markdown link support", () => {
     expect(source).toContain('t("sharing.openMarkdown")');
     expect(source).toContain('window.open(rawUrl, "_blank", "noopener,noreferrer")');
     expect(source).toContain('!share.passwordProtected');
+  });
+
+  test("shows the canonical note prefix for custom addresses", () => {
+    expect(slugControlsSource).toContain('>/share/note/<');
+    expect(slugControlsSource).not.toMatch(/>\/share\/<\/span>/);
   });
 
   test("switches compact hint text when password protection is active", () => {

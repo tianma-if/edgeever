@@ -366,7 +366,7 @@ export const ShareMemoDialog = ({
                   <Button
                     type="button"
                     variant="outline"
-        onClick={() => window.open(rawUrl, "_blank", "noopener,noreferrer")}
+                    onClick={() => window.open(rawUrl, "_blank", "noopener,noreferrer")}
                   >
                     <FileCode2 className="h-4 w-4" />
                     {t("sharing.openMarkdown")}

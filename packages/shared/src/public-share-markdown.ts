@@ -1,4 +1,4 @@
-import { getMemoDisplayTitle } from "./memo-title";
+import { getMemoDisplayTitle } from "./memo-title.ts";
 
 /** Markdown body for a public note. A title already used as the first heading is kept once. */
 export const publicShareMarkdown = (title: string | null, body: string) => {
