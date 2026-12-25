@@ -1,73 +1,58 @@
 {
-  "version": "2.75.0",
+  "version": "2.75.1",
   "changes": {
     "en-US": [
-      "Focus connectors on the open protocol: retire the experimental built-in Notion, Feishu Docs, and Email IMAP providers while keeping the open connector protocol and extension framework. Because third-party APIs, auth flows, and long-term sync adapters require heavy ongoing maintenance, the core release focuses on the open connector protocol, standard API, and MCP for custom or extension-based integrations.",
-      "Retire Web PWA install and offline cache support and ship a self-destroying Service Worker to clean up legacy caches; use the native EdgeEver desktop or mobile apps instead.",
-      "Streamline note image export to six core templates (Glass, Quote, Book, Memo, Black Sun, Code), with automatic fallback for previously saved templates.",
-      "Add OAuth 2.1 (CIMD + PKCE and `private_key_jwt`) authentication to the remote `/mcp` endpoint for OAuth-only AI clients, while keeping existing static Bearer tokens compatible.",
-      "Upgrade architecture diagrams with manual resizing for nodes and boundaries, manual boundary embedding and toolbar assignment, improved cross-boundary auto-layout and orthogonal edge routing, and toolbar tools for edge styles/arrows, alignment, custom colors, and grouping.",
-      "Support exporting only the active editor selection as a note image on Web and Desktop, with a toggle between selection and full note. Thanks to @sivdead (#1217).",
-      "Enhance code block editing with searchable language selection, language descriptions, session language memory, confirmed deletion, and one-click blank-line insertion between adjacent code blocks with Backspace protection. Thanks to @syunnrai123 (#1204, #1234).",
-      "Keep code blocks that contain nested code fences intact across Markdown round-trips. Thanks to @xfurqan0 (#1224).",
-      "Pin tag list and workspace stats joins to the `memos` primary key to prevent tag queries from exhausting Cloudflare D1 reads. Thanks to @imanty (#1226).",
-      "Save downloaded image and video attachments directly to the system photo gallery on Android and iOS.",
-      "Polish TOTP two-factor setup expiry states, unspaced secret key display, and charcoal palette styling.",
-      "Render plugin `showNotice` messages as non-blocking toasts and update EdgeEver AI Memory in the official marketplace to v0.2.4.",
-      "Remove client-side telemetry from Web Clipper in favor of official browser store analytics, and refine anonymous install telemetry and Docker version fallback."
+      "Debounce memo list search and update editor search highlights incrementally via ProseMirror plugin state to eliminate typing lag.",
+      "Avoid redundant EditorPane re-renders on selection or transaction updates and throttle repeated desktop resource cache-failure logs. Thanks to @iceyy-y (#1250).",
+      "Reduce Cloudflare D1 reads for MCP shared table pagination, polling, and batch record updates. Thanks to @TMGT (#1236).",
+      "Resolve Windows dsh.cmd shims directly without cmd.exe so DeepSeek Harness CLI is detected and launched reliably on Windows.",
+      "Preserve anti-aliased alpha channels in macOS menu bar tray template icons for sharper rendering on Retina displays.",
+      "Surface actionable guidance when Windows antivirus software blocks the desktop sidecar with EPERM, and update Windows preview documentation.",
+      "Save downloaded Android gallery media into DCIM/EdgeEver and transcode static WebP/AVIF images for broader system gallery compatibility.",
+      "Prevent chunk load errors and tool routes from getting stuck in safe startup mode on Web and Desktop.",
+      "Gate third-party OSS settings UI by instance policy and enforce public sharing and quota checks for built-in publish-image hosting.",
+      "Display the user avatar in the sidebar profile, streamline the account info card, and move the cloud trial purchase entry to the sidebar footer."
     ],
     "zh-CN": [
-      "连接器聚焦开放协议：移除实验阶段的 Notion、飞书文档与邮箱 IMAP 内置连接器，保留开放连接器协议与扩展框架；由于第三方平台接口变动频繁、鉴权与长期同步维护成本较高，社区版将聚焦于稳定的开放连接器协议、标准 API 与 MCP，方便通过扩展或自定义工作流按需对接外部服务。",
-      "移除 Web 端 PWA 安装与离线缓存支持，并通过自清理 Service Worker 自动清除旧版本残留缓存；推荐使用 EdgeEver 桌面端或原生移动 App。",
-      "精简笔记长图导出模板至 6 款核心模板（玻璃、金句、书籍、便签、黑日、代码），此前保存的其他模板偏好会自动平滑回退至对应核心模板。",
-      "远程 `/mcp` 入口新增 OAuth 2.1（CIMD + PKCE 及 `private_key_jwt`）鉴权支持，便于适配仅支持 OAuth 的外部 AI 客户端，原有静态 Bearer Token 方式保持兼容。",
-      "架构图全面升级：支持手动缩放节点与边界容器、拖拽或通过工具栏设置/解除边界归属关系，优化跨边界自动布局与正交连线路由以减少交叉，并在工具栏新增连线样式与箭头、对齐、自定义颜色及多形状组合工具。",
-      "Web 与桌面端支持仅将编辑器中当前选中的内容导出为笔记长图，并可在预览弹窗中切换「仅选中内容 / 整篇笔记」。感谢 @sivdead（#1217）。",
-      "代码块编辑体验增强：支持语言搜索、语言说明、会话内记忆上次使用的语言与二次确认删除，并支持在相邻代码块之间一键插入空行及防误删保护。感谢 @syunnrai123（#1204、#1234）。",
-      "修复代码块内包含代码围栏（如 Markdown 示例）时，往返解析导致代码块被截断的问题。感谢 @xfurqan0（#1224）。",
-      "修复标签列表与工作区统计查询未按主键关联导致 Cloudflare D1 读取行数暴增的问题。感谢 @imanty（#1226）。",
-      "修复 Android 与 iOS 端下载图片和视频附件时未保存到系统相册的问题。",
-      "优化两步验证（TOTP）配置流程中的二维码过期状态提示、无空格密钥展示与炭灰视觉配色。",
-      "将插件 `showNotice` 改为非阻塞式 Toast 提示，并将官方插件市场中的「EdgeEver AI 记忆」更新至 v0.2.4。",
-      "移除浏览器剪藏扩展的客户端侧匿名统计代码（改用浏览器商店官方统计），并完善客户端匿名安装统计与 Docker 版本号回退逻辑。"
+      "为笔记列表搜索增加防抖，并将编辑器搜索高亮改为通过 ProseMirror 插件状态增量更新，消除搜索输入卡顿。",
+      "避免选区或事务更新时触发多余的编辑器重渲染，并对桌面端远端资源缓存失败日志进行节流。感谢 @iceyy-y（#1250）。",
+      "优化 MCP 共享多维表格的分页、轮询与批量记录更新查询，大幅降低 Cloudflare D1 读取行数。感谢 @TMGT（#1236）。",
+      "修复 Windows 下仅存在 dsh.cmd 时 DeepSeek Harness CLI 被误报为未安装的问题，并直接解析垫片启动而无需经过 cmd.exe。",
+      "保留 macOS 菜单栏托盘模板图标的抗锯齿透明通道，解决 Retina 屏幕下图标边缘锯齿和发虚问题。",
+      "在 Windows 杀毒软件拦截桌面端本地服务（EPERM）时提供可操作的排查提示，并同步更新 Windows 预览版文档。",
+      "修复 Android 端保存图片和视频至系统相册的路径（保存至 DCIM/EdgeEver），并将静态 WebP/AVIF 图片转码以提升相册兼容性。",
+      "修复 Web 与桌面端因脚本分片加载失败或停留在工具路由时陷入安全启动模式的问题。",
+      "按实例策略与套餐限制控制第三方 OSS 对象存储设置入口，并补全内置公开图床的分享权限与配额校验。",
+      "在侧边栏个人入口展示用户头像、精简账号信息卡片，并将云端试用购买入口移至侧边栏底部。"
     ],
     "ja": [
-      "コネクターをオープンプロトコルに集約：実験的な組み込み Notion、Feishu Docs、メール IMAP プロバイダーを終了し、オープンコネクタープロトコルと拡張フレームワークを維持します。標準 API や MCP とあわせて外部サービスとの連携に集中します。",
-      "Web 版 PWA のインストールおよびオフラインキャッシュを終了し、旧キャッシュを自動削除するクリーンアップ用 Service Worker に置き換えました。ネイティブのデスクトップ版・モバイル版アプリのご利用をおすすめします。",
-      "ノート画像書き出しのテンプレートを6つのコアテンプレート（Glass、Quote、Book、Memo、Black Sun、Code）に整理し、以前保存した設定は対応テンプレートへ自動フォールバックします。",
-      "リモート `/mcp` エンドポイントに OAuth 2.1（CIMD + PKCE および `private_key_jwt`）認証を追加し、既存の静的 Bearer Token 方式との互換性も維持しました。",
-      "アーキテクチャ図を大幅に強化：ノードや境界コンテナの手動リサイズ、境界への所属設定と解除、境界をまたぐ自動レイアウトと直交配線の最適化、ツールバーでの線種・矢印・整列・カスタムカラー・グループ化機能を追加しました。",
-      "Web 版・デスクトップ版でエディター上の選択範囲のみをノート画像として書き出せるようになり、プレビュー画面で選択範囲とノート全体を切り替えられます。@sivdead（#1217）に感謝します。",
-      "コードブロックの編集体験を強化：言語検索・説明表示・直近言語の記憶・確認付き削除に加え、隣接するコードブロック間に空行を挿入する操作と誤削除防止を追加しました。@syunnrai123（#1204、#1234）に感謝します。",
-      "コードフェンスを含むコードブロック（Markdown の例など）が往復変換時に途切れる不具合を修正しました。@xfurqan0（#1224）に感謝します。",
-      "タグ一覧とワークスペース統計のクエリを主キー結合に固定し、Cloudflare D1 の読み取り行数が急増する不具合を修正しました。@imanty（#1226）に感謝します。",
-      "モバイル版でダウンロードした画像や動画の添付ファイルがシステムの写真ライブラリに保存されない不具合を修正しました。",
-      "2段階認証（TOTP）設定フローの有効期限表示、スペースなしのシークレットキー表示、チャコール配色を改善しました。",
-      "プラグインの `showNotice` を非ブロッキングのトースト通知に変更し、公式マーケットプレイスの「EdgeEver AI Memory」を v0.2.4 に更新しました。",
-      "Web Clipper のクライアント側匿名テレメトリを削除して公式ストア統計へ移行し、クライアントの匿名インストール統計と Docker 版バージョンフォールバックを改善しました。"
+      "メモ一覧の検索にデバウンスを導入し、エディターの検索ハイライトを ProseMirror プラグイン状態で差分更新するようにして入力時のカクつきを解消しました。",
+      "選択変更やトランザクション更新時の不要なエディター再描画を防ぎ、デスクトップ版のリソースキャッシュ失敗ログをスロットリングしました。@iceyy-y（#1250）に感謝します。",
+      "MCP 共有テーブルのページネーション・ポーリング・一括レコード更新における Cloudflare D1 の読み取り数を大幅に削減しました。@TMGT（#1236）に感謝します。",
+      "Windows で dsh.cmd のみが存在する場合に DeepSeek Harness CLI が未インストールと誤判定される問題を修正し、cmd.exe を介さず直接起動できるようにしました。",
+      "macOS メニューバーのトレイテンプレートアイコンでアンチエイリアス付きアルファチャンネルを保持し、Retina ディスプレイでの表示を鮮明にしました。",
+      "Windows のセキュリティソフトによりデスクトップのサイドカー起動が EPERM でブロックされた場合に具体的な対処案内を表示し、Windows プレビュー版ドキュメントを更新しました。",
+      "Android でダウンロードした画像・動画を DCIM/EdgeEver に保存するようにし、静止 WebP/AVIF 画像を変換してシステムギャラリーとの互換性を改善しました。",
+      "Web およびデスクトップ版でチャンク読み込みエラーやツールルート滞在時にセーフ起動モードから抜け出せなくなる問題を修正しました。",
+      "インスタンスポリシーとプランに応じてサードパーティ OSS 設定 UI を制御し、内蔵公開画像ホスティングの共有権限およびクォータ検証を強化しました。",
+      "サイドバーのプロフィールにユーザーアバターを表示し、アカウント情報カードを整理するとともに、クラウド試用の購入リンクをサイドバー下部へ移動しました。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Save downloaded image and video attachments directly to the Photos library.",
-      "Streamline note image export to six core templates (Glass, Quote, Book, Memo, Black Sun, Code), with automatic fallback for saved preferences.",
-      "Enhance code block editing and keep code blocks with nested code fences intact across Markdown round-trips.",
-      "Polish TOTP two-factor setup expiry states, unspaced secret key display, and charcoal palette styling.",
-      "Add OAuth 2.1 authentication to remote /mcp and optimize tag query database reads."
+      "Improve note search and editor responsiveness by reducing redundant re-renders and incremental search highlighting.",
+      "Reduce database reads for MCP shared table operations and refine storage and sharing policy checks.",
+      "Refine account profile display and improve overall stability."
     ],
     "zh-CN": [
-      "图片和视频附件下载现已直接保存到系统相册。",
-      "精简笔记长图导出模板至 6 款核心模板（玻璃、金句、书籍、便签、黑日、代码），此前保存的偏好会自动平滑兼容。",
-      "优化代码块编辑体验，并修复嵌套代码围栏在 Markdown 往返解析时被截断的问题。",
-      "优化两步验证（TOTP）配置流程中的二维码过期提示、无空格密钥展示与炭灰配色。",
-      "远程 /mcp 新增 OAuth 2.1 鉴权支持，并优化标签查询数据库读取性能。"
+      "优化笔记搜索与编辑器响应速度，减少多余重渲染并采用增量搜索高亮。",
+      "优化 MCP 共享多维表格查询性能，并完善存储与分享策略校验。",
+      "优化账号资料展示并提升整体稳定性。"
     ],
     "ja": [
-      "ダウンロードした画像や動画の添付ファイルを写真ライブラリに直接保存できるようになりました。",
-      "ノート画像書き出しのテンプレートを6つのコアテンプレート（Glass、Quote、Book、Memo、Black Sun、Code）に整理し、以前の設定も自動で引き継がれます。",
-      "コードブロックの編集体験を改善し、コードフェンスを含むブロックが Markdown 往復変換時に途切れる不具合を修正しました。",
-      "2段階認証（TOTP）設定フローの有効期限表示、スペースなしのシークレットキー表示、チャコール配色を改善しました。",
-      "リモート /mcp の OAuth 2.1 認証に対応し、タグ検索時のデータベース読み取りを最適化しました。"
+      "不要な再描画の削減と検索ハイライトの差分更新により、メモ検索およびエディターの応答性を改善しました。",
+      "MCP 共有テーブル操作のデータベース読み取りを削減し、ストレージおよび共有ポリシーの検証を改善しました。",
+      "アカウントプロフィールの表示を改善し、全体的な安定性を向上させました。"
     ]
   }
 }
