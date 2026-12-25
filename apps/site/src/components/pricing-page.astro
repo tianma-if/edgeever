@@ -21,7 +21,7 @@ const contactHref = getLocalizedPath(siteLocale, "/contact");
 
 const copy = isZh
   ? {
-      badge: "EdgeEver 官方托管 · 早鸟分批放号中",
+      badge: "EdgeEver 官方托管 · 首批限量 100 席早鸟锁价",
       title: "简单透明的定价，开源永不阉割",
       subtitle:
         "不想折腾 Cloudflare / Docker 部署与运维？选择官方托管云——独立实例、全端不限设备同步、自动更新与云端恢复兜底。所有方案均为一次性按年买断，不自动续费；随时可导出原生 ZIP 无损迁回 100% 免费自托管。",
@@ -35,6 +35,8 @@ const copy = isZh
           tagline: "100% 开源免费（AGPL-3.0），部署在你自己的 Cloudflare 或 Docker / NAS。",
           price: "¥0",
           unit: "/ 永久免费",
+          originalPrice: "",
+          earlyBirdTag: "",
           sub: "与官方云核心功能完全一致，自带 BYOK 与全端同步",
           cta: "免费自托管部署",
           ctaHref: deployHref,
@@ -52,10 +54,12 @@ const copy = isZh
           id: "pro",
           name: "Pro",
           tagline: "免部署开箱即用，含稳定托管与 14 天时间点恢复，适合个人主力知识库。",
-          price: "¥128",
+          price: "¥98",
           unit: "/ 年",
-          sub: "折合 ¥10.7/月 · 一次性按年买断（不自动续费）· 海外参考 $48/年",
-          cta: "申请早鸟名额",
+          originalPrice: "¥128",
+          earlyBirdTag: "早鸟省 ¥30",
+          sub: "折合 ¥8.2/月 · 首批限量 100 席早鸟锁价 · 海外早鸟 $36/年（原价 $48）",
+          cta: "申请早鸟锁价名额",
           ctaPlanValue: "pro",
           highlighted: true,
           features: [
@@ -72,10 +76,12 @@ const copy = isZh
           id: "ultra",
           name: "Ultra",
           tagline: "5 倍存储空间、更高配额、外部 S3 与创作者进阶能力，面向重度知识工作者。",
-          price: "¥258",
+          price: "¥198",
           unit: "/ 年",
-          sub: "折合 ¥21.5/月 · 一次性按年买断（不自动续费）· 海外参考 $96/年",
-          cta: "申请早鸟名额",
+          originalPrice: "¥258",
+          earlyBirdTag: "早鸟省 ¥60",
+          sub: "折合 ¥16.5/月 · 首批限量 100 席早鸟锁价 · 海外早鸟 $72/年（原价 $96）",
+          cta: "申请早鸟锁价名额",
           ctaPlanValue: "ultra",
           highlighted: false,
           features: [
@@ -104,17 +110,17 @@ const copy = isZh
           desc: "购买或续费后 14 天内不满意可申请全额退款；到期前邮件提醒手动续费，绝无静默扣款。",
         },
       ],
-      formBadge: "Early Access · 首批早鸟预约",
+      formBadge: "Early Access · 首批限量 100 席早鸟预约",
       formTitle: "申请 EdgeEver 官方托管早鸟名额",
       formSubtitle:
-        "我们正在完成最后阶段的计费与稳定性验收，并分批邀请首批早鸟用户开通 EdgeEver 官方托管服务。填写以下简短信息即可排队预约，名额就绪后将通过邮件通知。",
+        "我们正在完成最后阶段的计费与稳定性验收，首批开放 100 席早鸟锁价名额（Pro ¥98/年、Ultra ¥198/年，名额满后恢复原价）。填写以下简短信息即可排队预约，名额就绪后将通过邮件发送专属通知。",
       emailLabel: "接收开通通知的邮箱",
       emailPlaceholder: "you@example.com",
       planLabel: "意向套餐",
       planOptions: [
-        { value: "pro", label: "Pro（¥128/年 · 一次性按年买断）" },
-        { value: "ultra", label: "Ultra（¥258/年 · 一次性按年买断）" },
-        { value: "undecided", label: "暂未确定，先占早鸟名额" },
+        { value: "pro", label: "Pro（早鸟 ¥98/年，原价 ¥128 · 一次性按年买断）" },
+        { value: "ultra", label: "Ultra（早鸟 ¥198/年，原价 ¥258 · 一次性按年买断）" },
+        { value: "undecided", label: "暂未确定，先占首批早鸟锁价名额" },
       ],
       painLabel: "你最看重官方云的哪一点？",
       painOptions: [
@@ -149,7 +155,7 @@ const copy = isZh
       dockerAlt: "或查看 Docker 自托管指南",
     }
   : {
-      badge: "EdgeEver Managed Hosting · Early Access Onboarding",
+      badge: "EdgeEver Managed Hosting · First 100 Early-Bird Seats",
       title: "Simple, transparent pricing. Open source stays 100% free.",
       subtitle:
         "Skip server setup, SSL, and backup maintenance with our official managed cloud—isolated workspaces, unlimited device sync, automatic updates, and always-on Remote MCP. Annual passes are one-time purchases with zero auto-renewal; export a lossless native ZIP anytime.",
@@ -163,6 +169,8 @@ const copy = isZh
           tagline: "100% free and open source (AGPL-3.0). Run on your own Cloudflare account or Docker / NAS.",
           price: "$0",
           unit: "/ forever",
+          originalPrice: "",
+          earlyBirdTag: "",
           sub: "Full feature parity with managed hosting—bring your own infrastructure",
           cta: "Deploy Free",
           ctaHref: deployHref,
@@ -180,10 +188,12 @@ const copy = isZh
           id: "pro",
           name: "Pro",
           tagline: "Managed private workspace with instant setup, automatic updates, and 14-day point-in-time recovery.",
-          price: "$48",
+          price: "$36",
           unit: "/ year",
-          sub: "$4/mo equivalent · One-time 1-year pass (no auto-renewal)",
-          cta: "Join Early Access",
+          originalPrice: "$48",
+          earlyBirdTag: "Early Bird · 25% off",
+          sub: "$3/mo equivalent · First 100 early-bird seats (reg. $48/yr) · No auto-renewal",
+          cta: "Claim Early-Bird Seat",
           ctaPlanValue: "pro",
           highlighted: true,
           features: [
@@ -200,10 +210,12 @@ const copy = isZh
           id: "ultra",
           name: "Ultra",
           tagline: "5x storage, higher API/MCP limits, custom domains, and external S3 for power users.",
-          price: "$96",
+          price: "$72",
           unit: "/ year",
-          sub: "$8/mo equivalent · One-time 1-year pass (no auto-renewal)",
-          cta: "Join Early Access",
+          originalPrice: "$96",
+          earlyBirdTag: "Early Bird · 25% off",
+          sub: "$6/mo equivalent · First 100 early-bird seats (reg. $96/yr) · No auto-renewal",
+          cta: "Claim Early-Bird Seat",
           ctaPlanValue: "ultra",
           highlighted: false,
           features: [
@@ -232,17 +244,17 @@ const copy = isZh
           desc: "Request a full refund within 14 calendar days of purchase. We email you before expiry to renew manually—never any surprise auto-charges.",
         },
       ],
-      formBadge: "Early Access · Initial Cohort Onboarding",
+      formBadge: "Early Access · First 100 Early-Bird Seats",
       formTitle: "Request Early Access to EdgeEver Managed Hosting",
       formSubtitle:
-        "We are completing final billing verification and onboarding our initial cohorts to ensure rock-solid sync and backups. Share your email and preferences below and we will invite you as slots open.",
+        "We are completing final billing verification and opening our first 100 early-bird seats (Pro $36/year, Ultra $72/year; regular pricing applies afterward). Share your email and preferences below and we will invite you as slots open.",
       emailLabel: "Work or personal email",
       emailPlaceholder: "you@example.com",
       planLabel: "Preferred plan",
       planOptions: [
-        { value: "pro", label: "Pro ($48/year · one-time annual pass)" },
-        { value: "ultra", label: "Ultra ($96/year · one-time annual pass)" },
-        { value: "undecided", label: "Not sure yet" },
+        { value: "pro", label: "Pro ($36/year Early Bird, reg. $48 · one-time annual pass)" },
+        { value: "ultra", label: "Ultra ($72/year Early Bird, reg. $96 · one-time annual pass)" },
+        { value: "undecided", label: "Not sure yet — reserve an early-bird seat" },
       ],
       painLabel: "What matters most to you in managed hosting?",
       painOptions: [
@@ -333,13 +345,23 @@ const copy = isZh
               <h2 class="font-display text-xl font-bold text-ink">{plan.name}</h2>
               <p class="mt-2 min-h-[48px] text-sm leading-6 text-ink-muted">{plan.tagline}</p>
 
-              <div class="mt-6 flex items-baseline gap-1.5">
+              <div class="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span class="font-display text-4xl font-bold tracking-tight text-ink">
                   {plan.price}
                 </span>
                 <span class="text-sm font-medium text-ink-muted">
                   {plan.unit}
                 </span>
+                {plan.originalPrice && (
+                  <span class="text-base font-medium text-ink-muted/75 line-through decoration-ink-muted/60">
+                    {plan.originalPrice}
+                  </span>
+                )}
+                {plan.earlyBirdTag && (
+                  <span class="inline-flex items-center self-center rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-text ring-1 ring-brand-border/70">
+                    {plan.earlyBirdTag}
+                  </span>
+                )}
               </div>
               <p class="mt-2 min-h-[40px] text-xs leading-5 font-medium text-brand-text">
                 {plan.sub}
