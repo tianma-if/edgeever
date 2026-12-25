@@ -1,5 +1,6 @@
 import { hydrateSharedMemo } from "./table-memo-storage";
 import { accountNoteProseFromRow, collectMemoLinkIds, MemoShareUpdateSchema, NoteBodyFontUpdateSchema, NoteProseUpdateSchema, parsePublishedNoteBodyFont, publicNoteProseFromAccount, PublicShareUnlockSchema, resolveMemoContentDoc, sanitizeNoteProseCss, type AccountNoteProse, type ManagedMemoShare, type MemoShare, type NoteProseAccountRow, type PublicMemoShare, type TiptapDoc } from "@edgeever/shared";
+import { publicNoteSharePath } from "@edgeever/shared/share-address";
 import { zValidator } from "@hono/zod-validator";
 import type { Hono } from "hono";
 import type { AppContext, AppEnv, Bindings } from "./api-context";
@@ -237,7 +238,7 @@ export const registerPublicShareRoutes = (
 
     const reportBaseUrl = getPublicShareReportUrl(c.env);
     const shareOrigin = getPublicShareOrigin(c.env) ?? new URL(c.req.url).origin;
-    const canonicalPageUrl = `${shareOrigin}/share/${encodeURIComponent(row.slug ?? token)}`;
+    const canonicalPageUrl = `${shareOrigin}${publicNoteSharePath(row.slug ?? token)}`;
     const reportAbuseUrl = reportBaseUrl
       ? buildPublicShareReportHref(reportBaseUrl, canonicalPageUrl)
       : null;
