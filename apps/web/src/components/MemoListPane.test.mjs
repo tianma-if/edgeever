@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { act, createElement } from "react";
 import { parseHTML } from "linkedom";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { zhCN } from "../../../../packages/shared/src/i18n/zh-CN.ts";
 import { MemoCard } from "./MemoCard.tsx";
-import { MemoListPane } from "./MemoListPane.tsx";
 
 const domGlobals = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT", "matchMedia"];
 const originalGlobals = new Map(domGlobals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -255,179 +255,19 @@ describe("desktop memo selection mode and modifier guard", () => {
 });
 
 describe("memo list search debouncing and IME handling", () => {
-  test("debounces search commits, waits for IME compositionEnd, and clears immediately", async () => {
-    const { window } = parseHTML("<!DOCTYPE html><html><body><div id='root'></div></body></html>");
-    window.matchMedia = (query) => ({ matches: query === "(min-width: 1024px)", media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} });
-    window.HTMLElement.prototype.scrollTo = () => {};
-    globalThis.window = window;
-    globalThis.document = window.document;
-    globalThis.navigator = window.navigator;
-    globalThis.HTMLElement = window.HTMLElement;
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-    const i18n = createInstance();
-    await i18n.init({ lng: "zh-CN", resources: { "zh-CN": { translation: zhCN } } });
-    const queryClient = new QueryClient();
-
-    const committedSearches = [];
-    let currentSearch = "";
-    const renderPane = () => createElement(
-      QueryClientProvider,
-      { client: queryClient },
-      createElement(
-        I18nextProvider,
-        { i18n },
-        createElement(
-          TooltipProvider,
-          null,
-          createElement(MemoListPane, {
-          notebooks: [],
-          notebook: null,
-          selectedTag: null,
-          memos: [],
-          totalMemoCount: 0,
-          hasMoreMemos: false,
-          isLoadingMoreMemos: false,
-          selectedMemoId: null,
-          selectedMemoIds: new Set(),
-          selectionMode: false,
-          isCreating: false,
-          canCreateMemo: true,
-          isPinning: false,
-          isMoving: false,
-          isMerging: false,
-          isExporting: false,
-          isDeleting: false,
-          view: "notebook",
-          search: currentSearch,
-          searchFocusToken: 0,
-          mobileSearchActive: false,
-          filterMode: "all",
-          sortMode: "updated-desc",
-          onFilterModeChange: () => {},
-          onSortModeChange: () => {},
-          onLoadMoreMemos: () => {},
-          onOpenMemo: () => {},
-          onDeleteMemo: () => {},
-          onRestoreMemo: () => {},
-          onTogglePinMemo: () => {},
-          onDuplicateMemo: () => {},
-          onMoveMemo: () => {},
-          onRequestDocumentAction: () => {},
-          onCopyMemoToWeChat: async () => "copied",
-          onMoveSelectedMemos: () => {},
-          onPinSelectedMemos: () => {},
-          onExportSelectedMemos: () => {},
-          onDeleteSelectedMemos: () => {},
-          onEmptyTrash: () => {},
-          onMerge: () => {},
-          onEnterSelectionMode: () => {},
-          onClearSelection: () => {},
-          onToggleMemo: () => {},
-          onReplaceSelection: () => {},
-          onSearch: (next) => {
-            committedSearches.push(next);
-            currentSearch = next;
-          },
-          onCancelMobileSearch: () => {},
-          onOpenNotebookPicker: () => {},
-          onOpenTags: () => {},
-          onOpenAssets: () => {},
-          onOpenTrash: () => {},
-          onBackFromTrash: () => {},
-          onClearTag: () => {},
-          onSyncMemos: () => {},
-          onCreateMemo: () => {},
-          onImportMarkdownFiles: () => {},
-          isSyncingMemos: false,
-          canSyncMemos: true,
-          mobileListActionsOpen: false,
-          setMobileListActionsOpen: () => {},
-          mobileMoveOpen: false,
-          setMobileMoveOpen: () => {},
-          mobileMoreOpen: false,
-          setMobileMoreOpen: () => {},
-          desktopFilterOpen: false,
-          setDesktopFilterOpen: () => {},
-          desktopSortOpen: false,
-          setDesktopSortOpen: () => {},
-          desktopActionsOpen: false,
-          setDesktopActionsOpen: () => {},
-          isLoading: false,
-          isRefreshing: false,
-          isError: false,
-          onRetry: () => {},
-          multiSelectKeyDown: false,
-          }),
-        ),
-      ),
+  test("debounces search commits, waits for IME compositionEnd, and clears immediately", () => {
+    const result = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL("./MemoListPane.search.fixture.mjs", import.meta.url))],
+      {
+        cwd: fileURLToPath(new URL("../../../../", import.meta.url)),
+        encoding: "utf8",
+        timeout: 25_000,
+      },
     );
-
-    mountedRoot = createRoot(window.document.getElementById("root"));
-    await act(async () => {
-      mountedRoot.render(renderPane());
-    });
-
-    const input = window.document.querySelectorAll('input[role="searchbox"]')[0];
-    expect(input).toBeDefined();
-    const setInputValue = (val) => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(input, val);
-      input.dispatchEvent(new window.Event("input", { bubbles: true }));
-      input.dispatchEvent(new window.Event("change", { bubbles: true }));
-    };
-
-    const waitUntil = async (predicate, timeoutMs = 2000) => {
-      const deadline = Date.now() + timeoutMs;
-      while (!predicate() && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-    };
-
-    // Rapid typing should update input immediately without committing until debounce fires.
-    await act(async () => {
-      setInputValue("a");
-      setInputValue("ab");
-    });
-    expect(input.value).toBe("ab");
-    expect(committedSearches).toEqual([]);
-
-    await act(async () => {
-      await waitUntil(() => committedSearches.length >= 1);
-    });
-    expect(committedSearches).toEqual(["ab"]);
-
-    await act(async () => {
-      mountedRoot.render(renderPane());
-    });
-
-    // IME composition should hold commits until compositionend + debounce.
-    await act(async () => {
-      input.dispatchEvent(new window.Event("compositionstart", { bubbles: true }));
-      setInputValue("n");
-      setInputValue("ni");
-    });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 240));
-    });
-    expect(committedSearches).toEqual(["ab"]);
-
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(input, "你");
-      input.dispatchEvent(new window.Event("compositionend", { bubbles: true }));
-    });
-    await act(async () => {
-      await waitUntil(() => committedSearches.length >= 2);
-    });
-    expect(committedSearches).toEqual(["ab", "你"]);
-
-    await act(async () => {
-      mountedRoot.render(renderPane());
-    });
-
-    // Clearing the search input commits immediately without waiting for debounce.
-    await act(async () => {
-      setInputValue("");
-    });
-    expect(committedSearches).toEqual(["ab", "你", ""]);
-  });
+    expect(result.error).toBeUndefined();
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("MemoListPane search debounce and IME scenarios passed");
+  }, 30_000);
 });
