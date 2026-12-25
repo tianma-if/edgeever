@@ -100,3 +100,55 @@ test("desktop shell menu controller builds application and tray menus and manage
   controller.destroyTray();
   expect(trayDestroyed).toBe(true);
 });
+
+test("edit menu exposes Paste as Plain Text with the macOS shortcut only on macOS", () => {
+  const buildEditMenu = (platform) => {
+    let appMenu = null;
+    const controller = createDesktopShellMenuController({
+      app: {
+        name: "EdgeEver",
+        isPackaged: false,
+        getLocale: () => "en-US",
+        getVersion: () => "2.75.2",
+      },
+      BrowserWindow: { getFocusedWindow: () => null },
+      Menu: {
+        buildFromTemplate: (template) => template,
+        setApplicationMenu: (menu) => { appMenu = menu; },
+      },
+      Tray: class {},
+      nativeImage: { createFromPath: () => ({}), createEmpty: () => ({}) },
+      projectRoot: "/repo",
+      platform,
+      resourcesPath: "/resources",
+      existsImpl: () => false,
+      isNoteWindowContents: () => false,
+      sendDesktopCommand: () => {},
+      applyMenuBarPreferences: () => {},
+      getScreenshotShortcut: () => ({ key: "s", ctrl: true, meta: false, alt: false, shift: true }),
+      isUpdateDownloaded: () => false,
+      isQuitting: () => false,
+      onShowMainWindow: () => {},
+      onCaptureScreenshot: () => {},
+      onInstallUpdate: () => {},
+      onQuit: () => {},
+    });
+    controller.buildApplicationMenu();
+    return appMenu.find((item) => item.label === desktopMenuCopy("en-US").edit).submenu;
+  };
+
+  const macEditMenu = buildEditMenu("darwin");
+  const macPlainTextItem = macEditMenu.find((item) => item.role === "pasteAndMatchStyle");
+  expect(macPlainTextItem).toEqual({
+    label: desktopMenuCopy("en-US").pasteAsPlainText,
+    role: "pasteAndMatchStyle",
+    accelerator: "Alt+Shift+Command+V",
+  });
+  expect(macEditMenu.findIndex((item) => item.role === "pasteAndMatchStyle"))
+    .toBe(macEditMenu.findIndex((item) => item.role === "paste") + 1);
+
+  for (const platform of ["win32", "linux"]) {
+    const editMenu = buildEditMenu(platform);
+    expect(editMenu.some((item) => item.role === "pasteAndMatchStyle")).toBe(false);
+  }
+});
