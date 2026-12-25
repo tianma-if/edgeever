@@ -43,7 +43,7 @@
 ## 巡检共用约定
 
 - 每轮读取本文件和 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)、[PR 巡检细则](docs/agent-pr-review.zh-CN.md) 或 [每日重构细则](docs/agent-refactor-patrol.zh-CN.md)；规则文件缺失或无法读取时仅报告，不凭记忆写入。定时巡检按对应细则的默认授权边界执行（调用方声明更窄范围时从严），禁止修改主工作区、关闭 Issue/PR、发布版本、执行部署、操作生产数据或安装/启动桌面新版。巡检对话用中文简短汇报，GitHub 沟通语言按 [GitHub 协作](#github-协作) 执行。
-- **巡检标签约定**：Issue 的 `awaiting-implementation` 表示维护者已批准自动实现，`awaiting-plan-confirmation` 表示因高风险改动或方案阻塞等待维护者确认，`awaiting-release` 表示整条 Issue 全部诉求已合入 `main`、等待下次正式 Release 后自动关单（三者互斥，见 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)）；PR 的 `awaiting-plan-confirmation` 表示功能价值、方向或高风险方案待维护者拍板（不进入合并确认），`awaiting-merge-confirmation` 表示价值与代码评审均通过、等待维护者合并确认（见 [PR 巡检细则](docs/agent-pr-review.zh-CN.md)）。
+- **巡检标签约定**：Issue 的 `awaiting-implementation` 表示维护者已批准自动实现，`awaiting-plan-confirmation` 表示因高风险改动或方案阻塞等待维护者确认，`awaiting-pr` 表示 Issue 提出者或社区贡献者已主动认领准备提交 PR（巡检暂缓自动实现），`awaiting-release` 表示整条 Issue 全部诉求已合入 `main`、等待下次正式 Release 后自动关单（四者互斥，见 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)）；PR 的 `awaiting-plan-confirmation` 表示功能价值、方向或高风险方案待维护者拍板（不进入合并确认），`awaiting-merge-confirmation` 表示价值与代码评审均通过、等待维护者合并确认（见 [PR 巡检细则](docs/agent-pr-review.zh-CN.md)）。
 - 状态默认存于 `git rev-parse --git-common-dir` 下的 `agent-patrol/<仓库目录>/`，可由调用方指定。状态不提交，交接沿用同一目录。
 - 扫描成功才推进时间，失败项保留待重试。写入超时先查结果，状态丢失从 GitHub 历史恢复。无实质变化时只简报当前状态。
 - **GitHub 写入校验**：发评论、评审或创建 Issue 优先使用 GitHub MCP 工具或 `gh issue/pr ... --body-file -`（若用 `gh api` 从 stdin 读正文必须用 `-F body=@-`，禁止 `-f body=@-`）；写入后须核对远端返回的实际 `body`（非空且非 `@-` 等字面占位符）再记入状态。
