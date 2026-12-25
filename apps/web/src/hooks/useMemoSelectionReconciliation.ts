@@ -2,6 +2,7 @@ import { useCallback, useEffect, type RefObject } from "react";
 
 export const useMemoSelectionReconciliation = ({
   memos,
+  isLoadingMemos = false,
   selectedMemoId,
   setSelectedMemoId,
   rendererRecoveryMode,
@@ -11,6 +12,7 @@ export const useMemoSelectionReconciliation = ({
   createdMemoEditId,
 }: {
   memos: ReadonlyArray<{ id: string }>;
+  isLoadingMemos?: boolean;
   selectedMemoId: string | null;
   setSelectedMemoId: (id: string | null) => void;
   rendererRecoveryMode: boolean;
@@ -29,8 +31,8 @@ export const useMemoSelectionReconciliation = ({
   }, [pendingOpenedMemoIdRef, setSelectedMemoId]);
 
   useEffect(() => {
+    if (rendererRecoveryMode || isLoadingMemos) return;
     const selectedMemoInList = selectedMemoId ? memos.some((memo) => memo.id === selectedMemoId) : false;
-    if (rendererRecoveryMode) return;
     if (creatingMemoSelectionRef.current || pendingCreatedMemoIdRef.current) return;
 
     if (pendingOpenedMemoIdRef.current) {
@@ -47,7 +49,7 @@ export const useMemoSelectionReconciliation = ({
       return;
     }
     if (!selectedMemoId || !selectedMemoInList) setSelectedMemoId(memos[0].id);
-  }, [createdMemoEditId, creatingMemoSelectionRef, memos, pendingCreatedMemoIdRef, pendingOpenedMemoIdRef, rendererRecoveryMode, selectedMemoId, setSelectedMemoId]);
+  }, [createdMemoEditId, creatingMemoSelectionRef, isLoadingMemos, memos, pendingCreatedMemoIdRef, pendingOpenedMemoIdRef, rendererRecoveryMode, selectedMemoId, setSelectedMemoId]);
 
   return clearPendingMemoSelection;
 };

@@ -32,16 +32,16 @@ const mount = async (options = {}) => {
   let api;
   let lists = { A: [source], B: [firstB], C: [firstC], empty: [] };
 
-  const Harness = ({ lists }) => {
+  const Harness = ({ lists, loading }) => {
     const [notebookId, setNotebookId] = useState("A");
     const [selectedMemoId, setSelectedMemoId] = useState(options.initialMemoId === undefined ? source.id : options.initialMemoId);
     const [filter, setFilter] = useState("");
-    const memos = useMemo(() => lists[filter || notebookId] ?? [], [lists, filter, notebookId]);
+    const memos = useMemo(() => (loading ? [] : (lists[filter || notebookId] ?? [])), [lists, filter, notebookId, loading]);
     const pendingOpenedMemoIdRef = useRef(null);
     const pendingCreatedMemoIdRef = useRef(options.pendingCreatedMemoId ?? null);
     const creatingMemoSelectionRef = useRef(false);
     const clearPendingMemoSelection = useMemoSelectionReconciliation({
-      memos, selectedMemoId, setSelectedMemoId,
+      memos, isLoadingMemos: loading, selectedMemoId, setSelectedMemoId,
       rendererRecoveryMode: options.rendererRecoveryMode ?? false,
       createdMemoEditId: options.createdMemoEditId ?? null,
       pendingOpenedMemoIdRef, pendingCreatedMemoIdRef, creatingMemoSelectionRef,
@@ -72,8 +72,9 @@ const mount = async (options = {}) => {
     };
     return createElement("div", null, `${notebookId}:${selectedMemoId ?? "none"}`);
   };
+  let loading = false;
   const render = async () => {
-    await act(async () => root.render(createElement(Harness, { lists })));
+    await act(async () => root.render(createElement(Harness, { lists, loading })));
   };
   await render();
   return {
@@ -81,6 +82,7 @@ const mount = async (options = {}) => {
     openTarget: async () => { await act(async () => api.openLink(target.id)); },
     selectNotebook: async (id) => { await act(async () => api.selectNotebook(id)); },
     changeFilter: async (filter) => { await act(async () => api.changeFilter(filter)); },
+    setLoading: async (next) => { loading = next; await render(); },
     updateList: async (key, memos) => { lists = { ...lists, [key]: memos }; await render(); },
   };
 };
@@ -166,5 +168,29 @@ describe("pending linked-note selection and list reconciliation", () => {
     expect(h.state().selectedMemoId).toBe("new-note");
     await h.updateList("A", [{ id: "another-A", notebookId: "A" }]);
     expect(h.state().selectedMemoId).toBe("new-note");
+  });
+
+  test("preserves the selected note while a debounced search query is loading and once matching results arrive", async () => {
+    const h = await mount();
+    const pinnedFirst = { id: "pinned-demo", notebookId: "A" };
+    await h.setLoading(true);
+    await h.changeFilter("search-results");
+    expect(h.state().selectedMemoId).toBe(source.id);
+
+    await h.updateList("search-results", [pinnedFirst, source]);
+    await h.setLoading(false);
+    expect(h.state().selectedMemoId).toBe(source.id);
+  });
+
+  test("reconciles to the first search result once loading finishes without the previously selected note", async () => {
+    const h = await mount();
+    const otherMatch = { id: "other-match", notebookId: "A" };
+    await h.setLoading(true);
+    await h.changeFilter("search-results");
+    expect(h.state().selectedMemoId).toBe(source.id);
+
+    await h.updateList("search-results", [otherMatch]);
+    await h.setLoading(false);
+    expect(h.state().selectedMemoId).toBe(otherMatch.id);
   });
 });

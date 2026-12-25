@@ -367,6 +367,7 @@ export function useWorkspaceQueries({
 
   const clearPendingMemoSelection = useMemoSelectionReconciliation({
     memos,
+    isLoadingMemos: memosQuery.isLoading,
     selectedMemoId,
     setSelectedMemoId,
     rendererRecoveryMode,
