@@ -118,6 +118,7 @@ export const MemoCard = ({
     t("memoCard.yesterday"),
   );
   const showSelectionControl = selectionMode || checked || multiSelectKeyDown || modifierHoverActive;
+  const showRowActions = !selectionMode && !readOnlyShared;
   const selectionControlLabel = checked
     ? t("memoCard.unselect", { title: memoTitle })
     : t("memoCard.select", { title: memoTitle });
@@ -586,54 +587,79 @@ export const MemoCard = ({
           </div>
           </>}
         </button>
-        {!selectionMode && !readOnlyShared && (
+        {showRowActions && (
           <div
             className={cn(
-              "hidden shrink-0 gap-1 opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100 lg:flex",
-              // Compact rows are too short for stacked buttons; float them over the date instead.
-              compact
-                ? "absolute right-1.5 top-1.5 flex-row rounded-md bg-card p-0.5 shadow-sm ring-1 ring-slate-200/70"
-                : "mr-2 mt-3 flex-col",
-              compact && !showCompactDescription && "top-1/2 -translate-y-1/2 [&_button:focus-visible]:ring-offset-0"
+              "relative z-10 flex shrink-0 items-center gap-0.5",
+              compact ? "flex-row pr-1.5" : "flex-col self-start pr-2 pt-3.5",
             )}
           >
-            <Tooltip><TooltipTrigger asChild><button
-              className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 focus-visible:ring-offset-2", compact && "h-7 w-7")}
+            {compact && (
+              <div
+                className="pointer-events-none absolute inset-0 rounded-md bg-card ring-1 ring-slate-200/70 lg:hidden"
+                aria-hidden="true"
+              />
+            )}
+            <div
+              className={cn(
+                "hidden items-center gap-0.5 opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100 lg:flex",
+                compact
+                  ? "absolute right-1.5 top-1.5 flex-row rounded-md bg-card p-0.5 shadow-sm ring-1 ring-slate-200/70"
+                  : "flex-col",
+                compact && !showCompactDescription && "top-1/2 -translate-y-1/2 [&_button:focus-visible]:ring-offset-0",
+              )}
+            >
+              <Tooltip><TooltipTrigger asChild><button
+                className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 focus-visible:ring-offset-2", compact && "h-7 w-7")}
+                type="button"
+                aria-label={t("memoCard.moreActions")}
+                aria-haspopup="menu"
+                data-memo-actions-trigger
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenKeyboardContextMenu(event.currentTarget);
+                }}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button></TooltipTrigger><TooltipContent>{t("memoCard.moreActions")}</TooltipContent></Tooltip>
+              {isTrashView && (
+                <Tooltip><TooltipTrigger asChild><button
+                  className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 focus-visible:ring-offset-2", compact && "h-7 w-7")}
+                  type="button"
+                  aria-label={t("memoCard.restoreMemo")}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onRestore();
+                  }}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button></TooltipTrigger><TooltipContent>{t("memoCard.restoreMemo")}</TooltipContent></Tooltip>
+              )}
+              <Tooltip><TooltipTrigger asChild><button
+                className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 focus-visible:ring-offset-2", compact && "h-7 w-7")}
+                type="button"
+                aria-label={isTrashView ? t("memoCard.permanentDelete") : t("memoCard.deleteMemo")}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onDelete();
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button></TooltipTrigger><TooltipContent>{isTrashView ? t("memoCard.permanentDelete") : t("memoCard.deleteMemo")}</TooltipContent></Tooltip>
+            </div>
+            <button
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 active:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 lg:hidden"
               type="button"
               aria-label={t("memoCard.moreActions")}
               aria-haspopup="menu"
-              data-memo-actions-trigger
+              data-memo-mobile-actions-trigger
               onClick={(event) => {
                 event.stopPropagation();
                 onOpenKeyboardContextMenu(event.currentTarget);
               }}
             >
               <MoreHorizontal className="h-4 w-4" />
-            </button></TooltipTrigger><TooltipContent>{t("memoCard.moreActions")}</TooltipContent></Tooltip>
-            {isTrashView && (
-              <Tooltip><TooltipTrigger asChild><button
-                className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 focus-visible:ring-offset-2", compact && "h-7 w-7")}
-                type="button"
-                aria-label={t("memoCard.restoreMemo")}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onRestore();
-                }}
-              >
-                <RotateCcw className="h-4 w-4" />
-              </button></TooltipTrigger><TooltipContent>{t("memoCard.restoreMemo")}</TooltipContent></Tooltip>
-            )}
-            <Tooltip><TooltipTrigger asChild><button
-              className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70 focus-visible:ring-offset-2", compact && "h-7 w-7")}
-              type="button"
-              aria-label={isTrashView ? t("memoCard.permanentDelete") : t("memoCard.deleteMemo")}
-              onClick={(event) => {
-                event.stopPropagation();
-                onDelete();
-              }}
-            >
-              <Trash2 className="h-4 w-4" />
-            </button></TooltipTrigger><TooltipContent>{isTrashView ? t("memoCard.permanentDelete") : t("memoCard.deleteMemo")}</TooltipContent></Tooltip>
+            </button>
           </div>
         )}
       </div>
