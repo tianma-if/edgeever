@@ -149,6 +149,14 @@ export const normalizeBillingUrl = (value: string | null | undefined): string | 
   return normalizeHttpUrl(trimmed);
 };
 
+export const normalizeIsoTimestamp = (value: string | null | undefined): string | null => {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  const ms = Date.parse(trimmed);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString();
+};
+
 export const getCloudInstanceInfo = (
   env: Pick<
     Bindings,
@@ -156,17 +164,21 @@ export const getCloudInstanceInfo = (
     | "EDGE_EVER_CLOUD_NAME"
     | "EDGE_EVER_CLOUD_PLAN"
     | "EDGE_EVER_CLOUD_TRIAL"
+    | "EDGE_EVER_CLOUD_TRIAL_ENDS_AT"
     | "EDGE_EVER_CLOUD_BILLING_URL"
   >,
 ): CloudInstanceInfo | null => {
   const name = getCloudDisplayName(env);
   if (!name) return null;
   const planCode = env.EDGE_EVER_CLOUD_PLAN?.trim().toLowerCase() || null;
+  const isTrial = isTrueFlag(env.EDGE_EVER_CLOUD_TRIAL);
+  const trialEndsAt = isTrial ? normalizeIsoTimestamp(env.EDGE_EVER_CLOUD_TRIAL_ENDS_AT) : null;
   const billingUrl = normalizeBillingUrl(env.EDGE_EVER_CLOUD_BILLING_URL);
   return {
     name,
     ...(planCode ? { planCode } : {}),
-    ...(isTrueFlag(env.EDGE_EVER_CLOUD_TRIAL) ? { isTrial: true } : {}),
+    ...(isTrial ? { isTrial: true } : {}),
+    ...(trialEndsAt ? { trialEndsAt } : {}),
     ...(billingUrl ? { billingUrl } : {}),
   };
 };

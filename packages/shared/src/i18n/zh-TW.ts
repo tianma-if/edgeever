@@ -2275,6 +2275,8 @@ export const zhTW = {
     cloudBilling: "管理方案與帳單",
     cloudUpgrade: "升級方案",
     cloudTrial: "試用中",
+    cloudTrialDaysLeft: "試用剩餘 {{days}} 天",
+    cloudTrialBuy: "購買",
     cloudTierBadge: {
       trial: "試用",
       free: "Free",

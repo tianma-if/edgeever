@@ -2275,6 +2275,8 @@ export const ru = {
     cloudBilling: "Тариф и оплата",
     cloudUpgrade: "Улучшить тариф",
     cloudTrial: "Пробный период",
+    cloudTrialDaysLeft: "Пробный: {{days}} дн.",
+    cloudTrialBuy: "Купить",
     cloudTierBadge: {
       trial: "Пробный",
       free: "Free",

@@ -2250,6 +2250,8 @@ export const enUS = {
     cloudBilling: "Plan & billing",
     cloudUpgrade: "Upgrade plan",
     cloudTrial: "Trial",
+    cloudTrialDaysLeft: "Trial {{days}}d left",
+    cloudTrialBuy: "Buy",
     cloudTierBadge: {
       trial: "Trial",
       free: "Free",

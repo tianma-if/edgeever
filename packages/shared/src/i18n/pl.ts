@@ -2264,6 +2264,8 @@ export const pl = {
     cloudBilling: "Plan i rozliczenia",
     cloudUpgrade: "Ulepsz plan",
     cloudTrial: "Okres próbny",
+    cloudTrialDaysLeft: "Test: jeszcze {{days}} d.",
+    cloudTrialBuy: "Kup",
     cloudTierBadge: {
       trial: "Test",
       free: "Free",

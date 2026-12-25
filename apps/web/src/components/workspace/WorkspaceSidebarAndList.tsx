@@ -178,6 +178,7 @@ export const WorkspaceSidebarAndList = ({
       <aside
         id="edgeever-notebook-sidebar"
         data-plugin-sidebar-view={plugin.activeSidebarViewKey ?? undefined}
+        data-cloud-trial-handled={cloud?.isTrial && cloud?.billingUrl ? "true" : undefined}
         className={cn(
           "edgeever-workspace-sidebar relative min-h-0 overflow-hidden border-r",
           hideSidebarPane

@@ -2264,6 +2264,8 @@ export const ja = {
     cloudBilling: "プランと請求",
     cloudUpgrade: "プランをアップグレード",
     cloudTrial: "トライアル中",
+    cloudTrialDaysLeft: "試用残り{{days}}日",
+    cloudTrialBuy: "購入",
     cloudTierBadge: {
       trial: "試用",
       free: "Free",

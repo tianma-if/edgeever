@@ -28,6 +28,17 @@ export const getCloudTierBadgeClassName = (tier: CloudTierKind): string => {
   }
 };
 
+export const computeTrialDaysRemaining = (
+  trialEndsAt: string | null | undefined,
+  nowMs: number = Date.now(),
+): number | null => {
+  const trimmed = trialEndsAt?.trim();
+  if (!trimmed) return null;
+  const endMs = Date.parse(trimmed);
+  if (!Number.isFinite(endMs)) return null;
+  return Math.max(0, Math.ceil((endMs - nowMs) / (24 * 60 * 60 * 1000)));
+};
+
 export const isMobileAppShell = (): boolean => {
   if (typeof window === "undefined") return false;
   const win = window as Window & { Capacitor?: unknown; ReactNativeWebView?: unknown };

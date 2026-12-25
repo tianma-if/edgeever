@@ -68,6 +68,8 @@ export type Bindings = {
   EDGE_EVER_CLOUD_PLAN?: string;
   /** Set to "true" when the managed cloud workspace is currently in a trial period. */
   EDGE_EVER_CLOUD_TRIAL?: string;
+  /** Optional ISO-8601 timestamp when the managed cloud trial ends. */
+  EDGE_EVER_CLOUD_TRIAL_ENDS_AT?: string;
   /** Optional billing management URL (HTTPS URL or same-origin path like "/_cloud/billing"). */
   EDGE_EVER_CLOUD_BILLING_URL?: string;
 };

@@ -2424,6 +2424,8 @@ export const fr = {
     cloudBilling: "Forfait et facturation",
     cloudUpgrade: "Mettre à niveau",
     cloudTrial: "Essai",
+    cloudTrialDaysLeft: "Essai : {{days}} j",
+    cloudTrialBuy: "Acheter",
     cloudTierBadge: {
       trial: "Essai",
       free: "Free",

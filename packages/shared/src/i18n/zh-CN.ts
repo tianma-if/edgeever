@@ -2275,6 +2275,8 @@ export const zhCN = {
     cloudBilling: "管理方案与账单",
     cloudUpgrade: "升级方案",
     cloudTrial: "试用中",
+    cloudTrialDaysLeft: "试用剩余 {{days}} 天",
+    cloudTrialBuy: "购买",
     cloudTierBadge: {
       trial: "试用",
       free: "Free",

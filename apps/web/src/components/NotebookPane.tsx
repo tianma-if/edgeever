@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
+  ArrowRight,
+  ArrowUpRight,
   ChevronLeft,
   ChevronDown,
   Plus,
@@ -54,7 +56,13 @@ import {
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 import { ClientDownloadLinks } from "./ClientDownloadLinks";
 import { resolveSafeAvatarUrl } from "@/lib/avatar";
-import { getCloudTierBadgeClassName, resolveCloudTierKind } from "@/lib/cloud-tier";
+import {
+  computeTrialDaysRemaining,
+  getCloudTierBadgeClassName,
+  isMobileAppShell,
+  resolveBillingLink,
+  resolveCloudTierKind,
+} from "@/lib/cloud-tier";
 import { DesktopUpdateNotice } from "./DesktopUpdateNotice";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
 import { PluginToolbarMenu } from "./plugins/PluginToolbarMenu";
@@ -192,6 +200,11 @@ export const NotebookPane = ({
     <CircleUserRound className="h-4 w-4" />
   );
   const cloudTier = resolveCloudTierKind(cloud);
+  const desktopClient = typeof window !== "undefined" && window.edgeeverDesktop?.isAvailable === true;
+  const sidebarBillingLink = isMobileAppShell() ? null : resolveBillingLink(cloud?.billingUrl, desktopClient);
+  const trialDaysRemaining = cloudTier === "trial" ? computeTrialDaysRemaining(cloud?.trialEndsAt) : null;
+  const showSidebarTrialLink = cloudTier === "trial" && Boolean(sidebarBillingLink);
+  const trialEndingSoon = trialDaysRemaining !== null && trialDaysRemaining <= 3;
   const cloudBadgeLabel = cloudTier === "trial"
     ? t("accountInfo.cloudTierBadge.trial")
     : cloudTier === "free"
@@ -668,6 +681,34 @@ export const NotebookPane = ({
       />
       <footer className="edgeever-workspace-sidebar-footer border-t border-[var(--workspace-divider)] px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
         <div className="space-y-1">
+          {showSidebarTrialLink && sidebarBillingLink && (
+            <a
+              href={sidebarBillingLink.href}
+              target={sidebarBillingLink.openInNewTab ? "_blank" : undefined}
+              rel={sidebarBillingLink.openInNewTab ? "noopener noreferrer" : undefined}
+              data-cloud-trial-entry="true"
+              className={cn(
+                "group flex h-8 w-full items-center justify-between gap-2 rounded-lg border px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70",
+                trialEndingSoon
+                  ? "border-slate-300 bg-slate-100/90 hover:border-slate-400 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800/80 dark:hover:border-slate-500 dark:hover:bg-slate-800"
+                  : "border-slate-200/90 bg-card/85 hover:border-slate-300 hover:bg-card dark:border-slate-700/80 dark:bg-slate-800/40 dark:hover:border-slate-600 dark:hover:bg-slate-800/70",
+              )}
+            >
+              <span className="min-w-0 truncate text-slate-600 dark:text-slate-300">
+                {trialDaysRemaining !== null
+                  ? t("accountInfo.cloudTrialDaysLeft", { days: trialDaysRemaining })
+                  : t("accountInfo.cloudTrial")}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-[#2a3037] underline decoration-[#2a3037]/45 underline-offset-[3px] transition-colors group-hover:decoration-[#2a3037] dark:text-slate-100 dark:decoration-slate-400/60 dark:group-hover:decoration-slate-100">
+                <span>{t("accountInfo.cloudTrialBuy")}</span>
+                {sidebarBillingLink.openInNewTab ? (
+                  <ArrowUpRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+                ) : (
+                  <ArrowRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                )}
+              </span>
+            </a>
+          )}
           {!window.edgeeverDesktop?.isAvailable && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -704,7 +745,7 @@ export const NotebookPane = ({
                 {deployedUpdateUnseen ? <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-[var(--workspace-sidebar)]" /> : null}
               </span>
               <span className="min-w-0 flex-1 truncate">{t("notebookPane.profile")}</span>
-              {cloud && cloudTier ? (
+              {cloud && cloudTier && !showSidebarTrialLink ? (
                 <span
                   data-cloud-badge="true"
                   data-cloud-tier={cloudTier}

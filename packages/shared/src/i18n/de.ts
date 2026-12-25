@@ -2424,6 +2424,8 @@ export const de = {
     "cloudBilling": "Tarif & Abrechnung",
     "cloudUpgrade": "Tarif upgraden",
     "cloudTrial": "Testphase",
+    "cloudTrialDaysLeft": "Test: noch {{days}} T.",
+    "cloudTrialBuy": "Kaufen",
     "cloudTierBadge": {
       "trial": "Test",
       "free": "Free"
