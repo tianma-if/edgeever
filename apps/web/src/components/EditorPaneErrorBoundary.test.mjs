@@ -29,11 +29,23 @@ describe("note editor failure containment", () => {
     const surfaceSource = readFileSync(new URL("./workspace/WorkspaceEditorSurface.tsx", import.meta.url), "utf8");
 
     expect(boundarySource).toContain("isChunkLoadError");
+    expect(boundarySource).toContain("if (!isChunkLoadError(error)) {");
     expect(boundarySource).toContain("formatErrorSummary");
     expect(boundarySource).toContain("reloadPage");
     expect(boundarySource).toContain("copyErrorDetails");
     expect(boundarySource).toContain("retryNonce");
     expect(surfaceSource).toContain("const TableEditorPane = lazyWithRetry(");
     expect(readFileSync(new URL("../lib/workspace-panes.ts", import.meta.url), "utf8")).toContain("const EditorPane = lazyWithRetry(");
+  });
+
+  test("avoids sticky safe mode for chunk errors, consumes marker on boot, and clears tool routes", () => {
+    const rootBoundarySource = readFileSync(new URL("./DesktopRendererErrorBoundary.tsx", import.meta.url), "utf8");
+    const queriesSource = readFileSync(new URL("../hooks/useWorkspaceQueries.ts", import.meta.url), "utf8");
+    const routeSyncSource = readFileSync(new URL("../hooks/useWorkspaceRouteSync.ts", import.meta.url), "utf8");
+
+    expect(rootBoundarySource).toContain("shouldMarkRendererRecoveryForError(error)");
+    expect(rootBoundarySource).toContain("clearRendererRecoveryRequired()");
+    expect(queriesSource).toContain("if (!rendererRecoveryMode) return;\n    clearRendererRecoveryRequired();");
+    expect(routeSyncSource).toContain("if (rendererRecoveryMode || startupNotebookTarget)");
   });
 });
