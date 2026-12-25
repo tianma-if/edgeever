@@ -7,11 +7,12 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createResourceCacheWrites, createResourceProtocolHandler, createStagedResourceProtocolHandler } from "./resource-protocol.mjs";
+import { createResourceErrorReporter } from "./resource-error-reporter.mjs";
 import { cacheStagedResourceBytes, recordStagedResourceAlias } from "./staged-resource-alias.mjs";
 
 const directories = [];
 afterEach(async () => { await Promise.all(directories.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
-const fixture = async ({ status = 503, cached = true, fetch: fetchOverride } = {}) => {
+const fixture = async ({ status = 503, cached = true, fetch: fetchOverride, onError, onSuccess } = {}) => {
   const root = await mkdtemp(join(tmpdir(), "edgeever-resource-protocol-")); directories.push(root);
   const directory = join(root, "account-a"); await mkdir(directory);
   if (cached) {
@@ -22,6 +23,7 @@ const fixture = async ({ status = 503, cached = true, fetch: fetchOverride } = {
   const options = {
     getDirectory: () => directory, getApiBaseUrl: () => "http://local.test",
     getRequestHeaders: async () => new Headers(),
+    onError, onSuccess,
     fetch: async (...args) => {
       requests++;
       if (fetchOverride) return fetchOverride(...args);
@@ -297,4 +299,51 @@ test("cancelling during a pending source read never promotes a partial cache", a
   await reader.cancel();
   await pending;
   expect(await readdir(f.directory)).toEqual([]);
+});
+
+test("a streamed 200 only clears the error throttle after the download completes", async () => {
+  let now = 0;
+  const reported = [];
+  const reportError = createResourceErrorReporter(
+    (resourceId, error) => reported.push([resourceId, error.message]),
+    { windowMs: 30_000, now: () => now },
+  );
+  let mode = "fail";
+  const f = await fixture({
+    cached: false,
+    onError: reportError,
+    onSuccess: (resourceId) => reportError.success(resourceId),
+    fetch: async () => {
+      if (mode === "complete") return new Response("complete", { headers: { "Content-Length": "8" } });
+      return new Response(new ReadableStream({
+        pull(controller) { controller.error(new Error("connection lost")); },
+      }), { status: 200 });
+    },
+  });
+
+  const first = await f.handler(opening());
+  expect(first.status).toBe(200);
+  await expect(first.text()).rejects.toThrow("connection lost");
+  expect(reported).toEqual([["res_1", "connection lost"]]);
+
+  // Headers arrived before the mid-stream error; the throttle must remain intact.
+  const second = await f.handler(opening());
+  expect(second.status).toBe(200);
+  await expect(second.text()).rejects.toThrow("connection lost");
+  expect(reported).toEqual([["res_1", "connection lost"]]);
+
+  mode = "complete";
+  const complete = await f.handler(opening());
+  expect(complete.status).toBe(200);
+  expect(await complete.text()).toBe("complete");
+  expect(reported).toHaveLength(1);
+
+  mode = "fail";
+  const afterSuccess = await f.handler(reload());
+  expect(afterSuccess.status).toBe(200);
+  await expect(afterSuccess.text()).rejects.toThrow("connection lost");
+  expect(reported).toEqual([
+    ["res_1", "connection lost"],
+    ["res_1", "connection lost"],
+  ]);
 });
