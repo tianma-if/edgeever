@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { RequestError } from "@agentclientprotocol/sdk";
 import { normalizeAntigravityMode } from "./acp-path-store.mjs";
 import { resolveCodeBuddyCli } from "./codebuddy-cli.mjs";
+import { resolveDeepSeekHarnessCli } from "./deepseek-harness-cli.mjs";
 
 export const ADAPTERS = {
   codex: { id: "codex", label: "Codex" },
@@ -147,21 +148,24 @@ export function detectInstalledAgentApps({
   });
 }
 
-export const resolutionDeps = (deps = {}) => ({
-  platform: deps.platform ?? process.platform,
-  home: deps.home ?? homedir(),
-  env: deps.env ?? process.env,
-  executablePath: deps.executablePath ?? process.execPath,
-  access: deps.accessSync ?? accessSync,
-  realpath: deps.realpathSync ?? realpathSync,
-  stat: deps.statSync ?? statSync,
-  exists: deps.existsSync ?? existsSync,
-  readFile: deps.readFileSync ?? ((file) => readFileSync(file, "utf8")),
-  readdir: deps.readdirSync ?? ((dir) => readdirSync(dir)),
-  pathEnv: deps.pathEnv ?? process.env.PATH ?? "",
-  delimiter: deps.delimiter ?? path.delimiter,
-  sep: deps.sep ?? path.sep,
-});
+export const resolutionDeps = (deps = {}) => {
+  const platform = deps.platform ?? process.platform;
+  return {
+    platform,
+    home: deps.home ?? homedir(),
+    env: deps.env ?? process.env,
+    executablePath: deps.executablePath ?? process.execPath,
+    access: deps.accessSync ?? accessSync,
+    realpath: deps.realpathSync ?? realpathSync,
+    stat: deps.statSync ?? statSync,
+    exists: deps.existsSync ?? existsSync,
+    readFile: deps.readFileSync ?? ((file) => readFileSync(file, "utf8")),
+    readdir: deps.readdirSync ?? ((dir) => readdirSync(dir)),
+    pathEnv: deps.pathEnv ?? process.env.PATH ?? "",
+    delimiter: deps.delimiter ?? (platform === "win32" ? ";" : ":"),
+    sep: deps.sep ?? (platform === "win32" ? "\\" : "/"),
+  };
+};
 
 // Dock, Finder, and Start Menu launches give the desktop process a minimal PATH.
 // Agents then fail user MCP configs whose command is a bare `npx` or `npm`.
@@ -544,7 +548,9 @@ export function resolveAcpCommand(input, deps = {}) {
   if (id === "openCode") return resolveOpenCode(resolved);
   if (id === "hermesAgent") return resolveAgentCli("hermes", ["acp"], resolved);
   if (id === "grokBuild") return resolveGrok(input?.path, resolved);
-  if (id === "deepseekHarness") return resolveLocalAcpCli("dsh", ["--profile", "acp"], resolved);
+  if (id === "deepseekHarness") {
+    return resolveDeepSeekHarnessCli(resolved, resolveLocalAcpCli, desktopToolDirectories("win32", resolved.home, resolved.env));
+  }
   if (id === "codebuddy") {
     return resolveCodeBuddyCli({
       ...resolved,
