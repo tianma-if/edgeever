@@ -32,6 +32,7 @@ import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterButton";
 
 import { formatBytes } from "@/lib/format-bytes";
+import { isEditableTextResource } from "@/lib/editable-text-resource";
 import {
   areAllFilteredResourcesSelected,
   deleteSelectedResources,
@@ -39,10 +40,11 @@ import {
   toggleSelectAllFilteredResources,
   toggleSelectedResourceId,
 } from "@/lib/assets-selection";
-import { RESOURCES_REFRESHED_EVENT, type ResourceListResult } from "@/lib/resource-summary-cache";
+import { RESOURCES_REFRESHED_EVENT, summarizeResources, type ResourceListResult } from "@/lib/resource-summary-cache";
 
 const PdfViewer = lazy(() => import("@/components/pdf/PdfViewer").then((module) => ({ default: module.PdfViewer })));
 const AssetLightbox = lazy(() => import("./AssetLightbox").then((module) => ({ default: module.AssetLightbox })));
+const AssetTextEditor = lazy(() => import("./AssetTextEditor").then((module) => ({ default: module.AssetTextEditor })));
 
 export { formatBytes } from "@/lib/format-bytes";
 
@@ -58,6 +60,7 @@ const DOCUMENT_MIME_TYPES = new Set([
   "text/markdown",
   "application/json",
   "application/xml",
+  "image/svg+xml",
   "text/html",
   "text/css",
   "text/javascript",
@@ -81,6 +84,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
   });
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [pdfPreview, setPdfPreview] = useState<ResourceListItem | null>(null);
+  const [textEditorResource, setTextEditorResource] = useState<ResourceListItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ResourceListItem | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -194,7 +198,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
   }, [batchDeleteMutation]);
 
   useEffect(() => {
-    if (!selectionMode || batchDeleteConfirmOpen || deleteTarget || lightboxIndex !== null || pdfPreview) {
+    if (!selectionMode || batchDeleteConfirmOpen || deleteTarget || lightboxIndex !== null || pdfPreview || textEditorResource) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -205,7 +209,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectionMode, batchDeleteConfirmOpen, deleteTarget, lightboxIndex, pdfPreview, exitSelectionMode]);
+  }, [selectionMode, batchDeleteConfirmOpen, deleteTarget, lightboxIndex, pdfPreview, textEditorResource, exitSelectionMode]);
 
   const selectedCount = selectedIds.size;
   const allFilteredSelected = areAllFilteredResourcesSelected(selectedIds, filteredResources);
@@ -250,6 +254,8 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
       handleImageClick(resource.id);
     } else if (isPdfAttachment(resource.mimeType, resource.filename)) {
       setPdfPreview(resource);
+    } else if (isEditableTextResource(resource.mimeType, resource.filename)) {
+      setTextEditorResource(resource);
     } else {
       window.open(resource.url, "_blank", "noopener,noreferrer");
     }
@@ -272,7 +278,9 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
       ? t("assets.previewPdf", { filename: resource.filename || resource.id })
       : resource.kind === "image"
         ? t("assets.previewImage")
-        : t("assets.downloadOpen");
+        : isEditableTextResource(resource.mimeType, resource.filename)
+          ? t("assets.editText", { filename: resource.filename || resource.id })
+          : t("assets.downloadOpen");
 
   const getResourceMemoSource = (resource: { memoDeleted: boolean; memoTitle: string | null; memoExcerpt: string | null; memoId: string }) =>
     resource.memoDeleted ? t("assets.deletedMemo") : resource.memoTitle || resource.memoExcerpt || resource.memoId;
@@ -597,7 +605,9 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
                             ? t("assets.previewImage")
                             : isPdfAttachment(resource.mimeType, resource.filename)
                               ? t("pdfViewer.fullscreen")
-                              : t("assets.downloadOpen")}
+                              : isEditableTextResource(resource.mimeType, resource.filename)
+                                ? t("assets.editText", { filename: resource.filename || resource.id })
+                                : t("assets.downloadOpen")}
                           <ExternalLink className="h-3 w-3" />
                         </span>
                       </div>
@@ -774,6 +784,39 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
             onRequestClose={() => setPdfPreview(null)}
             onPrevious={pdfResources.length > 1 ? showPreviousPdf : undefined}
             onNext={pdfResources.length > 1 ? showNextPdf : undefined}
+          />
+        </Suspense>
+      ) : null}
+      {textEditorResource ? (
+        <Suspense fallback={<DeferredToolLoading />}>
+          <AssetTextEditor
+            key={textEditorResource.id}
+            resource={textEditorResource}
+            repository={repository}
+            onClose={() => setTextEditorResource(null)}
+            onSaved={(resource) => {
+              setTextEditorResource((current) => current ? {
+                ...current,
+                ...resource,
+                memoTitle: current.memoTitle,
+                memoExcerpt: current.memoExcerpt,
+                memoDeleted: current.memoDeleted,
+              } : current);
+              queryClient.setQueryData<ResourceListResult>(["resources"], (current) => {
+                if (!current) return current;
+                const resources = current.resources.map((item) => item.id === resource.id
+                  ? {
+                    ...item,
+                    ...resource,
+                    memoTitle: item.memoTitle,
+                    memoExcerpt: item.memoExcerpt,
+                    memoDeleted: item.memoDeleted,
+                  }
+                  : item);
+                return { resources, summary: summarizeResources(resources) };
+              });
+              void queryClient.invalidateQueries({ queryKey: ["resources"] });
+            }}
           />
         </Suspense>
       ) : null}
