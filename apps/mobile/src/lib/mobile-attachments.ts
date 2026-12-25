@@ -772,8 +772,10 @@ const defaultSaveWithAndroidSaf = async (
 
 /**
  * Download resource to Android's public media/download folders via MediaStore on Android 10+
- * (`Pictures/EdgeEver/` for images, `Movies/EdgeEver/` for videos, `Download/EdgeEver/` for
- * other files), falling back to SAF / system share sheet when unavailable or on other platforms.
+ * (`DCIM/EdgeEver/` for images and videos so Google Photos main timeline and galleries pick them
+ * up immediately, with `Pictures/EdgeEver/` / `Movies/EdgeEver/` and `Download/EdgeEver/`
+ * fallbacks; static WebP/AVIF images are transcoded to JPG/PNG for WeChat picker compatibility),
+ * falling back to SAF / system share sheet when unavailable or on other platforms.
  * Android: the action sheet Modal must be closed before launching system UI (SAF / share sheet /
  * completion Alert) so Android's activity-result channel is free and alerts aren't occluded.
  */

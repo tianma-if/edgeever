@@ -962,12 +962,13 @@ describe("mobile attachments", () => {
     expect(videoSaved.displayPath).toBe("Movies/EdgeEver/recording.mp4");
   });
 
-  test("Android native MediaStore module routes images to Pictures, videos to Movies, sniffs magic bytes, and falls back to Downloads", () => {
+  test("Android native MediaStore module routes images and videos to DCIM, transcodes static WebP/AVIF for picker compatibility, sniffs magic bytes, and falls back cleanly", () => {
     const kotlinSource = readFileSync(
       resolve(import.meta.dir, "../../modules/edgeever-downloads/android/src/main/java/org/edgeever/downloads/EdgeEverDownloadsModule.kt"),
       "utf8",
     );
     expect(kotlinSource).toContain("MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)");
+    expect(kotlinSource).toContain("Environment.DIRECTORY_DCIM");
     expect(kotlinSource).toContain("Environment.DIRECTORY_PICTURES");
     expect(kotlinSource).toContain("MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)");
     expect(kotlinSource).toContain("Environment.DIRECTORY_MOVIES");
@@ -975,6 +976,14 @@ describe("mobile attachments", () => {
     expect(kotlinSource).toContain("MediaStore.MediaColumns.DATE_TAKEN");
     expect(kotlinSource).toContain('mimeType != "image/svg+xml"');
     expect(kotlinSource).toContain("sniffMediaMimeType");
+    expect(kotlinSource).toContain("prepareGalleryCompatibleUpload");
+    expect(kotlinSource).toContain("isAnimatedWebp");
+    expect(kotlinSource).toContain("isAnimatedAvif");
+    expect(kotlinSource).toContain("replaceOrAppendImageExtension");
     expect(kotlinSource).toContain("ensureMediaFilenameExtension");
+    // DCIM must precede Pictures/Movies fallback in destination order
+    expect(kotlinSource.indexOf("Environment.DIRECTORY_DCIM")).toBeLessThan(
+      kotlinSource.indexOf("Environment.DIRECTORY_PICTURES"),
+    );
   });
 });

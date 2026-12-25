@@ -3,6 +3,8 @@ package org.edgeever.downloads
 import android.annotation.TargetApi
 import android.content.ContentResolver
 import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -12,11 +14,14 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
+import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
 
 private const val SUBDIRECTORY_NAME = "EdgeEver"
 private const val COPY_BUFFER_SIZE = 64 * 1024
 private const val HEADER_SNIFF_BYTES = 64
+private const val MAX_TRANSCODE_PIXELS = 64_000_000L
+private const val TRANSCODE_JPEG_QUALITY = 95
 
 private class DownloadsApiUnsupportedException :
   CodedException("ERR_DOWNLOADS_API_UNSUPPORTED", "MediaStore saves require Android 10 (API 29) or higher", null)
@@ -28,6 +33,31 @@ private data class MediaStoreDestination(
   val collectionUri: Uri,
   val relativePath: String,
   val includeDateTaken: Boolean,
+)
+
+private data class PreparedMediaUpload(
+  val file: File,
+  val filename: String,
+  val mimeType: String,
+  val tempFile: File? = null,
+) {
+  fun cleanup() {
+    runCatching { tempFile?.delete() }
+  }
+}
+
+private val ALL_KNOWN_IMAGE_EXTENSIONS: Set<String> = setOf(
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".gif",
+  ".heic",
+  ".heif",
+  ".avif",
+  ".bmp",
+  ".tif",
+  ".tiff",
 )
 
 private val ACCEPTED_EXTENSIONS_BY_MIME: Map<String, List<String>> = mapOf(
@@ -73,31 +103,40 @@ class EdgeEverDownloadsModule : Module() {
       }
 
       val safeMimeType = resolveEffectiveMimeType(sourceFile, mimeType)
-      val safeFilename = ensureMediaFilenameExtension(sanitizeDisplayName(filename), safeMimeType)
+      val prepared = prepareGalleryCompatibleUpload(
+        cacheDir = cacheRoot,
+        sourceFile = sourceFile,
+        rawFilename = filename,
+        mimeType = safeMimeType,
+      )
       val resolver = context.contentResolver
 
-      val destinations = buildDestinations(safeMimeType)
-      var lastError: Exception? = null
+      try {
+        val destinations = buildDestinations(prepared.mimeType)
+        var lastError: Exception? = null
 
-      for (destination in destinations) {
-        try {
-          return@AsyncFunction saveToDestination(
-            resolver = resolver,
-            sourceFile = sourceFile,
-            filename = safeFilename,
-            mimeType = safeMimeType,
-            destination = destination,
-          )
-        } catch (error: Exception) {
-          lastError = error
+        for (destination in destinations) {
+          try {
+            return@AsyncFunction saveToDestination(
+              resolver = resolver,
+              sourceFile = prepared.file,
+              filename = prepared.filename,
+              mimeType = prepared.mimeType,
+              destination = destination,
+            )
+          } catch (error: Exception) {
+            lastError = error
+          }
         }
-      }
 
-      val error = lastError
-      if (error is CodedException) {
-        throw error
+        val error = lastError
+        if (error is CodedException) {
+          throw error
+        }
+        throw DownloadsWriteException(error?.message ?: "Failed to save file to MediaStore", error)
+      } finally {
+        prepared.cleanup()
       }
-      throw DownloadsWriteException(error?.message ?: "Failed to save file to MediaStore", error)
     }
   }
 }
@@ -111,9 +150,15 @@ private fun buildDestinations(mimeType: String): List<MediaStoreDestination> {
   )
 
   if (isGalleryImageMime(mimeType)) {
+    val imagesCollection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     return listOf(
       MediaStoreDestination(
-        collectionUri = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+        collectionUri = imagesCollection,
+        relativePath = "${Environment.DIRECTORY_DCIM}/$SUBDIRECTORY_NAME",
+        includeDateTaken = true,
+      ),
+      MediaStoreDestination(
+        collectionUri = imagesCollection,
         relativePath = "${Environment.DIRECTORY_PICTURES}/$SUBDIRECTORY_NAME",
         includeDateTaken = true,
       ),
@@ -122,9 +167,15 @@ private fun buildDestinations(mimeType: String): List<MediaStoreDestination> {
   }
 
   if (isGalleryVideoMime(mimeType)) {
+    val videoCollection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     return listOf(
       MediaStoreDestination(
-        collectionUri = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+        collectionUri = videoCollection,
+        relativePath = "${Environment.DIRECTORY_DCIM}/$SUBDIRECTORY_NAME",
+        includeDateTaken = true,
+      ),
+      MediaStoreDestination(
+        collectionUri = videoCollection,
         relativePath = "${Environment.DIRECTORY_MOVIES}/$SUBDIRECTORY_NAME",
         includeDateTaken = true,
       ),
@@ -199,12 +250,11 @@ private fun normalizeMimeType(raw: String): String {
 
 private fun resolveEffectiveMimeType(sourceFile: File, rawMimeType: String): String {
   val normalized = normalizeMimeType(rawMimeType)
-  if (normalized.isNotEmpty() && normalized != "application/octet-stream") {
-    return normalized
-  }
-  val sniffed = sniffMediaMimeType(sourceFile)
-  if (sniffed != null) {
-    return sniffed
+  if (normalized.isEmpty() || normalized == "application/octet-stream" || normalized.startsWith("image/")) {
+    val sniffed = sniffMediaMimeType(sourceFile)
+    if (sniffed != null) {
+      return sniffed
+    }
   }
   return normalized.ifEmpty { "application/octet-stream" }
 }
@@ -321,6 +371,124 @@ private fun asciiEquals(buffer: ByteArray, offset: Int, expected: String): Boole
     }
   }
   return true
+}
+
+/**
+ * Transcode static WebP / AVIF images to universally compatible JPEG or PNG before writing
+ * to Android MediaStore. Third-party Android photo pickers such as WeChat filter out `image/webp`
+ * and `image/avif` entries even when MediaStore indexes them properly.
+ *
+ * Animated WebP/AVIF, oversized images (> 64 MP), and any decode/encode failure gracefully fall
+ * back to saving the original source file untouched.
+ */
+private fun prepareGalleryCompatibleUpload(
+  cacheDir: File,
+  sourceFile: File,
+  rawFilename: String,
+  mimeType: String,
+): PreparedMediaUpload {
+  val sanitizedName = sanitizeDisplayName(rawFilename)
+  val fallback = PreparedMediaUpload(
+    file = sourceFile,
+    filename = ensureMediaFilenameExtension(sanitizedName, mimeType),
+    mimeType = mimeType,
+  )
+
+  val shouldTranscode = when (mimeType) {
+    "image/webp" -> !isAnimatedWebp(sourceFile)
+    "image/avif" -> !isAnimatedAvif(sourceFile)
+    else -> false
+  }
+  if (!shouldTranscode) {
+    return fallback
+  }
+
+  var tempFile: File? = null
+  var bitmap: Bitmap? = null
+  return try {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(sourceFile.path, bounds)
+    val width = bounds.outWidth
+    val height = bounds.outHeight
+    if (width <= 0 || height <= 0 || width.toLong() * height.toLong() > MAX_TRANSCODE_PIXELS) {
+      return fallback
+    }
+
+    bitmap = BitmapFactory.decodeFile(sourceFile.path) ?: return fallback
+    val usePng = bitmap.hasAlpha()
+    val targetMime = if (usePng) "image/png" else "image/jpeg"
+    val targetExt = if (usePng) ".png" else ".jpg"
+    val compressFormat = if (usePng) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+    val quality = if (usePng) 100 else TRANSCODE_JPEG_QUALITY
+
+    tempFile = File.createTempFile("edgeever-gallery-", targetExt, cacheDir)
+    val encoded = FileOutputStream(tempFile).use { output ->
+      bitmap.compress(compressFormat, quality, output).also {
+        output.flush()
+      }
+    }
+    if (!encoded || !tempFile.isFile || tempFile.length() <= 0L) {
+      runCatching { tempFile.delete() }
+      return fallback
+    }
+
+    PreparedMediaUpload(
+      file = tempFile,
+      filename = replaceOrAppendImageExtension(sanitizedName, targetMime),
+      mimeType = targetMime,
+      tempFile = tempFile,
+    )
+  } catch (_: Throwable) {
+    runCatching { tempFile?.delete() }
+    fallback
+  } finally {
+    bitmap?.recycle()
+  }
+}
+
+private fun isAnimatedWebp(sourceFile: File): Boolean {
+  val header = ByteArray(32)
+  val read = runCatching {
+    sourceFile.inputStream().use { input -> input.read(header) }
+  }.getOrDefault(-1)
+  if (read < 21) return false
+  if (!asciiEquals(header, 0, "RIFF") || !asciiEquals(header, 8, "WEBP")) return false
+  if (!asciiEquals(header, 12, "VP8X")) return false
+  // VP8X flags byte at offset 20: bit 1 (0x02) indicates an animated WebP.
+  return (header[20].toInt() and 0x02) != 0
+}
+
+private fun isAnimatedAvif(sourceFile: File): Boolean {
+  val header = ByteArray(HEADER_SNIFF_BYTES)
+  val read = runCatching {
+    sourceFile.inputStream().use { input -> input.read(header) }
+  }.getOrDefault(-1)
+  if (read < 12 || !asciiEquals(header, 4, "ftyp")) return false
+  val major = String(header, 8, 4, StandardCharsets.US_ASCII).lowercase()
+  if (major == "avis") return true
+  var offset = 16
+  while (offset + 4 <= read) {
+    if (String(header, offset, 4, StandardCharsets.US_ASCII).lowercase() == "avis") {
+      return true
+    }
+    offset += 4
+  }
+  return false
+}
+
+private fun replaceOrAppendImageExtension(filename: String, mimeType: String): String {
+  val accepted = ACCEPTED_EXTENSIONS_BY_MIME[mimeType] ?: return filename
+  val lower = filename.lowercase()
+  if (accepted.any { lower.endsWith(it) }) {
+    return filename
+  }
+  val existingImageExt = ALL_KNOWN_IMAGE_EXTENSIONS.firstOrNull { lower.endsWith(it) }
+  val stem = if (existingImageExt != null && filename.length > existingImageExt.length) {
+    filename.substring(0, filename.length - existingImageExt.length)
+  } else {
+    filename
+  }
+  return "$stem${accepted.first()}"
 }
 
 private fun ensureMediaFilenameExtension(filename: String, mimeType: String): String {
