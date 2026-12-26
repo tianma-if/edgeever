@@ -29,6 +29,12 @@ export type MemoShare = {
 };
 
 export { isValidMemoShareSlug, MEMO_SHARE_SLUG_MAX_LENGTH, MEMO_SHARE_SLUG_PATTERN, RESERVED_MEMO_SHARE_SLUGS } from "./share-slug";
+export {
+  isLegacyShareToken,
+  isResolvableMemoShareSegment,
+  publicNoteRawSharePath,
+  publicNoteSharePath,
+} from "./share-address";
 
 /** Path segment for the public link: the custom address when set, otherwise the token. */
 export const memoSharePathSegment = (share: Pick<MemoShare, "slug" | "token">) => share.slug ?? share.token;

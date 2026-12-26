@@ -2,8 +2,8 @@ import {
   parsePublicMemoSharePagePath,
   PUBLIC_SHARE_MARKDOWN_NOT_FOUND,
   PUBLIC_SHARE_MARKDOWN_PASSWORD,
-  publicShareMarkdown,
 } from "../api/src/share-page.ts";
+import { publicShareMarkdown } from "@edgeever/shared/public-share-markdown";
 import { PUBLIC_PAGE_HEADERS } from "@edgeever/shared/public-page-headers";
 import type { Plugin } from "vite";
 
@@ -15,12 +15,18 @@ const LOCAL_API_ORIGIN = "http://127.0.0.1:8787";
 
 type ShareMarkdownResult = { status: number; body: string };
 
+export const shouldServeDevSharePage = (
+  accept: string | null | undefined,
+  result: ShareMarkdownResult,
+) => result.status === 403 && Boolean(accept && /\btext\/html\b/i.test(accept));
+
 const isMarkdownResponse = (response: Response) =>
   (response.headers.get("content-type") ?? "").toLowerCase().includes("text/markdown");
 
 /**
- * Local Vite serves the app shell for every `/share/` path, so `/share/<token>.md`
- * used to reach the page with `.md` glued onto the token. Ask the API for the
+ * Local Vite serves the app shell for every `/share/` path, so public note
+ * content routes such as `/share/note/<segment>/raw` and `.md` aliases used to
+ * reach the page with their suffix glued onto the segment. Ask the API for the
  * note and answer with the Markdown body instead.
  */
 export const loadDevShareMarkdown = async (
@@ -71,6 +77,7 @@ export const publicShareMarkdownDev = (origin = LOCAL_API_ORIGIN): Plugin => ({
           origin,
           request.headers.cookie,
         );
+        if (shouldServeDevSharePage(request.headers.accept, result)) return next();
         response.statusCode = result.status;
         for (const [key, value] of Object.entries(PUBLIC_PAGE_HEADERS)) response.setHeader(key, value);
         response.setHeader("Content-Type", "text/markdown; charset=utf-8");

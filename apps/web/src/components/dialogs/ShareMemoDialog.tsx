@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { memoSharePathSegment, type AuthSession } from "@edgeever/shared";
+import {
+  memoSharePathSegment,
+  publicNoteRawSharePath,
+  publicNoteSharePath,
+  type AuthSession,
+} from "@edgeever/shared";
 import { InternalShareSection } from "./InternalShareSection";
 import { ShareExpiryControls } from "./ShareExpiryControls";
 import { SharePasswordControls } from "./SharePasswordControls";
@@ -20,10 +25,14 @@ import { MemoNotebookSites } from "../MemoNotebookSites";
 
 import { memoShareQueryKey } from "@/lib/memo-share-query";
 
-export const getPublicShareUrl = (token: string) => {
-  const baseUrl = getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
-  return `${baseUrl.replace(/\/$/, "")}/share/${encodeURIComponent(token)}`;
-};
+const getPublicShareBaseUrl = () =>
+  getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
+
+export const getPublicShareUrl = (segment: string) =>
+  `${getPublicShareBaseUrl().replace(/\/$/, "")}${publicNoteSharePath(segment)}`;
+
+export const getPublicRawShareUrl = (segment: string) =>
+  `${getPublicShareBaseUrl().replace(/\/$/, "")}${publicNoteRawSharePath(segment)}`;
 
 export { memoShareQueryKey } from "@/lib/memo-share-query";
 
@@ -134,8 +143,9 @@ export const ShareMemoDialog = ({
 
   const revealedPassword = share?.passwordProtected ? share.password ?? "" : "";
 
-  const shareUrl = share ? getPublicShareUrl(memoSharePathSegment(share)) : "";
-  const markdownUrl = shareUrl ? `${shareUrl}.md` : "";
+  const shareSegment = share ? memoSharePathSegment(share) : "";
+  const shareUrl = shareSegment ? getPublicShareUrl(shareSegment) : "";
+  const rawUrl = shareSegment ? getPublicRawShareUrl(shareSegment) : "";
   const isWorking = shareQuery.isLoading || createMutation.isPending || passwordMutation.isPending || presentationMutation.isPending || slugMutation.isPending || expiryMutation.isPending || revokeMutation.isPending;
   const slugTaken = slugMutation.error instanceof ApiRequestError && slugMutation.error.code === "share_slug_taken";
   const expiryInvalid = expiryMutation.error instanceof ApiRequestError && expiryMutation.error.code === "share_expiry_invalid";
@@ -259,7 +269,7 @@ export const ShareMemoDialog = ({
                 size="sm"
                 className={`h-7 px-2.5 text-xs shrink-0 ${copyState === "copied" && copyTarget === "markdown" ? SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME : ""}`}
                 disabled={Boolean(share.passwordProtected)}
-                onClick={() => void copyValue("markdown", markdownUrl)}
+                onClick={() => void copyValue("markdown", rawUrl)}
               >
                 {copyState === "copied" && copyTarget === "markdown" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {t(
@@ -356,7 +366,7 @@ export const ShareMemoDialog = ({
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => window.open(markdownUrl, "_blank", "noopener,noreferrer")}
+                    onClick={() => window.open(rawUrl, "_blank", "noopener,noreferrer")}
                   >
                     <FileCode2 className="h-4 w-4" />
                     {t("sharing.openMarkdown")}

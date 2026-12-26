@@ -197,7 +197,7 @@ describe("instance policy hooks (P0/P1)", () => {
       const { share } = await createdShare.json();
 
       const htmlRes = await renderPublicMemoSharePage(
-        new Request(`https://alice.edgeever.app/share/${share.token}`),
+        new Request(`https://alice.edgeever.app/share/note/${share.token}`),
         env.storage.db,
         async () => new Response("<!doctype html><html><head></head><body><div id=\"root\"></div></body></html>"),
         undefined,
@@ -209,7 +209,7 @@ describe("instance policy hooks (P0/P1)", () => {
       );
       expect(htmlRes?.status).toBe(200);
       const html = await htmlRes.text();
-      expect(html).toContain(`https://alice.edgeever.link/share/${share.token}`);
+      expect(html).toContain(`https://alice.edgeever.link/share/note/${share.token}`);
       expect(html).toContain("User-published content, not endorsed by EdgeEver");
       expect(html).toContain("https://cloud.edgeever.org/report?url=");
 
@@ -225,12 +225,12 @@ describe("instance policy hooks (P0/P1)", () => {
       expect(jsonRes.status).toBe(200);
       const jsonPayload = await jsonRes.json();
       expect(jsonPayload.share.reportAbuseUrl).toBe(
-        `https://cloud.edgeever.org/report?url=${encodeURIComponent(`https://alice.edgeever.link/share/${share.token}`)}`,
+        `https://cloud.edgeever.org/report?url=${encodeURIComponent(`https://alice.edgeever.link/share/note/${share.token}`)}`,
       );
 
       await env.storage.db.prepare("UPDATE memo_shares SET show_branding = 0 WHERE token = ?").bind(share.token).run();
       const noBrandRes = await renderPublicMemoSharePage(
-        new Request(`https://alice.edgeever.link/share/${share.token}`),
+        new Request(`https://alice.edgeever.link/share/note/${share.token}`),
         env.storage.db,
         async () => new Response("<!doctype html><html><head></head><body><div id=\"root\"></div></body></html>"),
         undefined,
