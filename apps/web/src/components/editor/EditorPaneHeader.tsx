@@ -130,6 +130,8 @@ export type EditorPaneHeaderProps = {
   mobileEditingActive: boolean;
   mobileToolbarOpen: boolean;
   setMobileToolbarOpen: Dispatch<SetStateAction<boolean>>;
+  desktopToolbarVisible: boolean;
+  onToggleDesktopToolbarVisible: () => void;
   mobileNotebookSheetOpen: boolean;
   setMobileNotebookSheetOpen: Dispatch<SetStateAction<boolean>>;
   notebookOptions: NotebookMoveOption[];
@@ -272,6 +274,8 @@ export const EditorPaneHeader = ({
   mobileEditingActive,
   mobileToolbarOpen,
   setMobileToolbarOpen,
+  desktopToolbarVisible,
+  onToggleDesktopToolbarVisible,
   mobileNotebookSheetOpen,
   setMobileNotebookSheetOpen,
   notebookOptions,
@@ -697,6 +701,24 @@ export const EditorPaneHeader = ({
                 <Mic className={cn("h-4 w-4", isVoiceRecordingActive && "text-rose-600")} />
               </Button>
             )}
+            {!isMobileViewport && !readOnly && (
+              <IconTooltip
+                side="bottom"
+                label={desktopToolbarVisible ? t("editor.collapseFormat") : t("editor.format")}
+              >
+                <Button
+                  type="button"
+                  size="icon"
+                  variant={desktopToolbarVisible ? "soft" : "ghost"}
+                  className="hidden h-8 w-8 sm:inline-flex"
+                  aria-label={desktopToolbarVisible ? t("editor.collapseFormat") : t("editor.format")}
+                  aria-pressed={desktopToolbarVisible}
+                  onClick={onToggleDesktopToolbarVisible}
+                >
+                  <Type className="h-4 w-4" />
+                </Button>
+              </IconTooltip>
+            )}
             {mobileEditingActive && !readOnly && (
               <Button
                 className="sm:hidden"
@@ -828,7 +850,7 @@ export const EditorPaneHeader = ({
           />
         </Suspense>
       ) : null}
-      {(!isMobileViewport || (mobileToolbarOpen && !useMobilePlainTextEditor)) && (
+      {((!isMobileViewport && desktopToolbarVisible) || (isMobileViewport && mobileToolbarOpen && !useMobilePlainTextEditor)) && (
         <EditorToolbar
           editor={editor}
           readOnly={effectiveReadOnly}
