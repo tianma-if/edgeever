@@ -40,11 +40,14 @@ const sourceFiles = async (root, relative) => {
 export async function sourceState(root = projectRoot) {
   const files = (await Promise.all(sources.map(relative => sourceFiles(root, relative)))).flat().sort();
   const hashes = await Promise.all(files.map(async file => [file, digest((await readFile(path.join(root, file), "utf8")).replace(/\r\n/g, "\n"))]));
+  // Unrelated web dependencies must not invalidate poster pixels. Fabric is
+  // the package dependency that affects rendering, so track it in painterHash.
+  const sourceHashes = hashes.filter(([file]) => file !== "apps/web/package.json");
   // Template/layout changes are captured in each prepared document. Changes to
   // the painter or font definitions can affect pixels even with identical JSON.
   const painter = hashes.filter(([file]) => file === "apps/web/src/lib/poster-canvas.ts" || /\/font[^/]*\.ts$|\/poster-fonts\.ts$/.test(file));
   const web = await readJson(path.join(root, "apps/web/package.json"));
-  return { sourceHash: digest(JSON.stringify(hashes)), painterHash: digest(JSON.stringify([painter, web.dependencies?.fabric])) };
+  return { sourceHash: digest(JSON.stringify(sourceHashes)), painterHash: digest(JSON.stringify([painter, web?.dependencies?.fabric])) };
 }
 async function validAsset(output, asset) {
   if (!asset || !assetName.test(asset.file)) return false;
@@ -52,7 +55,12 @@ async function validAsset(output, asset) {
 }
 export async function thumbnailsCurrent(output, state) {
   const manifest = await readJson(path.join(output, "manifest.json"));
-  if (manifest?.version !== 2 || manifest.sourceHash !== state.sourceHash || !manifest.templates?.length) return false;
+  if (
+    manifest?.version !== 2
+    || manifest.sourceHash !== state.sourceHash
+    || manifest.painterHash !== state.painterHash
+    || !manifest.templates?.length
+  ) return false;
   const valid = await Promise.all(manifest.templates.flatMap(template => languages.map(language => validAsset(output, template[language]))));
   return valid.every(Boolean);
 }
@@ -249,25 +257,33 @@ export async function ensurePosterThumbnails({ root = projectRoot, output = path
 // generation out of the application's Vite/Bun process, including Docker builds.
 export async function runPosterThumbnailGeneration({ root = projectRoot } = {}) {
   if (await thumbnailsCurrent(path.join(root, "apps/web/src/assets/poster-template-previews"), await sourceState(root))) return { generated: 0, skipped: true };
-  const { stdout, stderr } = await promisify(execFile)("node", [fileURLToPath(import.meta.url), "--json", "--root", root], {
-    cwd: root, maxBuffer: 8 * 1024 * 1024,
-  });
-  if (stderr) process.stderr.write(stderr);
-  return JSON.parse(stdout);
+  const env = { ...process.env };
+  delete env.NODE_OPTIONS;
+  const resultFile = path.join(await mkdtemp(path.join(tmpdir(), "edgeever-poster-result-")), "result.json");
+  try {
+    await promisify(execFile)("node", [fileURLToPath(import.meta.url), "--json", "--root", root, "--result", resultFile], {
+      cwd: root, env, maxBuffer: 8 * 1024 * 1024,
+    });
+    return JSON.parse(await readFile(resultFile, "utf8"));
+  } finally {
+    await rm(path.dirname(resultFile), { recursive: true, force: true });
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const rootIndex = process.argv.indexOf("--root");
   const root = rootIndex < 0 ? projectRoot : path.resolve(process.argv[rootIndex + 1]);
+  const resultIndex = process.argv.indexOf("--result");
+  const resultFile = resultIndex < 0 ? undefined : process.argv[resultIndex + 1];
+  if (resultIndex >= 0 && !resultFile) throw new Error("--result requires a file path");
   if (process.argv.includes("--check")) {
     if (!await thumbnailsCurrent(path.join(root, "apps/web/src/assets/poster-template-previews"), await sourceState(root))) throw new Error("Poster thumbnails are stale; normal dev/build will regenerate them automatically.");
     console.log("Poster thumbnails are current");
   } else {
     const json = process.argv.includes("--json");
-    const result = process.versions.bun
-      ? await runPosterThumbnailGeneration({ root })
-      : await ensurePosterThumbnails({ root, log: json ? message => console.error(message) : console.log });
-    if (json) console.log(JSON.stringify(result));
+    const result = await ensurePosterThumbnails({ root, log: json ? message => console.error(message) : console.log });
+    if (resultFile) await writeFile(resultFile, JSON.stringify(result));
+    else if (json) console.log(JSON.stringify(result));
     else if (result.skipped) console.log("[poster thumbnails] Already current; no renderer needed");
   }
 }
