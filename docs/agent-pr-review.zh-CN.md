@@ -4,8 +4,8 @@
 
 ## 默认授权与边界
 
-- **定时巡检默认授权**：发表评审与评论、按两档白名单批准只读测试工作流、重跑符合条件的临时故障 CI job、维护 `awaiting-plan-confirmation` 与 `awaiting-merge-confirmation` 标签。
-- **禁止操作**：修改主工作区、修改作者代码、合并 PR（含 auto-merge / merge queue）、关闭 PR、发布版本、执行部署、操作生产数据或安装/启动桌面新版。
+- **定时巡检默认授权**：发表评审与评论、按两档白名单批准只读测试工作流、重跑符合条件的临时故障 CI job、维护 `awaiting-plan-confirmation` / `awaiting-merge-confirmation` / `awaiting-merge` 标签，以及在满足下方「自动合并（`awaiting-merge`）」全部门禁时自动 squash 合并对应 PR（并清理巡检标签、为完整解决且未自动关单的关联 Issue 补 `awaiting-release`）。
+- **禁止操作**：修改主工作区、修改作者代码、合并未满足 `awaiting-merge` 门禁的 PR（含开启 auto-merge / merge queue）、关闭 PR、发布版本、执行部署、操作生产数据或安装/启动桌面新版。
 
 ## 巡检范围
 
@@ -19,7 +19,7 @@
   2. **价值-复杂度/风险比**：新增代码、依赖、配置面、跨运行时耦合（Cloudflare/Docker/桌面/移动端）、D1 读取预算及核心链路扰动（安装器、自动升级、数据存储、认证、迁移）是否与用户收益匹配；低价值但扰动成熟链路的改动默认倾向拒绝或建议低风险替代方案。
   3. **PR 粒度与拆分**：单次 PR 是否聚焦单一明确目标；若打包了多个独立功能/重构，或未经 Issue 对齐即提交跨核心存储、迁移、多端的超大改动，须在门禁阶段直接判为 `needs_decision` 并建议拆分为小范围 PR，避免整包进入细粒度代码评审。
   4. **方案方向**：是否为治标补丁或过度设计，是否存在更简洁的根因修复或复用现有机制的路径。
-- **分流结论与动作**（`awaiting-plan-confirmation` 与 `awaiting-merge-confirmation` 互斥；Draft PR 仅在方向明显偏差时提前提醒，不贴巡检标签）：
+- **分流结论与动作**（`awaiting-plan-confirmation`、`awaiting-merge-confirmation` 与 `awaiting-merge` 互斥；Draft PR 仅在方向明显偏差时提前提醒，不贴巡检标签）：
   - **PR 评论区明确给出功能价值建议**：三类结论均须在 PR 评论区直接写出面向维护者的功能价值评估与明确建议（核心收益、复杂度/风险、建议合入 / 待权衡拍板 / 建议暂不合入及可选低风险替代方案；措辞客观礼貌并说明最终由维护者决定），不只写在本地巡检汇报中。评论正文遵循 PR 主语言；非中文 PR 同时在一次性中文简要说明末尾附 1–2 句中文功能价值建议供维护者速览。
   - **值得合入（`accepted`）**：明确缺陷修复、对应已批准 Issue 或维护者已明确同意方向的高收益低风险改动。移除已有 `awaiting-plan-confirmation`（如有），在评审与合并确认评论中简明给出“建议合入”的功能价值依据，进入正常代码评审、二档 CI 审批与合并确认。
   - **价值/方向待拍板（`needs_decision`）**：未经确认的新功能、收益与复杂度权衡不明，或触及高风险/核心链路的方案分歧。**禁止贴 `awaiting-merge-confirmation`**，暂停放行二档重型 CI，也不先做细粒度代码拉锯（避免向作者传递“改完细节即合并”的预期）；在 PR 评论区给出价值/风险评估、倾向建议与待维护者拍板的核心问题，贴 `awaiting-plan-confirmation` 并核对生效，并在巡检汇报中置顶。
@@ -47,8 +47,23 @@
 
 - 当前 head 功能价值评估为 `accepted`（无未决 `awaiting-plan-confirmation`）且代码评审、必要验证均达到可合并标准时，先在 PR 留言说明评审通过、等待确认，添加 `awaiting-merge-confirmation` 标签并核对已生效，再请维护者确认。留言和确认请求均附 1–2 句功能价值与收益/风险结论、head SHA、验证结果和已知基线失败。同一 head SHA 和结论各发一次。标签仅表示等待确认。
 - 若功能价值评估为 `accepted`，代码评审、必需本地验证与核心 `Test` CI 均已通过且无合并冲突，仅剩专项 CI（如 `Browser tests`、`Test desktop backup network`）因 0 步未分配 Runner 取消已达跨轮 3 次自动重跑上限，不得无标签滞留在 `pending_ci`：直接按上条进入合并确认，在留言与确认请求中显式标注该项 CI 连续未获分配 Runner 的缺口、run 链接与重跑记录，贴 `awaiting-merge-confirmation` 并核对，交由维护者决定手动重跑或直接合并。
-- 每轮复核已贴 `awaiting-plan-confirmation` 或 `awaiting-merge-confirmation` 的 PR。head 更新、base 变动使原结论需重验、价值/方向转为存疑（须移除 `awaiting-merge-confirmation` 并改贴 `awaiting-plan-confirmation`）、出现新的合并阻塞项（已按上条显式披露的 0 步未分配 Runner 缺口不重复触发去标签）、转为 Draft 或关闭时，移除对应标签并核对。复审通过后可重新添加。
+- 每轮复核已贴 `awaiting-plan-confirmation`、`awaiting-merge-confirmation` 或 `awaiting-merge` 的 PR。head 更新、base 变动使原结论需重验、价值/方向转为存疑（须移除 `awaiting-merge-confirmation` / `awaiting-merge` 并改贴 `awaiting-plan-confirmation`）、出现新的合并阻塞项（已按上条显式披露的 0 步未分配 Runner 缺口不重复触发去标签）、转为 Draft 或关闭时，移除对应标签并核对。复审通过后可重新添加 `awaiting-merge-confirmation`（不自动重贴 `awaiting-merge`）。
+
+## 自动合并（`awaiting-merge`）
+
+维护者为已通过评审的 PR 贴上 `awaiting-merge` 后，PR 巡检在下次巡检时按以下硬门禁自动执行合并。维护者贴 `awaiting-merge` 时可能未手动摘除 `awaiting-merge-confirmation`，巡检核验时允许两标签短暂共存，并在完成合并或回退时统一清理。
+
+- **合并前强制门禁（须全部满足）**：
+  1. **贴标人校验**：查 PR events / timeline，最新一次添加 `awaiting-merge` 的操作者必须是仓库维护者（`tianma-if`，或调用方显式授权的维护者账号）。
+  2. **PR 状态正常**：PR 仍为 open、非 Draft、目标为 `tianma-if/edgeever:main`、无合并冲突（`mergeable` 非 `CONFLICTING`）。
+  3. **严绑已审 head SHA（防新提交抢跑）**：当前 head SHA 必须与该 PR 最近一次通过价值评估（`accepted`）、代码评审与必要验证并进入合并确认的 SHA 一致（核对 `prs.json` 与远端合并确认评论），**且**添加 `awaiting-merge` 的时间晚于当前 head 的最后一次 commit / push / force-push 事件，**且** base 未发生使原评审结论失效的实质变化。
+  4. **CI 校验**：除同 SHA 合并确认中已显式披露的「0 步未分配 Runner 达 3 次上限」缺口或已核实的 `main` 无关基线失败外，其余必需与相关检查均已通过、无新增失败。
+- **门禁未满足时的回退（禁止跳过评审合并）**：若因 head 新增提交、base 冲突、转为 Draft、CI 出现新失败，或该 PR 尚未完成当前 SHA 的评审与合并确认（含处于 `awaiting-plan-confirmation`）而不满足门禁，**禁止合并**；立即移除 `awaiting-merge` 并核对生效，在 PR 评论区简要说明未合并原因与当前 head SHA，随后按常规流程重新评估/评审。
+- **执行合并与收尾**：
+  - 使用 `gh pr merge <编号> --squash --match-head-commit <SHA>`（或等价 GitHub API 指定 `merge_method: "squash"` 与 `sha: <SHA>`）原子执行 squash 合并，防止合并瞬间被新提交抢跑；不删除外部 Fork 分支。
+  - 核对远端已合并后，移除 PR 上残留的 `awaiting-merge` / `awaiting-merge-confirmation` 标签；若该 PR 完整解决了仍处于打开状态的关联 Issue（未被 GitHub 关键词自动关单），移除其 `awaiting-implementation` / `awaiting-plan-confirmation` / `awaiting-pr` 并补贴 `awaiting-release`（见 [Issue 巡检细则](agent-issue-patrol.zh-CN.md)）。
+  - **不改动本地主工作区**：遵守巡检共用约定，不在巡检中快进或修改本地主工作区；在巡检汇报中列出已自动合并的 PR、合并提交 SHA 及是否包含新增 `migrations/` 文件，供维护者按需同步本地或重启 DEV。
 
 ## 状态记录
 
-`prs.json` 分别记录扫描、价值评估、评审和回复进度，保存 head/base SHA、价值评估结论（`accepted` / `needs_decision` / `recommend_reject`）与对应 SHA/评论 ID、已读和已发的评论及评审 ID、中文简要说明评论 ID、问题状态、待办、验证结果、各 CI job 已用自动重跑次数，以及可合并评论 ID、已核实的巡检标签状态（`awaiting-plan-confirmation` / `awaiting-merge-confirmation`）和确认请求对应的 SHA。
+`prs.json` 分别记录扫描、价值评估、评审和回复进度，保存 head/base SHA、价值评估结论（`accepted` / `needs_decision` / `recommend_reject`）与对应 SHA/评论 ID、已读和已发的评论及评审 ID、中文简要说明评论 ID、问题状态、待办、验证结果、各 CI job 已用自动重跑次数、可合并评论 ID、已核实的巡检标签状态（`awaiting-plan-confirmation` / `awaiting-merge-confirmation` / `awaiting-merge`）、确认请求对应的 SHA，以及自动合并结果（合并提交 SHA 或拒合原因）。
