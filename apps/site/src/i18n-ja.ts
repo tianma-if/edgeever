@@ -237,7 +237,7 @@ export const jaSiteCopy = {
       },
       {
         title: "全プラットフォームと複数端末の同期",
-        summary: "macOS、Windows、iOS、Android、ブラウザ Clipper、Web/PWA。商用アプリの端末数制限はありません。",
+        summary: "macOS、Windows、iOS、Android、ブラウザ Clipper、Web。商用アプリの端末数制限はありません。",
         points: [
           "端末数の上限なし: 自前 API なので「2 台まで」のような制限はありません。",
           "macOS デスクトップ: Electron + Rust sidecar + SQLite。ローカルは速く、ACP 連携とオフライン同期に対応。",

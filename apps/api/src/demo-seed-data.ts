@@ -36,7 +36,7 @@ export const DEMO_ARCHITECTURE_DIAGRAM_ZH: DiagramDocument = {
     { id: "boundary-data", label: "数据与文件层 · 可替换基础设施适配器", x: 1200, y: 390, width: 260, height: 380, shape: "boundary" },
     { id: "boundary-ecosystem", label: "AI 与自动化生态", x: 1200, y: 62, width: 260, height: 272, shape: "boundary" },
 
-    { id: "client-web", label: "Web / PWA\n离线优先", x: 68, y: 88, width: 156, height: 64, shape: "frontend", resourceIcon: "webApp", parentId: "boundary-clients" },
+    { id: "client-web", label: "Web 客户端\n即开即用", x: 68, y: 88, width: 156, height: 64, shape: "frontend", resourceIcon: "webApp", parentId: "boundary-clients" },
     { id: "client-desktop", label: "macOS / Win / Linux\n桌面端", x: 68, y: 192, width: 156, height: 70, shape: "client", resourceIcon: "client", parentId: "boundary-clients" },
     { id: "client-ios", label: "iOS\nSwiftUI 原生端", x: 68, y: 302, width: 156, height: 70, shape: "client", resourceIcon: "mobileApp", parentId: "boundary-clients" },
     { id: "client-android", label: "Android\nExpo 原生端", x: 68, y: 412, width: 156, height: 64, shape: "client", resourceIcon: "mobileApp", parentId: "boundary-clients" },
@@ -78,7 +78,7 @@ export const DEMO_ARCHITECTURE_DIAGRAM_EN: DiagramDocument = {
     { id: "boundary-data", label: "Data & Files · Replaceable Infrastructure Adapters", x: 1200, y: 396, width: 260, height: 436, shape: "boundary" },
     { id: "boundary-ecosystem", label: "AI & Automation Ecosystem", x: 1200, y: 32, width: 260, height: 308, shape: "boundary" },
 
-    { id: "client-web", label: "Web / PWA\nOffline First", x: 68, y: 99, width: 156, height: 64, shape: "frontend", resourceIcon: "webApp", parentId: "boundary-clients" },
+    { id: "client-web", label: "Web Client\nBrowser Ready", x: 68, y: 99, width: 156, height: 64, shape: "frontend", resourceIcon: "webApp", parentId: "boundary-clients" },
     { id: "client-desktop", label: "macOS / Win / Linux\nDesktop", x: 68, y: 203, width: 156, height: 70, shape: "client", resourceIcon: "client", parentId: "boundary-clients" },
     { id: "client-ios", label: "iOS\nNative SwiftUI", x: 68, y: 313, width: 156, height: 70, shape: "client", resourceIcon: "mobileApp", parentId: "boundary-clients" },
     { id: "client-android", label: "Android\nNative Expo", x: 68, y: 423, width: 156, height: 64, shape: "client", resourceIcon: "mobileApp", parentId: "boundary-clients" },
@@ -1404,7 +1404,7 @@ export const DEMO_SEED_MEMOS_ZH = [
 | **阅读排版与自媒体分发** | 无样式优化，格式易丢失 | 需借助外部排版扩展或工具 | **9 色可组合阅读排版 + 独立杂志封面与章节导航 + 「带排版复制」一键粘贴至微信公众号 / 知乎 / Substack / Medium / WordPress** |
 | **高颜值长图与代码卡片** | 截图粗糙或无排版设计 | 需第三方插件实现 | **内置 9 款质感分享卡片主题（透明质感、金句、书摘、备忘录、便当格、黑日、画框、手写、代码卡片），支持字体亲和配对与高清 PNG/JPEG 导出** |
 | **AI 智能体与插件生态** | 封闭收费，仅限特定功能 | 需配置复杂的第三方插件 | **原生 MCP 服务端点 (\`/mcp\`)、桌面端 ACP 本机智能体协同、伴随式 AI 助手、音视频转文字与 \`@edgeever/plugin-api\` 跨端插件/主题市场** |
-| **全平台覆盖与自动灾备** | 限制免费设备登录数量 | 多端同步与移动端体验门槛高 | **Web / PWA / Android / iOS / macOS / Windows / Linux AppImage + 20+ 平台网页剪藏 + 桌面端定时加密备份 (\`.edgeever.enc\`) 与 WebDAV 异地灾备** |
+| **全平台覆盖与自动灾备** | 限制免费设备登录数量 | 多端同步与移动端体验门槛高 | **Web / Android / iOS / macOS / Windows / Linux AppImage + 20+ 平台网页剪藏 + 桌面端定时加密备份 (\`.edgeever.enc\`) 与 WebDAV 异地灾备** |
 
 ---
 
@@ -1415,7 +1415,7 @@ export const DEMO_SEED_MEMOS_ZH = [
 \`\`\`mermaid
 flowchart LR
     subgraph ClientsBox["全端客户端与智能体"]
-        Clients["全端客户端矩阵<br/>Web · PWA · 桌面客户端<br/>iOS · Android · 浏览器剪藏"]
+        Clients["全端客户端矩阵<br/>Web · 桌面客户端<br/>iOS · Android · 浏览器剪藏"]
         Agents["外部与本机 AI 智能体<br/>Claude Code · Codex · Cursor · Antigravity"]
     end
 
@@ -1561,7 +1561,7 @@ Web 与桌面端内置**插件与主题管理中心**，支持从官方市场、
 ## 7. 全平台原生客户端、20+ 平台剪藏与微信归档
 
 - **全平台原生客户端**：
-  - **Web / PWA**：现代浏览器即开即用，支持离线安装与多语言界面（简/繁中文、英、西、德、法、日、波兰、俄语）；
+  - **Web 浏览器端**：现代浏览器即开即用，支持响应式界面与多语言切换（简/繁中文、英、西、德、法、日、波兰、俄语）；
   - **macOS / Windows / Linux 桌面端**：基于 Electron + Rust 高性能 Sidecar 构建（支持 macOS Apple Silicon & Intel、Windows x64、Linux x86_64 AppImage），内置本地 SQLite 离线镜像、静默自动更新、**全局快捷键框选截图直存**、**外部编辑器修改附件保存后自动回存**、**多窗口独立编辑**，以及 Windows 资源管理器右键「发送到 EdgeEver」；
   - **iOS 原生客户端**：纯正 Swift / SwiftUI + GRDB 本地镜像实现，流畅细腻，已上架 App Store（非中国大陆区 Apple ID 可直接下载）；
   - **Android 原生客户端**：基于 Expo + SQLite 构建，支持离线队列与系统分享接入，已上架 Google Play 并提供官方签名 APK。
@@ -1773,7 +1773,7 @@ export const DEMO_MEMO_ENGLISH = {
 | **Typography & Publishing** | No typography styling, loses format | Requires 3rd-party plugins or scripts | **9-Palette Composable Prose + Magazine Cover & Chapter Navigation + "Copy with Formatting" for WeChat, Substack, Medium & WordPress** |
 | **Share Cards & Code Snapshots** | Basic screenshots without styling | Requires external tools or plugins | **9 Curated Share Card Themes (Glass, Quote, Book, Memo, Bento, Black Sun, Frame, Handwritten, Code Card) with Font Affinity & High-Res PNG/JPEG Export** |
 | **AI Agents & Plugin Ecosystem** | Paywalled, limited features | Heavy plugin setup required | **Native MCP Endpoint (\`/mcp\`), Desktop ACP Local Agents, Companion AI, Audio/Video Transcription & \`@edgeever/plugin-api\` Cross-Device Marketplace** |
-| **Cross-Platform & Resilience** | Restricts active free devices | Complex setup across platforms | **Web / PWA / Android / iOS / macOS / Windows / Linux AppImage + 20+ Platform Web Clipper + Scheduled Encrypted Backups (\`.edgeever.enc\`) & WebDAV** |
+| **Cross-Platform & Resilience** | Restricts active free devices | Complex setup across platforms | **Web / Android / iOS / macOS / Windows / Linux AppImage + 20+ Platform Web Clipper + Scheduled Encrypted Backups (\`.edgeever.enc\`) & WebDAV** |
 
 ---
 
@@ -1784,7 +1784,7 @@ The Mermaid diagram below demonstrates how EdgeEver connects cross-platform clie
 \`\`\`mermaid
 flowchart LR
     subgraph ClientsBox["Cross-platform clients & agents"]
-        Clients["Cross-Platform Clients<br/>Web · PWA · Desktop Apps<br/>iOS · Android · Web Clipper"]
+        Clients["Cross-Platform Clients<br/>Web · Desktop Apps<br/>iOS · Android · Web Clipper"]
         Agents["Remote & Local AI Agents<br/>Claude Code · Codex · Cursor · Antigravity"]
     end
 
@@ -1930,7 +1930,7 @@ Install functional plugins and custom themes from the official marketplace, GitH
 ## 7. Cross-Platform Native Apps, 20+ Platform Clipper & WeChat Archiving
 
 - **Full-Platform Native Clients**:
-  - **Web / PWA**: Runs in any modern browser with offline installation and 9 localized interface languages (Simplified/Traditional Chinese, English, Spanish, German, French, Japanese, Polish, Russian);
+  - **Web Client**: Runs in any modern browser with a responsive workspace and 9 localized interface languages (Simplified/Traditional Chinese, English, Spanish, German, French, Japanese, Polish, Russian);
   - **macOS / Windows / Linux Desktop**: Built on Electron + a high-performance Rust Sidecar (macOS Apple Silicon & Intel, Windows x64, Linux x86_64 AppImage) featuring local SQLite mirroring, silent updates, **global hotkey region screenshot capture**, **automatic re-upload when attachments are edited in external apps**, **multi-window note editing**, and Windows Explorer "Send to EdgeEver" context menu;
   - **iOS Native App**: Pure Swift / SwiftUI with GRDB local mirror, available on the App Store (non-mainland China Apple ID);
   - **Android Native App**: Built with Expo & SQLite with system share-sheet integration, available on Google Play and GitHub Releases.

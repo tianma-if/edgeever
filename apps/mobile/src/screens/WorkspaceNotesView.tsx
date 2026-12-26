@@ -411,7 +411,7 @@ const MemoList = ({
       <View style={styles.memoListStateWrap}>
         <View style={styles.memoListErrorCard}>
           <Text style={styles.memoListErrorTitle}>暂时没有拉到笔记</Text>
-          <Text style={styles.memoListErrorDescription}>网络或 PWA 后台恢复可能短暂中断了同步。这里不会把它当作空笔记本。</Text>
+          <Text style={styles.memoListErrorDescription}>网络波动或应用从后台恢复可能短暂中断了同步。这里不会把它当作空笔记本。</Text>
         {onRetry ? (
           <Pressable accessibilityLabel="重试加载" accessibilityRole="button" onPress={onRetry} style={styles.memoListRetryButton}>
             <RotateCcw color="#92400e" size={17} />

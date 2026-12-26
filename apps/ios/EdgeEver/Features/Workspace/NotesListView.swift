@@ -239,7 +239,7 @@ struct NotesListView: View {
                     .multilineTextAlignment(.center)
 
                 Text(env.preferences.t(
-                    "网络或 PWA 后台恢复可能短暂中断了同步。这里不会把它当作空笔记本。",
+                    "网络波动或应用从后台恢复可能短暂中断了同步。这里不会把它当作空笔记本。",
                     en: "A network hiccup may have interrupted sync. This is not treated as an empty notebook.",
                     pl: "Synchronizacja mogła zostać przerwana przez chwilowy problem z siecią. Nie jest to traktowane jako pusty notatnik."
                 ))

@@ -2755,7 +2755,7 @@ export const de = {
     "webdavPath": "Entfernter Sicherungsordner",
     "webdavUsername": "Benutzername",
     "webdavPassword": "Passwort",
-    "webdavSecurityNote": "Wenn die automatische Sicherung aktiviert ist, werden die WebDAV-Zugangsdaten in diesem Browser gespeichert; das Passwort wird niemals an den EdgeEver-Server gesendet. Automatische Prüfungen laufen, während die EdgeEver-Seite oder PWA geöffnet ist; Browser können die Ausführung bei vollständig geschlossener App nicht garantieren. Ihr WebDAV-Dienst muss CORS von dieser Domain erlauben.",
+    "webdavSecurityNote": "Wenn die automatische Sicherung aktiviert ist, werden die WebDAV-Zugangsdaten in diesem Browser gespeichert; das Passwort wird niemals an den EdgeEver-Server gesendet. Automatische Prüfungen laufen, während die EdgeEver-Seite geöffnet ist; Browser können die Ausführung bei vollständig geschlossenem Tab nicht garantieren. Ihr WebDAV-Dienst muss CORS von dieser Domain erlauben.",
     "webdavManualSecurityNote": "URL und Benutzername werden in diesem Browser gespeichert; das Passwort wird nur für den aktuellen manuellen Vorgang verwendet und niemals an den EdgeEver-Server gesendet. Ihr WebDAV-Dienst muss CORS von dieser Domain erlauben.",
     "webdavEnableAuto": "Automatische Sicherung aktivieren",
     "webdavInterval": "Sicherungshäufigkeit",
@@ -2980,7 +2980,7 @@ export const de = {
     "reset": "Zurücksetzen",
     "fetchingLatest": "Neueste Notizen werden abgerufen",
     "fetchEmptyTitle": "Noch keine Notizen abgerufen",
-    "fetchEmptyDescription": "Netzwerk oder PWA-Hintergrundwiederherstellung hat die Synchronisierung möglicherweise kurz unterbrochen. Dies wird nicht als leeres Notizbuch behandelt.",
+    "fetchEmptyDescription": "Ein Netzwerkproblem oder das Fortsetzen aus dem Hintergrund hat die Synchronisierung möglicherweise kurz unterbrochen. Dies wird nicht als leeres Notizbuch behandelt.",
     "retry": "Erneut versuchen",
     "trashEmptyTitle": "Papierkorb ist leer",
     "emptyTitle": "Noch keine Notizen",
@@ -4501,14 +4501,7 @@ export const de = {
     "sidebarWebStoreBadge": "Web Store",
     "sidebarAddonsBadge": "Add-ons",
     "sidebarClipper": "Web Clipper",
-    "sidebarClipperTitle": "EdgeEver Web Clipper installieren",
-    "iosPrompt": {
-      "title": "EdgeEver zum Home-Bildschirm hinzufügen",
-      "subtitle": "Genießen Sie ein ablenkungsfreies Vollbildfenster mit der Flüssigkeit einer nativen App.",
-      "step1": "Tippen Sie unten im Safari-Browser auf die Teilen-Schaltfläche",
-      "step2": "Suchen und wählen Sie im Menü „Zum Home-Bildschirm“",
-      "dismiss": "Verstanden"
-    }
+    "sidebarClipperTitle": "EdgeEver Web Clipper installieren"
   },
   "demo": {
     "resetTitle": "Demo-Umgebung zurücksetzen",

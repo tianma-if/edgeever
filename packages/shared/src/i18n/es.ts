@@ -2755,7 +2755,7 @@ export const es = {
     "webdavPath": "Carpeta remota de copias de seguridad",
     "webdavUsername": "Nombre de usuario",
     "webdavPassword": "Contraseña",
-    "webdavSecurityNote": "Cuando la copia de seguridad automática está activada, las credenciales de WebDAV se guardan en este navegador; la contraseña nunca se envía al servidor de EdgeEver. Las comprobaciones automáticas se ejecutan mientras la página de EdgeEver o la PWA están abiertas; los navegadores no pueden garantizar la ejecución mientras la aplicación esté completamente cerrada. Tu servicio WebDAV debe permitir CORS desde este dominio.",
+    "webdavSecurityNote": "Cuando la copia de seguridad automática está activada, las credenciales de WebDAV se guardan en este navegador; la contraseña nunca se envía al servidor de EdgeEver. Las comprobaciones automáticas se ejecutan mientras la página de EdgeEver está abierta; los navegadores no pueden garantizar la ejecución mientras la pestaña esté completamente cerrada. Tu servicio WebDAV debe permitir CORS desde este dominio.",
     "webdavManualSecurityNote": "La URL y el nombre de usuario se guardan en este navegador; la contraseña solo se usa para la operación manual actual y nunca se envía al servidor de EdgeEver. Tu servicio WebDAV debe permitir CORS desde este dominio.",
     "webdavEnableAuto": "Activar copia de seguridad automática",
     "webdavInterval": "Frecuencia de la copia de seguridad",
@@ -2980,7 +2980,7 @@ export const es = {
     "reset": "Restablecer",
     "fetchingLatest": "Obteniendo las últimas notas",
     "fetchEmptyTitle": "Aún no se han obtenido notas",
-    "fetchEmptyDescription": "Es posible que la red o la recuperación en segundo plano de la PWA hayan interrumpido brevemente la sincronización. Esto no se considera un cuaderno vacío.",
+    "fetchEmptyDescription": "Un problema de red o la reanudación desde segundo plano puede haber interrumpido brevemente la sincronización. Esto no se considera un cuaderno vacío.",
     "retry": "Reintentar",
     "trashEmptyTitle": "La papelera está vacía",
     "emptyTitle": "Aún no hay notas",
@@ -4501,14 +4501,7 @@ export const es = {
     "sidebarWebStoreBadge": "Chrome Web Store",
     "sidebarAddonsBadge": "Add-ons",
     "sidebarClipper": "Web Clipper",
-    "sidebarClipperTitle": "Instalar el Web Clipper de EdgeEver",
-    "iosPrompt": {
-      "title": "Añadir EdgeEver a la pantalla de inicio",
-      "subtitle": "Disfruta de una ventana a pantalla completa sin distracciones con la fluidez de una app nativa.",
-      "step1": "Toca el botón Compartir en la parte inferior del navegador Safari",
-      "step2": "Busca y selecciona 'Añadir a la pantalla de inicio' en el menú",
-      "dismiss": "Entendido"
-    }
+    "sidebarClipperTitle": "Instalar el Web Clipper de EdgeEver"
   },
   "demo": {
     "resetTitle": "Restablecer entorno de demostración",
