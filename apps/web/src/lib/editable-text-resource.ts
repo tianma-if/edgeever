@@ -169,10 +169,75 @@ export class EditableTextError extends Error {
   }
 }
 
+export type EditableTextLineEnding = "lf" | "crlf" | "cr";
+
 export type DecodedEditableText = {
   text: string;
   byteSize: number;
   language: string;
+  lineEnding: EditableTextLineEnding;
+  hasBom: boolean;
+};
+
+const UTF8_BOM = [0xef, 0xbb, 0xbf] as const;
+
+const detectLineEnding = (text: string): EditableTextLineEnding => {
+  let crlf = 0;
+  let lf = 0;
+  let cr = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code === 13) {
+      if (text.charCodeAt(index + 1) === 10) {
+        crlf += 1;
+        index += 1;
+      } else {
+        cr += 1;
+      }
+    } else if (code === 10) {
+      lf += 1;
+    }
+  }
+  if (crlf > 0 && crlf >= lf && crlf >= cr) return "crlf";
+  if (cr > lf) return "cr";
+  return "lf";
+};
+
+export const normalizeEditableTextNewlines = (text: string) =>
+  text.replace(/\r\n?/g, "\n");
+
+export const encodeEditableText = (
+  text: string,
+  format: Pick<DecodedEditableText, "lineEnding" | "hasBom">,
+) => {
+  const normalized = normalizeEditableTextNewlines(text);
+  const withLineEndings = format.lineEnding === "lf"
+    ? normalized
+    : normalized.replace(/\n/g, format.lineEnding === "crlf" ? "\r\n" : "\r");
+  return new TextEncoder().encode(`${format.hasBom ? "\uFEFF" : ""}${withLineEndings}`);
+};
+
+export type EditableTextSavePreparation =
+  | { ok: true; bytes: Uint8Array<ArrayBuffer> }
+  | { ok: false; code: "too_large" | "invalid" };
+
+export const prepareEditableTextSave = (
+  text: string,
+  format: Pick<DecodedEditableText, "lineEnding" | "hasBom">,
+): EditableTextSavePreparation => {
+  const bytes = encodeEditableText(text, format);
+  if (bytes.byteLength > MAX_EDITABLE_TEXT_BYTES) {
+    return { ok: false, code: "too_large" };
+  }
+  try {
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    if (normalizeEditableTextNewlines(decoded) !== normalizeEditableTextNewlines(text)) {
+      return { ok: false, code: "invalid" };
+    }
+  } catch {
+    return { ok: false, code: "invalid" };
+  }
+  return { ok: true, bytes };
 };
 
 export const decodeEditableText = (
@@ -183,6 +248,7 @@ export const decodeEditableText = (
   if (bytes.byteLength > MAX_EDITABLE_TEXT_BYTES) throw new EditableTextError("too_large");
   if (bytes.includes(0)) throw new EditableTextError("binary");
 
+  const hasBom = UTF8_BOM.every((value, index) => bytes[index] === value);
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
@@ -193,6 +259,8 @@ export const decodeEditableText = (
     text,
     byteSize: bytes.byteLength,
     language: resolveEditableTextLanguage(filename, mimeType),
+    lineEnding: detectLineEnding(text),
+    hasBom,
   };
 };
 
