@@ -76,6 +76,29 @@ export const blobToDataUrl = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
+const closeReactNativeBlob = (blob: Blob) => {
+  const closable = blob as Blob & { close?: () => void };
+  if (typeof closable.close !== "function") {
+    return;
+  }
+  try {
+    closable.close();
+  } catch {
+    // Ignore already-closed or non-native Blob instances.
+  }
+};
+
+export const isRetryableProtectedResourceError = (error: unknown): boolean => {
+  const status =
+    error
+    && typeof error === "object"
+    && "status" in error
+    && typeof (error as { status: unknown }).status === "number"
+      ? (error as { status: number }).status
+      : undefined;
+  return status == null || status === 408 || status === 429 || status >= 500;
+};
+
 export const toProtectedResourceLoadFailure = (
   path: string,
   error: unknown
@@ -122,12 +145,23 @@ export type LoadProtectedResourceDataUrlOptions = {
   cache?: Map<string, Promise<string | null>>;
   cacheLimit?: number;
   getResourceBlob: (resourceUrl: string) => Promise<Blob>;
+  /** Number of automatic retries for transient network / 5xx failures. Defaults to 2. */
+  maxRetries?: number;
   onFailure?: (failure: ProtectedResourceLoadFailure) => void;
+  /** Backoff delay in ms before retry `attempt` (1-indexed). */
+  retryDelayMs?: (attempt: number) => number;
   /** Included in cache keys so token rotation does not reuse stale entries. */
   token?: string | null;
 };
 
 const DEFAULT_CACHE_LIMIT = 32;
+const DEFAULT_MAX_RETRIES = 2;
+const DEFAULT_RETRY_DELAYS_MS = [300, 700] as const;
+
+const defaultRetryDelayMs = (attempt: number) =>
+  DEFAULT_RETRY_DELAYS_MS[attempt - 1] ?? DEFAULT_RETRY_DELAYS_MS[DEFAULT_RETRY_DELAYS_MS.length - 1];
+
+const sleep = (ms: number) => (ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
 
 export const loadProtectedResourceDataUrl = (
   source: string,
@@ -154,16 +188,35 @@ export const loadProtectedResourceDataUrl = (
     }
   }
 
-  const pending = options
-    .getResourceBlob(path)
-    .then(blobToDataUrl)
-    .catch((error: unknown) => {
-      cache?.delete(cacheKey);
-      const failure = toProtectedResourceLoadFailure(path, error);
-      reportProtectedResourceLoadFailure(failure);
-      options.onFailure?.(failure);
-      return null;
-    });
+  const maxRetries = Math.max(0, options.maxRetries ?? DEFAULT_MAX_RETRIES);
+  const retryDelayMs = options.retryDelayMs ?? defaultRetryDelayMs;
+
+  const pending = (async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+      if (attempt > 0) {
+        await sleep(retryDelayMs(attempt));
+      }
+      try {
+        const blob = await options.getResourceBlob(path);
+        try {
+          return await blobToDataUrl(blob);
+        } finally {
+          closeReactNativeBlob(blob);
+        }
+      } catch (error: unknown) {
+        lastError = error;
+        if (attempt >= maxRetries || !isRetryableProtectedResourceError(error)) {
+          break;
+        }
+      }
+    }
+    cache?.delete(cacheKey);
+    const failure = toProtectedResourceLoadFailure(path, lastError);
+    reportProtectedResourceLoadFailure(failure);
+    options.onFailure?.(failure);
+    return null;
+  })();
 
   cache?.set(cacheKey, pending);
   return pending;

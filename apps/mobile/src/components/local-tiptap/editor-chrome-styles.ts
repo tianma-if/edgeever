@@ -334,6 +334,8 @@ export const getEditorChromeStyles = (theme: "light" | "dark", options?: { viewe
   .edgeever-image-loading { display: flex; min-height: 120px; align-items: center; justify-content: center; gap: 10px; padding: 16px; color: ${theme === "dark" ? "#94a3b8" : "#64748b"}; font-size: 13px; font-weight: 600; line-height: 1.3; }
   .edgeever-image-loading[hidden] { display: none; }
   .edgeever-image-loading-label { text-align: center; }
+  .edgeever-image-retry-button { display: inline-flex; min-height: 44px; appearance: none; align-items: center; justify-content: center; border: 0; border-radius: 8px; padding: 8px 12px; background: transparent; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+  .edgeever-image-retry-button-overlay { color: #ffffff; }
   .edgeever-image-node > img, .edgeever-image-upload-result > img { display: block; width: 100%; margin: 0; border-radius: 10px; }
   .edgeever-image-node > img[hidden] { display: none; }
   [data-edgeever-image-gallery] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 8px; margin: 14px 0; }

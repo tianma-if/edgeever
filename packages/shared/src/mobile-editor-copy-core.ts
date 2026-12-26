@@ -122,6 +122,7 @@ export const MOBILE_EDITOR_COPY_CORE = {
     },
     image: {
       loadFailed: "图片加载失败",
+      loadFailedRetry: "图片加载失败，点击重试",
       uploading: "图片上传中…",
       actions: "图片操作",
     },
@@ -249,6 +250,7 @@ export const MOBILE_EDITOR_COPY_CORE = {
     },
     image: {
       loadFailed: "圖片載入失敗",
+      loadFailedRetry: "圖片載入失敗，點擊重試",
       uploading: "圖片上傳中…",
       actions: "圖片操作",
     },
@@ -376,6 +378,7 @@ export const MOBILE_EDITOR_COPY_CORE = {
     },
     image: {
       loadFailed: "Image failed to load",
+      loadFailedRetry: "Image failed to load. Tap to retry",
       uploading: "Uploading image…",
       actions: "Image actions",
     },
@@ -503,6 +506,7 @@ export const MOBILE_EDITOR_COPY_CORE = {
     },
     image: {
       loadFailed: "画像を読み込めませんでした",
+      loadFailedRetry: "画像を読み込めませんでした。タップして再試行",
       uploading: "画像をアップロード中…",
       actions: "画像の操作",
     },

@@ -3,11 +3,24 @@ export const SUPPORTED_IMAGE_MIME_TYPES = new Set([
   "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/svg+xml",
 ]);
 
-/** Some file pickers omit SVG MIME metadata. Do not override an explicit type. */
+const IMAGE_EXTENSION_MIME_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".svg": "image/svg+xml",
+};
+
+/** Some file pickers and mobile runtimes omit image MIME metadata (e.g. Android non-ASCII paths). Do not override an explicit type. */
 export const resolveResourceUploadMimeType = (filename: string, mimeType?: string | null): string => {
   const type = mimeType?.split(";")[0]?.trim().toLowerCase();
-  if ((!type || type === "application/octet-stream") && /\.svg$/i.test(filename.trim())) {
-    return "image/svg+xml";
+  if (!type || type === "application/octet-stream") {
+    const extension = /(\.[a-z0-9]+)$/i.exec(filename.trim())?.[1]?.toLowerCase();
+    if (extension && extension in IMAGE_EXTENSION_MIME_TYPES) {
+      return IMAGE_EXTENSION_MIME_TYPES[extension]!;
+    }
   }
   return type || "application/octet-stream";
 };

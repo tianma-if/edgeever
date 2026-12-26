@@ -184,8 +184,28 @@ export const createProtectedImageExtension = (
 
         let requestId = 0;
         let renderedSource = String(node.attrs.src ?? "");
+        let latestCompletedAttributes: Record<string, unknown> | null = null;
         let completed = false;
         let selected = false;
+
+        const showCompletedLoadFailed = () => {
+          overlay.replaceChildren();
+          const retryButton = document.createElement("button");
+          retryButton.type = "button";
+          retryButton.className = "edgeever-image-retry-button edgeever-image-retry-button-overlay";
+          retryButton.textContent = getMobileEditorCopy(locale).image.loadFailedRetry;
+          retryButton.addEventListener("pointerdown", (event) => {
+            event.stopPropagation();
+          });
+          retryButton.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (latestCompletedAttributes) {
+              loadCompletedImage(latestCompletedAttributes);
+            }
+          });
+          overlay.append(retryButton);
+        };
 
         const applyImageAttributes = (attributes: Record<string, unknown>) => {
           preview.alt = String(attributes.alt ?? "");
@@ -230,7 +250,7 @@ export const createProtectedImageExtension = (
             if (activeRequestId !== requestId) {
               return;
             }
-            overlay.textContent = getMobileEditorCopy(locale).image.loadFailed;
+            showCompletedLoadFailed();
           };
           preload.src = displaySource;
         };
@@ -240,6 +260,8 @@ export const createProtectedImageExtension = (
           const activeRequestId = requestId;
           const source = String(attributes.src ?? "");
           renderedSource = source;
+          latestCompletedAttributes = attributes;
+          overlay.replaceChildren(spinner, getMobileEditorCopy(locale).image.uploading);
           const protectedSource = normalizeProtectedResourceSource(source, baseUrl);
           if (!protectedSource) {
             revealLoadedImage(resolveUrl(source, baseUrl), attributes, activeRequestId);
@@ -255,11 +277,11 @@ export const createProtectedImageExtension = (
                 revealLoadedImage(dataUrl, attributes, activeRequestId);
                 return;
               }
-              overlay.textContent = getMobileEditorCopy(locale).image.loadFailed;
+              showCompletedLoadFailed();
             })
             .catch(() => {
               if (activeRequestId === requestId) {
-                overlay.textContent = getMobileEditorCopy(locale).image.loadFailed;
+                showCompletedLoadFailed();
               }
             });
         };
@@ -342,6 +364,7 @@ export const createProtectedImageExtension = (
       const imageType = node.type;
       let requestId = 0;
       let renderedSource = "";
+      let latestAttributes: Record<string, unknown> = node.attrs;
       let displayReady = false;
 
       const clearRequest = () => {
@@ -357,10 +380,19 @@ export const createProtectedImageExtension = (
         actionButton.hidden = phase !== "ready";
         if (phase === "failed") {
           loading.replaceChildren();
-          const label = document.createElement("span");
-          label.className = "edgeever-image-loading-label";
-          label.textContent = getMobileEditorCopy(locale).image.loadFailed;
-          loading.append(label);
+          const retryButton = document.createElement("button");
+          retryButton.type = "button";
+          retryButton.className = "edgeever-image-retry-button";
+          retryButton.textContent = getMobileEditorCopy(locale).image.loadFailedRetry;
+          retryButton.addEventListener("pointerdown", (event) => {
+            event.stopPropagation();
+          });
+          retryButton.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            renderNode(latestAttributes, true);
+          });
+          loading.append(retryButton);
           loading.hidden = false;
         } else if (phase === "loading") {
           loading.replaceChildren(spinner);
@@ -418,13 +450,14 @@ export const createProtectedImageExtension = (
         preload.src = displaySource;
       };
 
-      const renderNode = (attributes: Record<string, unknown>) => {
+      const renderNode = (attributes: Record<string, unknown>, forceReload = false) => {
+        latestAttributes = attributes;
         sizeControls.setActiveWidth(applyImageWidth(wrapper, attributes));
         applyImageMeta(attributes);
         const source = String(attributes.src ?? "");
 
         // Width / alt-only updates must not tear down a successfully loaded image.
-        if (source === renderedSource && displayReady && image.getAttribute("src")) {
+        if (!forceReload && source === renderedSource && displayReady && image.getAttribute("src")) {
           return;
         }
 

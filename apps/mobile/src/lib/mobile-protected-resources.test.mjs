@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   createOnceProtectedResourceFailureNotifier,
   isProtectedResourceSource,
+  isRetryableProtectedResourceError,
   loadProtectedResourceDataUrl,
   normalizeProtectedResourcePath,
   toProtectedResourceLoadFailure,
@@ -145,11 +146,66 @@ describe("loadProtectedResourceDataUrl", () => {
     const failCache = new Map();
     await loadProtectedResourceDataUrl("/api/v1/resources/res_bad/blob", {
       cache: failCache,
+      retryDelayMs: () => 0,
       getResourceBlob: async () => {
         throw new Error("gone");
       },
     });
     expect(failCache.size).toBe(0);
+  });
+
+  test("retries transient network and 5xx errors before succeeding without notifying failure", async () => {
+    await withFakeFileReader(async () => {
+      let attempts = 0;
+      const failures = [];
+      let closedCount = 0;
+      const blob = Object.assign(new Blob([new Uint8Array([1, 2, 3])], { type: "image/jpeg" }), {
+        close: () => {
+          closedCount += 1;
+        },
+      });
+      const dataUrl = await loadProtectedResourceDataUrl("/api/v1/resources/res_flaky/blob", {
+        retryDelayMs: () => 0,
+        getResourceBlob: async () => {
+          attempts += 1;
+          if (attempts === 1) throw new Error("Connection reset by peer");
+          if (attempts === 2) throw Object.assign(new Error("Bad Gateway"), { status: 502 });
+          return blob;
+        },
+        onFailure: (failure) => failures.push(failure),
+      });
+      expect(attempts).toBe(3);
+      expect(dataUrl).toBe("data:image/png;base64,AQID");
+      expect(failures).toEqual([]);
+      expect(closedCount).toBe(1);
+    });
+  });
+
+  test("does not retry non-retryable 4xx errors", async () => {
+    let attempts = 0;
+    const failures = [];
+    const dataUrl = await loadProtectedResourceDataUrl("/api/v1/resources/res_missing/blob", {
+      retryDelayMs: () => 0,
+      getResourceBlob: async () => {
+        attempts += 1;
+        throw Object.assign(new Error("Not found"), { status: 404 });
+      },
+      onFailure: (failure) => failures.push(failure),
+    });
+    expect(dataUrl).toBeNull();
+    expect(attempts).toBe(1);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]?.status).toBe(404);
+  });
+
+  test("classifies retryable protected resource errors", () => {
+    expect(isRetryableProtectedResourceError(new Error("Network request failed"))).toBe(true);
+    expect(isRetryableProtectedResourceError(Object.assign(new Error("timeout"), { status: 408 }))).toBe(true);
+    expect(isRetryableProtectedResourceError(Object.assign(new Error("rate"), { status: 429 }))).toBe(true);
+    expect(isRetryableProtectedResourceError(Object.assign(new Error("gateway"), { status: 503 }))).toBe(true);
+    expect(isRetryableProtectedResourceError(Object.assign(new Error("unauthorized"), { status: 401 }))).toBe(false);
+    expect(isRetryableProtectedResourceError(Object.assign(new Error("forbidden"), { status: 403 }))).toBe(false);
+    expect(isRetryableProtectedResourceError(Object.assign(new Error("missing"), { status: 404 }))).toBe(false);
   });
 });
 
