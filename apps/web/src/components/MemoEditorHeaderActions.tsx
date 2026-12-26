@@ -2,8 +2,7 @@ import { useRef, type ReactNode } from "react";
 import { MoreHorizontal, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterButton";
-import { GitHubRepositoryLink } from "@/components/GitHubRepositoryLink";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,13 +37,6 @@ export const MemoEditorHeaderActions = ({
   return (
     <>
       {textNoteActions}
-      <GitHubRepositoryLink
-        className={cn(
-          buttonVariants({ variant: "ghost", size: "icon" }),
-          "hidden text-slate-500 hover:text-slate-950 sm:inline-flex",
-        )}
-        iconClassName="h-4 w-4"
-      />
       <ExecutionCenterButton className="h-8 w-8" onClick={onOpenExecutionCenter} />
       <DropdownMenu onOpenChange={onMoreMenuOpenChange}>
         <IconTooltip label={t("editor.more")}><DropdownMenuTrigger asChild>
