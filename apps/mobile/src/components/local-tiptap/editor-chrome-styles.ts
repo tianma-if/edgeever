@@ -14,7 +14,15 @@ export const getEditorChromeStyles = (theme: "light" | "dark", options?: { viewe
     margin: 0;
     background: ${theme === "dark" ? "#0f172a" : "#fff"};
   }
-  html { font-size: var(--editor-body-font-size); }
+  html {
+    font-size: var(--editor-body-font-size);
+    --ee-image-border: ${theme === "dark" ? "rgba(255, 255, 255, 0.1)" : "rgba(15, 23, 42, 0.08)"};
+    --ee-image-placeholder-bg: ${theme === "dark" ? "#1e293b" : "#f1f5f9"};
+    --ee-image-fit-bg: ${theme === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(15, 23, 42, 0.03)"};
+    --ee-gallery-toolbar-border: ${theme === "dark" ? "rgba(148, 163, 184, 0.28)" : "rgba(100, 116, 139, 0.26)"};
+    --ee-gallery-toolbar-active-bg: ${theme === "dark" ? "rgba(148, 163, 184, 0.18)" : "rgba(15, 23, 42, 0.08)"};
+    --ee-gallery-toolbar-active-border: ${theme === "dark" ? "rgba(148, 163, 184, 0.52)" : "rgba(15, 23, 42, 0.34)"};
+  }
   body { overflow: hidden; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; font-size: 1rem; }
   .edgeever-editor-shell {
     position: relative;
@@ -329,29 +337,26 @@ export const getEditorChromeStyles = (theme: "light" | "dark", options?: { viewe
   .edgeever-image-upload-placeholder { position: relative; max-width: 100%; min-height: 112px; margin: 14px auto; overflow: hidden; border-radius: 10px; background: ${theme === "dark" ? "#1e293b" : "#f1f5f9"}; }
   .edgeever-image-upload-preview { display: block; width: 100%; max-height: 360px; margin: 0 !important; object-fit: contain; border-radius: 10px; }
   .edgeever-image-upload-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 10px; background: rgba(15, 23, 42, 0.38); color: #fff; font-size: 14px; font-weight: 600; text-shadow: 0 1px 2px rgba(15, 23, 42, 0.45); }
-  .edgeever-image-node, .edgeever-image-upload-result { position: relative; display: block; max-width: 100%; margin: 14px auto; line-height: 0; }
-  .edgeever-image-node.is-loading, .edgeever-image-node.is-failed { min-height: 120px; overflow: hidden; border-radius: 10px; background: ${theme === "dark" ? "#1e293b" : "#f1f5f9"}; }
+  .edgeever-image-node, .edgeever-image-upload-result { position: relative; display: block; max-width: 100%; margin: 12px auto; line-height: 0; -webkit-user-select: none; user-select: none; }
+  .edgeever-image-node.is-loading, .edgeever-image-node.is-failed { min-height: 120px; overflow: hidden; border-radius: 10px; border: 1px solid var(--ee-image-border); background: var(--ee-image-placeholder-bg); }
   .edgeever-image-loading { display: flex; min-height: 120px; align-items: center; justify-content: center; gap: 10px; padding: 16px; color: ${theme === "dark" ? "#94a3b8" : "#64748b"}; font-size: 13px; font-weight: 600; line-height: 1.3; }
   .edgeever-image-loading[hidden] { display: none; }
   .edgeever-image-loading-label { text-align: center; }
   .edgeever-image-retry-button { display: inline-flex; min-height: 44px; appearance: none; align-items: center; justify-content: center; border: 0; border-radius: 8px; padding: 8px 12px; background: transparent; color: inherit; font: inherit; text-align: center; cursor: pointer; }
   .edgeever-image-retry-button-overlay { color: #ffffff; }
-  .edgeever-image-node > img, .edgeever-image-upload-result > img { display: block; width: 100%; margin: 0; border-radius: 10px; }
+  .edgeever-image-node > img, .edgeever-image-upload-result > img { display: block; width: 100%; margin: 0; border-radius: 10px; border: 1px solid var(--ee-image-border); -webkit-touch-callout: none; }
   .edgeever-image-node > img[hidden] { display: none; }
-  [data-edgeever-image-gallery] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 8px; margin: 14px 0; }
-  [data-edgeever-image-gallery][data-image-gallery-layout="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  [data-edgeever-image-gallery][data-image-gallery-layout="1"] { grid-template-columns: minmax(0, 1fr); }
-  [data-edgeever-image-gallery] > .edgeever-image-node, [data-edgeever-image-gallery] > img { width: 100% !important; min-width: 0; height: 100%; min-height: 112px; max-height: 220px; margin: 0 !important; overflow: hidden; border-radius: 10px; background: ${theme === "dark" ? "#1e293b" : "#f1f5f9"}; }
-  [data-edgeever-image-gallery] > .edgeever-image-node > img, [data-edgeever-image-gallery] > img { width: 100%; height: 100%; min-height: 112px; max-height: 220px; object-fit: cover; }
   ${NATIVE_IMAGE_GALLERY_CSS}
-  .edgeever-image-node.is-selected > img, .edgeever-image-upload-result.is-selected > img { outline: 2px solid #0f766e; outline-offset: 3px; }
-  .edgeever-image-actions { position: absolute; right: 8px; bottom: 8px; z-index: 3; display: inline-flex; width: 42px; height: 42px; appearance: none; align-items: center; justify-content: center; border: 1px solid ${theme === "dark" ? "#475569" : "#cbd5e1"}; border-radius: 999px; background: ${theme === "dark" ? "rgba(15, 23, 42, 0.9)" : "rgba(255, 255, 255, 0.92)"}; color: ${theme === "dark" ? "#e2e8f0" : "#334155"}; font-size: 24px; font-weight: 700; line-height: 1; box-shadow: 0 3px 12px rgba(15, 23, 42, 0.2); }
+  .edgeever-image-node.is-selected > img, .edgeever-image-upload-result.is-selected > img { outline: 2px solid ${theme === "dark" ? "rgba(148, 163, 184, 0.72)" : "rgba(71, 85, 105, 0.55)"}; outline-offset: 2px; }
+  .edgeever-native-gallery-content > .edgeever-image-node.is-selected { outline: 2px solid ${theme === "dark" ? "rgba(148, 163, 184, 0.72)" : "rgba(71, 85, 105, 0.55)"}; outline-offset: 1px; }
+  .edgeever-native-gallery-content > .edgeever-image-node.is-selected > img { outline: none; }
+  .edgeever-image-actions { position: absolute; right: 6px; bottom: 6px; z-index: 3; display: inline-flex; width: 32px; height: 32px; appearance: none; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; background: rgba(15, 23, 42, 0.68); color: #ffffff; font-size: 18px; font-weight: 700; line-height: 1; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.24); }
   .edgeever-image-actions[hidden] { display: none; }
-  .edgeever-image-size-controls { position: absolute; top: 8px; left: 50%; z-index: 2; display: flex; width: max-content; max-width: calc(100vw - 40px); align-items: center; gap: 3px; transform: translateX(-50%); border: 1px solid ${theme === "dark" ? "#475569" : "#bbf7d0"}; border-radius: 9px; padding: 4px; background: ${theme === "dark" ? "rgba(15, 23, 42, 0.96)" : "rgba(255, 255, 255, 0.96)"}; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2); line-height: 1.15; }
+  .edgeever-image-size-controls { position: absolute; top: 8px; left: 50%; z-index: 2; display: flex; width: max-content; max-width: calc(100vw - 40px); align-items: center; gap: 3px; transform: translateX(-50%); border: 1px solid ${theme === "dark" ? "#475569" : "#e2e8f0"}; border-radius: 9px; padding: 4px; background: ${theme === "dark" ? "rgba(15, 23, 42, 0.96)" : "rgba(255, 255, 255, 0.96)"}; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18); line-height: 1.15; }
   .edgeever-image-size-controls[hidden] { display: none; }
   .edgeever-image-size-button { display: inline-flex; min-width: 52px; min-height: 38px; appearance: none; align-items: center; justify-content: center; border: 0; border-radius: 7px; padding: 4px 7px; background: transparent; color: ${theme === "dark" ? "#cbd5e1" : "#475569"}; font: inherit; font-size: 12px; font-weight: 700; }
-  .edgeever-image-size-button.is-active { background: ${theme === "dark" ? "#134e4a" : "#ccfbf1"}; color: ${theme === "dark" ? "#99f6e4" : "#0f766e"}; }
-  .edgeever-image-upload-spinner { width: 18px; height: 18px; border: 2px solid ${theme === "dark" ? "#475569" : "#cbd5e1"}; border-top-color: #0f766e; border-radius: 999px; animation: edgeever-image-upload-spin 0.8s linear infinite; }
+  .edgeever-image-size-button.is-active { background: ${theme === "dark" ? "rgba(248, 250, 252, 0.14)" : "rgba(15, 23, 42, 0.08)"}; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; }
+  .edgeever-image-upload-spinner { width: 18px; height: 18px; border: 2px solid ${theme === "dark" ? "#475569" : "#cbd5e1"}; border-top-color: ${theme === "dark" ? "#cbd5e1" : "#475569"}; border-radius: 999px; animation: edgeever-image-upload-spin 0.8s linear infinite; }
   @keyframes edgeever-image-upload-spin { to { transform: rotate(360deg); } }
   .edgeever-editor-content hr { margin: 24px 0; border: 0; border-top: 1px solid #cbd5e1; }
 `;

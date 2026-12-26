@@ -3,7 +3,7 @@ import { getTableViews, parseDiagramDocument, parseTableDocument, type TiptapDoc
 import * as Clipboard from "expo-clipboard";
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityIndicator, Pencil, X } from "../components/icons";
+import { ActivityIndicator, MoreHorizontal, Pencil, X } from "../components/icons";
 import { Alert, Pressable, Text } from "../components/LocalizedText";
 import LocalTiptapEditor from "../components/LocalTiptapEditor";
 import type { LocalTiptapEditorRef } from "../components/local-tiptap/types";
@@ -770,14 +770,35 @@ export const MemoDetailModal = ({
                   }}
                 />
               ) : null}
-              <Pressable
-                accessibilityLabel={getMobileCatalog(resolvedLocale).mobile.memoDetail.closeImagePreview}
-                accessibilityRole="button"
-                onPress={() => setImagePreview(null)}
-                style={resourceImageStyles.previewClose}
-              >
-                <X color="#ffffff" size={24} />
-              </Pressable>
+              <View style={[resourceImageStyles.previewTopActions, { top: Math.max(safeAreaInsets.top + 12, 24) }]}>
+                {imagePreview && getMobileImageTarget(
+                  (imagePreview.images[imagePreview.index] ?? imagePreview).source,
+                  (imagePreview.images[imagePreview.index] ?? imagePreview).alt,
+                ) ? (
+                  <Pressable
+                    accessibilityLabel={getMobileCatalog(resolvedLocale).mobile.memoDetail.imageActionsHint}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      const activeItem = imagePreview.images[imagePreview.index] ?? imagePreview;
+                      const target = getMobileImageTarget(activeItem.source, activeItem.alt);
+                      if (target) {
+                        setResourceTarget(imagePreview.diagramImage ? { ...target, diagramImage: true } : target);
+                      }
+                    }}
+                    style={resourceImageStyles.previewActionButton}
+                  >
+                    <MoreHorizontal color="#ffffff" size={22} />
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityLabel={getMobileCatalog(resolvedLocale).mobile.memoDetail.closeImagePreview}
+                  accessibilityRole="button"
+                  onPress={() => setImagePreview(null)}
+                  style={resourceImageStyles.previewClose}
+                >
+                  <X color="#ffffff" size={24} />
+                </Pressable>
+              </View>
             </View>
           </Modal>
           <MobileVideoPlayerModal

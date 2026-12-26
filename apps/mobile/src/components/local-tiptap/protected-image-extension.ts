@@ -348,7 +348,59 @@ export const createProtectedImageExtension = (
       actionButton.setAttribute("aria-label", getMobileEditorCopy(locale).image.actions);
       actionButton.textContent = "⋯";
       bindImageActionButton(wrapper, actionButton);
+
+      let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+      let longPressStart: { x: number; y: number } | null = null;
+      let suppressNextImageClickUntil = 0;
+
+      const clearLongPress = () => {
+        if (longPressTimer !== null) {
+          window.clearTimeout(longPressTimer);
+          longPressTimer = null;
+        }
+        longPressStart = null;
+      };
+
+      image.addEventListener(
+        "touchstart",
+        (event) => {
+          clearLongPress();
+          if (event.touches.length !== 1) return;
+          const touch = event.touches[0];
+          if (!touch) return;
+          longPressStart = { x: touch.clientX, y: touch.clientY };
+          longPressTimer = window.setTimeout(() => {
+            longPressTimer = null;
+            longPressStart = null;
+            suppressNextImageClickUntil = Date.now() + 500;
+            emitImageResourcePress(wrapper);
+          }, 480);
+        },
+        { passive: true },
+      );
+      image.addEventListener(
+        "touchmove",
+        (event) => {
+          if (!longPressStart || event.touches.length !== 1) {
+            clearLongPress();
+            return;
+          }
+          const touch = event.touches[0];
+          if (!touch || Math.hypot(touch.clientX - longPressStart.x, touch.clientY - longPressStart.y) > 10) {
+            clearLongPress();
+          }
+        },
+        { passive: true },
+      );
+      image.addEventListener("touchend", clearLongPress, { passive: true });
+      image.addEventListener("touchcancel", clearLongPress, { passive: true });
+
       image.addEventListener("click", (event) => {
+        if (Date.now() < suppressNextImageClickUntil) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (!isReadOnly()) {
           return;
         }
@@ -366,9 +418,17 @@ export const createProtectedImageExtension = (
       let renderedSource = "";
       let latestAttributes: Record<string, unknown> = node.attrs;
       let displayReady = false;
+      let selected = false;
+
+      const syncOverlayControls = () => {
+        const showEditorControls = !isReadOnly() && selected && displayReady;
+        actionButton.hidden = !showEditorControls;
+        sizeControls.setVisible(showEditorControls);
+      };
 
       const clearRequest = () => {
         requestId += 1;
+        clearLongPress();
       };
 
       const setImagePhase = (phase: "loading" | "ready" | "failed") => {
@@ -377,7 +437,7 @@ export const createProtectedImageExtension = (
         wrapper.setAttribute("aria-busy", phase === "loading" ? "true" : "false");
         loading.hidden = phase === "ready";
         image.hidden = phase !== "ready";
-        actionButton.hidden = phase !== "ready";
+        syncOverlayControls();
         if (phase === "failed") {
           loading.replaceChildren();
           const retryButton = document.createElement("button");
@@ -506,12 +566,14 @@ export const createProtectedImageExtension = (
           return true;
         },
         selectNode: () => {
+          selected = true;
           wrapper.classList.add("is-selected");
-          sizeControls.setVisible(!isReadOnly() && displayReady);
+          syncOverlayControls();
         },
         deselectNode: () => {
+          selected = false;
           wrapper.classList.remove("is-selected");
-          sizeControls.setVisible(false);
+          syncOverlayControls();
         },
         destroy: clearRequest,
       };

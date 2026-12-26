@@ -721,8 +721,21 @@ struct ResourceImagePreviewHost: View {
             }
 
             VStack {
-                HStack {
+                HStack(spacing: 10) {
                     Spacer()
+                    if let target = ResourceTarget.image(fromPreviewSource: source, alt: alt) {
+                        Button {
+                            actionsTarget = target
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(Color.white.opacity(0.18)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("图片操作"))
+                    }
                     Button(action: onClose) {
                         Image(systemName: "xmark")
                             .font(.system(size: 16, weight: .bold))
@@ -731,8 +744,8 @@ struct ResourceImagePreviewHost: View {
                             .background(Circle().fill(Color.white.opacity(0.18)))
                     }
                     .buttonStyle(.plain)
-                    .padding(16)
                 }
+                .padding(16)
                 Spacer()
             }
         }
