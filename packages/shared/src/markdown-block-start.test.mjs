@@ -82,6 +82,37 @@ describe("open block marker scan", () => {
     expect(doc.content[0]?.content).toHaveLength(80);
   });
 
+  test("never cuts inside a list item", () => {
+    for (const list of [
+      "- a\n\n  b\n\n  c\n\n- d",
+      "1. a\n\n   b\n\n   c",
+      "- a\n  lazy\n\n  b\n\n  c",
+      "- a\n  - b\n    - c\n\n      d\n\n      e",
+      "- a\n    - b\n        - c\n\n        - d",
+      "1.  a\n\n        code\n\n        more code",
+    ]) {
+      expect(splitMarkdownParseChunks(list, 1)).toEqual([list]);
+    }
+    expect(splitMarkdownParseChunks("  a\n\n  b", 1)).toEqual(["  a", "\n  b"]);
+    expect(splitMarkdownParseChunks("- a\n\nb\n\n  c\n\nd", 1)).toEqual(["- a\n\nb", "\n  c", "\nd"]);
+  });
+
+  test("list items in a long note keep their paragraphs, code and nested lists", () => {
+    const steps = Array.from({ length: 60 }, (_, index) => [
+      `- Step ${index + 1}`,
+      "  Run the commands and wait for the server.",
+      "  ```sh\n  npm install\n\n  npm start\n  ```",
+      "  - Name\n\n    Shown in the user list.",
+    ].join("\n\n"));
+    const doc = markdownToDoc(steps.join("\n\n"));
+
+    expect(doc.content.map((node) => node.type)).toEqual(["bulletList"]);
+    expect(doc.content[0]?.content).toHaveLength(60);
+    for (const item of doc.content[0]?.content ?? []) {
+      expect(item.content?.map((node) => node.type)).toEqual(["paragraph", "paragraph", "codeBlock", "bulletList"]);
+    }
+  });
+
   test("a fence and display math keep internal blank lines after a long preface", () => {
     const preface = `${paragraph}\n\n`.repeat(80);
     const doc = markdownToDoc(`${preface}\`\`\`js\nconst a = 1;\n\nconst b = 2;\n\`\`\`\n\nAfter.\n\n$$\nx\n\ny\n$$`);
