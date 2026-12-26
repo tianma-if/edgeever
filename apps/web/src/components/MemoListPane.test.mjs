@@ -151,6 +151,24 @@ describe("desktop list options menu", () => {
   });
 });
 
+describe("mobile sharing actions", () => {
+  test("keeps note sharing in the desktop context menu", () => {
+    const source = readMemoListPaneSource();
+
+    expect(source).toContain("groups={activeMemoActionGroups}");
+    expect(source).not.toContain('activeMemoActionGroups.filter((group) => group.id !== "share")');
+  });
+
+  test("uses a tooltip for the memo actions sheet close button", () => {
+    const source = readFileSync(new URL("./MemoListMobileSheets.tsx", import.meta.url), "utf8");
+    const sheet = source.split("export const MobileMemoActionsSheet")[1]?.split("export const")[0];
+
+    expect(sheet).toContain("<ButtonTooltip title={t(\"common.close\")}>");
+    expect(sheet).toContain('aria-label={t("common.close")}');
+    expect(sheet).not.toContain('variant="ghost" title={t("common.close")}');
+  });
+});
+
 describe("desktop memo selection mode and modifier guard", () => {
   test("does not enter selection mode on a plain click or double click even if multiSelectKeyDown is stale", async () => {
     const { window } = parseHTML("<html><body><div id='root'></div></body></html>");
