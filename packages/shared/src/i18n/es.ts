@@ -1544,7 +1544,7 @@ export const es = {
       "mcp": "API / MCP",
       "data": "Copia de seguridad e importación",
       "advanced": "Avanzado",
-      "account": "Ajustes de inicio de sesión"
+      "account": "Cuenta y seguridad"
     }
   },
   "plugins": {
@@ -4177,7 +4177,7 @@ export const es = {
     "title": "Autenticación en dos pasos (TOTP)",
     "statusOn": "Activada",
     "statusOff": "Desactivada",
-    "description": "Al iniciar sesión, introduce un código de 6 dígitos de una aplicación de autenticación además de tu contraseña. Al activarla, se generan 10 códigos de recuperación de un solo uso. Los dispositivos que ya hayan iniciado sesión la mantendrán y se les pedirá un código en su próximo inicio de sesión. Los tokens de API existentes no se verán afectados.",
+    "description": "Requiere un código de 6 dígitos de una aplicación de autenticación además de tu contraseña al iniciar sesión.",
     "enabledSummary": "Activada el {{date}} · Quedan {{count}} de 10 códigos de recuperación. Cada acción a continuación requiere tu contraseña y un código actual.",
     "unavailableDemo": "El entorno de demostración no admite la autenticación en dos pasos.",
     "unavailableEncryption": "Este servidor no tiene una clave de cifrado de credenciales, por lo que no se puede activar la autenticación en dos pasos. Pide al administrador que configure EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY.",

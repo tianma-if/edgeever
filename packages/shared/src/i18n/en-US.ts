@@ -1377,7 +1377,7 @@ export const enUS = {
       mcp: "API / MCP",
       data: "Backup & Import",
       advanced: "Advanced",
-      account: "Login Settings",
+      account: "Account & Security",
     },
   },
   plugins: {
@@ -3964,7 +3964,7 @@ export const enUS = {
     title: "Two-factor authentication (TOTP)",
     statusOn: "On",
     statusOff: "Off",
-    description: "At sign-in, enter a 6-digit code from an authenticator app in addition to your password. Turning it on creates 10 one-time recovery codes. Devices that are already signed in stay signed in and are asked for a code at their next sign-in. Existing API tokens are not affected.",
+    description: "Require a 6-digit code from an authenticator app in addition to your password when signing in.",
     enabledSummary: "Turned on {{date}} · {{count}} of 10 recovery codes left. Each action below asks for your password and a current code.",
     unavailableDemo: "The demo environment doesn't support two-factor authentication.",
     unavailableEncryption: "This server has no credential encryption key, so two-factor authentication can't be turned on. Ask the administrator to set EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY.",

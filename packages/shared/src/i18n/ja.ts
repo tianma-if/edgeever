@@ -1391,7 +1391,7 @@ export const ja = {
       mcp: "API / MCP",
       data: "バックアップとインポート",
       advanced: "詳細",
-      account: "ログイン設定",
+      account: "アカウントとセキュリティ",
     },
   },
   plugins: {
@@ -3977,7 +3977,7 @@ export const ja = {
     title: "二要素認証（TOTP）",
     statusOn: "オン",
     statusOff: "オフ",
-    description: "サインイン時に、パスワードに加えて認証アプリの 6 桁のコードを入力します。オンにすると 10 個の使い捨てリカバリーコードが作成されます。サインイン済みのデバイスはそのままで、次回のサインイン時からコードが必要になります。既存の API トークンには影響しません。",
+    description: "サインイン時にパスワードに加えて、認証アプリの 6 桁コード入力を求めます。",
     enabledSummary: "{{date}} に有効化 · リカバリーコード残り {{count}} / 10。以下の操作にはパスワードと現在のコードが必要です。",
     unavailableDemo: "デモ環境では二要素認証を利用できません。",
     unavailableEncryption: "このサーバーには認証情報の暗号化キーが設定されていないため、二要素認証をオンにできません。管理者に EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY の設定を依頼してください。",

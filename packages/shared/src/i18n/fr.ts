@@ -1544,7 +1544,7 @@ export const fr = {
       mcp: "API / MCP",
       data: "Sauvegarde et importation",
       advanced: "Avancé",
-      account: "Paramètres de connexion"
+      account: "Compte et sécurité"
     }
   },
   plugins: {
@@ -4177,7 +4177,7 @@ export const fr = {
     title: "Authentification à deux facteurs (TOTP)",
     statusOn: "Activée",
     statusOff: "Désactivée",
-    description: "Lors de la connexion, saisissez un code à 6 chiffres généré par une application d'authentification en plus de votre mot de passe. L'activation génère 10 codes de récupération à usage unique. Les appareils déjà connectés restent connectés et un code leur sera demandé lors de leur prochaine connexion. Les jetons d'API existants ne sont pas affectés.",
+    description: "Exige un code à 6 chiffres généré par une application d'authentification en plus du mot de passe à la connexion.",
     enabledSummary: "Activée le {{date}} · {{count}} sur 10 codes de récupération restants. Chaque action ci-dessous nécessite votre mot de passe et un code valide.",
     unavailableDemo: "L'environnement de démonstration ne prend pas en charge l'authentification à deux facteurs.",
     unavailableEncryption: "Ce serveur n'a pas de clé de chiffrement des identifiants, l'authentification à deux facteurs ne peut donc pas être activée. Demandez à l'administrateur de configurer EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY.",

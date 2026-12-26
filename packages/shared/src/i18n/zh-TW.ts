@@ -1402,7 +1402,7 @@ export const zhTW = {
       mcp: "API / MCP",
       data: "備份與匯入",
       advanced: "高階設定",
-      account: "登入設定",
+      account: "賬號與安全",
     },
   },
   plugins: {
@@ -3987,7 +3987,7 @@ export const zhTW = {
     title: "二次驗證（TOTP）",
     statusOn: "已開啟",
     statusOff: "未開啟",
-    description: "登入時除密碼外，還需要輸入身份驗證器 App 生成的 6 位驗證碼。開啟後會生成 10 個一次性恢復碼；已登入的裝置保持登入，下次登入時才需要驗證碼。已有 API Token 不受影響。",
+    description: "登入時除密碼外，還需輸入身份驗證器 App 生成的 6 位動態驗證碼。",
     enabledSummary: "開啟於 {{date}} · 剩餘恢復碼 {{count}} / 10。以下操作都需要重新輸入密碼和當前驗證碼。",
     unavailableDemo: "演示環境不支援二次驗證。",
     unavailableEncryption: "此伺服器未配置憑據加密金鑰，無法開啟二次驗證。請聯絡管理員設定 EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY。",

@@ -1391,7 +1391,7 @@ export const pl = {
       mcp: "API / MCP",
       data: "Kopia zapasowa i import",
       advanced: "Zaawansowane",
-      account: "Ustawienia logowania",
+      account: "Konto i bezpieczeństwo",
     },
   },
   plugins: {
@@ -3977,7 +3977,7 @@ export const pl = {
     title: "Uwierzytelnianie dwuskładnikowe (TOTP)",
     statusOn: "Włączone",
     statusOff: "Wyłączone",
-    description: "Przy logowaniu oprócz hasła wpisujesz 6-cyfrowy kod z aplikacji uwierzytelniającej. Włączenie tworzy 10 jednorazowych kodów odzyskiwania. Zalogowane urządzenia pozostają zalogowane i poproszą o kod przy następnym logowaniu. Istniejące tokeny API nie są zmieniane.",
+    description: "Wymagaj przy logowaniu 6-cyfrowego kodu z aplikacji uwierzytelniającej oprócz hasła.",
     enabledSummary: "Włączono {{date}} · pozostało {{count}} z 10 kodów odzyskiwania. Każda z poniższych czynności wymaga hasła i bieżącego kodu.",
     unavailableDemo: "Środowisko demonstracyjne nie obsługuje uwierzytelniania dwuskładnikowego.",
     unavailableEncryption: "Ten serwer nie ma klucza szyfrowania poświadczeń, więc nie można włączyć uwierzytelniania dwuskładnikowego. Poproś administratora o ustawienie EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY.",

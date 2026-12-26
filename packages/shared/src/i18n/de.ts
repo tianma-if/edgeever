@@ -1544,7 +1544,7 @@ export const de = {
       "mcp": "API / MCP",
       "data": "Backup & Import",
       "advanced": "Erweitert",
-      "account": "Anmeldeeinstellungen"
+      "account": "Konto & Sicherheit"
     }
   },
   "plugins": {
@@ -4177,7 +4177,7 @@ export const de = {
     "title": "Zwei-Faktor-Authentifizierung (TOTP)",
     "statusOn": "Ein",
     "statusOff": "Aus",
-    "description": "Geben Sie bei der Anmeldung zusätzlich zu Ihrem Passwort einen 6-stelligen Code aus einer Authentifikator-App ein. Beim Aktivieren werden 10 einmalige Wiederherstellungscodes generiert. Bereits angemeldete Geräte bleiben angemeldet und werden bei ihrer nächsten Anmeldung nach einem Code gefragt. Bestehende API-Tokens sind nicht betroffen.",
+    "description": "Bei der Anmeldung zusätzlich zum Passwort einen 6-stelligen Code aus einer Authentifikator-App anfordern.",
     "enabledSummary": "Aktiviert am {{date}} · {{count}} von 10 Wiederherstellungscodes übrig. Jede Aktion unten erfordert Ihr Passwort und einen aktuellen Code.",
     "unavailableDemo": "Die Demo-Umgebung unterstützt keine Zwei-Faktor-Authentifizierung.",
     "unavailableEncryption": "Dieser Server verfügt über keinen Schlüssel zur Anmeldedaten-Verschlüsselung, daher kann die Zwei-Faktor-Authentifizierung nicht aktiviert werden. Bitten Sie den Administrator, EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY festzulegen.",

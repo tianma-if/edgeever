@@ -30,6 +30,7 @@ import {
   SETTINGS_CARD_HEADER_CLASSNAME,
   SETTINGS_CARD_ICON_CLASSNAME,
   SETTINGS_CARD_TITLE_CLASSNAME,
+  SETTINGS_STATUS_BADGE_CLASSNAME,
 } from "./settings-ui";
 
 type FlowMode = "enable" | "rebind" | "regenerate" | "disable";
@@ -327,8 +328,8 @@ export const TwoFactorCard = ({ authRequired }: { authRequired: boolean }) => {
 
   return (
     <Card className="w-full min-w-0 overflow-hidden shadow-none">
-      <CardHeader className={cn(SETTINGS_CARD_HEADER_CLASSNAME, "flex-row flex-wrap items-center justify-between gap-3")}>
-        <div className="min-w-0 flex-1 basis-80">
+      <CardHeader className={cn(SETTINGS_CARD_HEADER_CLASSNAME, "flex-row flex-wrap items-center justify-between gap-4 space-y-0")}>
+        <div className="min-w-0 flex-1 basis-64">
           <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
             {enabled
               ? <ShieldCheck className={SETTINGS_CARD_ICON_CLASSNAME} />
@@ -337,15 +338,17 @@ export const TwoFactorCard = ({ authRequired }: { authRequired: boolean }) => {
             {status ? (
               <span
                 className={cn(
-                  "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                  enabled ? "bg-primary text-primary-foreground" : "bg-slate-100 text-slate-600",
+                  SETTINGS_STATUS_BADGE_CLASSNAME,
+                  enabled
+                    ? "bg-primary text-primary-foreground"
+                    : "border border-slate-200/80 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
                 )}
               >
                 {enabled ? t("twoFactor.statusOn") : t("twoFactor.statusOff")}
               </span>
             ) : null}
           </CardTitle>
-          <p className="mt-0.5 text-xs leading-5 text-slate-500">
+          <p className="mt-1 text-xs leading-5 text-slate-500">
             {enabled
               ? t("twoFactor.enabledSummary", {
                 date: formatEnabledAt(status.enabledAt, i18n.resolvedLanguage),

@@ -1402,7 +1402,7 @@ export const zhCN = {
       mcp: "API / MCP",
       data: "备份与导入",
       advanced: "高级设置",
-      account: "登录设置",
+      account: "账号与安全",
     },
   },
   plugins: {
@@ -3987,7 +3987,7 @@ export const zhCN = {
     title: "二次验证（TOTP）",
     statusOn: "已开启",
     statusOff: "未开启",
-    description: "登录时除密码外，还需要输入身份验证器 App 生成的 6 位验证码。开启后会生成 10 个一次性恢复码；已登录的设备保持登录，下次登录时才需要验证码。已有 API Token 不受影响。",
+    description: "登录时除密码外，还需输入身份验证器 App 生成的 6 位动态验证码。",
     enabledSummary: "开启于 {{date}} · 剩余恢复码 {{count}} / 10。以下操作都需要重新输入密码和当前验证码。",
     unavailableDemo: "演示环境不支持二次验证。",
     unavailableEncryption: "此服务器未配置凭据加密密钥，无法开启二次验证。请联系管理员设置 EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY。",
