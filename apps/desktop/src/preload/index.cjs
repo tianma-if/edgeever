@@ -80,6 +80,7 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
   cancelPublicNetworkFetch: async (requestId) => { ipcRenderer.send("desktop:cancel-public-network-fetch", requestId); },
   resolveVideoShortUrl: (url) => ipcRenderer.invoke("desktop:resolve-video-short-url", url),
   fetchLinkPreview: (url) => ipcRenderer.invoke("desktop:fetch-link-preview", url),
+  decisionModel: (action, input) => ipcRenderer.invoke("desktop:decision-model", action, input),
   openAiProviderStream: (requestId, input) => ipcRenderer.invoke("desktop:ai-direct-open", requestId, input),
   cancelAiProviderStream: (requestId) => { ipcRenderer.send("desktop:ai-direct-cancel", requestId); },
   onAiProviderStreamChunk: (callback) => {

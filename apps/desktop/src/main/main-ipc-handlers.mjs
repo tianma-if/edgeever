@@ -18,6 +18,7 @@ import { createBackupWorkerFactory } from "./backup-worker.mjs";
 import { registerClipboardReadIpc } from "./clipboard-read.mjs";
 import { writeFileClipboard, writeImageClipboard, writeRichClipboard, writeTextClipboard } from "./clipboard-write.mjs";
 import { registerConnectorIpc } from "./connector-executor.mjs";
+import { localDecisionModel } from "./decision-model.mjs";
 import { desktopDialogCopy } from "./desktop-copy.mjs";
 import { normalizeDesktopDiagnostic } from "./desktop-diagnostics.mjs";
 import { registerDesktopNotificationIpc } from "./desktop-notification-ipc.mjs";
@@ -365,6 +366,38 @@ export const registerDesktopMainIpc = async ({
     if (!isAppRendererSender(event)) throw new Error("Link preview requests must come from an EdgeEver window");
     if (typeof url !== "string") throw new Error("Invalid URL");
     return fetchPublicLinkPreview(url, desktopPublicFetch);
+  });
+  ipcMain.handle("desktop:decision-model", async (event, action, input) => {
+    const accountId = sidecarAndStorage.getActiveAccountId();
+    const baseUrl = sidecarAndStorage.getConfiguredApiBaseUrl();
+    const token = sidecarAndStorage.getDesktopSessionToken();
+    const tokenOrigin = sidecarAndStorage.getDesktopSessionTokenOrigin();
+    const scope = accountScopeKey(baseUrl, accountId);
+    const assertCurrent = () => {
+      if (!isAppRendererSender(event) || instanceChangePending || !accountId || !baseUrl
+        || sidecarAndStorage.getActiveAccountId() !== accountId
+        || sidecarAndStorage.getConfiguredApiBaseUrl() !== baseUrl
+        || sidecarAndStorage.getSidecarScopeKey() !== scope
+        || token !== sidecarAndStorage.getDesktopSessionToken()) throw new Error("Account changed");
+    };
+    assertCurrent();
+    // The renderer can request a sidecar scope. Verify the identity before
+    // releasing credentials or allowing a write, even for cached sessions.
+    if (action !== "get") {
+      const url = baseUrl + "/api/v1/auth/session";
+      const sessionToken = credentialForUrl(token, tokenOrigin, url);
+      const headers = sessionToken ? { Authorization: "Bearer " + sessionToken } : {};
+      const response = await net.fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(8000) });
+      const auth = response.ok && await response.json();
+      assertCurrent();
+      if (!auth?.authenticated || auth.demoMode || auth.user?.id !== accountId) throw new Error("Account verification failed");
+    }
+    return localDecisionModel({
+      directory: sidecarAndStorage.sidecarDataDirectory(accountId),
+      scope,
+      storage: safeStorage,
+      assertCurrent,
+    }, action, input);
   });
   ipcMain.handle("desktop:ai-direct-open", async (event, requestId, input) => {
     if (!isAppRendererSender(event)) throw new Error("AI provider requests must come from the main window");

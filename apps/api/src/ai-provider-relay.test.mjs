@@ -211,3 +211,19 @@ test("returns 503 without calling upstream when saved headers are forbidden or u
     expect(calls).toBe(0);
   }
 });
+
+test("decision relay only accepts the workspace System One endpoint and adds Ark beta", async () => {
+  const base = "https://ark.cn-beijing.volces.com/api/v1";
+  const env = { storage: { db: { prepare: sql => ({ bind: workspace => {
+    expect(sql).toContain("FROM ai_decision_model_configs WHERE workspace_id = ? AND is_enabled = 1");
+    expect(workspace).toBe("workspace-1");
+    return { all: async () => ({ results: [{ provider: "system-one", base_url: base, id: "volcengine-ark" }] }) };
+  } }) } } };
+  const app = makeApp(async (_, init) => {
+    expect(init.headers.get("ark-beta-systemone-api")).toBe("true");
+    return Response.json({});
+  });
+  expect((await app.fetch(request(base + "/systemone"), env)).status).toBe(200);
+  expect((await app.fetch(request(base + "/other/systemone"), env)).status).toBe(403);
+  expect((await app.fetch(request(base + "/systemone", "GET"), env)).status).toBe(403);
+});

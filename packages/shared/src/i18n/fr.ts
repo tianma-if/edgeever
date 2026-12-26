@@ -1797,6 +1797,11 @@ export const fr = {
     externalPlanBadge: "Ultra"
   },
   aiModel: {
+    decisionTitle: "Modèle de décision",
+    decisionLocal: "Enregistré sur cet appareil uniquement pour le compte actuel.",
+    decisionHint: "Le classement envoie la note, les étiquettes et les chemins des carnets au service. Enregistrez avant le test.",
+    decisionDelete: "Supprimer les paramètres et la clé ?",
+    decisionDemoDisabled: "Les paramètres du modèle de décision ne peuvent pas être modifiés en mode démo.",
     title: "Services de modèles d'IA",
     provider: "Protocole de l'API",
     providers: {
@@ -3336,6 +3341,21 @@ export const fr = {
       uploadConfirmed: "Téléversement confirmé"
     },
     notebookFallback: "Carnet",
+    notebookClassifier: {
+      title: "Classer dans un carnet",
+      classifying: "Classification…",
+      success: "Classé dans {{name}}",
+      unchanged: "Déjà dans le meilleur carnet : {{name}}",
+      failed: "La classification intelligente a échoué.",
+      configure: "Configurez un modèle de décision.",
+      credentialsRejected: "Clé refusée.",
+      rateLimited: "Trop de requêtes. Réessayez plus tard.",
+      credentialsUnavailable: "Les identifiants d'IA sont indisponibles. Vérifiez les paramètres du modèle.",
+      noNotebooks: "Aucun carnet éligible pour la classification.",
+      tooManyNotebooks: "Trop de carnets pour la classification par IA.",
+      invalidResponse: "L'IA a renvoyé une classification incompréhensible.",
+      networkFailed: "Impossible de joindre le fournisseur d'IA. Vérifiez le réseau et le modèle.",
+    },
     saveAndBack: "Enregistrer et revenir à la liste",
     backToList: "Retour à la liste",
     previousMemo: "Note précédente",

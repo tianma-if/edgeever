@@ -1266,6 +1266,43 @@ describe("AI generation preparation", () => {
   });
 });
 
+describe("decision model settings", () => {
+  const path = "/api/v1/ai/decision-model/settings";
+  const prepare = "/api/v1/ai/decision-model/prepare";
+  const config = { provider: "typesafe", modelId: "jev-latest", baseUrl: "https://api.typesafe.ai/v1", isEnabled: true };
+  test("separate encrypted credentials, endpoint binding, disable and delete", async () => {
+    const app = createApp();
+    const { sqlite, environment: env } = createDatabaseEnvironment();
+    const put = (patch) => app.request(path, jsonRequest("PUT", { ...config, ...patch }), env);
+    const load = () => app.request(prepare, jsonRequest("POST", {}), env);
+    try {
+      await createProvider(app, env);
+      expect((await load()).status).toBe(409);
+      expect((await put({})).status).toBe(400);
+      const saved = await put({ apiKey: "dedicated-key" });
+      expect(saved.status).toBe(200);
+      expect(await saved.text()).not.toContain("dedicated-key");
+      expect(sqlite.query("SELECT api_key_encrypted FROM ai_decision_model_configs").get().api_key_encrypted).not.toContain("dedicated-key");
+      expect((await put({ provider: "volcengine-ark" })).status).toBe(400);
+      expect((await put({ baseUrl: "https://other.test" })).status).toBe(400);
+      expect((await put({ modelId: "jev-1.14.0" })).status).toBe(200);
+      const prepared = await load();
+      expect(prepared.headers.get("cache-control")).toBe("no-store");
+      expect(await prepared.json()).toMatchObject({ apiKey: "dedicated-key", modelId: "jev-1.14.0" });
+      expect((await put({ isEnabled: false })).status).toBe(200);
+      expect((await load()).status).toBe(409);
+      expect((await app.request(path, { method: "DELETE" }, env)).status).toBe(200);
+      expect(await (await app.request(path, {}, env)).json()).toMatchObject({ hasApiKey: false });
+    } finally { sqlite.close(); }
+  });
+  test("blocks token and demo access to secrets", async () => {
+    for (const app of [createApp({ currentAuth: agentAuth }), createApp({ demoMode: true })]) {
+      expect((await app.request(prepare, jsonRequest("POST", {}), environment)).status).toBe(403);
+      expect((await app.request(path, jsonRequest("PUT", config), environment)).status).toBe(403);
+    }
+  });
+});
+
 describe("video outline preparation", () => {
   test("requires the ai:generate scope for API tokens", async () => {
     const response = await createApp({ currentAuth: { ...agentAuth, scopes: ["read:memos"] } }).request(
