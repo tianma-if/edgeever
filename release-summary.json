@@ -1,58 +1,73 @@
 {
-  "version": "2.75.2",
+  "version": "2.76.0",
   "changes": {
     "en-US": [
-      "Debounce memo list search and update editor search highlights incrementally via ProseMirror plugin state to eliminate typing lag.",
-      "Avoid redundant EditorPane re-renders on selection or transaction updates and throttle repeated desktop resource cache-failure logs. Thanks to @iceyy-y (#1250).",
-      "Reduce Cloudflare D1 reads for MCP shared table pagination, polling, and batch record updates. Thanks to @TMGT (#1236).",
-      "Resolve Windows dsh.cmd shims directly without cmd.exe so DeepSeek Harness CLI is detected and launched reliably on Windows.",
-      "Preserve anti-aliased alpha channels in macOS menu bar tray template icons for sharper rendering on Retina displays.",
-      "Surface actionable guidance when Windows antivirus software blocks the desktop sidecar with EPERM, and update Windows preview documentation.",
-      "Save downloaded Android gallery media into DCIM/EdgeEver and transcode static WebP/AVIF images for broader system gallery compatibility.",
-      "Prevent chunk load errors and tool routes from getting stuck in safe startup mode on Web and Desktop.",
-      "Gate third-party OSS settings UI by instance policy and enforce public sharing and quota checks for built-in publish-image hosting.",
-      "Display the user avatar in the sidebar profile, streamline the account info card, and move the cloud trial purchase entry to the sidebar footer."
+      "Edit text attachments directly in the web app and preview, rename, or download files from the attachments pane. Thanks to @wzdnzd (#1259, #1280).",
+      "Add a persisted show/hide toggle for the desktop editor formatting toolbar, kept accessible even under reading protection. Thanks to @iceyy-y (#1281).",
+      "Index local desktop memo search with SQLite FTS5 trigram and bigrams to speed up search and eliminate typing lag on larger libraries.",
+      "Expose note and notebook share actions consistently across mobile and narrow-screen web layouts. Thanks to @wzdnzd (#1256).",
+      "Serve public shared note raw links directly with canonical Markdown output. Thanks to @wzdnzd (#1258).",
+      "Refine the Account & Security settings layout and login device management, render a charcoal initials fallback avatar when no avatar image is set, and remove the redundant GitHub shortcut from the editor header.",
+      "Refine the mobile and iOS image nine-grid gallery layout and remove viewer corner action buttons for cleaner viewing.",
+      "Retry transient protected image load failures on mobile and preserve original MIME types and filenames for Android uploads.",
+      "Fix WeChat chat archive imports so bare [图片] placeholders and leading-dot media lines bind attachments reliably.",
+      "Preserve visible code blocks inside open Shadow DOM components during Web Clipper full-page captures. Thanks to @sivdead (#1276).",
+      "Follow the moved note to its destination notebook when changing notebooks inside a notebook-filtered view so the editor does not jump away or turn blank. Thanks to @iceyy-y (#1274).",
+      "Register Paste as Plain Text in the macOS application Edit menu so the ⌥⇧⌘V shortcut works reliably. Thanks to @iceyy-y (#1268).",
+      "Automatically recover once from stale lazy-loaded frontend chunk errors after new Web deployments. Thanks to @wzdnzd (#1257).",
+      "Avoid regenerating poster template preview thumbnails when unrelated workspace dependencies change. Thanks to @wzdnzd (#1254)."
     ],
     "zh-CN": [
-      "为笔记列表搜索增加防抖，并将编辑器搜索高亮改为通过 ProseMirror 插件状态增量更新，消除搜索输入卡顿。",
-      "避免选区或事务更新时触发多余的编辑器重渲染，并对桌面端远端资源缓存失败日志进行节流。感谢 @iceyy-y（#1250）。",
-      "优化 MCP 共享多维表格的分页、轮询与批量记录更新查询，大幅降低 Cloudflare D1 读取行数。感谢 @TMGT（#1236）。",
-      "修复 Windows 下仅存在 dsh.cmd 时 DeepSeek Harness CLI 被误报为未安装的问题，并直接解析垫片启动而无需经过 cmd.exe。",
-      "保留 macOS 菜单栏托盘模板图标的抗锯齿透明通道，解决 Retina 屏幕下图标边缘锯齿和发虚问题。",
-      "在 Windows 杀毒软件拦截桌面端本地服务（EPERM）时提供可操作的排查提示，并同步更新 Windows 预览版文档。",
-      "修复 Android 端保存图片和视频至系统相册的路径（保存至 DCIM/EdgeEver），并将静态 WebP/AVIF 图片转码以提升相册兼容性。",
-      "修复 Web 与桌面端因脚本分片加载失败或停留在工具路由时陷入安全启动模式的问题。",
-      "按实例策略与套餐限制控制第三方 OSS 对象存储设置入口，并补全内置公开图床的分享权限与配额校验。",
-      "在侧边栏个人入口展示用户头像、精简账号信息卡片，并将云端试用购买入口移至侧边栏底部。"
+      "支持在 Web 端直接在线编辑文本附件，并在附件面板新增文件预览、重命名与下载操作。感谢 @wzdnzd（#1259、#1280）。",
+      "Web 与桌面端新增可持久化的编辑器顶部格式化工具栏显示/隐藏开关，阅读保护模式下也可正常切换。感谢 @iceyy-y（#1281）。",
+      "桌面端本地搜索接入 SQLite FTS5（trigram 与 bigram）索引，显著提升大量笔记下的搜索速度并消除输入卡顿。",
+      "在移动端及窄屏 Web 布局下的笔记卡片、更多操作面板与笔记本抽屉补齐分享入口。感谢 @wzdnzd（#1256）。",
+      "修复公开分享笔记的纯文本（Raw）直链访问，直接返回规范的 Markdown 原始内容。感谢 @wzdnzd（#1258）。",
+      "优化账号与安全设置页面布局及登录设备管理，未设置头像时默认展示炭灰首字母头像，并移除编辑器顶部栏冗余的 GitHub 快捷入口。",
+      "优化 Android 与 iOS 端图片九宫格排版样式，并精简图片查看器角落按钮，带来更沉浸的浏览体验。",
+      "为移动端受保护图片加载增加自动重试，并修复 Android 端上传图片时保留原始 MIME 类型与文件名的问题。",
+      "修复微信聊天记录导入时纯 [图片] 占位符及前导点媒体行无法正确绑定附件的问题。",
+      "修复网页剪藏扩展整页剪藏时丢失开放 Shadow DOM 内可见代码块的问题。感谢 @sivdead（#1276）。",
+      "修复在笔记本筛选视图下修改当前笔记所属笔记本后自动跟随至目标笔记本，避免编辑区跳走或变空白的问题。感谢 @iceyy-y（#1274）。",
+      "在 macOS 桌面端应用「编辑」菜单中注册「粘贴为纯文本」，修复 ⌥⇧⌘V 快捷键无响应的问题。感谢 @iceyy-y（#1268）。",
+      "Web 应用更新部署后遇到旧版懒加载脚本分片失效时自动单次刷新恢复。感谢 @wzdnzd（#1257）。",
+      "缩小海报缩略图构建哈希范围，避免无关依赖变动触发海报缩略图重复重建。感谢 @wzdnzd（#1254）。"
     ],
     "ja": [
-      "メモ一覧の検索にデバウンスを導入し、エディターの検索ハイライトを ProseMirror プラグイン状態で差分更新するようにして入力時のカクつきを解消しました。",
-      "選択変更やトランザクション更新時の不要なエディター再描画を防ぎ、デスクトップ版のリソースキャッシュ失敗ログをスロットリングしました。@iceyy-y（#1250）に感謝します。",
-      "MCP 共有テーブルのページネーション・ポーリング・一括レコード更新における Cloudflare D1 の読み取り数を大幅に削減しました。@TMGT（#1236）に感謝します。",
-      "Windows で dsh.cmd のみが存在する場合に DeepSeek Harness CLI が未インストールと誤判定される問題を修正し、cmd.exe を介さず直接起動できるようにしました。",
-      "macOS メニューバーのトレイテンプレートアイコンでアンチエイリアス付きアルファチャンネルを保持し、Retina ディスプレイでの表示を鮮明にしました。",
-      "Windows のセキュリティソフトによりデスクトップのサイドカー起動が EPERM でブロックされた場合に具体的な対処案内を表示し、Windows プレビュー版ドキュメントを更新しました。",
-      "Android でダウンロードした画像・動画を DCIM/EdgeEver に保存するようにし、静止 WebP/AVIF 画像を変換してシステムギャラリーとの互換性を改善しました。",
-      "Web およびデスクトップ版でチャンク読み込みエラーやツールルート滞在時にセーフ起動モードから抜け出せなくなる問題を修正しました。",
-      "インスタンスポリシーとプランに応じてサードパーティ OSS 設定 UI を制御し、内蔵公開画像ホスティングの共有権限およびクォータ検証を強化しました。",
-      "サイドバーのプロフィールにユーザーアバターを表示し、アカウント情報カードを整理するとともに、クラウド試用の購入リンクをサイドバー下部へ移動しました。"
+      "Web アプリでテキスト添付ファイルを直接編集できるようになり、添付ファイルパネルにプレビュー・名前変更・ダウンロード操作を追加しました。@wzdnzd に感謝します（#1259、#1280）。",
+      "デスクトップ向けエディタの書式ツールバーに状態を保存できる表示/非表示トグルを追加し、閲覧保護モード中でも切り替え可能にしました。@iceyy-y に感謝します（#1281）。",
+      "デスクトップのローカルノート検索に SQLite FTS5（トライグラム/バイグラム）インデックスを導入し、ノート数が多い環境での検索速度を大幅に改善しました。",
+      "モバイルおよび狭幅画面の Web レイアウトでも、ノートやノートブックの共有アクションを一貫して利用できるようになりました。@wzdnzd に感謝します（#1256）。",
+      "公開共有ノートの Raw リンクから正規の Markdown 原文を直接返すように修正しました。@wzdnzd に感謝します（#1258）。",
+      "アカウント・セキュリティ設定のレイアウトとログイン端末管理を改善し、アバター未設定時にチャコール調のイニシャルアバターを表示するようにしました。またエディタヘッダーの冗長な GitHub ショートカットを削除しました。",
+      "モバイルおよび iOS の画像9マスギャラリー表示を改善し、画像ビューア隅の操作ボタンを整理しました。",
+      "モバイルでの保護画像読み込み失敗時の自動リトライを追加し、Android アップロード時に元の MIME タイプとファイル名を保持するよう修正しました。",
+      "WeChat チャット履歴インポートで、単独の画像プレースホルダーや先頭ドット付きメディア行の添付ファイル紐付けを修正しました。",
+      "Web Clipper のページ全体クリップで、オープンな Shadow DOM 内の可視コードブロックが保持されるよう修正しました。@sivdead に感謝します（#1276）。",
+      "ノートブック絞り込み表示中にノートの移動先を変更した際、移動先ノートブックへ追従してエディタが空白になったり別のノートへ飛んだりしないよう修正しました。@iceyy-y に感謝します（#1274）。",
+      "macOS アプリの編集メニューに「ペーストしてスタイルを合わせる」を登録し、⌥⇧⌘V ショートカットが正常に動作するよう修正しました。@iceyy-y に感謝します（#1268）。",
+      "Web デプロイ後に古い遅延読み込みチャンクの取得に失敗した場合、一度だけ自動リロードして復旧するよう改善しました。@wzdnzd に感謝します（#1257）。",
+      "無関係な依存関係の変更でポスターサムネイルが再生成されないようビルドハッシュの範囲を最適化しました。@wzdnzd に感謝します（#1254）。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Improve note search and editor responsiveness by reducing redundant re-renders and incremental search highlighting.",
-      "Reduce database reads for MCP shared table operations and refine storage and sharing policy checks.",
-      "Refine account profile display and improve overall stability."
+      "Refine the image nine-grid gallery layout and remove viewer corner actions for cleaner browsing.",
+      "Automatically retry transient protected image load failures for smoother note viewing.",
+      "Fix WeChat chat archive imports so bare image placeholders and leading-dot media lines bind attachments reliably.",
+      "Improve public note raw link access and mobile sharing consistency."
     ],
     "zh-CN": [
-      "优化笔记搜索与编辑器响应速度，减少多余重渲染并采用增量搜索高亮。",
-      "优化 MCP 共享多维表格查询性能，并完善存储与分享策略校验。",
-      "优化账号资料展示并提升整体稳定性。"
+      "优化图片九宫格排版样式，并精简图片查看器角落按钮，带来更沉浸的浏览体验。",
+      "为受保护图片加载增加自动重试，提升弱网环境下的笔记浏览稳定性。",
+      "修复微信聊天记录导入时纯图片占位符及前导点媒体行无法正确绑定附件的问题。",
+      "优化公开分享笔记的纯文本直链访问与移动端分享体验。"
     ],
     "ja": [
-      "不要な再描画の削減と検索ハイライトの差分更新により、メモ検索およびエディターの応答性を改善しました。",
-      "MCP 共有テーブル操作のデータベース読み取りを削減し、ストレージおよび共有ポリシーの検証を改善しました。",
-      "アカウントプロフィールの表示を改善し、全体的な安定性を向上させました。"
+      "画像の9マスギャラリー表示を改善し、ビューア隅の操作ボタンを整理してより見やすくしました。",
+      "保護された画像の読み込みに失敗した際の自動リトライに対応し、閲覧時の安定性を向上しました。",
+      "WeChat チャット履歴のインポートで、画像プレースホルダーや先頭ドット付きメディア行の添付紐付けを修正しました。",
+      "公開ノートの Raw リンク直接配信およびモバイル共有体験を改善しました。"
     ]
   }
 }
