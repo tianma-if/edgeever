@@ -41,6 +41,7 @@ import {
 } from "@/lib/desktop-workspace-restore";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 import { createLocalDataScope } from "@/lib/local-mirror";
+import { resolveMemoNotebookViewSync } from "@/lib/memo-notebook-view-sync";
 import { isBrowserOnline } from "@/lib/network-status";
 import { isRendererRecoveryRequired } from "@/lib/renderer-recovery";
 import { createRepository } from "@/lib/repository";
@@ -573,6 +574,24 @@ export const WorkspaceApp = ({
     t,
   });
 
+  const handleEditorMemoNotebookChanged = useCallback((memo: { id: string; notebookId: string }) => {
+    const sync = resolveMemoNotebookViewSync({
+      memoView,
+      selectedNotebookId: selection.selectedNotebookId,
+      selectedNotebookScopeIds: queries.selectedNotebookScopeIds,
+      search,
+      selectedTag,
+      memoId: memo.id,
+      notebookId: memo.notebookId,
+    });
+    if (!sync) return;
+    // Keep the edited note in the list and the editor while the destination
+    // notebook loads instead of letting selection reconciliation jump away.
+    pendingQuickSwitcherMemoIdRef.current = sync.memoId;
+    selection.setSelectedNotebookId(sync.notebookId);
+    selection.setSelectedMemoId(sync.memoId);
+  }, [memoView, pendingQuickSwitcherMemoIdRef, queries.selectedNotebookScopeIds, search, selectedTag, selection]);
+
   const nav = useWorkspaceNavigation({
     repository,
     queryClient,
@@ -956,6 +975,7 @@ export const WorkspaceApp = ({
               clearPendingCreatedMemo={clearPendingCreatedMemo}
               onMobileDefaultEditConsumed={handleMobileDefaultEditConsumed}
               onRegisterPendingEditorSave={registerPendingEditorSave}
+              onEditorMemoNotebookChanged={handleEditorMemoNotebookChanged}
             />
           </main>
         </div>
