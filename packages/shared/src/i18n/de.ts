@@ -3064,6 +3064,7 @@ export const de = {
     "emptyDescription": "Zu Notizen hinzugefügte Bilder und Anhänge werden hier angezeigt",
     "previewImage": "Bildvorschau",
     "previewPdf": "PDF-Vorschau: {{filename}}",
+    "editText": "Textdatei {{filename}} bearbeiten",
     "pdfThumbnail": "PDF-Erstseitenvorschau: {{filename}}",
     "downloadOpen": "Herunterladen/Öffnen",
     "deletedMemo": "Gelöschte Notiz",
@@ -3083,7 +3084,25 @@ export const de = {
     "batchDeleteTitle": "{{count}} Anhänge löschen",
     "batchDeleteDescription": "Die {{count}} ausgewählten Anhänge werden dauerhaft aus dem Speicher gelöscht. Zugehörige Links in Notizen können nicht mehr geöffnet werden. Dies kann nicht rückgängig gemacht werden.",
     "batchDeletePartial": "{{deleted}} Anhänge gelöscht, aber {{failed}} fehlgeschlagen. Fehlgeschlagene Elemente bleiben für einen erneuten Versuch ausgewählt.",
-    "batchDeleteFailed": "{{failed}} ausgewählte Anhänge konnten nicht gelöscht werden. Bitte versuchen Sie es erneut."
+    "batchDeleteFailed": "{{failed}} ausgewählte Anhänge konnten nicht gelöscht werden. Bitte versuchen Sie es erneut.",
+    "editor": {
+      "loading": "Text wird geladen...",
+      "loadFailed": "Diese Textdatei konnte nicht geladen werden.",
+      "saveFailed": "Diese Textdatei konnte nicht gespeichert werden.",
+      "tooLarge": "Textdateien über 20 MiB können nicht bearbeitet werden.",
+      "binary": "Diese Datei ist binär oder kein gültiger UTF-8-Text.",
+      "invalidValue": "Der Text kann nicht als UTF-8 gespeichert werden.",
+      "encoding": "UTF-8",
+      "saved": "Gespeichert",
+      "unsaved": "Ungespeicherte Änderungen",
+      "limit": "Bearbeitungslimit für Text: {{size}}",
+      "languageUnknown": "Text",
+      "textareaLabel": "Textinhalt von {{filename}}",
+      "closeTitle": "Ungespeicherte Änderungen verwerfen?",
+      "closeDescription": "Ihre Änderungen gehen verloren.",
+      "discardAndClose": "Verwerfen und schließen",
+      "retry": "Erneut versuchen"
+    }
   },
   "tagsDialog": {
     "title": "Tags",
