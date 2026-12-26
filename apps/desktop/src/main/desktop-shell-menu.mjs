@@ -77,6 +77,11 @@ export const createDesktopShellMenuController = ({
           { label: copy.cut, role: "cut" },
           { label: copy.copy, role: "copy" },
           { label: copy.paste, role: "paste" },
+          ...(platform === "darwin" ? [{
+            label: copy.pasteAsPlainText,
+            role: "pasteAndMatchStyle",
+            accelerator: "Alt+Shift+Command+V",
+          }] : []),
           { label: copy.selectAll, role: "selectAll" },
         ],
       },
