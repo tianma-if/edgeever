@@ -713,7 +713,6 @@ export const EditorPaneHeader = ({
                   className="hidden h-8 w-8 sm:inline-flex"
                   aria-label={desktopToolbarVisible ? t("editor.collapseFormat") : t("editor.format")}
                   aria-pressed={desktopToolbarVisible}
-                  disabled={effectiveReadOnly}
                   onClick={onToggleDesktopToolbarVisible}
                 >
                   <Type className="h-4 w-4" />
