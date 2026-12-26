@@ -130,6 +130,7 @@ type WorkspaceRightPaneProps = {
   clearPendingCreatedMemo: () => void;
   onMobileDefaultEditConsumed: () => void;
   onRegisterPendingEditorSave: (save: (() => Promise<boolean>) | null) => void;
+  onEditorMemoNotebookChanged: (memo: { id: string; notebookId: string }) => void;
 };
 
 export const WorkspaceRightPane = ({
@@ -197,6 +198,7 @@ export const WorkspaceRightPane = ({
   clearPendingCreatedMemo,
   onMobileDefaultEditConsumed,
   onRegisterPendingEditorSave,
+  onEditorMemoNotebookChanged,
 }: WorkspaceRightPaneProps) => {
   const { t } = useTranslation();
 
@@ -503,6 +505,7 @@ export const WorkspaceRightPane = ({
                 onDuplicateMemo={selectionActions.handleDuplicateMemo}
                 onOpenMemoInNewWindow={noteWindows.handleOpenMemoInNewWindow}
                 onRegisterPendingEditorSave={onRegisterPendingEditorSave}
+                onEditorMemoNotebookChanged={onEditorMemoNotebookChanged}
               />
             )}
           </m.div>

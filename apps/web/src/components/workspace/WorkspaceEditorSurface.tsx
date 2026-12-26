@@ -113,6 +113,7 @@ export type WorkspaceEditorSurfaceProps = {
   onDuplicateMemo: (memo: { id: string; title: string | null }) => void;
   onOpenMemoInNewWindow: (memoId: string) => void;
   onRegisterPendingEditorSave: (save: (() => Promise<boolean>) | null) => void;
+  onEditorMemoNotebookChanged: (memo: { id: string; notebookId: string }) => void;
 };
 
 export const WorkspaceEditorSurface = ({
@@ -186,6 +187,7 @@ export const WorkspaceEditorSurface = ({
   onDuplicateMemo,
   onOpenMemoInNewWindow,
   onRegisterPendingEditorSave,
+  onEditorMemoNotebookChanged,
 }: WorkspaceEditorSurfaceProps) => {
   const { t, i18n } = useTranslation();
   const isReadOnlyStructuredNote = Boolean(selectedMemo && (memoView === "trash" || memoView === "shared" || selectedMemo.isDeleted));
@@ -203,9 +205,11 @@ export const WorkspaceEditorSurface = ({
   };
 
   const handleStructuredMemoSaved = async (memo: MemoDetail) => {
+    const movedNotebook = Boolean(selectedMemo && memo.id === selectedMemo.id && memo.notebookId !== selectedMemo.notebookId);
     await putLocalMemo(localDataScope, memo);
     cacheMemoDetail(queryClient, memo, memoView);
     updateMemoSummaryInLists(queryClient, memoToSummary(memo));
+    if (movedNotebook) onEditorMemoNotebookChanged({ id: memo.id, notebookId: memo.notebookId });
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
       queryClient.invalidateQueries({ queryKey: ["notebooks"], refetchType: "inactive" }),
@@ -397,9 +401,11 @@ export const WorkspaceEditorSurface = ({
           selectionActionBar={memoSelectionActionBar}
           onBackToList={onBackToListFromRichEditor}
           onSaved={async (memo) => {
+            const movedNotebook = Boolean(selectedMemo && memo.id === selectedMemo.id && memo.notebookId !== selectedMemo.notebookId);
             await putLocalMemo(localDataScope, memo);
             cacheMemoDetail(queryClient, memo, memoView);
             updateMemoSummaryInLists(queryClient, memoToSummary(memo));
+            if (movedNotebook) onEditorMemoNotebookChanged({ id: memo.id, notebookId: memo.notebookId });
             if (memo.rowPage && memo.title !== selectedMemo?.title) await onRunQueuedSync();
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
