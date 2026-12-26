@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import {
+  decodeEditableText,
+  normalizeEditableTextNewlines,
+  prepareEditableTextSave,
+} from "../lib/editable-text-resource.ts";
 import { enUS } from "../../../../packages/shared/src/i18n/en-US";
 import { zhCN } from "../../../../packages/shared/src/i18n/zh-CN";
 import { zhTW } from "../../../../packages/shared/src/i18n/zh-TW";
@@ -40,6 +45,7 @@ describe("asset text editor integration", () => {
     expect(editorSource).toContain("document.sourceHash");
     expect(editorSource).toContain("value !== savedValue");
     expect(editorSource).toContain("MAX_EDITABLE_TEXT_BYTES");
+    expect(editorSource).toContain("prepareEditableTextSave(value, document)");
     expect(editorSource).toContain("document, filename, repository, resource.id");
   });
 
@@ -50,7 +56,52 @@ describe("asset text editor integration", () => {
     expect(editorSource).toContain('readOnly={mode !== "edit"}');
     expect(editorSource).toContain('editable={mode === "edit"}');
     expect(editorSource).toContain("normalizeEditableTextNewlines");
-    expect(editorSource).toContain("encodeEditableText(value, document)");
+    expect(editorSource).toContain("prepareEditableTextSave(value, document)");
+  });
+
+  test("preserves CRLF, CR, and UTF-8 BOM when validating saves", () => {
+    const encoder = new TextEncoder();
+    const cases = [
+      {
+        bytes: encoder.encode("first\r\nsecond\r\n"),
+        filename: "crlf.ini",
+        lineEnding: "crlf",
+        hasBom: false,
+        edited: "first\nsecond\nthird\n",
+        expected: encoder.encode("first\r\nsecond\r\nthird\r\n"),
+      },
+      {
+        bytes: encoder.encode("first\rsecond\r"),
+        filename: "cr.txt",
+        lineEnding: "cr",
+        hasBom: false,
+        edited: "first\nsecond\nthird\n",
+        expected: encoder.encode("first\rsecond\rthird\r"),
+      },
+      {
+        bytes: Uint8Array.from([0xef, 0xbb, 0xbf, ...encoder.encode("first\nsecond\n")]),
+        filename: "bom.txt",
+        lineEnding: "lf",
+        hasBom: true,
+        edited: "first\nsecond\nthird\n",
+        expected: Uint8Array.from([0xef, 0xbb, 0xbf, ...encoder.encode("first\nsecond\nthird\n")]),
+      },
+    ];
+
+    for (const item of cases) {
+      const document = decodeEditableText(item.bytes, item.filename, "text/plain");
+      expect(document.lineEnding).toBe(item.lineEnding);
+      expect(document.hasBom).toBe(item.hasBom);
+      const editorValue = normalizeEditableTextNewlines(document.text);
+      expect(editorValue).not.toContain("\r");
+      expect(prepareEditableTextSave(editorValue, document)).toEqual({ ok: true, bytes: item.bytes });
+      expect(prepareEditableTextSave(item.edited, document)).toEqual({ ok: true, bytes: item.expected });
+    }
+
+    expect(prepareEditableTextSave("broken\uD800", { lineEnding: "lf", hasBom: false })).toEqual({
+      ok: false,
+      code: "invalid",
+    });
   });
 
   test("provides single-file downloads with visible error feedback", () => {

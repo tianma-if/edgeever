@@ -22,8 +22,8 @@ import {
   EditableTextError,
   MAX_EDITABLE_TEXT_BYTES,
   decodeEditableText,
-  encodeEditableText,
   normalizeEditableTextNewlines,
+  prepareEditableTextSave,
   sha256Hex,
   type DecodedEditableText,
 } from "@/lib/editable-text-resource";
@@ -223,21 +223,12 @@ export const AssetTextEditor = ({
 
   const save = useCallback(async () => {
     if (!document || modeRef.current !== "edit" || savingRef.current || value === savedValue) return;
-    const bytes = encodeEditableText(value, document);
-    if (bytes.byteLength > MAX_EDITABLE_TEXT_BYTES) {
-      setSaveError(t("assets.editor.tooLarge"));
+    const prepared = prepareEditableTextSave(value, document);
+    if (!prepared.ok) {
+      setSaveError(t(prepared.code === "too_large" ? "assets.editor.tooLarge" : "assets.editor.invalidValue"));
       return;
     }
-    try {
-      const decodedValue = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      if (decodedValue !== normalizeEditableTextNewlines(value)) {
-        setSaveError(t("assets.editor.invalidValue"));
-        return;
-      }
-    } catch {
-      setSaveError(t("assets.editor.invalidValue"));
-      return;
-    }
+    const bytes = prepared.bytes;
 
     savingRef.current = true;
     setSaving(true);

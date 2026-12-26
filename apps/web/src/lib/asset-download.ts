@@ -17,6 +17,15 @@ export type AssetSelectionArchive = {
   fileCount: number;
 };
 
+const primaryMimeType = (type: string | null | undefined) =>
+  type?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+
+const withResourceMimeType = (bytes: Blob, mimeType: string | null | undefined) => {
+  const desired = mimeType?.trim();
+  if (!desired || primaryMimeType(bytes.type) === primaryMimeType(desired)) return bytes;
+  return new Blob([bytes], { type: desired });
+};
+
 export const triggerAssetDownload = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -26,7 +35,7 @@ export const triggerAssetDownload = (blob: Blob, filename: string) => {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
 };
 
 export const downloadAssetFile = async (
@@ -34,10 +43,7 @@ export const downloadAssetFile = async (
   resource: ResourceListItem,
 ) => {
   const bytes = await repository.readResource(resource.id);
-  const mimeType = resource.mimeType || bytes.type;
-  const blob = mimeType && bytes.type !== mimeType
-    ? new Blob([bytes], { type: mimeType })
-    : bytes;
+  const blob = withResourceMimeType(bytes, resource.mimeType);
   const filename = buildAssetDownloadFilename(resource);
   triggerAssetDownload(blob, filename);
   return filename;
@@ -68,9 +74,7 @@ export const createAssetArchive = async (
     for (const resource of resources) {
       const entryName = uniqueExportName(buildAssetDownloadFilename(resource), usedNames);
       const bytes = await repository.readResource(resource.id);
-      const blob = resource.mimeType && bytes.type !== resource.mimeType
-        ? new Blob([bytes], { type: resource.mimeType })
-        : bytes;
+      const blob = withResourceMimeType(bytes, resource.mimeType);
       await writer.add(entryName, new BlobReader(blob), { level: 0 });
       fileCount += 1;
     }

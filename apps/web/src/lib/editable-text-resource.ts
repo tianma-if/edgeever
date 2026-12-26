@@ -217,6 +217,29 @@ export const encodeEditableText = (
   return new TextEncoder().encode(`${format.hasBom ? "\uFEFF" : ""}${withLineEndings}`);
 };
 
+export type EditableTextSavePreparation =
+  | { ok: true; bytes: Uint8Array<ArrayBuffer> }
+  | { ok: false; code: "too_large" | "invalid" };
+
+export const prepareEditableTextSave = (
+  text: string,
+  format: Pick<DecodedEditableText, "lineEnding" | "hasBom">,
+): EditableTextSavePreparation => {
+  const bytes = encodeEditableText(text, format);
+  if (bytes.byteLength > MAX_EDITABLE_TEXT_BYTES) {
+    return { ok: false, code: "too_large" };
+  }
+  try {
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    if (normalizeEditableTextNewlines(decoded) !== normalizeEditableTextNewlines(text)) {
+      return { ok: false, code: "invalid" };
+    }
+  } catch {
+    return { ok: false, code: "invalid" };
+  }
+  return { ok: true, bytes };
+};
+
 export const decodeEditableText = (
   bytes: Uint8Array,
   filename: string | null | undefined,

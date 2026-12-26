@@ -38,19 +38,35 @@ export const AssetItemActions = ({
 
   return (
     <div className={wrapperClass}>
-      <ButtonTooltip title={canRename ? t("assets.renameAria", { filename }) : t("assets.renameRequiresSync")}>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label={canRename ? t("assets.renameAria", { filename }) : t("assets.renameRequiresSync")}
-          disabled={!canRename}
-          className={iconClass}
-          onClick={onRename}
-        >
-          <TextCursorInput className="h-4 w-4" />
-        </Button>
-      </ButtonTooltip>
+      {canRename ? (
+        <ButtonTooltip title={t("assets.renameAria", { filename })}>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={t("assets.renameAria", { filename })}
+            className={iconClass}
+            onClick={onRename}
+          >
+            <TextCursorInput className="h-4 w-4" />
+          </Button>
+        </ButtonTooltip>
+      ) : (
+        <ButtonTooltip title={t("assets.renameRequiresSync")}>
+          <span className="inline-flex" tabIndex={0}>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label={t("assets.renameRequiresSync")}
+              disabled
+              className={iconClass}
+            >
+              <TextCursorInput className="h-4 w-4" />
+            </Button>
+          </span>
+        </ButtonTooltip>
+      )}
       {canEditText ? (
         <ButtonTooltip title={t("assets.editText", { filename })}>
           <Button

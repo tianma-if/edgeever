@@ -30,9 +30,12 @@ describe("asset downloads", () => {
   test("downloads resource bytes with the declared MIME type and filename", async () => {
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
+    const originalSetTimeout = globalThis.setTimeout;
     const originalDocument = globalThis.document;
     let createdAt = null;
     let revokedUrl = null;
+    let scheduledRevoke = null;
+    let scheduledDelay = null;
     let appended = false;
     let clicked = false;
     let removed = false;
@@ -44,6 +47,11 @@ describe("asset downloads", () => {
     };
     URL.revokeObjectURL = (url) => {
       revokedUrl = url;
+    };
+    globalThis.setTimeout = (callback, delay) => {
+      scheduledRevoke = callback;
+      scheduledDelay = delay;
+      return 0;
     };
     globalThis.document = {
       createElement: () => {
@@ -77,7 +85,7 @@ describe("asset downloads", () => {
       );
 
       expect(filename).toBe("notes-todo.txt");
-      expect(createdAt?.type).toBe("text/plain");
+      expect(createdAt?.type.toLowerCase().split(";", 1)[0]).toBe("text/plain");
       expect(anchor).toMatchObject({
         href: "blob:download-test",
         download: "notes-todo.txt",
@@ -86,11 +94,14 @@ describe("asset downloads", () => {
       expect(appended).toBe(true);
       expect(clicked).toBe(true);
       expect(removed).toBe(true);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(scheduledDelay).toBe(1_000);
+      expect(revokedUrl).toBe(null);
+      scheduledRevoke();
       expect(revokedUrl).toBe("blob:download-test");
     } finally {
       URL.createObjectURL = originalCreateObjectURL;
       URL.revokeObjectURL = originalRevokeObjectURL;
+      globalThis.setTimeout = originalSetTimeout;
       globalThis.document = originalDocument;
     }
   });

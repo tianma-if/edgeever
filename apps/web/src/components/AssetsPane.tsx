@@ -525,74 +525,78 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
         {selectionMode ? (
           <div className="scrollbar-none mx-auto mt-3 flex w-full max-w-4xl flex-nowrap items-center justify-between gap-2 overflow-x-auto py-1">
             <div className="flex shrink-0 items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-9 shrink-0 gap-1 px-2 text-xs sm:gap-1.5 sm:px-2.5"
-                disabled={filteredResources.length === 0 || batchDeleteMutation.isPending || downloadingArchive}
-                aria-label={allFilteredSelected ? t("assets.deselectAll") : t("assets.selectAll")}
-                title={allFilteredSelected ? t("assets.deselectAll") : t("assets.selectAll")}
-                aria-pressed={allFilteredSelected}
-                onClick={handleToggleSelectAll}
-              >
-                {allFilteredSelected
-                  ? <Check className="h-3.5 w-3.5 shrink-0" />
-                  : <CheckSquare className="h-3.5 w-3.5 shrink-0" />}
-                {allFilteredSelected ? t("assets.deselectAll") : t("assets.selectAll")}
-              </Button>
+              <ButtonTooltip title={allFilteredSelected ? t("assets.deselectAll") : t("assets.selectAll")}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-9 shrink-0 gap-1 px-2 text-xs sm:gap-1.5 sm:px-2.5"
+                  disabled={filteredResources.length === 0 || batchDeleteMutation.isPending || downloadingArchive}
+                  aria-label={allFilteredSelected ? t("assets.deselectAll") : t("assets.selectAll")}
+                  aria-pressed={allFilteredSelected}
+                  onClick={handleToggleSelectAll}
+                >
+                  {allFilteredSelected
+                    ? <Check className="h-3.5 w-3.5 shrink-0" />
+                    : <CheckSquare className="h-3.5 w-3.5 shrink-0" />}
+                  {allFilteredSelected ? t("assets.deselectAll") : t("assets.selectAll")}
+                </Button>
+              </ButtonTooltip>
               <span className="shrink-0 whitespace-nowrap text-xs font-medium text-slate-600">
                 {t("assets.selectedCount", { count: selectedCount })}
               </span>
             </div>
             <div className="flex max-w-sm min-w-0 flex-1 items-center gap-2 lg:max-w-none lg:flex-none">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-9 min-w-12 grow gap-1 whitespace-nowrap px-1.5 text-xs sm:gap-1.5 sm:px-2.5 lg:grow-0"
-                disabled={selectedCount === 0 || downloadInProgress || batchDeleteMutation.isPending}
-                aria-label={t("assets.downloadSelected")}
-                title={t("assets.downloadSelected")}
-                aria-busy={downloadingArchive}
-                onClick={() => void handleDownloadSelected()}
-              >
-                {downloadingArchive
-                  ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                  : <Download className="h-3.5 w-3.5 shrink-0" />}
-                <span className="lg:hidden">{t("assets.downloadShort")}</span>
-                <span className="hidden lg:inline">{t("assets.downloadSelected")}</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="danger"
-                className="h-9 min-w-12 grow gap-1 whitespace-nowrap px-1.5 text-xs sm:gap-1.5 sm:px-2.5 lg:grow-0"
-                disabled={selectedCount === 0 || batchDeleteMutation.isPending || downloadingArchive}
-                aria-label={t("assets.deleteSelected")}
-                title={t("assets.deleteSelected")}
-                onClick={() => {
-                  batchDeleteMutation.reset();
-                  setBatchDeleteConfirmOpen(true);
-                }}
-              >
-                <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                <span className="lg:hidden">{t("common.delete")}</span>
-                <span className="hidden lg:inline">{t("assets.deleteSelected")}</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-9 min-w-12 grow gap-1 whitespace-nowrap px-1.5 text-xs sm:gap-1.5 sm:px-2.5 lg:grow-0"
-                disabled={batchDeleteMutation.isPending || downloadingArchive}
-                aria-label={t("common.cancel")}
-                title={t("common.cancel")}
-                onClick={exitSelectionMode}
-              >
-                <X className="h-3.5 w-3.5 shrink-0" />
-                {t("common.cancel")}
-              </Button>
+              <ButtonTooltip title={t("assets.downloadSelected")}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-9 min-w-12 grow gap-1 whitespace-nowrap px-1.5 text-xs sm:gap-1.5 sm:px-2.5 lg:grow-0"
+                  disabled={selectedCount === 0 || downloadInProgress || batchDeleteMutation.isPending}
+                  aria-label={t("assets.downloadSelected")}
+                  aria-busy={downloadingArchive}
+                  onClick={() => void handleDownloadSelected()}
+                >
+                  {downloadingArchive
+                    ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                    : <Download className="h-3.5 w-3.5 shrink-0" />}
+                  <span className="lg:hidden">{t("assets.downloadShort")}</span>
+                  <span className="hidden lg:inline">{t("assets.downloadSelected")}</span>
+                </Button>
+              </ButtonTooltip>
+              <ButtonTooltip title={t("assets.deleteSelected")}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  className="h-9 min-w-12 grow gap-1 whitespace-nowrap px-1.5 text-xs sm:gap-1.5 sm:px-2.5 lg:grow-0"
+                  disabled={selectedCount === 0 || batchDeleteMutation.isPending || downloadingArchive}
+                  aria-label={t("assets.deleteSelected")}
+                  onClick={() => {
+                    batchDeleteMutation.reset();
+                    setBatchDeleteConfirmOpen(true);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="lg:hidden">{t("common.delete")}</span>
+                  <span className="hidden lg:inline">{t("assets.deleteSelected")}</span>
+                </Button>
+              </ButtonTooltip>
+              <ButtonTooltip title={t("common.cancel")}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-9 min-w-12 grow gap-1 whitespace-nowrap px-1.5 text-xs sm:gap-1.5 sm:px-2.5 lg:grow-0"
+                  disabled={batchDeleteMutation.isPending || downloadingArchive}
+                  aria-label={t("common.cancel")}
+                  onClick={exitSelectionMode}
+                >
+                  <X className="h-3.5 w-3.5 shrink-0" />
+                  {t("common.cancel")}
+                </Button>
+              </ButtonTooltip>
             </div>
           </div>
         ) : null}
