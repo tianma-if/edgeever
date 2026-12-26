@@ -3,7 +3,9 @@ import {
   EditableTextError,
   MAX_EDITABLE_TEXT_BYTES,
   decodeEditableText,
+  encodeEditableText,
   isEditableTextResource,
+  normalizeEditableTextNewlines,
   resolveEditableTextLanguage,
   sha256Hex,
 } from "./editable-text-resource.ts";
@@ -36,9 +38,32 @@ describe("editable text resource", () => {
       text: "你好\nworld",
       byteSize: 12,
       language: "text",
+      lineEnding: "lf",
+      hasBom: false,
     });
     expect(() => decodeEditableText(Uint8Array.of(0x61, 0, 0x62), "bad.txt")).toThrow(EditableTextError);
     expect(() => decodeEditableText(Uint8Array.of(0xff, 0xfe), "bad.txt")).toThrow(EditableTextError);
+  });
+
+  test("round-trips CRLF, CR, and UTF-8 BOM without losing the original format", () => {
+    const crlfBytes = new TextEncoder().encode("first\r\nsecond\r\n");
+    const crlf = decodeEditableText(crlfBytes, "config.ini", "text/plain");
+    expect(crlf.lineEnding).toBe("crlf");
+    expect(crlf.hasBom).toBe(false);
+    expect(normalizeEditableTextNewlines(crlf.text)).toBe("first\nsecond\n");
+    expect(encodeEditableText(normalizeEditableTextNewlines(crlf.text), crlf)).toEqual(crlfBytes);
+
+    const crBytes = new TextEncoder().encode("first\rsecond\r");
+    const cr = decodeEditableText(crBytes, "legacy.txt", "text/plain");
+    expect(cr.lineEnding).toBe("cr");
+    expect(encodeEditableText(normalizeEditableTextNewlines(cr.text), cr)).toEqual(crBytes);
+
+    const bomBytes = Uint8Array.from([0xef, 0xbb, 0xbf, ...new TextEncoder().encode("a\r\nb")]);
+    const bom = decodeEditableText(bomBytes, "bom.txt", "text/plain");
+    expect(bom.hasBom).toBe(true);
+    expect(bom.text).toBe("a\r\nb");
+    expect(bom.lineEnding).toBe("crlf");
+    expect(encodeEditableText(normalizeEditableTextNewlines(bom.text), bom)).toEqual(bomBytes);
   });
 
   test("enforces the size limit while decoding", () => {
