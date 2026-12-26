@@ -526,19 +526,20 @@ fn fts5_accelerates_strict_relaxed_untitled_special_chars_and_lifecycle() {
     )
     .unwrap();
     assert_eq!(list_memos(&db, &untitled_query).unwrap()["totalCount"], 0);
-    assert_eq!(list_memos(&db, &json!({ "q": "deployment" })).unwrap()["totalCount"], 0);
+    assert_eq!(
+        list_memos(&db, &json!({ "q": "deployment" })).unwrap()["totalCount"],
+        0
+    );
     assert_eq!(
         result_ids(&list_memos(&db, &json!({ "q": "Renamed" })).unwrap()),
         vec![m_untitled_id.clone()]
     );
 
-    crate::catalog::rewrite_tag(
-        &db,
-        &json!({ "tag": "安全", "name": "隐私" }),
-        false,
-    )
-    .unwrap();
-    assert_eq!(list_memos(&db, &json!({ "q": "安全" })).unwrap()["totalCount"], 0);
+    crate::catalog::rewrite_tag(&db, &json!({ "tag": "安全", "name": "隐私" }), false).unwrap();
+    assert_eq!(
+        list_memos(&db, &json!({ "q": "安全" })).unwrap()["totalCount"],
+        0
+    );
     assert_eq!(
         result_ids(&list_memos(&db, &json!({ "q": "隐私" })).unwrap()),
         vec![m_google_id.clone()]
@@ -546,7 +547,10 @@ fn fts5_accelerates_strict_relaxed_untitled_special_chars_and_lifecycle() {
 
     // 9) Soft delete & restore & permanent delete
     crate::memo::delete_memo(&db, &json!({ "memoId": m_google_id })).unwrap();
-    assert_eq!(list_memos(&db, &json!({ "q": "谷歌密码" })).unwrap()["totalCount"], 0);
+    assert_eq!(
+        list_memos(&db, &json!({ "q": "谷歌密码" })).unwrap()["totalCount"],
+        0
+    );
     assert_eq!(
         result_ids(&list_memos(&db, &json!({ "q": "谷歌密码", "trash": true })).unwrap()),
         vec![m_google_id.clone()]
@@ -558,12 +562,11 @@ fn fts5_accelerates_strict_relaxed_untitled_special_chars_and_lifecycle() {
     );
 
     // 10) Permanent delete removes doc from FTS5 without leaving orphan rows
-    crate::memo::delete_memo(
-        &db,
-        &json!({ "memoId": m_google_id, "permanent": true }),
-    )
-    .unwrap();
-    assert_eq!(list_memos(&db, &json!({ "q": "谷歌密码" })).unwrap()["totalCount"], 0);
+    crate::memo::delete_memo(&db, &json!({ "memoId": m_google_id, "permanent": true })).unwrap();
+    assert_eq!(
+        list_memos(&db, &json!({ "q": "谷歌密码" })).unwrap()["totalCount"],
+        0
+    );
     let old_doc_count: i64 = db
         .query_row(
             "SELECT COUNT(*) FROM _edgeever_sidecar_search_docs WHERE memo_id = ?1",
@@ -582,7 +585,9 @@ fn fts5_accelerates_strict_relaxed_untitled_special_chars_and_lifecycle() {
     let joined = {
         let mut plan_stmt = db.prepare(&plan_sql).unwrap();
         let plan_details: Vec<String> = plan_stmt
-            .query_map(params_from_iter(strict_filter.binds), |row| row.get::<_, String>(3))
+            .query_map(params_from_iter(strict_filter.binds), |row| {
+                row.get::<_, String>(3)
+            })
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap();

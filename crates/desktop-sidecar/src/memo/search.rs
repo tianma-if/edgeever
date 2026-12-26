@@ -111,10 +111,7 @@ pub(super) struct FtsFilter {
     pub(super) uses_bigrams: bool,
 }
 
-fn build_fts_group_branch(
-    tokens: &[String],
-    binds: &mut Vec<String>,
-) -> Option<(String, bool)> {
+fn build_fts_group_branch(tokens: &[String], binds: &mut Vec<String>) -> Option<(String, bool)> {
     let mut trigram_terms = Vec::new();
     let mut bigram_terms = Vec::new();
     for token in tokens {
