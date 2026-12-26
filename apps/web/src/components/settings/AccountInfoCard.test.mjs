@@ -239,7 +239,47 @@ test("renders user avatar image when avatarUrl is valid and ignores unsafe schem
         }),
       ),
     );
-    expect(parseHTML(unsafeHtml).document.querySelector("img")).toBeNull();
+    const unsafeDoc = parseHTML(unsafeHtml).document;
+    expect(unsafeDoc.querySelector("img")).toBeNull();
+    expect(unsafeDoc.querySelector('[data-avatar-initials="true"]')?.textContent).toBe("A");
+
+    const appleNumericHtml = renderToStaticMarkup(
+      createElement(I18nextProvider, { i18n },
+        createElement(AccountInfoCard, {
+          user: {
+            id: "user-2",
+            username: "1245207870@qq.com",
+            displayName: "1245207870",
+            avatarUrl: null,
+            role: "owner",
+          },
+          isLoggingOut: false,
+          onLogout() {},
+        }),
+      ),
+    );
+    const appleNumericDoc = parseHTML(appleNumericHtml).document;
+    expect(appleNumericDoc.querySelector("img")).toBeNull();
+    expect(appleNumericDoc.querySelector('[data-avatar-initials="true"]')?.textContent).toBe("12");
+
+    const symbolsOnlyHtml = renderToStaticMarkup(
+      createElement(I18nextProvider, { i18n },
+        createElement(AccountInfoCard, {
+          user: {
+            id: "user-3",
+            username: "---",
+            displayName: "   ",
+            avatarUrl: null,
+            role: "owner",
+          },
+          isLoggingOut: false,
+          onLogout() {},
+        }),
+      ),
+    );
+    const symbolsOnlyDoc = parseHTML(symbolsOnlyHtml).document;
+    expect(symbolsOnlyDoc.querySelector("img")).toBeNull();
+    expect(symbolsOnlyDoc.querySelector('[data-avatar-initials="true"]')).toBeNull();
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;

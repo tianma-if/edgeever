@@ -55,7 +55,7 @@ import {
 } from "@/lib/app-helpers";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 import { ClientDownloadLinks } from "./ClientDownloadLinks";
-import { resolveSafeAvatarUrl } from "@/lib/avatar";
+import { resolveAvatarInitials, resolveSafeAvatarUrl } from "@/lib/avatar";
 import {
   computeTrialDaysRemaining,
   getCloudTierBadgeClassName,
@@ -181,6 +181,7 @@ export const NotebookPane = ({
   // Temporarily keep template actions out of the primary workspace navigation.
   const showTemplateEntry = true;
   const profileAvatarUrl = resolveSafeAvatarUrl(user?.avatarUrl);
+  const profileAvatarInitials = resolveAvatarInitials(user, 1);
   const [profileAvatarFailed, setProfileAvatarFailed] = useState(false);
 
   useEffect(() => {
@@ -196,6 +197,14 @@ export const NotebookPane = ({
       className="h-[18px] w-[18px] max-w-none shrink-0 rounded-full object-cover ring-1 ring-slate-900/10 dark:ring-white/15"
       onError={() => setProfileAvatarFailed(true)}
     />
+  ) : profileAvatarInitials ? (
+    <span
+      data-profile-avatar-initials="true"
+      aria-hidden="true"
+      className="flex h-[18px] w-[18px] shrink-0 select-none items-center justify-center rounded-full bg-gradient-to-b from-[#f1f3f6] to-[#e4e8ee] text-[10px] font-semibold leading-none text-[#2a3037] ring-1 ring-slate-900/10 dark:from-[#3d444d] dark:to-[#2a3037] dark:text-slate-100 dark:ring-white/15"
+    >
+      {profileAvatarInitials}
+    </span>
   ) : (
     <CircleUserRound className="h-4 w-4" />
   );

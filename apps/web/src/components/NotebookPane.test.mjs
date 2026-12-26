@@ -126,7 +126,9 @@ describe("NotebookPane sidebar collapse", () => {
     expect(profileRow).toContain('data-cloud-tier={cloudTier}');
     expect(profileRow).toContain("{profileIcon}");
     expect(source).toContain("resolveSafeAvatarUrl(user?.avatarUrl)");
+    expect(source).toContain("resolveAvatarInitials(user, 1)");
     expect(source).toContain('data-profile-avatar="true"');
+    expect(source).toContain('data-profile-avatar-initials="true"');
     expect(source).toContain('referrerPolicy="no-referrer"');
     expect(source).toContain("icon={profileIcon}");
   });

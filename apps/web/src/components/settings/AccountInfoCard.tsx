@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getConfiguredDesktopApiBaseUrl } from "@/lib/api";
-import { resolveSafeAvatarUrl } from "@/lib/avatar";
+import { resolveAvatarInitials, resolveSafeAvatarUrl } from "@/lib/avatar";
 import {
   computeTrialDaysRemaining,
   getCloudTierBadgeClassName,
@@ -29,6 +29,7 @@ export const AccountInfoCard = ({ user, cloud = null, isLoggingOut, onLogout }: 
 }) => {
   const { t } = useTranslation();
   const avatarUrl = resolveSafeAvatarUrl(user?.avatarUrl);
+  const avatarInitials = resolveAvatarInitials(user);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
@@ -81,6 +82,14 @@ export const AccountInfoCard = ({ user, cloud = null, isLoggingOut, onLogout }: 
                   className="h-full w-full object-cover"
                   onError={() => setAvatarFailed(true)}
                 />
+              ) : avatarInitials ? (
+                <span
+                  data-avatar-initials="true"
+                  aria-hidden="true"
+                  className="flex h-full w-full select-none items-center justify-center bg-gradient-to-b from-[#f1f3f6] to-[#e4e8ee] text-sm font-semibold tracking-tight text-[#2a3037] dark:from-[#3d444d] dark:to-[#2a3037] dark:text-slate-100"
+                >
+                  {avatarInitials}
+                </span>
               ) : (
                 <UserRound className="h-5 w-5" />
               )}
