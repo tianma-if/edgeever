@@ -52,7 +52,7 @@ export const AccountSecurityPanel = ({
     <View>
     <View style={styles.content}>
       <View style={styles.hero}>
-        <KeyRound color="#15803d" size={22} />
+        <KeyRound color={resolvedTheme === "dark" ? "#e2e8f0" : "#334155"} size={22} />
         <View style={styles.flex}>
           <Text style={styles.cardTitle}>修改密码</Text>
           <Text style={styles.help}>修改后会保留当前设备登录，并退出其他设备上的登录会话。</Text>
@@ -121,12 +121,12 @@ const baseAccountSecurityStyles = StyleSheet.create({
   field: { gap: 7 },
   label: { color: "#334155", fontSize: 13, fontWeight: "700" },
   input: { backgroundColor: "#ffffff", borderColor: "#cad8cc", borderRadius: 10, borderWidth: 1, color: "#17211a", minHeight: 48, paddingHorizontal: 13 },
-  primaryButton: { alignItems: "center", backgroundColor: "#15803d", borderRadius: 10, minHeight: 48, justifyContent: "center", paddingHorizontal: 16 },
+  primaryButton: { alignItems: "center", backgroundColor: "#334155", borderRadius: 10, minHeight: 48, justifyContent: "center", paddingHorizontal: 16 },
   primaryButtonText: { color: "#ffffff", fontSize: 14, fontWeight: "800" },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.82 },
   error: { color: "#be123c", fontSize: 13, lineHeight: 19 },
-  success: { color: "#15803d", fontSize: 13, fontWeight: "700", lineHeight: 19 },
+  success: { color: "#334155", fontSize: 13, fontWeight: "700", lineHeight: 19 },
 });
 
 let styles = baseAccountSecurityStyles;

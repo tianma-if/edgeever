@@ -1,6 +1,6 @@
 import { createMobileEdgeEverClient, type MobileEdgeEverClient } from "@edgeever/client/mobile";
 import { clearMobileAttachmentCache } from "./mobile-attachments";
-import { resolveInstanceUrlInput, type AuthSession, type AuthUser } from "@edgeever/shared/mobile-native";
+import { resolveInstanceUrlInput, type AuthSession, type AuthUser, type CloudInstanceInfo } from "@edgeever/shared/mobile-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetch as expoFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
@@ -28,6 +28,8 @@ export type MobileSession = {
   user: AuthUser | null;
   /** Signed in with a recovery code: only the forced TOTP rebind screen may show. */
   mfaRebindRequired?: boolean;
+  /** Present when connected to a managed EdgeEver Cloud instance; absent on self-hosted instances. */
+  cloud?: CloudInstanceInfo | null;
 };
 
 export type MfaSignInInput = {
@@ -145,6 +147,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       token: authSession.sessionToken,
       user: authSession.user,
       ...(authSession.mfaRebindRequired ? { mfaRebindRequired: true } : {}),
+      ...(authSession.cloud ? { cloud: authSession.cloud } : {}),
     });
     void writeMobileLastInstanceUrl(baseUrl);
     void reportMobileTelemetry({ baseUrl, authToken: authSession.sessionToken });
@@ -201,6 +204,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       token,
       user: authSession?.user ?? current.user,
       ...(authSession?.mfaRebindRequired ? { mfaRebindRequired: true } : {}),
+      ...(authSession?.cloud ?? current.cloud ? { cloud: authSession?.cloud ?? current.cloud } : {}),
     });
   }, [persistSession, queryClient]);
 
