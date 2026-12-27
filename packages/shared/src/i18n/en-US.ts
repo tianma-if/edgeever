@@ -2434,7 +2434,15 @@ export const enUS = {
     whenReady: "When the app is ready",
     stagingWarning: "Private temporary files could not be removed. Check the app data folder permissions and restart.",
     cleanupWarning: "Local backup completed, but some older backups could not be removed.",
-    history: "Backup history ({{count}})",
+    history: "Local backup history ({{count}})",
+    historyHint: "Only uploads from this device to the current WebDAV destination are shown. Remote files are not checked.",
+    uploadState: {
+      uploading: "Uploading",
+      uploaded: "Uploaded",
+      failed: "Upload failed",
+      pending: "Pending upload",
+      unrecorded: "No upload record"
+    },
     encrypted: "Encrypted (ENC)",
     oncePassword: "This password is used for one backup and is not saved.",
     importButton: "Restore from file…",

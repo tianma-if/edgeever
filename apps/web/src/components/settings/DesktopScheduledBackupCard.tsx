@@ -46,6 +46,7 @@ export const DesktopScheduledBackupCard = () => {
   if (!bridge?.backup || !status || !config) return null;
   if (status.blocked) return <Card className="shadow-none"><CardHeader className={SETTINGS_CARD_HEADER_CLASSNAME}><CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}><HardDriveDownload className={SETTINGS_CARD_ICON_CLASSNAME} />{t("desktopBackup.title")}</CardTitle></CardHeader><CardContent className="p-4 pt-0 sm:px-5"><p className="text-sm text-destructive" role="alert">{describeDesktopBackupError(t, status.error)}</p></CardContent></Card>;
   const busy = Boolean(status.task);
+  const archiveStates = status.offsite?.config.enabled ? status.offsite.archiveStates : undefined;
   const lastBackup = status.history.find((item) => item.completedAt === status.lastSuccessAt);
   const pending = status.pendingPublication;
   const dirty = JSON.stringify(config) !== configKey || Boolean(password);
@@ -225,10 +226,14 @@ export const DesktopScheduledBackupCard = () => {
             <span>{t("desktopBackup.history", { count: status.history.length })}</span>
           </summary>
           <div className="mt-2.5">
+            {archiveStates && status.history.length > 0 ? <p className="mb-2 text-xs leading-5 text-muted-foreground">{t("desktopBackup.historyHint")}</p> : null}
             {status.history.length ? <ul className="divide-y divide-border/40 rounded-md border border-border/40 bg-muted/10 px-3">{[...status.history].reverse().map((item) => <li key={item.name} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5">
               <div className="min-w-0 flex-1 basis-60 space-y-1">
-                <p className="break-all font-mono text-xs font-medium text-slate-800 dark:text-slate-200">{item.name}</p>
-                <p className="text-xs text-muted-foreground">{date(item.completedAt)} · <span className="whitespace-nowrap tabular-nums font-mono font-medium">{formatBytes(item.size)}</span> · {t(item.encrypted ? "desktopBackup.encrypted" : "desktopBackup.plain")}</p>
+                <p className="break-all font-mono text-xs font-medium text-foreground">{item.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {date(item.completedAt)} · <span className="whitespace-nowrap tabular-nums font-mono font-medium">{formatBytes(item.size)}</span> · {t(item.encrypted ? "desktopBackup.encrypted" : "desktopBackup.plain")}
+                  {archiveStates?.[item.name] ? <span className="inline-block pl-2 font-medium text-foreground">{t(`desktopBackup.uploadState.${archiveStates[item.name]}`)}</span> : null}
+                </p>
               </div>
               <div className="flex shrink-0 gap-1.5">
                 <Button size="sm" variant="outline" className="h-7 text-xs font-normal" disabled={restoreDisabled} onClick={() => restore(item.name)}>{t("desktopBackup.restore")}</Button>

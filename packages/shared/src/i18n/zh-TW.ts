@@ -2459,7 +2459,15 @@ export const zhTW = {
     whenReady: "應用就緒後",
     stagingWarning: "私有臨時檔案清理失敗。請檢查應用資料目錄許可權並重啟。",
     cleanupWarning: "本地備份已完成，但部分舊備份清理失敗。",
-    history: "備份記錄（{{count}}）",
+    history: "本機備份記錄（{{count}}）",
+    historyHint: "僅顯示本機上傳至目前 WebDAV 目的地的記錄，未檢查遠端檔案。",
+    uploadState: {
+      uploading: "上傳中",
+      uploaded: "已上傳",
+      failed: "上傳失敗",
+      pending: "待上傳",
+      unrecorded: "無上傳記錄"
+    },
     encrypted: "已加密 (ENC)",
     oncePassword: "密碼僅用於本次備份，不會儲存。",
     importButton: "從檔案還原…",

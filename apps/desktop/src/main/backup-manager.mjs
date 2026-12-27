@@ -64,12 +64,13 @@ export class BackupManager {
   status() {
     if (this.transitioning || !this.record) return null;
     const r = this.record;
+    const history = r.history.filter((item) => item.directory === r.config.directory);
     return structuredClone({ config: r.config, backupSetId: r.backupSetId, actualDirectory: join(r.config.directory, r.backupSetId),
       blocked: Boolean(this.initializationError), passwordSet: Boolean(r.passwordSet), secureStorageAvailable: this.secureAvailable() && !this.secureUnavailable, lastAttemptAt: r.lastAttemptAt ?? null,
       lastCheck: r.lastCheck ?? null, lastSuccessAt: r.lastSuccessAt ?? null, lastRestoreAt: r.lastRestoreAt ?? null, nextDueAt: r.config.enabled ? nextBackupAt(r.scheduleAnchorAt ?? r.lastSuccessAt, r.config.interval) : null,
-      error: r.error ?? null, warning: r.warning ?? null, importError: r.importError ?? null, importWarning: r.importWarning ?? null, history: r.history.filter((item) => item.directory === r.config.directory), task: this.task,
+      error: r.error ?? null, warning: r.warning ?? null, importError: r.importError ?? null, importWarning: r.importWarning ?? null, history, task: this.task,
       pendingPublication: r.pending ? { name: r.pending.name, encrypted: r.pending.encrypted } : null,
-      target: { baseUrl: this.context.baseUrl, accountId: this.context.accountId }, offsite: this.offsite?.status() ?? null });
+      target: { baseUrl: this.context.baseUrl, accountId: this.context.accountId }, offsite: this.offsite?.status(history) ?? null });
   }
   emit() { try { this.onChange(this.status()); } catch { /* A renderer can disappear while background work continues. */ } }
   exclusive(action) {

@@ -2608,7 +2608,15 @@ export const fr = {
     whenReady: "Lorsque l'application est prête",
     stagingWarning: "Les fichiers temporaires privés n'ont pas pu être supprimés. Vérifiez les autorisations du dossier de données de l'application et redémarrez.",
     cleanupWarning: "La sauvegarde locale est terminée, mais certaines sauvegardes plus anciennes n'ont pas pu être supprimées.",
-    history: "Historique des sauvegardes ({{count}})",
+    history: "Historique des sauvegardes locales ({{count}})",
+    historyHint: "Seuls les envois depuis cet appareil vers la destination WebDAV actuelle sont affichés. Les fichiers distants ne sont pas vérifiés.",
+    uploadState: {
+      uploading: "Envoi en cours",
+      uploaded: "Envoyé",
+      failed: "Échec de l’envoi",
+      pending: "En attente d’envoi",
+      unrecorded: "Aucun envoi enregistré"
+    },
     encrypted: "Chiffrée (ENC)",
     oncePassword: "Ce mot de passe est utilisé pour une seule sauvegarde et n'est pas enregistré.",
     importButton: "Restaurer depuis un fichier…",
