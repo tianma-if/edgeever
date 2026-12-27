@@ -1,9 +1,20 @@
 import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import zlib from "node:zlib";
+import {
+  decompressZstdConcat,
+  inspectHermesSqliteStatus,
+  readHermesSqliteSessions,
+} from "./agent-sessions-readers.mjs";
 
-export const AGENT_SESSION_SOURCES = ["claude-code", "codex", "antigravity"];
+export const AGENT_SESSION_SOURCES = [
+  "claude-code",
+  "codex",
+  "antigravity",
+  "hermes-agent",
+  "workbuddy",
+  "deepseek-harness",
+];
 
 const VALID_SOURCES = new Set(AGENT_SESSION_SOURCES);
 const MAX_RAW_FILE_BYTES = 25 * 1024 * 1024;
@@ -81,11 +92,26 @@ const CODEX_NOISE_PATTERNS = [
 
 const ANTIGRAVITY_METADATA_PATTERN = /<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/gi;
 const ANTIGRAVITY_USER_REQUEST_PATTERN = /<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i;
+const WORKBUDDY_NOISE_PATTERNS = [
+  /<system-reminder\b[^>]*>[\s\S]*?<\/system-reminder>/gi,
+];
+const WORKBUDDY_USER_QUERY_PATTERN = /<user_query>([\s\S]*?)<\/user_query>/i;
+const ACP_PROBE_PROMPT = "Connection check. Reply with OK only. Do not use tools.";
+const DSH_CANONICAL_LOG_PATTERN = /^session(?:\.v([1-9][0-9]*))?\.jsonl(\.zstd)?$/;
 
 const cleanAntigravityUserText = (raw) => {
   const withoutMetadata = raw.replace(ANTIGRAVITY_METADATA_PATTERN, "").trim();
   const match = withoutMetadata.match(ANTIGRAVITY_USER_REQUEST_PATTERN);
   return (match ? match[1] : withoutMetadata).replace(/\n{3,}/g, "\n\n").trim();
+};
+
+const cleanWorkBuddyText = (raw, role) => {
+  const cleaned = cleanNoiseTags(raw, WORKBUDDY_NOISE_PATTERNS);
+  if (role === "user") {
+    const match = cleaned.match(WORKBUDDY_USER_QUERY_PATTERN);
+    if (match) return match[1].replace(/\n{3,}/g, "\n\n").trim();
+  }
+  return cleaned;
 };
 
 const extractTextFromContent = (content, allowedBlockTypes) => {
@@ -196,7 +222,80 @@ const discoverSourceRoots = (source, { homeDir, env }) => {
   if (source === "antigravity") {
     return [path.join(homeDir, ".gemini", "antigravity", "brain")];
   }
+  if (source === "hermes-agent") {
+    const hermesBase = typeof env.HERMES_HOME === "string" && env.HERMES_HOME.trim()
+      ? env.HERMES_HOME.trim()
+      : path.join(homeDir, ".hermes");
+    return [hermesBase];
+  }
+  if (source === "workbuddy") {
+    const workbuddyBase = typeof env.WORKBUDDY_HOME === "string" && env.WORKBUDDY_HOME.trim()
+      ? env.WORKBUDDY_HOME.trim()
+      : null;
+    if (workbuddyBase) return [path.join(workbuddyBase, "projects")];
+    return [
+      path.join(homeDir, ".workbuddy-ai", "projects"),
+      path.join(homeDir, ".workbuddy", "projects"),
+    ];
+  }
+  if (source === "deepseek-harness") {
+    const dshBase = typeof env.DSH_HOME === "string" && env.DSH_HOME.trim()
+      ? env.DSH_HOME.trim()
+      : path.join(homeDir, ".dsh");
+    return [path.join(dshBase, "sessions")];
+  }
   return [];
+};
+
+const discoverDeepSeekHarnessFiles = async (rootRealPath) => {
+  const files = [];
+  let projectEntries;
+  try {
+    projectEntries = await readdir(rootRealPath, { withFileTypes: true });
+  } catch {
+    return files;
+  }
+
+  for (const projectEntry of projectEntries) {
+    if (!projectEntry.isDirectory()) continue;
+    if (projectEntry.name.startsWith(".") || projectEntry.name.includes("~deleting-")) continue;
+    const projectDir = path.join(rootRealPath, projectEntry.name);
+    let sessionEntries;
+    try {
+      sessionEntries = await readdir(projectDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+
+    for (const sessionEntry of sessionEntries) {
+      if (!sessionEntry.isDirectory()) continue;
+      if (sessionEntry.name.startsWith(".") || sessionEntry.name.includes("~deleting-")) continue;
+      const sessionDir = path.join(projectDir, sessionEntry.name);
+      let logEntries;
+      try {
+        logEntries = await readdir(sessionDir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+
+      let best = null;
+      for (const logEntry of logEntries) {
+        if (!logEntry.isFile() && !logEntry.isSymbolicLink()) continue;
+        const match = DSH_CANONICAL_LOG_PATTERN.exec(logEntry.name);
+        if (!match) continue;
+        const version = match[1] ? Number(match[1]) : 0;
+        const fileInfo = await safeStatFile(rootRealPath, path.join(sessionDir, logEntry.name));
+        if (!fileInfo) continue;
+        if (!best || version > best.version || (version === best.version && fileInfo.mtimeMs > best.fileInfo.mtimeMs)) {
+          best = { version, fileInfo: { ...fileInfo, sessionDirName: sessionEntry.name } };
+        }
+      }
+
+      if (best) files.push(best.fileInfo);
+    }
+  }
+
+  return files;
 };
 
 const discoverFilesForSource = async (source, { homeDir, env }) => {
@@ -239,6 +338,32 @@ const discoverFilesForSource = async (source, { homeDir, env }) => {
           files.push({ ...fileInfo, conversationId: entry.name });
         }
       }
+    } else if (source === "hermes-agent") {
+      const defaultDb = await safeStatFile(rootRealPath, path.join(rootRealPath, "state.db"));
+      if (defaultDb) files.push({ ...defaultDb, profileName: "default" });
+      const profilesDir = await resolveRootDir(path.join(rootRealPath, "profiles"));
+      if (profilesDir && isPathWithinRoot(rootRealPath, profilesDir)) {
+        let profileEntries = [];
+        try {
+          profileEntries = await readdir(profilesDir, { withFileTypes: true });
+        } catch {
+          profileEntries = [];
+        }
+        for (const profileEntry of profileEntries) {
+          if (!profileEntry.isDirectory() || profileEntry.name.startsWith(".")) continue;
+          const profileDb = await safeStatFile(rootRealPath, path.join(profilesDir, profileEntry.name, "state.db"));
+          if (profileDb) files.push({ ...profileDb, profileName: profileEntry.name });
+        }
+      }
+    } else if (source === "workbuddy") {
+      const found = await walkJsonlFiles(rootRealPath, {
+        maxDepth: 3,
+        skipDirNames: new Set(["subagents", ".git", "node_modules"]),
+      });
+      files.push(...found);
+    } else if (source === "deepseek-harness") {
+      const found = await discoverDeepSeekHarnessFiles(rootRealPath);
+      files.push(...found);
     }
   }
 
@@ -246,7 +371,7 @@ const discoverFilesForSource = async (source, { homeDir, env }) => {
 };
 
 const readJsonlText = async (fileInfo, warnings) => {
-  const isZst = fileInfo.path.endsWith(".jsonl.zst");
+  const isZst = fileInfo.path.endsWith(".jsonl.zst") || fileInfo.path.endsWith(".jsonl.zstd");
   const sizeLimit = isZst ? MAX_COMPRESSED_FILE_BYTES : MAX_RAW_FILE_BYTES;
   if (fileInfo.size > sizeLimit) {
     warnings.push(`Skipped oversized session file (${Math.round(fileInfo.size / (1024 * 1024))} MiB): ${path.basename(fileInfo.path)}`);
@@ -255,16 +380,15 @@ const readJsonlText = async (fileInfo, warnings) => {
   if (!isZst) {
     return readFile(fileInfo.path, "utf8");
   }
-  if (typeof zlib.zstdDecompressSync !== "function") {
-    warnings.push(`Skipped zstd-compressed session file (runtime lacks zstd support): ${path.basename(fileInfo.path)}`);
-    return null;
-  }
   try {
     const compressed = await readFile(fileInfo.path);
-    const decompressed = zlib.zstdDecompressSync(compressed, { maxOutputLength: MAX_RAW_FILE_BYTES });
+    const decompressed = decompressZstdConcat(compressed, MAX_RAW_FILE_BYTES);
     return decompressed.toString("utf8");
-  } catch {
-    warnings.push(`Skipped unreadable compressed session file: ${path.basename(fileInfo.path)}`);
+  } catch (error) {
+    const detail = error instanceof Error && error.message.includes("Runtime lacks Zstandard")
+      ? "Skipped zstd-compressed session file (runtime lacks zstd support)"
+      : "Skipped unreadable compressed session file";
+    warnings.push(`${detail}: ${path.basename(fileInfo.path)}`);
     return null;
   }
 };
@@ -468,6 +592,169 @@ export const parseAntigravityJsonl = (rawText, fileInfo) => {
   };
 };
 
+export const parseWorkBuddyJsonl = (rawText, fileInfo) => {
+  const messages = [];
+  let sessionId = path.basename(fileInfo.path, ".jsonl");
+  let workspacePath = null;
+  let title = null;
+  let startedAt = null;
+  let latestAt = null;
+
+  for (const line of rawText.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!entry || typeof entry !== "object") continue;
+    if (entry.isSidechain === true || entry.isMeta === true) continue;
+
+    if (typeof entry.sessionId === "string" && entry.sessionId.trim()) {
+      sessionId = entry.sessionId.trim();
+    }
+    if (!workspacePath && typeof entry.cwd === "string" && entry.cwd.trim()) {
+      workspacePath = entry.cwd.trim();
+    }
+    const timestamp = toIsoTimestamp(entry.timestamp);
+    if (timestamp) {
+      if (!startedAt || timestamp < startedAt) startedAt = timestamp;
+      if (!latestAt || timestamp > latestAt) latestAt = timestamp;
+    }
+
+    if (entry.type === "ai-title" && typeof entry.aiTitle === "string" && entry.aiTitle.trim()) {
+      title = entry.aiTitle.trim();
+      continue;
+    }
+
+    const role = entry.type === "message" && (entry.role === "user" || entry.role === "assistant")
+      ? entry.role
+      : (entry.type === "user" || entry.message?.role === "user")
+        ? "user"
+        : (entry.type === "assistant" || entry.message?.role === "assistant")
+          ? "assistant"
+          : null;
+    if (!role) continue;
+
+    const rawContent = entry.content ?? entry.message?.content;
+    const text = extractTextFromContent(rawContent, new Set(["input_text", "output_text", "text"]));
+    const cleaned = cleanWorkBuddyText(text, role);
+    if (!cleaned) continue;
+
+    messages.push({ role, text: cleaned, timestamp });
+  }
+
+  const userMessages = messages.filter((item) => item.role === "user");
+  if (userMessages.length === 1 && userMessages[0].text === ACP_PROBE_PROMPT) {
+    return {
+      source: "workbuddy",
+      sessionId,
+      title: null,
+      workspacePath,
+      startedAt,
+      updatedAt: latestAt ?? new Date(fileInfo.mtimeMs).toISOString(),
+      messages: [],
+    };
+  }
+
+  return {
+    source: "workbuddy",
+    sessionId,
+    title,
+    workspacePath,
+    startedAt,
+    updatedAt: latestAt ?? new Date(fileInfo.mtimeMs).toISOString(),
+    messages,
+  };
+};
+
+export const parseDeepSeekHarnessJsonl = (rawText, fileInfo) => {
+  const messages = [];
+  let sessionId = fileInfo.sessionDirName || path.basename(path.dirname(fileInfo.path));
+  let workspacePath = null;
+  let title = null;
+  let startedAt = null;
+  let latestAt = null;
+  let isSubagent = false;
+
+  for (const line of rawText.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!entry || typeof entry !== "object") continue;
+
+    if (entry.type === "session") {
+      if (typeof entry.id === "string" && entry.id.trim()) {
+        sessionId = entry.id.trim();
+      }
+      if (!workspacePath && typeof entry.cwd === "string" && entry.cwd.trim()) {
+        workspacePath = entry.cwd.trim();
+      }
+      const createdAt = toIsoTimestamp(entry.createdAt);
+      if (createdAt && (!startedAt || createdAt < startedAt)) {
+        startedAt = createdAt;
+      }
+      if (entry.origin === "subagent" || (typeof entry.delegationDepth === "number" && entry.delegationDepth > 0)) {
+        isSubagent = true;
+      }
+      continue;
+    }
+
+    if (isSubagent) continue;
+
+    const timestamp = toIsoTimestamp(entry.time ?? entry.timestamp);
+    if (timestamp) {
+      if (!startedAt || timestamp < startedAt) startedAt = timestamp;
+      if (!latestAt || timestamp > latestAt) latestAt = timestamp;
+    }
+
+    if (entry.type === "session/title" && typeof entry.data?.title === "string" && entry.data.title.trim()) {
+      title = entry.data.title.trim();
+      continue;
+    }
+
+    if (entry.type === "working-directory/change" && !workspacePath && typeof entry.data?.cwd === "string" && entry.data.cwd.trim()) {
+      workspacePath = entry.data.cwd.trim();
+      continue;
+    }
+
+    if (entry.type === "user/message") {
+      const msg = entry.data?.message && typeof entry.data.message === "object" ? entry.data.message : entry.data;
+      if (!msg || typeof msg !== "object") continue;
+      if (msg.source && typeof msg.source === "object" && typeof msg.source.kind === "string" && msg.source.kind !== "user") {
+        continue;
+      }
+      const text = extractTextFromContent(msg.content, new Set(["text", "input_text"])).trim();
+      if (!text) continue;
+      messages.push({ role: "user", text, timestamp });
+      continue;
+    }
+
+    if (entry.type === "assistant/message") {
+      const msg = entry.data?.message && typeof entry.data.message === "object" ? entry.data.message : entry.data;
+      if (!msg || typeof msg !== "object") continue;
+      const text = extractTextFromContent(msg.content, new Set(["text", "output_text"])).trim();
+      if (!text) continue;
+      messages.push({ role: "assistant", text, timestamp });
+    }
+  }
+
+  return {
+    source: "deepseek-harness",
+    sessionId,
+    title,
+    workspacePath,
+    startedAt,
+    updatedAt: latestAt ?? startedAt ?? new Date(fileInfo.mtimeMs).toISOString(),
+    messages: isSubagent ? [] : messages,
+  };
+};
+
 export const normalizeAgentSessionScanInput = (input) => {
   const raw = input && typeof input === "object" && !Array.isArray(input) ? input : {};
   const requestedSources = Array.isArray(raw.sources)
@@ -518,6 +805,19 @@ export const createAgentSessionScanner = ({
     const statuses = [];
     for (const source of AGENT_SESSION_SOURCES) {
       const { rootPath, files } = await discoverFilesForSource(source, { homeDir, env });
+      if (source === "hermes-agent") {
+        const dbStatus = files.length > 0
+          ? await inspectHermesSqliteStatus(files)
+          : { sessionCount: 0, latestMs: null };
+        statuses.push({
+          source,
+          available: rootPath !== null && files.length > 0,
+          rootPath,
+          sessionCount: dbStatus.sessionCount,
+          latestUpdatedAt: dbStatus.latestMs === null ? null : new Date(dbStatus.latestMs).toISOString(),
+        });
+        continue;
+      }
       let latestMs = null;
       for (const file of files) {
         if (latestMs === null || file.mtimeMs > latestMs) latestMs = file.mtimeMs;
@@ -541,16 +841,29 @@ export const createAgentSessionScanner = ({
 
     for (const source of options.sources) {
       const { files } = await discoverFilesForSource(source, { homeDir, env });
+      if (source === "hermes-agent") {
+        const hermesSessions = await readHermesSqliteSessions(files, {
+          sinceMs: options.sinceMs,
+          maxSessions: options.maxSessions,
+          warnings,
+          writeDiagnostic,
+        });
+        for (const parsed of hermesSessions) {
+          candidates.push({ source, mtimeMs: parsed.updatedMs, parsed });
+        }
+        continue;
+      }
       for (const file of files) {
         if (options.sinceMs !== null && file.mtimeMs < options.sinceMs) continue;
-        candidates.push({ source, file });
+        candidates.push({ source, mtimeMs: file.mtimeMs, file });
       }
     }
 
     // Prioritize most recently updated sessions first so caps never drop fresh work.
-    candidates.sort((left, right) => right.file.mtimeMs - left.file.mtimeMs);
+    candidates.sort((left, right) => right.mtimeMs - left.mtimeMs);
 
     const sessions = [];
+    const seenSessionKeys = new Set();
     let skippedCount = 0;
     let totalChars = 0;
     let truncated = false;
@@ -561,29 +874,44 @@ export const createAgentSessionScanner = ({
         break;
       }
 
-      let rawText;
-      try {
-        rawText = await readJsonlText(candidate.file, warnings);
-      } catch (error) {
-        skippedCount += 1;
-        void writeDiagnostic?.("agent-sessions.read-failed", {
-          source: candidate.source,
-          message: error instanceof Error ? error.message : String(error),
-        });
-        continue;
-      }
-      if (rawText === null) {
-        skippedCount += 1;
-        continue;
+      let parsed = candidate.parsed ?? null;
+      if (!parsed) {
+        let rawText;
+        try {
+          rawText = await readJsonlText(candidate.file, warnings);
+        } catch (error) {
+          skippedCount += 1;
+          void writeDiagnostic?.("agent-sessions.read-failed", {
+            source: candidate.source,
+            message: error instanceof Error ? error.message : String(error),
+          });
+          continue;
+        }
+        if (rawText === null) {
+          skippedCount += 1;
+          continue;
+        }
+
+        if (candidate.source === "claude-code") {
+          parsed = parseClaudeCodeJsonl(rawText, candidate.file);
+        } else if (candidate.source === "codex") {
+          parsed = parseCodexJsonl(rawText, candidate.file);
+        } else if (candidate.source === "antigravity") {
+          parsed = parseAntigravityJsonl(rawText, candidate.file);
+        } else if (candidate.source === "workbuddy") {
+          parsed = parseWorkBuddyJsonl(rawText, candidate.file);
+        } else if (candidate.source === "deepseek-harness") {
+          parsed = parseDeepSeekHarnessJsonl(rawText, candidate.file);
+        } else {
+          skippedCount += 1;
+          continue;
+        }
       }
 
-      let parsed;
-      if (candidate.source === "claude-code") {
-        parsed = parseClaudeCodeJsonl(rawText, candidate.file);
-      } else if (candidate.source === "codex") {
-        parsed = parseCodexJsonl(rawText, candidate.file);
-      } else {
-        parsed = parseAntigravityJsonl(rawText, candidate.file);
+      const dedupeKey = `${parsed.source}:${parsed.sessionId}`;
+      if (seenSessionKeys.has(dedupeKey)) {
+        skippedCount += 1;
+        continue;
       }
 
       const fullMessages = parsed.messages;
@@ -648,7 +976,8 @@ export const createAgentSessionScanner = ({
         continue;
       }
 
-      const rawTitle = deriveTitle(fullMessages);
+      seenSessionKeys.add(dedupeKey);
+      const rawTitle = parsed.title || deriveTitle(fullMessages);
       sessions.push({
         source: parsed.source,
         sessionId: parsed.sessionId,

@@ -35,14 +35,14 @@ describe("createDesktopAgentSessionsAdapter", () => {
 
     expect(await adapter.listSources()).toHaveLength(1);
     await adapter.scan({
-      sources: ["codex", "codex", "antigravity"],
+      sources: ["codex", "codex", "antigravity", "hermes-agent", "workbuddy", "deepseek-harness"],
       since: "2026-12-21T00:00:00Z",
       maxSessions: 12.9,
     });
 
     expect(calls).toEqual([
       {
-        sources: ["codex", "antigravity"],
+        sources: ["codex", "antigravity", "hermes-agent", "workbuddy", "deepseek-harness"],
         since: "2026-12-21T00:00:00.000Z",
         maxSessions: 12,
       },

@@ -77,7 +77,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 | **`context.schedules`** | `schedules` | `upsert`, `list`, `remove` | **仅桌面端**；按 `key` 幂等更新，应用开启期间运行，`missedRunPolicy`: `"run-once" \| "skip"` |
 | **`context.events`** | *(无)* | `on(event, handler)` | 订阅工作区、设置与主题事件（见第 7 节） |
 | **`context.ai`** | `ai:generate` | `status`, `generate`, `transcribeResource`, `transcribeMedia` | 凭据由宿主保管；桌面端启用「本机 Agent (ACP)」时自动路由至所选本机 Agent（串行、单次无状态纯文本，禁用笔记 MCP 与工具权限审批，失败直接报错不回退内置模型）；`transcribeMedia` 接受独立音频/视频 `Blob`/`File` |
-| **`context.agentSessions`** | `agent-sessions:read` | `listSources`, `scan` | **仅桌面端**；只读扫描本机常见 AI Agent（`claude-code`、`codex`、`antigravity`）历史会话，按 `since` 增量过滤，宿主内置常见密钥脱敏、符号链接逃逸防护及大小/条数上限；旧桌面端抛 `HOST_UPGRADE_REQUIRED` |
+| **`context.agentSessions`** | `agent-sessions:read` | `listSources`, `scan` | **仅桌面端**；只读扫描本机常见 AI Agent（`claude-code`、`codex`、`antigravity`、`hermes-agent`、`workbuddy`、`deepseek-harness`）历史会话，按 `since` 增量过滤，宿主内置常见密钥脱敏、符号链接逃逸防护及大小/条数上限；旧桌面端抛 `HOST_UPGRADE_REQUIRED` |
 
 ### 3. 宿主托管设置（`settings` Schema）
 
@@ -218,6 +218,9 @@ if ((await context.ui.window.getCapabilities()).supportsMaterial) {
   - `claude-code`：`~/.claude/projects/*/*.jsonl`（优先读取 `CLAUDE_CONFIG_DIR`），自动跳过 `subagents/`、`agent-*`、侧链与元信息记录。
   - `codex`：`~/.codex/sessions` 与 `archived_sessions`（优先读取 `CODEX_HOME`），兼容 `.jsonl` 与 `.jsonl.zst`，跳过 `developer` 提示词并优先保留最终回复。
   - `antigravity`：`~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl`，仅提取用户输入与有正文的规划回复。
+  - `hermes-agent`：`~/.hermes/state.db` 及 `~/.hermes/profiles/*/state.db`（优先读取 `HERMES_HOME`），只读打开 SQLite，自动跳过已归档会话、非活跃回退消息与内置背景评审提示。
+  - `workbuddy`：`~/.workbuddy-ai/projects` 与 `~/.workbuddy/projects` 下的 JSONL（优先读取 `WORKBUDDY_HOME`），清理 `<system-reminder>` 上下文注入并解包 `<user_query>`，忽略 ACP 连通性探测记录。
+  - `deepseek-harness`：`~/.dsh/sessions`（优先读取 `DSH_HOME`），按会话目录选取最高代 `session[.vN].jsonl[.zstd]`（支持多帧 Zstandard 拼接流），自动跳过子 Agent 会话与合成上下文注入。
 - **能力探测与增量扫描**：
   - `await context.agentSessions.listSources()` 返回各源的 `{ source, available, rootPath, sessionCount, latestUpdatedAt }`（仅做目录与文件元信息探测，不解析正文）。
   - `await context.agentSessions.scan(input?)` 返回 `{ scannedAt, sessions, skippedCount, truncated, warnings }`；支持 `sources`、`since`（ISO-8601 增量水位线，仅返回此后的会话/消息）及上限参数 `maxSessions`（默认 40，上限 200）、`maxMessagesPerSession`（默认 40，上限 200）、`maxCharsPerMessage`（默认 2000，上限 8000）、`maxTotalChars`（默认 120000，上限 500000）。按最近更新时间倒序优先返回最新会话。

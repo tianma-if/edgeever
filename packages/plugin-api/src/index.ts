@@ -118,6 +118,9 @@ export const PLUGIN_AGENT_SESSION_SOURCES = [
   "claude-code",
   "codex",
   "antigravity",
+  "hermes-agent",
+  "workbuddy",
+  "deepseek-harness",
 ] as const;
 export type PluginAgentSessionSource = (typeof PLUGIN_AGENT_SESSION_SOURCES)[number];
 

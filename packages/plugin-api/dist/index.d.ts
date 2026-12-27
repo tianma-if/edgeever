@@ -29,7 +29,7 @@ export interface PluginWindowMaterialResult {
     material: PluginWindowMaterial;
     transparentBackground: boolean;
 }
-export declare const PLUGIN_AGENT_SESSION_SOURCES: readonly ["claude-code", "codex", "antigravity"];
+export declare const PLUGIN_AGENT_SESSION_SOURCES: readonly ["claude-code", "codex", "antigravity", "hermes-agent", "workbuddy", "deepseek-harness"];
 export type PluginAgentSessionSource = (typeof PLUGIN_AGENT_SESSION_SOURCES)[number];
 export interface PluginAgentSessionSourceStatus {
     source: PluginAgentSessionSource;

@@ -77,7 +77,7 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 | **`context.schedules`** | `schedules` | `upsert`, `list`, `remove` | **Desktop only**; idempotent per `key`, runs while app is open, `missedRunPolicy`: `"run-once" \| "skip"` |
 | **`context.events`** | *(None)* | `on(event, handler)` | Subscribe to workspace, settings, and theme events (see Section 7) |
 | **`context.ai`** | `ai:generate` | `status`, `generate`, `transcribeResource`, `transcribeMedia` | Host owns credentials; on Desktop in Local Agent (ACP) mode, routes to the selected local ACP agent (serialized, one-shot, text-only, no note MCP or tool permissions, no silent fallback to built-in models); `transcribeMedia` accepts standalone audio/video `Blob`/`File` |
-| **`context.agentSessions`** | `agent-sessions:read` | `listSources`, `scan` | **Desktop only**; read-only scan of supported local AI agent histories (`claude-code`, `codex`, `antigravity`) with incremental `since` filtering, host-side secret redaction, symlink escape checks, and size/count bounds; throws `HOST_UPGRADE_REQUIRED` on older desktop hosts |
+| **`context.agentSessions`** | `agent-sessions:read` | `listSources`, `scan` | **Desktop only**; read-only scan of supported local AI agent histories (`claude-code`, `codex`, `antigravity`, `hermes-agent`, `workbuddy`, `deepseek-harness`) with incremental `since` filtering, host-side secret redaction, symlink escape checks, and size/count bounds; throws `HOST_UPGRADE_REQUIRED` on older desktop hosts |
 
 ### 3. Host-Rendered Settings (`settings` Schema)
 
@@ -218,6 +218,9 @@ Desktop only; requires the `agent-sessions:read` permission (recommended with `"
   - `claude-code`: `~/.claude/projects/*/*.jsonl` (honors `CLAUDE_CONFIG_DIR`), skipping `subagents/`, `agent-*`, sidechain, and meta entries.
   - `codex`: `~/.codex/sessions` and `archived_sessions` (honors `CODEX_HOME`), reading both `.jsonl` and `.jsonl.zst` archives, skipping developer prompts, and preferring final answers.
   - `antigravity`: `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl`, extracting user inputs and non-empty planner responses.
+  - `hermes-agent`: `~/.hermes/state.db` and `~/.hermes/profiles/*/state.db` (honors `HERMES_HOME`), opened read-only via SQLite while skipping archived sessions, inactive rewound messages, and internal background-review harness turns.
+  - `workbuddy`: `~/.workbuddy-ai/projects` and `~/.workbuddy/projects` JSONL sessions (honors `WORKBUDDY_HOME`), stripping `<system-reminder>` context blocks, unwrapping `<user_query>`, and skipping ACP connectivity probes.
+  - `deepseek-harness`: `~/.dsh/sessions` (honors `DSH_HOME`), selecting the highest canonical generation `session[.vN].jsonl[.zstd]` per session directory (decoding concatenated multi-frame Zstandard streams) and skipping subagent sessions and synthetic injected messages.
 - **Discovery & incremental scanning**:
   - `await context.agentSessions.listSources()` returns `{ source, available, rootPath, sessionCount, latestUpdatedAt }` per source (fast metadata inspection without parsing transcripts).
   - `await context.agentSessions.scan(input?)` returns `{ scannedAt, sessions, skippedCount, truncated, warnings }`; accepts `sources`, `since` (ISO-8601 watermark returning only newer sessions/messages), and bounds `maxSessions` (default 40, max 200), `maxMessagesPerSession` (default 40, max 200), `maxCharsPerMessage` (default 2000, max 8000), and `maxTotalChars` (default 120000, max 500000). Most recently updated sessions are prioritized first.
