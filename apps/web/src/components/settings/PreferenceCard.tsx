@@ -79,6 +79,7 @@ import {
   writeCodeBlockCollapsePreference,
 } from "@/lib/code-block-collapse-preference";
 import { LoginItemSettingsItem } from "./LoginItemSettingsItem";
+import { MathShortcutsSettingsItem } from "./MathShortcutsSettingsItem";
 import { MenuBarSettingsItem } from "./MenuBarSettingsItem";
 import { PicGoSettingsItem } from "./PicGoSettingsItem";
 import { StartupNotebookSettingsItem, type StartupNotebookSettingsProps } from "./StartupNotebookSettingsItem";
@@ -708,6 +709,7 @@ export const PreferenceCard = ({
             </div>
           </div>
 
+          <MathShortcutsSettingsItem />
           <div className="flex min-h-16 flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="flex min-w-0 items-center gap-3">
               <SpellCheck className="h-4 w-4 shrink-0 text-slate-500" />

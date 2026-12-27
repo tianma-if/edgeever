@@ -59,6 +59,54 @@ for (const kind of ["Inline", "Display"] as const) {
   });
 }
 
+test("custom formula shortcuts work in the settings preview and the visual editor", async ({ page }) => {
+  const title = `Formula shortcuts ${Date.now()}`;
+  const memo = await createMemo(page, title, "Start");
+  try {
+    await page.goto("/settings?tab=editing");
+    await page.getByRole("button", { name: "Formula shortcuts" }).click();
+    const dialog = page.getByRole("dialog");
+    const toggle = dialog.getByRole("switch", { name: "Enable custom shortcuts" });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await dialog.getByRole("button", { name: "Add shortcut" }).click();
+    await dialog.getByLabel("Trigger 5").fill("@a");
+    await dialog.getByLabel("LaTeX 5").fill("\\gamma");
+    const save = dialog.getByRole("button", { name: "Save", exact: true });
+    await expect(save).toBeDisabled();
+    await dialog.getByLabel("Trigger 5").fill("@g");
+    await expect(save).toBeEnabled();
+    await dialog.locator("math-field").click();
+    await expect(dialog.locator("math-field")).toBeFocused();
+    await page.keyboard.type("@a", { delay: 50 });
+    await expect(dialog.locator("code").last()).toHaveText("\\alpha");
+    // Selecting a placeholder too early would swallow the rest of a native shortcut.
+    await page.keyboard.type("+sqrt2", { delay: 40 });
+    await expect(dialog.locator("code").last()).toHaveText("\\alpha+\\sqrt2");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.type("+sq3", { delay: 40 });
+    await expect(dialog.locator("code").last()).toHaveText("\\alpha+\\sqrt2+\\sqrt3");
+    await save.click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "All notes", exact: true }).click();
+    await page.getByPlaceholder("Search notes").fill(title);
+    await page.locator(`[data-memo-id="${memo.id}"]`).locator("button").first().click();
+    await page.locator(".ProseMirror[contenteditable='true']").getByText("Start").click();
+    await page.keyboard.press("End");
+    await page.getByRole("button", { name: "Insert formula" }).click();
+    await dialog.locator("math-field").click();
+    await expect(dialog.locator("math-field")).toBeFocused();
+    await page.keyboard.type("@g+xsr+sq2", { delay: 50 });
+    await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect.poll(() => outline(page)).toEqual(["Start[inline:\\gamma+x^2+\\sqrt2]"]);
+  } finally {
+    await page.request.delete(`/api/v1/memos/${memo.id}`);
+    await page.request.delete(`/api/v1/memos/${memo.id}?permanent=1`);
+  }
+});
+
 const clickFormula = async (page: Page, selector: string) => {
   // A real click on the rendered formula; Playwright's actionability check
   // reports the surrounding paragraph as covering the inline node.
