@@ -586,7 +586,7 @@ const isEmptyEditDoc = (doc?: TiptapDoc) => !doc || (doc.type === "doc" && (doc.
   ),
 ));
 
-const settleDeletedUpdate = async (item: SyncQueueItem) => {
+const settleDeletedUpdate = async (item: SyncQueueItem, { discardEmptyOnly = false } = {}) => {
   const payload = item.payload as MemoUpdateSyncPayload;
   const draft = await localDb.drafts.get(item.memoId);
   if (!payload.title?.trim() && !payload.contentMarkdown?.trim() && !payload.tags?.length && isEmptyEditDoc(payload.contentJson)
@@ -595,6 +595,7 @@ const settleDeletedUpdate = async (item: SyncQueueItem) => {
     if (draft) await localDb.drafts.delete(item.memoId);
     return "discarded";
   }
+  if (discardEmptyOnly) return null;
   await localDb.syncQueue.update(item.id, {
     status: "conflict", lastErrorCode: DELETED_MEMO_CONFLICT, claimId: null, nextAttemptAt: null,
   });
@@ -612,14 +613,22 @@ const settleRejectedDeletedUpdate = (item: SyncQueueItem, remote: MemoDetail) =>
     return settleDeletedUpdate(current);
   });
 
-const settleConfirmedDelete = async (scope: string | undefined, memoId: string, permanent: boolean) => {
-  if (!scope) return;
-  const aliases = (await localDb.idMappings.where("remoteId").equals(memoId).toArray())
-    .filter(mapping => mapping.scope === scope).map(mapping => mapping.temporaryId);
-  const ids = [memoId, ...aliases];
-  const pending = (await localDb.syncQueue.where("memoId").anyOf(ids).toArray())
+const settleConfirmedDelete = async (deletion: SyncQueueItem, memoId: string, permanent: boolean) => {
+  const { scope } = deletion;
+  const aliases = scope
+    ? (await localDb.idMappings.where("remoteId").equals(memoId).toArray())
+      .filter(mapping => mapping.scope === scope).map(mapping => mapping.temporaryId)
+    : [];
+  const pending = (await localDb.syncQueue.where("memoId").anyOf([memoId, ...aliases]).toArray())
     .filter(item => item.scope === scope || (!item.scope && item.memoId === memoId));
-  if (pending.some(item => item.kind === "memo.restore")) return;
+  const olderEdits = pending.filter(item => item.kind === "memo.update" && item.createdAt <= deletion.createdAt);
+  // A confirmed delete supersedes earlier conflicts for the note, including drafts with content.
+  for (const conflict of olderEdits) {
+    if (conflict.memoId !== memoId || conflict.status !== "conflict") continue;
+    await localDb.syncQueue.delete(conflict.id);
+    await localDb.drafts.delete(memoId);
+  }
+  if (!scope || pending.some(item => item.kind === "memo.restore")) return;
   if (permanent) {
     await localDb.memos.delete([scope, memoId]);
   } else {
@@ -629,7 +638,13 @@ const settleConfirmedDelete = async (scope: string | undefined, memoId: string, 
     }
   }
   for (const item of pending) {
-    if (item.kind === "memo.update" && item.status !== "syncing") await settleDeletedUpdate(item);
+    if (item.kind !== "memo.update" || item.status === "syncing" || item.status === "conflict") continue;
+    if (item.createdAt <= deletion.createdAt) {
+      await settleDeletedUpdate(item);
+    } else if (item.status === "error" && item.lastErrorCode === "not_found") {
+      // Old clients could record an empty failed update after the delete was queued.
+      await settleDeletedUpdate(item, { discardEmptyOnly: true });
+    }
   }
   for (const alias of aliases) {
     const memo = await localDb.memos.get([scope, alias]);
@@ -673,10 +688,10 @@ const acknowledgeClaimedQueueItem = (item: SyncQueueItem, result: SyncQueueResul
       }
       await localDb.syncQueue.delete(item.id);
       for (const memoId of deletedMemoIdsFromAction(item)) {
-        await settleConfirmedDelete(item.scope, memoId, item.kind === "memo.emptyTrash"
+        await settleConfirmedDelete(item, memoId, item.kind === "memo.emptyTrash"
           || Boolean((item.payload as LocalActionPayload).permanent));
       }
-      if (item.kind !== "memo.create" && item.kind !== "memo.delete") {
+      if (item.kind !== "memo.create") {
         const draft = await localDb.drafts.get(item.memoId);
         if (!draft || item.kind !== "memo.update" || isDraftCoveredByMemoUpdate(item, draft)) {
           await localDb.drafts.delete(item.memoId);

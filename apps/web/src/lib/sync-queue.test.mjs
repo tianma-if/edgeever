@@ -141,6 +141,43 @@ describe("web sync conflict recovery", () => {
     }
   });
 
+  test("clears older conflicts with content and keeps newer ones after a confirmed deletion", async () => {
+    const scope = createLocalDataScope("http://localhost", "user-1");
+    const old = "2026-01-01T00:00:00.000Z";
+    const newer = "2099-01-01T00:00:00.000Z";
+    const olderId = "memo-with-older-conflict";
+    const newerId = "memo-with-newer-conflict";
+    const newerErrorId = "memo-with-newer-update-error";
+    const body = markdownToDoc("Unsynced text");
+    for (const [memoId, createdAt] of [[olderId, old], [newerId, newer], [newerErrorId, newer]]) {
+      await localDb.syncQueue.put({
+        id: getMemoUpdateQueueId(memoId), kind: "memo.update", scope, memoId,
+        status: "conflict", payload: { memoId, title: "Unsynced title", contentMarkdown: "Unsynced text", contentJson: body },
+        attemptCount: 1, lastError: "conflict", nextAttemptAt: null, claimId: null, createdAt, updatedAt: createdAt,
+      });
+      await localDb.drafts.put({ memoId, title: "Unsynced title", contentJson: body, tagsText: "", updatedAt: createdAt });
+      await queueMemoDelete(scope, { memoId, permanent: false });
+    }
+    await localDb.syncQueue.update(getMemoUpdateQueueId(newerErrorId), {
+      status: "error", lastErrorCode: "not_found", nextAttemptAt: newer,
+    });
+    const original = api.deleteMemo;
+    api.deleteMemo = async () => ({ ok: true });
+    try {
+      expect(await syncQueuedChanges({ scope })).toMatchObject({ synced: 3, failed: 0 });
+      expect(await localDb.syncQueue.get(getMemoUpdateQueueId(olderId))).toBeUndefined();
+      expect(await localDb.drafts.get(olderId)).toBeUndefined();
+      expect(await localDb.syncQueue.get(getMemoUpdateQueueId(newerId))).toMatchObject({
+        status: "conflict", lastError: "conflict", payload: { contentMarkdown: "Unsynced text", contentJson: body },
+      });
+      expect(await localDb.syncQueue.get(getMemoUpdateQueueId(newerErrorId))).toMatchObject({
+        status: "error", lastErrorCode: "not_found", payload: { contentMarkdown: "Unsynced text", contentJson: body },
+      });
+    } finally {
+      api.deleteMemo = original;
+    }
+  });
+
   test("failed note deletion preserves the local conflict", async () => {
     const previousOnline = globalThis.navigator?.onLine;
     if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: true });
