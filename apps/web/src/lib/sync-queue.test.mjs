@@ -7,7 +7,7 @@ globalThis.IDBKeyRange = IDBKeyRange;
 
 const { localDb } = await import("./local-db.ts");
 const { api, ApiRequestError } = await import("./api.ts");
-const { createLocalDataScope, createLocalMemo, getLocalMemo, putLocalMemo, replaceLocalMemoId, createLocalResource, listLocalResources } = await import("./local-mirror.ts");
+const { createLocalDataScope, createLocalMemo, getLocalMemo, putLocalMemo, createLocalResource, listLocalResources } = await import("./local-mirror.ts");
 const { discardWebConflicts, getMemoUpdateQueueId, queueLocalAction, queueMemoCreate, queueMemoDelete, queueMemoUpdate, syncQueuedChanges } = await import("./sync-queue.ts");
 
 afterEach(async () => {
@@ -232,6 +232,100 @@ describe("web sync conflict recovery", () => {
     }
   });
 
+  test("sends a delete and clears empty edits written at the temporary ID after create acknowledgement", async () => {
+    const { createWebRepository } = await import("./repository.ts");
+    const previousWindow = globalThis.window;
+    globalThis.window = Object.assign(new EventTarget(), { setTimeout, location: { hostname: "localhost" } });
+    const scope = createLocalDataScope("http://localhost", "user-1");
+    const repository = createWebRepository(scope);
+    const { memo: local } = await repository.createMemo({ notebookId: "inbox" });
+    const remote = { ...local, id: "memo-created-then-deleted", revision: 1, contentHash: "cloud" };
+    const edit = { title: "", contentJson: local.contentJson, tags: [],
+      expectedRevision: 0, expectedContentHash: local.contentHash, editSessionId: "local-edit" };
+    const original = { createMemo: api.createMemo, deleteMemo: api.deleteMemo, createMemoEditSession: api.createMemoEditSession,
+      getMemo: api.getMemo };
+    const calls = [];
+    api.createMemo = async () => {
+      await repository.updateMemo(local, edit);
+      return { memo: remote };
+    };
+    api.deleteMemo = async id => { calls.push(id); remote.isDeleted = true; return { ok: true }; };
+    api.createMemoEditSession = async () => { throw new ApiRequestError("Not found", 404, "not_found"); };
+    api.getMemo = async () => ({ memo: remote });
+    try {
+      await syncQueuedChanges({ scope, onSynced: async (memo, item) => {
+        if (item.kind !== "memo.create") return;
+        await repository.updateMemo(local, edit);
+        await repository.deleteMemo(local.id);
+      } });
+      expect(calls).toEqual([remote.id]);
+      expect(remote.isDeleted).toBe(true);
+      expect(await getLocalMemo(scope, remote.id)).toMatchObject({ isDeleted: true });
+      expect(await getLocalMemo(scope, local.id)).toBeNull();
+      expect(await localDb.syncQueue.toArray()).toEqual([]);
+    } finally {
+      Object.assign(api, original);
+      if (previousWindow === undefined) delete globalThis.window;
+      else globalThis.window = previousWindow;
+    }
+  });
+
+  test("repairs old alias rows and clears a backed-off empty remote edit after the confirmed delete", async () => {
+    const scope = createLocalDataScope("http://localhost", "user-1");
+    const local = await createLocalMemo(scope, { notebookId: "inbox" });
+    const remote = { ...local, id: "memo-stale-alias", isDeleted: true, deletedAt: "2026-10-01T00:00:00Z" };
+    await putLocalMemo(scope, { ...local, isDeleted: true, deletedAt: remote.deletedAt });
+    await putLocalMemo(scope, remote);
+    await localDb.idMappings.put({ scope, temporaryId: local.id, remoteId: remote.id, createdAt: remote.deletedAt });
+    const payload = { memoId: local.id, title: "", contentJson: local.contentJson, tags: [],
+      expectedRevision: 0, expectedContentHash: local.contentHash, editSessionId: "previous-session" };
+    await queueMemoUpdate(payload, scope);
+    await queueMemoDelete(scope, { memoId: local.id, permanent: false });
+    await queueMemoUpdate({ ...payload, memoId: remote.id }, scope);
+    await localDb.syncQueue.update(getMemoUpdateQueueId(remote.id), {
+      status: "error", attemptCount: 21, lastErrorCode: "not_found", nextAttemptAt: "2099-10-01T00:00:00Z",
+    });
+    const original = { deleteMemo: api.deleteMemo, createMemoEditSession: api.createMemoEditSession };
+    const deleted = [];
+    api.deleteMemo = async id => { deleted.push(id); return { ok: true }; };
+    api.createMemoEditSession = async () => { throw new Error("The backed-off update should not be retried"); };
+    try {
+      expect(await syncQueuedChanges({ scope })).toMatchObject({ synced: 1, failed: 0 });
+      expect(deleted).toEqual([remote.id]);
+      expect(await getLocalMemo(scope, local.id)).toBeNull();
+      expect(await getLocalMemo(scope, remote.id)).toMatchObject({ isDeleted: true });
+      expect(await localDb.syncQueue.toArray()).toEqual([]);
+    } finally {
+      Object.assign(api, original);
+    }
+  });
+
+  test("keeps a meaningful edit on a server-confirmed deleted note recoverable without retrying it", async () => {
+    const scope = createLocalDataScope("http://localhost", "user-1");
+    const originalMemo = await createLocalMemo(scope, { notebookId: "inbox" });
+    const memo = { ...originalMemo, id: "memo-deleted-remotely" };
+    await putLocalMemo(scope, memo);
+    const edit = { memoId: memo.id, title: "Keep this edit", contentJson: markdownToDoc("Draft"), tags: ["unsent"],
+      expectedRevision: 3, expectedContentHash: "previous", editSessionId: "edit" };
+    await queueMemoUpdate(edit, scope);
+    const original = { createMemoEditSession: api.createMemoEditSession, getMemo: api.getMemo };
+    api.createMemoEditSession = async () => { throw new ApiRequestError("Not found", 404, "not_found"); };
+    api.getMemo = async (id, options) => {
+      expect([id, options]).toEqual([memo.id, { includeDeleted: true }]);
+      return { memo: { ...memo, isDeleted: true, deletedAt: memo.createdAt } };
+    };
+    try {
+      expect(await syncQueuedChanges({ scope })).toMatchObject({ failed: 0, conflicted: 1 });
+      expect(await getLocalMemo(scope, memo.id)).toMatchObject({ isDeleted: true });
+      expect(await localDb.syncQueue.get(getMemoUpdateQueueId(memo.id))).toMatchObject({
+        status: "conflict", lastErrorCode: "memo_deleted", payload: edit,
+      });
+      expect(await syncQueuedChanges({ scope })).toMatchObject({ attempted: 0 });
+    } finally {
+      Object.assign(api, original);
+    }
+  });
+
   test("preserves a draft written while a new memo create request is in flight", async () => {
     const previousOnline = globalThis.navigator?.onLine;
     if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: true });
@@ -265,12 +359,7 @@ describe("web sync conflict recovery", () => {
     };
 
     try {
-      const syncing = syncQueuedChanges({
-        scope,
-        onSynced: async (memo, item) => {
-          if (item.kind === "memo.create") await replaceLocalMemoId(scope, item.memoId, memo);
-        },
-      });
+      const syncing = syncQueuedChanges({ scope });
       await createStartedPromise;
       await localDb.drafts.put({
         memoId: localMemo.id,
@@ -319,7 +408,7 @@ describe("web sync conflict recovery", () => {
       contentJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "queued body" }] }] },
       tags: [],
     }, scope);
-    const remoteMemo = { ...localMemo, id: "memo-remote-rebased", revision: 3, contentHash: "remote-base-hash" };
+    const remoteMemo = { ...localMemo, id: "memo-remote-rebased", revision: 0, contentHash: "remote-base-hash" };
     const original = {
       createMemo: api.createMemo,
       createMemoEditSession: api.createMemoEditSession,

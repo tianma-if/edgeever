@@ -5,7 +5,7 @@ import { isBrowserOffline } from "@/lib/network-status";
 import { localDb } from "@/lib/local-db";
 import { emptySyncQueueSummary, type SyncQueueSummary } from "@/lib/sync-queue";
 import { MEMO_ID_REMAPPED_EVENT, NOTEBOOK_ID_REMAPPED_EVENT, notifyMemoIdRemapped, notifyMemoSyncAcknowledged, notifyNotebookIdRemapped } from "@/lib/sync-events";
-import { observeLocalMemoIdMappings, putLocalMemo, replaceLocalMemoId, syncLocalMirror } from "@/lib/local-mirror";
+import { getLocalMemo, observeLocalMemoIdMappings, putLocalMemo, putSyncedMemoUpdate, syncLocalMirror } from "@/lib/local-mirror";
 import { remapMemoIdsInLists } from "@/lib/memo-list-cache";
 import { remapMemoReadingStyle } from "@/lib/memo-reading-style";
 import { remapDesktopMarkdownAssociationMemoId } from "@/lib/desktop-markdown-associations";
@@ -145,6 +145,7 @@ export const useWorkspaceQueuedSync = ({
       const { syncQueuedChanges } = await import("@/lib/sync-queue");
       let trashedNotebook = false;
       let linkedChanges = false;
+      let noteDeletionSettled = false;
       const result = await syncQueuedChanges({
         scope: localDataScope,
         onMemoAcknowledged: async (memo) => {
@@ -158,9 +159,15 @@ export const useWorkspaceQueuedSync = ({
             linkedChanges = true;
           }
           if (item.kind === "memo.create") {
-            const remappedMemo = await replaceLocalMemoId(localDataScope, item.memoId, memo);
+            const remappedMemo = await getLocalMemo(localDataScope, memo.id);
             applyMemoIdMappings(new Map([[item.memoId, memo.id]]));
-            queryClient.setQueryData(["memo", memo.id, memo.isDeleted ? "trash" : "notebook"], { memo: remappedMemo });
+            if (remappedMemo) {
+              queryClient.setQueryData(["memo", memo.id, remappedMemo.isDeleted ? "trash" : "notebook"], { memo: remappedMemo });
+            }
+          } else if (item.kind === "memo.update") {
+            if (await putSyncedMemoUpdate(localDataScope, memo)) {
+              queryClient.setQueryData(["memo", memo.id, "notebook"], { memo });
+            }
           } else {
             await putLocalMemo(localDataScope, memo);
             queryClient.setQueryData(["memo", memo.id, memo.isDeleted ? "trash" : "notebook"], { memo });
@@ -171,6 +178,9 @@ export const useWorkspaceQueuedSync = ({
           ]);
         },
         onActionSynced: async (result, item) => {
+          if (["memo.delete", "memo.deleteBatch", "memo.emptyTrash", "memo.update"].includes(item.kind)) {
+            noteDeletionSettled = true;
+          }
           if (item.kind === "notebook.trash") {
             trashedNotebook = true;
             return;
@@ -218,6 +228,7 @@ export const useWorkspaceQueuedSync = ({
       }
       window.dispatchEvent(new CustomEvent("edgeever:sync-completed", { detail: result }));
       if (trashedNotebook || linkedChanges || result.failed > 0) await invalidateSyncQueries();
+      else if (noteDeletionSettled) await queryClient.invalidateQueries({ queryKey: ["memos"] });
     } finally {
       setIsSyncingQueuedChanges(false);
     }
