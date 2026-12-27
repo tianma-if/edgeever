@@ -867,6 +867,24 @@ const baseWorkspaceStyles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
   },
+  memoTypeBadge: {
+    alignItems: "center",
+    backgroundColor: "#f1f5f9",
+    borderColor: "#e2e8f0",
+    borderRadius: 4,
+    borderWidth: 1,
+    flexDirection: "row",
+    flexShrink: 0,
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  memoTypeBadgeText: {
+    color: "#475569",
+    fontSize: 11,
+    fontWeight: "600",
+    lineHeight: 14,
+  },
   memoPinnedStar: {
     color: "#64748b",
     fontSize: 16,
@@ -879,6 +897,21 @@ const baseWorkspaceStyles = StyleSheet.create({
     lineHeight: 19,
     marginTop: 6,
     minHeight: 38,
+  },
+  memoStructuredPreview: {
+    gap: 2,
+    marginTop: 6,
+    minHeight: 38,
+  },
+  memoStructuredPreviewMeta: {
+    color: "#64748b",
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  memoStructuredPreviewDetail: {
+    color: "#475569",
+    fontSize: 13,
+    lineHeight: 18,
   },
   memoMeta: {
     alignItems: "center",

@@ -4,10 +4,31 @@ import { DEFAULT_MEMO_TITLE, getMemoListTimestamp, getNotebookDescendantMemoCoun
 import { toggleMobileMemoFilterMode } from "@edgeever/shared/mobile-ui";
 import { FlatList, Platform, RefreshControl, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, MouseButton, PointerType } from "react-native-gesture-handler";
-import { ActivityIndicator, Check, ChevronDown, ChevronLeft, LayoutTemplate, MoreHorizontal, Plus, RotateCcw, Search, Sparkles, Tag, X } from "../components/icons";
+import {
+  ActivityIndicator,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  GitBranch,
+  Image as ImageIcon,
+  Layers,
+  LayoutTemplate,
+  MoreHorizontal,
+  PenTool,
+  PieChart,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Table2,
+  Tag,
+  Workflow,
+  X,
+} from "../components/icons";
 import { NotebookAppearanceBadge } from "../components/NotebookAppearanceBadge";
 import { Pressable, Text, TextInput } from "../components/LocalizedText";
 import { resolveMobileNotebookPresentation } from "../lib/mobile-notebook-appearance";
+import { resolveMobileMemoTypePresentation, type MobileMemoTypeKind } from "../lib/mobile-memo-type";
 import type { MobileBootstrapProgress } from "../lib/local-mirror";
 import { useMobileLocale, getMobileCatalog } from "../lib/mobile-locale";
 import { useMobileTheme } from "../lib/mobile-theme";
@@ -525,6 +546,26 @@ const MobileFilterButton = ({ active, icon, label, onPress }: { active: boolean;
   </Pressable>
 );
 
+const renderMemoTypeIcon = (kind: MobileMemoTypeKind) => {
+  const iconProps = { color: "#475569", size: 11 };
+  switch (kind) {
+    case "mind-map":
+      return <GitBranch {...iconProps} />;
+    case "flowchart":
+      return <Workflow {...iconProps} />;
+    case "architecture":
+      return <Layers {...iconProps} />;
+    case "table":
+      return <Table2 {...iconProps} />;
+    case "poster":
+      return <ImageIcon {...iconProps} />;
+    case "whiteboard":
+      return <PenTool {...iconProps} />;
+    case "infographic":
+      return <PieChart {...iconProps} />;
+  }
+};
+
 const MemoCard = memo(function MemoCard({
   listDensity,
   memo,
@@ -544,6 +585,7 @@ const MemoCard = memo(function MemoCard({
 }) {
   const { preference: localePreference, resolvedLocale } = useMobileLocale();
   const memoTitle = memo.title?.trim() || DEFAULT_MEMO_TITLE;
+  const memoType = resolveMobileMemoTypePresentation(memo, resolvedLocale);
   const listTimestamp = getMemoListTimestamp(memo, sortMode);
   const listTimestampLabel = formatMemoPreviewDate(listTimestamp.value, localePreference);
   const listTimestampKind = listTimestamp.field === "createdAt"
@@ -580,7 +622,7 @@ const MemoCard = memo(function MemoCard({
         ) : null}
         <Pressable
           accessibilityHint={selectionMode ? undefined : getMobileCatalog(resolvedLocale).mobile.notes.selectHint}
-          accessibilityLabel={memoTitle}
+          accessibilityLabel={memoType ? `${memoTitle}, ${memoType.label}` : memoTitle}
           accessibilityRole="button"
           delayLongPress={520}
           onLongPress={onLongPress ? () => {
@@ -603,11 +645,38 @@ const MemoCard = memo(function MemoCard({
             <Text numberOfLines={1} style={styles.memoTitle}>
               {memoTitle}
             </Text>
+            {memoType ? (
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.memoTypeBadge}>
+                {renderMemoTypeIcon(memoType.kind)}
+                <Text numberOfLines={1} style={styles.memoTypeBadgeText}>
+                  {memoType.label}
+                </Text>
+              </View>
+            ) : null}
           </View>
           {listDensity === "preview" ? (
-            <Text numberOfLines={2} style={styles.memoExcerpt}>
-              {memo.excerpt || "空笔记"}
-            </Text>
+            memoType ? (
+              memoType.countsText ? (
+                <View style={styles.memoStructuredPreview}>
+                  <Text numberOfLines={1} style={styles.memoStructuredPreviewMeta}>
+                    {memoType.countsText}
+                  </Text>
+                  {memoType.detailText ? (
+                    <Text numberOfLines={1} style={styles.memoStructuredPreviewDetail}>
+                      {memoType.detailText}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : (
+                <Text numberOfLines={2} style={styles.memoExcerpt}>
+                  {memoType.fallbackPreviewText}
+                </Text>
+              )
+            ) : (
+              <Text numberOfLines={2} style={styles.memoExcerpt}>
+                {memo.excerpt || "空笔记"}
+              </Text>
+            )
           ) : null}
           <View style={[styles.memoMeta, listDensity === "compact" && styles.memoMetaCompact]}>
             <Text style={styles.memoDate}>{listTimestampKind} {listTimestampLabel}</Text>

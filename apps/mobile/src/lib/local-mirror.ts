@@ -14,6 +14,7 @@ import {
 import * as SQLite from "expo-sqlite";
 import { serializeMobileDatabaseWrites } from "./mobile-database-access";
 import { filterLocalMemosByExactTag, summarizeMobileTags } from "./mobile-tags";
+import { deriveMemoTypeSummary } from "./mobile-memo-type";
 
 const DATABASE_NAME = "edgeever-mobile.db";
 const BOOTSTRAP_PAGE_SIZE = 200;
@@ -472,12 +473,16 @@ const setSyncIdentity = (db: Pick<SQLite.SQLiteDatabase, "runAsync">, scope: str
     identity
   );
 
-const toMemoSummary = (memo: MemoDetail): MemoSummary => ({
+export const toMemoSummary = (memo: MemoDetail): MemoSummary => ({
+  ...(memo.rowPage ? { rowPage: memo.rowPage } : {}),
+  ...(memo.rowSource ? { rowSource: memo.rowSource } : {}),
   id: memo.id,
   notebookId: memo.notebookId,
   title: memo.title,
   excerpt: memo.excerpt,
+  ...deriveMemoTypeSummary(memo),
   tags: memo.tags,
+  ...(memo.connectorProviders?.length ? { connectorProviders: memo.connectorProviders } : {}),
   isPinned: memo.isPinned,
   isArchived: memo.isArchived,
   isDeleted: memo.isDeleted,

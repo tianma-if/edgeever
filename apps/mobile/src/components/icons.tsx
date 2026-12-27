@@ -82,6 +82,7 @@ export const FileArchive = createIcon("archive");
 export const FileSpreadsheet = createIcon("grid");
 export const FileText = createIcon("file-text");
 export const Folder = createIcon("folder");
+export const GitBranch = createIcon("git-branch");
 export const Grid = createIcon("grid");
 export const GitHub = createIcon("github");
 export const GooglePlay = ({ color, size = 24, ...props }: VectorIconProps) => {
@@ -105,6 +106,7 @@ export const ImagePlus = createIcon("plus-square");
 export const Info = createIcon("info");
 export const Italic = createIcon("italic");
 export const KeyRound = createIcon("key");
+export const Layers = createIcon("layers");
 export const LayoutTemplate = createIcon("layout");
 export const Link = createIcon("link");
 export const List = createIcon("list");
@@ -120,7 +122,9 @@ export const MoreHorizontal = createIcon("more-horizontal");
 export const MoreVertical = createIcon("more-vertical");
 export const Music = createIcon("music");
 export const Pause = createIcon("pause");
+export const PenTool = createIcon("pen-tool");
 export const Pencil = createIcon("edit-2");
+export const PieChart = createIcon("pie-chart");
 export const Pin = createIcon("bookmark");
 export const Play = createIcon("play");
 export const PlayCircle = createIcon("play-circle");
@@ -136,6 +140,7 @@ export const SlidersHorizontal = createIcon("sliders");
 export const Sparkles = createIcon("star");
 export const Square = createIcon("square");
 export const Sun = createIcon("sun");
+export const Table2 = createIcon("grid");
 export const Tag = createIcon("tag");
 export const TagPlus = ({ color, size = 24, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
@@ -154,6 +159,17 @@ export const Upload = createIcon("upload");
 export const UserRound = createIcon("user");
 export const Users = createIcon("users");
 export const Video = createIcon("video");
+export const Workflow = ({ color, size = 20, ...props }: VectorIconProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
+      <Path d="M3 5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Z" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M7 11v4a2 2 0 0 0 2 2h4" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M13 15a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4Z" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+};
 export const X = createIcon("x");
 export const ZoomIn = createIcon("zoom-in");
 export const ZoomOut = createIcon("zoom-out");

@@ -33,3 +33,4 @@ export * from "./table";
 export * from "./template-title";
 export * from "./types";
 export * from "./version";
+export * from "./whiteboard";

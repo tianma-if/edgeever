@@ -1,6 +1,7 @@
 import { type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import type { MemoDetail, MemoSummary, Notebook, TiptapDoc } from "@edgeever/shared";
 import { listLocalMemos } from "../lib/local-mirror";
+import { deriveMemoTypeSummary } from "../lib/mobile-memo-type";
 import { memoHasExactTag } from "../lib/mobile-tags";
 import { markdownToLocalText, sortMemoSummaries } from "./workspace-utils";
 
@@ -34,6 +35,7 @@ export const createOptimisticMemo = (
           contentMarkdown,
           contentText,
           excerpt: contentText.slice(0, 180),
+          ...deriveMemoTypeSummary({ ...memo, contentMarkdown }, { forceFromMarkdown: true }),
         }
       : {}),
     updatedAt: new Date().toISOString(),

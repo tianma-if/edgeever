@@ -86,11 +86,30 @@ struct Notebook: Codable, Equatable, Sendable, Identifiable {
     var updatedAt: String
 }
 
+struct DiagramSummaryPreview: Codable, Equatable, Sendable {
+    var nodeCount: Int
+    var edgeCount: Int
+    var labels: [String]
+}
+
+struct TableSummaryPreview: Codable, Equatable, Sendable {
+    var fieldCount: Int
+    var recordCount: Int
+    var fieldNames: [String]
+}
+
 struct MemoSummary: Codable, Equatable, Sendable, Identifiable {
     var id: String
     var notebookId: String
     var title: String?
     var excerpt: String
+    var diagramKind: String? = nil
+    var diagramPreview: DiagramSummaryPreview? = nil
+    var structuredTable: Bool? = nil
+    var tablePreview: TableSummaryPreview? = nil
+    var infographic: Bool? = nil
+    var poster: Bool? = nil
+    var whiteboard: Bool? = nil
     var tags: [String]
     var isPinned: Bool
     var isArchived: Bool
@@ -106,6 +125,13 @@ struct MemoDetail: Codable, Equatable, Sendable, Identifiable {
     var notebookId: String
     var title: String?
     var excerpt: String
+    var diagramKind: String? = nil
+    var diagramPreview: DiagramSummaryPreview? = nil
+    var structuredTable: Bool? = nil
+    var tablePreview: TableSummaryPreview? = nil
+    var infographic: Bool? = nil
+    var poster: Bool? = nil
+    var whiteboard: Bool? = nil
     var tags: [String]
     var isPinned: Bool
     var isArchived: Bool
@@ -128,11 +154,19 @@ struct MemoDetail: Codable, Equatable, Sendable, Identifiable {
     }
 
     func asSummary() -> MemoSummary {
-        MemoSummary(
+        let resolvedType = MemoContentTypeDetector.resolve(from: self)
+        return MemoSummary(
             id: id,
             notebookId: notebookId,
             title: title,
             excerpt: excerpt,
+            diagramKind: resolvedType.diagramKind,
+            diagramPreview: resolvedType.diagramPreview,
+            structuredTable: resolvedType.structuredTable,
+            tablePreview: resolvedType.tablePreview,
+            infographic: resolvedType.infographic,
+            poster: resolvedType.poster,
+            whiteboard: resolvedType.whiteboard,
             tags: tags,
             isPinned: isPinned,
             isArchived: isArchived,
@@ -142,6 +176,171 @@ struct MemoDetail: Codable, Equatable, Sendable, Identifiable {
             updatedAt: updatedAt,
             deletedAt: deletedAt
         )
+    }
+}
+
+/// Preserves server-computed memo type metadata when present and falls back to
+/// deriving it from `contentMarkdown` for already-cached local SQLite rows.
+enum MemoContentTypeDetector {
+    struct ResolvedType: Equatable, Sendable {
+        var diagramKind: String?
+        var diagramPreview: DiagramSummaryPreview?
+        var structuredTable: Bool?
+        var tablePreview: TableSummaryPreview?
+        var infographic: Bool?
+        var poster: Bool?
+        var whiteboard: Bool?
+    }
+
+    private struct RawDiagramPayload: Decodable {
+        struct Node: Decodable {
+            var id: String
+            var label: String?
+            var parentId: String?
+            var shape: String?
+        }
+        struct Edge: Decodable {
+            var id: String?
+        }
+        var kind: String
+        var nodes: [Node]
+        var edges: [Edge]
+    }
+
+    static func resolve(from memo: MemoDetail) -> ResolvedType {
+        let markdown = memo.contentMarkdown
+
+        let resolvedDiagramKind: String?
+        let resolvedDiagramPreview: DiagramSummaryPreview?
+        if let kind = memo.diagramKind {
+            resolvedDiagramKind = kind
+            resolvedDiagramPreview = memo.diagramPreview
+        } else if let parsed = parseDiagramSummary(markdown) {
+            resolvedDiagramKind = parsed.kind
+            resolvedDiagramPreview = parsed.preview
+        } else {
+            resolvedDiagramKind = nil
+            resolvedDiagramPreview = nil
+        }
+
+        let resolvedStructuredTable: Bool?
+        let resolvedTablePreview: TableSummaryPreview?
+        if let flag = memo.structuredTable {
+            resolvedStructuredTable = flag ? true : nil
+            resolvedTablePreview = flag ? memo.tablePreview : nil
+        } else if markdown.contains("<!-- edgeever-table-v1:") {
+            resolvedStructuredTable = true
+            if let doc = StructuredTableDocument.parse(markdown) {
+                let fieldNames = Array(doc.fields.map(\.name).filter { !$0.isEmpty }.prefix(4))
+                resolvedTablePreview = TableSummaryPreview(
+                    fieldCount: doc.fields.count,
+                    recordCount: doc.records.count,
+                    fieldNames: fieldNames
+                )
+            } else {
+                resolvedTablePreview = nil
+            }
+        } else {
+            resolvedStructuredTable = nil
+            resolvedTablePreview = nil
+        }
+
+        let resolvedInfographic: Bool?
+        if let flag = memo.infographic {
+            resolvedInfographic = flag ? true : nil
+        } else if markdown.contains("<!-- edgeever-infographic-v1:") {
+            resolvedInfographic = true
+        } else {
+            resolvedInfographic = nil
+        }
+
+        let resolvedPoster: Bool?
+        if let flag = memo.poster {
+            resolvedPoster = flag ? true : nil
+        } else if markdown.contains("<!-- edgeever-poster-v1:") {
+            resolvedPoster = true
+        } else {
+            resolvedPoster = nil
+        }
+
+        let resolvedWhiteboard: Bool?
+        if let flag = memo.whiteboard {
+            resolvedWhiteboard = flag ? true : nil
+        } else if markdown.contains("<!-- edgeever-whiteboard-v1:") {
+            resolvedWhiteboard = true
+        } else {
+            resolvedWhiteboard = nil
+        }
+
+        return ResolvedType(
+            diagramKind: resolvedDiagramKind,
+            diagramPreview: resolvedDiagramPreview,
+            structuredTable: resolvedStructuredTable,
+            tablePreview: resolvedTablePreview,
+            infographic: resolvedInfographic,
+            poster: resolvedPoster,
+            whiteboard: resolvedWhiteboard
+        )
+    }
+
+    private static func parseDiagramSummary(_ markdown: String) -> (kind: String, preview: DiagramSummaryPreview)? {
+        guard markdown.contains("<!-- edgeever-diagram-v1:") else { return nil }
+        guard let regex = try? NSRegularExpression(pattern: #"<!--\s*edgeever-diagram-v1:([A-Za-z0-9_\-\s]+?)\s*-->"#),
+              let match = regex.firstMatch(in: markdown, range: NSRange(markdown.startIndex..., in: markdown)),
+              let range = Range(match.range(at: 1), in: markdown)
+        else {
+            return nil
+        }
+        let encoded = markdown[range].filter { !$0.isWhitespace }
+        guard let data = decodeBase64URL(String(encoded)),
+              let payload = try? JSONDecoder().decode(RawDiagramPayload.self, from: data),
+              ["mind-map", "flowchart", "architecture"].contains(payload.kind)
+        else {
+            return nil
+        }
+        let roots = Set(payload.nodes.filter { ($0.parentId ?? "").isEmpty }.map(\.id))
+        let primary: [RawDiagramPayload.Node]
+        if payload.kind == "mind-map" {
+            primary = payload.nodes.filter { node in
+                guard let parentId = node.parentId, !parentId.isEmpty else { return false }
+                return roots.contains(parentId)
+            }
+        } else if payload.kind == "architecture" {
+            primary = payload.nodes.filter { $0.shape == "boundary" }
+        } else {
+            primary = []
+        }
+        let candidates = primary.isEmpty ? payload.nodes : primary
+        var seen = Set<String>()
+        var labels: [String] = []
+        for node in candidates {
+            let cleaned = (node.label ?? "")
+                .components(separatedBy: .whitespacesAndNewlines)
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+            guard !cleaned.isEmpty, seen.insert(cleaned).inserted else { continue }
+            labels.append(String(cleaned.prefix(48)))
+            if labels.count >= 4 { break }
+        }
+        return (
+            kind: payload.kind,
+            preview: DiagramSummaryPreview(
+                nodeCount: payload.nodes.count,
+                edgeCount: payload.edges.count,
+                labels: labels
+            )
+        )
+    }
+
+    private static func decodeBase64URL(_ input: String) -> Data? {
+        var base64 = input
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        let remainder = base64.count % 4
+        if remainder > 0 {
+            base64 += String(repeating: "=", count: 4 - remainder)
+        }
+        return Data(base64Encoded: base64)
     }
 }
 

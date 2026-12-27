@@ -552,7 +552,38 @@ struct NotesListView: View {
     }
 }
 
-/// Android MemoCard content: title (+ pin star) → optional excerpt → date + tag chips.
+/// Memo type presentation shared by preview and compact card layouts.
+enum MemoTypeKind: Equatable, Sendable {
+    case mindMap
+    case flowchart
+    case architecture
+    case table
+    case poster
+    case whiteboard
+    case infographic
+
+    var systemImage: String {
+        switch self {
+        case .mindMap: return "arrow.triangle.branch"
+        case .flowchart: return "rectangle.connected.to.line.below"
+        case .architecture: return "square.3.layers.3d"
+        case .table: return "tablecells"
+        case .poster: return "photo"
+        case .whiteboard: return "pencil.tip"
+        case .infographic: return "chart.pie"
+        }
+    }
+}
+
+struct MemoTypePresentation: Equatable, Sendable {
+    let kind: MemoTypeKind
+    let label: String
+    let countsText: String?
+    let detailText: String?
+    let fallbackPreviewText: String
+}
+
+/// Android MemoCard content: title (+ pin star + type badge) → optional excerpt/preview → date + tag chips.
 struct MemoCardContent: View {
     let memo: MemoSummary
     var density: ListDensity = .preview
@@ -562,6 +593,8 @@ struct MemoCardContent: View {
     var sort: MemoSortMode = .updatedDesc
 
     var body: some View {
+        let memoType = resolveMemoTypePresentation()
+
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 6) {
                 if memo.isPinned {
@@ -569,22 +602,69 @@ struct MemoCardContent: View {
                         .font(.system(size: 16))
                         .foregroundStyle(AppTheme.secondary)
                         .frame(width: 16, height: 16)
+                        .accessibilityHidden(true)
                 }
                 Text(displayTitle)
                     .font(AppTheme.memoTitleFont)
                     .foregroundStyle(AppTheme.title)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if let memoType {
+                    HStack(alignment: .center, spacing: 4) {
+                        Image(systemName: memoType.kind.systemImage)
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(memoType.label)
+                            .font(.system(size: 11, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(AppTheme.slate)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(AppTheme.tagBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .stroke(AppTheme.border, lineWidth: 1)
+                    )
+                    .fixedSize(horizontal: true, vertical: false)
+                }
             }
 
             if density.showsExcerpt {
-                Text(memo.excerpt.isEmpty ? emptyNoteLabel : memo.excerpt)
-                    .font(AppTheme.memoExcerptFont)
-                    .foregroundStyle(AppTheme.body)
-                    .lineLimit(2)
-                    .lineSpacing(2)
-                    .frame(minHeight: 40, alignment: .topLeading)
-                    .padding(.top, 8)
+                if let memoType {
+                    if let countsText = memoType.countsText {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(countsText)
+                                .font(.system(size: 12))
+                                .foregroundStyle(AppTheme.secondary)
+                                .lineLimit(1)
+                            if let detailText = memoType.detailText {
+                                Text(detailText)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(AppTheme.slate)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .frame(minHeight: 40, alignment: .topLeading)
+                        .padding(.top, 8)
+                    } else {
+                        Text(memoType.fallbackPreviewText)
+                            .font(AppTheme.memoExcerptFont)
+                            .foregroundStyle(AppTheme.body)
+                            .lineLimit(2)
+                            .lineSpacing(2)
+                            .frame(minHeight: 40, alignment: .topLeading)
+                            .padding(.top, 8)
+                    }
+                } else {
+                    Text(memo.excerpt.isEmpty ? emptyNoteLabel : memo.excerpt)
+                        .font(AppTheme.memoExcerptFont)
+                        .foregroundStyle(AppTheme.body)
+                        .lineLimit(2)
+                        .lineSpacing(2)
+                        .frame(minHeight: 40, alignment: .topLeading)
+                        .padding(.top, 8)
+                }
             }
 
             HStack(alignment: .center, spacing: 8) {
@@ -604,6 +684,202 @@ struct MemoCardContent: View {
             .padding(.top, density.metaTop)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    func resolveMemoTypePresentation() -> MemoTypePresentation? {
+        let trimmedExcerpt = memo.excerpt.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if let kind = memo.diagramKind {
+            let resolvedKind: MemoTypeKind
+            switch kind {
+            case "mind-map": resolvedKind = .mindMap
+            case "architecture": resolvedKind = .architecture
+            default: resolvedKind = .flowchart
+            }
+            let label = memoTypeLabel(for: resolvedKind)
+            let countsText = memo.diagramPreview.map { preview in
+                formatDiagramCounts(nodes: preview.nodeCount, edges: preview.edgeCount)
+            }
+            let detailText = memo.diagramPreview.flatMap { preview in
+                preview.labels.isEmpty ? nil : preview.labels.joined(separator: " · ")
+            }
+            return MemoTypePresentation(
+                kind: resolvedKind,
+                label: label,
+                countsText: countsText,
+                detailText: detailText,
+                fallbackPreviewText: label
+            )
+        }
+
+        if memo.poster == true {
+            let label = memoTypeLabel(for: .poster)
+            return MemoTypePresentation(
+                kind: .poster,
+                label: label,
+                countsText: nil,
+                detailText: nil,
+                fallbackPreviewText: trimmedExcerpt.isEmpty ? label : trimmedExcerpt
+            )
+        }
+
+        if memo.whiteboard == true {
+            let label = memoTypeLabel(for: .whiteboard)
+            return MemoTypePresentation(
+                kind: .whiteboard,
+                label: label,
+                countsText: nil,
+                detailText: nil,
+                fallbackPreviewText: trimmedExcerpt.isEmpty ? label : trimmedExcerpt
+            )
+        }
+
+        if memo.infographic == true {
+            let label = memoTypeLabel(for: .infographic)
+            return MemoTypePresentation(
+                kind: .infographic,
+                label: label,
+                countsText: nil,
+                detailText: nil,
+                fallbackPreviewText: label
+            )
+        }
+
+        if memo.structuredTable == true {
+            let label = memoTypeLabel(for: .table)
+            let countsText = memo.tablePreview.map { preview in
+                formatTableCounts(records: preview.recordCount, fields: preview.fieldCount)
+            }
+            let detailText = memo.tablePreview.flatMap { preview in
+                preview.fieldNames.isEmpty ? nil : preview.fieldNames.joined(separator: " · ")
+            }
+            return MemoTypePresentation(
+                kind: .table,
+                label: label,
+                countsText: countsText,
+                detailText: detailText,
+                fallbackPreviewText: label
+            )
+        }
+
+        return nil
+    }
+
+    private func memoTypeLabel(for kind: MemoTypeKind) -> String {
+        switch kind {
+        case .mindMap:
+            switch language {
+            case .chinese: return "思维导图"
+            case .traditionalChinese: return "思維導圖"
+            case .english: return "Mind map"
+            case .japanese: return "マインドマップ"
+            case .polish: return "Mapa myśli"
+            case .russian: return "Ментальная карта"
+            case .spanish: return "Mapa mental"
+            case .german: return "Mindmap"
+            case .french: return "Carte mentale"
+            }
+        case .flowchart:
+            switch language {
+            case .chinese: return "流程图"
+            case .traditionalChinese: return "流程圖"
+            case .english: return "Flowchart"
+            case .japanese: return "フローチャート"
+            case .polish: return "Schemat blokowy"
+            case .russian: return "Блок-схема"
+            case .spanish: return "Diagrama de flujo"
+            case .german: return "Flussdiagramm"
+            case .french: return "Diagramme de flux"
+            }
+        case .architecture:
+            switch language {
+            case .chinese: return "架构图"
+            case .traditionalChinese: return "架構圖"
+            case .english: return "Architecture diagram"
+            case .japanese: return "アーキテクチャ図"
+            case .polish: return "Diagram architektury"
+            case .russian: return "Архитектурная схема"
+            case .spanish: return "Diagrama de arquitectura"
+            case .german: return "Architekturdiagramm"
+            case .french: return "Diagramme d'architecture"
+            }
+        case .table:
+            switch language {
+            case .chinese: return "多维表格"
+            case .traditionalChinese: return "多維表格"
+            case .english: return "Database"
+            case .japanese: return "データベース"
+            case .polish: return "Baza danych"
+            case .russian: return "База данных"
+            case .spanish: return "Base de datos"
+            case .german: return "Datenbank"
+            case .french: return "Base de données"
+            }
+        case .poster:
+            switch language {
+            case .chinese: return "海报"
+            case .traditionalChinese: return "海報"
+            case .english: return "Poster"
+            case .japanese: return "ポスター"
+            case .polish: return "Plakat"
+            case .russian: return "Постер"
+            case .spanish: return "Póster"
+            case .german: return "Poster"
+            case .french: return "Affiche"
+            }
+        case .whiteboard:
+            switch language {
+            case .chinese: return "白板"
+            case .traditionalChinese: return "白板"
+            case .english: return "Whiteboard"
+            case .japanese: return "ホワイトボード"
+            case .polish: return "Tablica"
+            case .russian: return "Доска"
+            case .spanish: return "Pizarra"
+            case .german: return "Whiteboard"
+            case .french: return "Tableau blanc"
+            }
+        case .infographic:
+            switch language {
+            case .chinese: return "信息图"
+            case .traditionalChinese: return "資訊圖"
+            case .english: return "Infographic"
+            case .japanese: return "インフォグラフィック"
+            case .polish: return "Infografika"
+            case .russian: return "Инфографика"
+            case .spanish: return "Infografía"
+            case .german: return "Infografik"
+            case .french: return "Infographie"
+            }
+        }
+    }
+
+    private func formatDiagramCounts(nodes: Int, edges: Int) -> String {
+        switch language {
+        case .chinese: return "\(nodes) 节点 · \(edges) 连线"
+        case .traditionalChinese: return "\(nodes) 節點 · \(edges) 連線"
+        case .english: return "\(nodes) nodes · \(edges) links"
+        case .japanese: return "\(nodes) ノード · \(edges) 接続"
+        case .polish: return "Węzły: \(nodes) · połączenia: \(edges)"
+        case .russian: return "\(nodes) узлов · \(edges) связей"
+        case .spanish: return "\(nodes) nodos · \(edges) enlaces"
+        case .german: return "\(nodes) Knoten · \(edges) Verbindungen"
+        case .french: return "\(nodes) nœuds · \(edges) liens"
+        }
+    }
+
+    private func formatTableCounts(records: Int, fields: Int) -> String {
+        switch language {
+        case .chinese: return "\(records) 条记录 · \(fields) 个字段"
+        case .traditionalChinese: return "\(records) 條記錄 · \(fields) 個欄位"
+        case .english: return "\(records) records · \(fields) fields"
+        case .japanese: return "\(records) 件 · \(fields) フィールド"
+        case .polish: return "Rekordy: \(records) · pola: \(fields)"
+        case .russian: return "\(records) записей · \(fields) полей"
+        case .spanish: return "\(records) registros · \(fields) campos"
+        case .german: return "\(records) Datensätze · \(fields) Felder"
+        case .french: return "\(records) enregistrements · \(fields) champs"
+        }
     }
 
     private var displayTitle: String {
