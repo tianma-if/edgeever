@@ -23,6 +23,11 @@ const prepareEnml = (source: string, resources: readonly ImportResource[]) => {
       node.parentNode!.replaceChild(pre, node);
     }
   }
+  // Evernote exports a nested list next to its parent item instead of inside it.
+  for (const list of Array.from(root.querySelectorAll("ul > ul, ul > ol, ol > ul, ol > ol"))) {
+    const item = list.previousElementSibling;
+    if (item?.nodeName === "LI" && item.textContent?.trim()) item.appendChild(list);
+  }
   for (const list of Array.from(root.querySelectorAll("ul[style]"))) if (hasStyleFlag(list, "--en-todo")) {
     for (const item of Array.from(list.children)) if (item.nodeName === "LI") {
       const label = item.firstElementChild;

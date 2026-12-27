@@ -21,3 +21,28 @@ test("nested strikethrough is marked once", () => {
 
   expect(convertImportHtml(enml)).toBe("~~nested~~\n\n~~both ways~~");
 });
+
+test("Evernote nested lists stay under their parent item", () => {
+  const enml = `<en-note><ol><li><div>Fruit</div></li><ul><li><div>Apple</div></li><ul><li><div>Red</div></li></ul><li><div>Pear</div></li></ul>`
+    + `<li><div>Bread</div></li></ol></en-note>`;
+
+  expect(convertImportHtml(enml).split("\n").filter(line => line.trim())).toEqual([
+    "1.  Fruit", "    -   Apple", "        -   Red", "    -   Pear", "2.  Bread",
+  ]);
+});
+
+test("Evernote nested checklists keep their level and state", () => {
+  const enml = `<en-note><ul style="--en-todo:true;"><li style="--en-checked:false;"><div>Pack</div></li>`
+    + `<ul style="--en-todo:true;"><li style="--en-checked:true;"><div>Passport</div></li></ul>`
+    + `<li style="--en-checked:true;"><div>Book</div></li></ul></en-note>`;
+
+  expect(convertImportHtml(enml).split("\n").filter(line => line.trim())).toEqual([
+    "-   [ ] Pack", "    -   [x] Passport", "-   [x] Book",
+  ]);
+});
+
+test("a list after an empty Evernote item does not become a code block", () => {
+  const enml = `<en-note><ul><li><div><br/></div></li><ul><li><div>Apple</div></li></ul></ul></en-note>`;
+
+  expect(convertImportHtml(enml)).toMatch(/^-   Apple$/m);
+});
