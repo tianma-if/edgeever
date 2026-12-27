@@ -378,6 +378,15 @@ export const putLocalMemo = async (scope: string, memo: MemoDetail) => {
   await localDb.memos.put({ ...memo, scope });
 };
 
+export const putSyncedMemoUpdate = (scope: string, memo: MemoDetail) =>
+  localDb.transaction("rw", localDb.memos, async () => {
+    // A late update response must not undo a deletion from another tab.
+    const current = await localDb.memos.get([scope, memo.id]);
+    if (!current || current.isDeleted) return false;
+    await putLocalMemo(scope, memo);
+    return true;
+  });
+
 export const isLocalMemoId = (memoId: string) =>
   memoId.startsWith("local_") || memoId.startsWith("memo_local_");
 
@@ -487,13 +496,11 @@ export const replaceLocalMemoId = async (scope: string, temporaryId: string, mem
             updatedAt: temporaryMemo.updatedAt,
           }
         : null;
-    const remappedMemo: MemoDetail = contentSource
-      ? {
-          ...memo,
-          ...contentSource,
-          excerpt: createExcerpt(contentSource.contentText),
-        }
-      : memo;
+    const remappedMemo: MemoDetail = {
+      ...memo,
+      ...(contentSource ? { ...contentSource, excerpt: createExcerpt(contentSource.contentText) } : {}),
+      ...(temporaryMemo?.isDeleted ? { isDeleted: true, deletedAt: temporaryMemo.deletedAt } : {}),
+    };
 
     await localDb.memos.put({ ...remappedMemo, scope });
     await localDb.memos.delete([scope, temporaryId]);
