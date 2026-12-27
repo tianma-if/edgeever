@@ -1,0 +1,133 @@
+import { describe, expect, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { parseHTML } from "linkedom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+import { createInstance } from "i18next";
+import { I18nextProvider } from "react-i18next";
+import { enUS } from "@edgeever/shared/i18n/en-US";
+import { CloudAccountSettingsCard } from "./CloudAccountSettingsCard";
+import { CloudShareDomainCard } from "./CloudShareDomainCard";
+
+const cloud = {
+  name: "EdgeEver Cloud",
+  planCode: "pro",
+  isTrial: false,
+  billingUrl: "https://app.edgeever.app/_cloud/billing",
+};
+
+const sampleStatus = {
+  ok: true,
+  account: {
+    id: "acc-1",
+    email: "alice@example.com",
+    marketingConsent: true,
+    identities: [
+      {
+        provider: "google",
+        email: "alice@example.com",
+        displayName: "Alice",
+        linkedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ],
+  },
+  tenant: {
+    id: "ten-1",
+    handle: "alice-notes",
+    customDomain: null,
+    handleChangedAt: null,
+    status: "active",
+    effectiveStatus: "active",
+    planCode: "pro",
+    isTrialing: false,
+  },
+};
+
+describe("cloud settings cards", () => {
+  test("CloudAccountSettingsCard renders linked providers, preferences, export, revoke, and delete actions", async () => {
+    const i18n = createInstance();
+    await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
+    const previousWindow = globalThis.window;
+    try {
+      globalThis.window = {
+        location: { origin: "https://app.edgeever.app" },
+        edgeeverDesktop: { isAvailable: false },
+        localStorage: { getItem: () => null },
+      };
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      queryClient.setQueryData(["cloud", "account-status", cloud.billingUrl], sampleStatus);
+
+      const html = renderToStaticMarkup(
+        createElement(
+          MemoryRouter,
+          { initialEntries: ["/settings?tab=account"] },
+          createElement(
+            I18nextProvider,
+            { i18n },
+            createElement(
+              QueryClientProvider,
+              { client: queryClient },
+              createElement(CloudAccountSettingsCard, { cloud, onLogout() {} }),
+            ),
+          ),
+        ),
+      );
+      const doc = parseHTML(html).document;
+      const text = doc.querySelector("div")?.textContent ?? html;
+      expect(text).toContain(enUS.cloudAccount.title);
+      expect(text).toContain("Google · Unlink");
+      expect(text).toContain("+ Link Apple");
+      expect(text).toContain("+ Link GitHub");
+      const appleLink = Array.from(doc.querySelectorAll("a")).find((anchor) =>
+        anchor.textContent?.includes("Apple"),
+      );
+      expect(appleLink?.getAttribute("href")).toBe(
+        "/_cloud/auth/apple/start?mode=link&return_to=%2Fsettings%3Ftab%3Daccount",
+      );
+      expect(text).toContain(enUS.cloudAccount.exportMetaAction);
+      expect(text).toContain(enUS.cloudAccount.revokeAllAction);
+      expect(text).toContain(enUS.cloudAccount.deleteAction);
+      queryClient.clear();
+    } finally {
+      if (previousWindow === undefined) delete globalThis.window;
+      else globalThis.window = previousWindow;
+    }
+  });
+
+  test("CloudShareDomainCard renders current handle and disables editing for trialing workspaces", async () => {
+    const i18n = createInstance();
+    await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
+    const previousWindow = globalThis.window;
+    try {
+      globalThis.window = {
+        location: { origin: "https://app.edgeever.app" },
+        edgeeverDesktop: { isAvailable: false },
+        localStorage: { getItem: () => null },
+      };
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      queryClient.setQueryData(["cloud", "account-status", cloud.billingUrl], {
+        ...sampleStatus,
+        tenant: { ...sampleStatus.tenant, isTrialing: true, effectiveStatus: "trialing" },
+      });
+
+      const html = renderToStaticMarkup(
+        createElement(
+          I18nextProvider,
+          { i18n },
+          createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            createElement(CloudShareDomainCard, { cloud }),
+          ),
+        ),
+      );
+      expect(html).toContain("alice-notes.edgeever.link");
+      expect(html).toContain(enUS.cloudAccount.handlePaidOnly);
+      queryClient.clear();
+    } finally {
+      if (previousWindow === undefined) delete globalThis.window;
+      else globalThis.window = previousWindow;
+    }
+  });
+});

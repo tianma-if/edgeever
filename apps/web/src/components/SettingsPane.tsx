@@ -45,6 +45,8 @@ import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterBut
 
 // Keep optional settings dependencies off the personal-center entry path.
 const AccountInfoCard = lazy(() => import("./settings/AccountInfoCard").then((module) => ({ default: module.AccountInfoCard })));
+const CloudAccountSettingsCard = lazy(() => import("./settings/CloudAccountSettingsCard").then((module) => ({ default: module.CloudAccountSettingsCard })));
+const CloudShareDomainCard = lazy(() => import("./settings/CloudShareDomainCard").then((module) => ({ default: module.CloudShareDomainCard })));
 const DesktopScheduledBackupCard = lazy(() => import("./settings/DesktopScheduledBackupCard").then((module) => ({ default: module.DesktopScheduledBackupCard })));
 const DataExportCard = lazy(() => import("./settings/DataExportCard").then((module) => ({ default: module.DataExportCard })));
 const DesktopLocalDataCard = lazy(() => import("./settings/DesktopLocalDataCard").then((module) => ({ default: module.DesktopLocalDataCard })));
@@ -337,7 +339,12 @@ export const SettingsPane = ({
           </SettingsGroup>
         );
       case "sharing":
-        return <ShareManagementCard userId={user?.id ?? null} onOpenMemo={onOpenMemo} />;
+        return (
+          <div className="grid gap-4">
+            {cloud && !demoMode ? <CloudShareDomainCard cloud={cloud} /> : null}
+            <ShareManagementCard userId={user?.id ?? null} onOpenMemo={onOpenMemo} />
+          </div>
+        );
       case "ai":
         return (
           <SettingsGroup>
@@ -386,6 +393,7 @@ export const SettingsPane = ({
         return (
           <div className="grid gap-4">
             <AccountInfoCard user={user} cloud={cloud} isLoggingOut={isLoggingOut} onLogout={onLogout} />
+            {cloud && !demoMode ? <CloudAccountSettingsCard cloud={cloud} onLogout={onLogout} /> : null}
             {authRequired ? (
               <SettingsGroup>
                 <PasswordCard authRequired={authRequired} demoMode={demoMode} />

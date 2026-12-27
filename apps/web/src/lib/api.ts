@@ -46,7 +46,7 @@ export const getCachedDesktopSession = (): AuthSession | null => {
   }
 };
 
-const getDesktopSessionToken = () => {
+export const getDesktopSessionToken = () => {
   if (typeof window === "undefined" || !window.edgeeverDesktop?.isAvailable) return undefined;
   if (desktopSessionToken) return desktopSessionToken;
 
