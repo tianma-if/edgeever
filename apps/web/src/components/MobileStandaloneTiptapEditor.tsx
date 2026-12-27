@@ -7,7 +7,7 @@ import { FileAttachment } from "@/components/editor/FileAttachment";
 import Image from "@tiptap/extension-image";
 import { mergeAttributes } from "@tiptap/core";
 import Placeholder from "@tiptap/extension-placeholder";
-import { ImageGallery, createEdgeEverDocumentExtensions, docToMarkdown, emptyDoc, getImageReferrerPolicy, isPdfAttachment, wrapDetailsContentHtml, type TiptapDoc } from "@edgeever/shared";
+import { ImageGallery, createEdgeEverDocumentExtensions, docToMarkdown, emptyDoc, getImageReferrerPolicy, isPdfAttachment, stripExternalTextStyleHtml, wrapDetailsContentHtml, type TiptapDoc } from "@edgeever/shared";
 import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
 import { createNativeImageGalleryView, NATIVE_IMAGE_GALLERY_CSS } from "@edgeever/shared/native-image-gallery";
 import { NEW_IMAGE_WIDTH_PERCENT } from "@edgeever/shared/image-display";
@@ -100,7 +100,7 @@ export const MobileStandaloneTiptapEditor = ({
     content: emptyDoc(),
     editorProps: {
       attributes: getMobileEditorInputAttributes("edgeever-mobile-tiptap-content"),
-      transformPastedHTML: (html) => wrapDetailsContentHtml(html),
+      transformPastedHTML: (html) => wrapDetailsContentHtml(stripExternalTextStyleHtml(html)),
       handleKeyDown: (view, event) => {
         if (event.key !== "Backspace" || !preserveEmptyListIndentOnBackspace(view.state, view.dispatch)) {
           return false;

@@ -3936,7 +3936,15 @@ export const de = {
     "noteLink": "Notiz verlinken",
     "externalLink": "Link einfügen",
     "externalLinkEdit": "Link bearbeiten",
-    "externalLinkShortcut": "Link einfügen (Strg/⌘K)"
+    "externalLinkShortcut": "Link einfügen (Strg/⌘K)",
+    "textStyle": "Textstil",
+    "increaseFontSize": "Schriftgröße erhöhen",
+    "decreaseFontSize": "Schriftgröße verkleinern",
+    "textColor": "Textfarbe",
+    "textBackgroundColor": "Hintergrundfarbe",
+    "textStyleSelectionHint": "Wähle zuerst den Text aus, den du formatieren möchtest",
+    "textStyleDefault": "Standard",
+    "textStyleCustomColor": "Eigene Farbe"
   },
   "externalLinkDialog": {
     "title": "Link einfügen",

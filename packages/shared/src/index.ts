@@ -1,6 +1,7 @@
 export * from "./content";
 export * from "./code-block";
 export * from "./document-extensions";
+export * from "./editor-text-style";
 export * from "./image-alignment";
 export * from "./companion";
 export * from "./companion-focus";

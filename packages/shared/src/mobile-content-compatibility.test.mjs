@@ -98,6 +98,27 @@ describe("native editor unknown-content compatibility", () => {
     expect(docToMarkdown(document)).toBe("[](https://example.com)");
   });
 
+  test("lets native editors render text styles that Markdown leaves out", () => {
+    const styledDocument = {
+      type: "doc",
+      content: [{
+        type: "paragraph",
+        content: [{
+          type: "text",
+          text: "带样式文本",
+          marks: [
+            { type: "bold" },
+            { type: "textStyle", attrs: { fontSize: "1.25em", color: "#dc2626", backgroundColor: "#fee2e2" } },
+          ],
+        }],
+      }],
+    };
+
+    expect(prepareNativeEditorContent(styledDocument)).toEqual(styledDocument);
+    expect(restoreNativeEditorContent(prepareNativeEditorContent(styledDocument))).toEqual(styledDocument);
+    expect(docToMarkdown(styledDocument)).toBe("**带样式文本**");
+  });
+
   test("labels placeholders in the requested UI locale and defaults to English", () => {
     const labelFor = (locale) => prepareNativeEditorContent(futureDocument, locale).content[0]?.attrs?.displayLabel;
     expect(labelFor("en-US")).toBe("Unsupported content: edgeeverThemeBlock");

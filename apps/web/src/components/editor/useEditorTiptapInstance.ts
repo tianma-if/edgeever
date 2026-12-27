@@ -7,6 +7,7 @@ import {
   createEdgeEverDocumentExtensions,
   parseMemoLinkTarget,
   resolveMemoContentDoc,
+  stripExternalTextStyleHtml,
   wrapDetailsContentHtml,
   type MemoDetail,
 } from "@edgeever/shared";
@@ -282,7 +283,7 @@ export function useEditorTiptapInstance({
         }
         return true;
       },
-      transformPastedHTML: (html) => wrapDetailsContentHtml(html),
+      transformPastedHTML: (html) => wrapDetailsContentHtml(stripExternalTextStyleHtml(html)),
       handlePaste: (view, event) => {
         const files = getResourceFilesFromDataTransfer(event.clipboardData);
 

@@ -22,6 +22,7 @@ import { createEdgeEverTaskItem } from "./task-item-input";
 import { MathCodeFence } from "./mathematics-markdown";
 import { EdgeEverCodeBlockNode } from "./code-block";
 import { createEdgeEverMarked } from "./markdown-options";
+import { createEdgeEverTextStyleExtensions } from "./editor-text-style";
 
 export type CreateEdgeEverDocumentExtensionsOptions = {
   mathematics: AnyExtension[];
@@ -57,6 +58,7 @@ export const createEdgeEverDocumentExtensions = (
     options.markdown
       ? StarterKit.configure({ ...starterKitConfig, link: false })
       : StarterKit.configure(starterKitConfig),
+    ...createEdgeEverTextStyleExtensions(),
     ...withOptional(options.codeBlock, EdgeEverCodeBlockNode),
     ...(options.markdown ? [EdgeEverLink] : []),
     EmptyExternalLink,

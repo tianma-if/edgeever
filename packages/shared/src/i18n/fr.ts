@@ -3936,7 +3936,15 @@ export const fr = {
     noteLink: "Lier une note",
     externalLink: "Insérer un lien",
     externalLinkEdit: "Modifier le lien",
-    externalLinkShortcut: "Insérer un lien (Ctrl/⌘K)"
+    externalLinkShortcut: "Insérer un lien (Ctrl/⌘K)",
+    textStyle: "Style du texte",
+    increaseFontSize: "Augmenter la taille du texte",
+    decreaseFontSize: "Réduire la taille du texte",
+    textColor: "Couleur du texte",
+    textBackgroundColor: "Couleur de fond",
+    textStyleSelectionHint: "Sélectionnez d’abord le texte à mettre en forme",
+    textStyleDefault: "Par défaut",
+    textStyleCustomColor: "Couleur personnalisée"
   },
   externalLinkDialog: {
     title: "Insérer un lien",
