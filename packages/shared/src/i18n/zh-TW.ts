@@ -3188,6 +3188,8 @@ export const zhTW = {
     uploadAttachment: "上傳附件",
     collapseFormat: "收起格式",
     format: "格式",
+    collapseToolbar: "收合編輯列",
+    expandToolbar: "展開編輯列",
     searchCurrentMemo: "搜尋當前筆記",
     replaceCurrentMemo: "替換當前筆記",
     versionHistory: "版本歷史",

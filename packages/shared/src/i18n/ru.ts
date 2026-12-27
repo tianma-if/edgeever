@@ -3187,6 +3187,8 @@ export const ru = {
     uploadAttachment: "Загрузить вложение",
     collapseFormat: "Свернуть форматирование",
     format: "Формат",
+    collapseToolbar: "Скрыть панель редактирования",
+    expandToolbar: "Показать панель редактирования",
     searchCurrentMemo: "Поиск в текущей заметке",
     replaceCurrentMemo: "Заменить в текущей заметке",
     versionHistory: "История версий",

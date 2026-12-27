@@ -3176,6 +3176,8 @@ export const pl = {
     uploadAttachment: "Prześlij załącznik",
     collapseFormat: "Zwiń formatowanie",
     format: "Formatowanie",
+    collapseToolbar: "Ukryj pasek edycji",
+    expandToolbar: "Pokaż pasek edycji",
     searchCurrentMemo: "Szukaj w bieżącej notatce",
     replaceCurrentMemo: "Zamień w bieżącej notatce",
     versionHistory: "Historia wersji",

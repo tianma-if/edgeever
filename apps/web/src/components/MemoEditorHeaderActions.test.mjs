@@ -133,6 +133,20 @@ describe("shared memo editor header actions", () => {
     expect(connectorHeaderBlock).not.toContain("primaryConnectorLink.connectorName");
   });
 
+  test("places the desktop toolbar toggle at the right edge below the title bar instead of the status cluster", () => {
+    const statusCluster = editorHeaderSource.slice(
+      editorHeaderSource.indexOf("ref={setHeaderStatusCluster}"),
+      editorHeaderSource.indexOf("<EditorPaneMoreMenu"),
+    );
+    expect(statusCluster).not.toContain("onToggleDesktopToolbarVisible");
+    expect(editorToolbarSource).toContain('data-editor-toolbar-toggle="collapse"');
+    expect(editorToolbarSource).toContain('t("editor.collapseToolbar")');
+    expect(editorToolbarSource).toContain("<PanelTopClose");
+    expect(editorHeaderSource).toContain('data-editor-toolbar-toggle="expand"');
+    expect(editorHeaderSource).toContain('t("editor.expandToolbar")');
+    expect(editorHeaderSource).toContain("<PanelTopOpen");
+  });
+
   test("prevents dropdown close focus restoration from stealing focus when opening note search", () => {
     expect(actionsSource).toContain("suppressCloseAutoFocusRef");
     expect(actionsSource).toContain("onCloseAutoFocus");

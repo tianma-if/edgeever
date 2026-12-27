@@ -3382,6 +3382,8 @@ export const fr = {
     uploadAttachment: "Téléverser une pièce jointe",
     collapseFormat: "Réduire le formatage",
     format: "Format",
+    collapseToolbar: "Masquer la barre d'édition",
+    expandToolbar: "Afficher la barre d'édition",
     searchCurrentMemo: "Rechercher dans la note actuelle",
     replaceCurrentMemo: "Remplacer dans la note actuelle",
     versionHistory: "Historique des versions",

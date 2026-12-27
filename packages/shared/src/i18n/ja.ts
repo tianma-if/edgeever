@@ -3176,6 +3176,8 @@ export const ja = {
     uploadAttachment: "添付をアップロード",
     collapseFormat: "書式を閉じる",
     format: "書式",
+    collapseToolbar: "編集バーを隠す",
+    expandToolbar: "編集バーを表示",
     searchCurrentMemo: "現在のノートを検索",
     replaceCurrentMemo: "現在のノート内を置換",
     versionHistory: "版履歴",

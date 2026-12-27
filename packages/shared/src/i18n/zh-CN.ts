@@ -3188,6 +3188,8 @@ export const zhCN = {
     uploadAttachment: "上传附件",
     collapseFormat: "收起格式",
     format: "格式",
+    collapseToolbar: "收起编辑栏",
+    expandToolbar: "展开编辑栏",
     searchCurrentMemo: "搜索当前笔记",
     replaceCurrentMemo: "替换当前笔记",
     versionHistory: "版本历史",

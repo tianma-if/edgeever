@@ -30,6 +30,7 @@ import {
   FileText,
   Heading,
   Palette,
+  PanelTopClose,
   PenTool,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -206,6 +207,7 @@ export const EditorToolbar = ({
   onInsertEmbeddedWhiteboard,
   pluginTaskActions = [],
   externalLinkActive = false,
+  onCollapseToolbar,
 }: {
   editor: Editor | null;
   readOnly: boolean;
@@ -231,6 +233,7 @@ export const EditorToolbar = ({
     onRun: () => void;
   }>;
   externalLinkActive?: boolean;
+  onCollapseToolbar?: () => void;
 }) => {
   const { t } = useTranslation();
   const { markdownThemePreference, setMarkdownTheme } = useMarkdownTheme();
@@ -275,7 +278,8 @@ export const EditorToolbar = ({
       );
       const requiredWidth = visibleItems.reduce((width, item) => width + item.offsetWidth, 0)
         + Math.max(0, visibleItems.length - 1) * gap;
-      const availableWidth = Math.max(0, controls.clientWidth - horizontalPadding);
+      const reservedTrailing = onCollapseToolbar ? 36 : 0;
+      const availableWidth = Math.max(0, controls.clientWidth - horizontalPadding - reservedTrailing);
       const next = requiredWidth > availableWidth + 1;
       const firstRowTop = Math.min(...visibleItems.map((item) => item.offsetTop));
       const controlHeight = visibleItems.reduce((max, item) => Math.max(max, item.offsetHeight), 0);
@@ -364,7 +368,11 @@ export const EditorToolbar = ({
         <MemoEditorToolbarRow
           ref={controlsRef}
           className={cn(
-            hasOverflow && "pr-14 sm:pr-16",
+            hasOverflow && onCollapseToolbar
+              ? "pr-20 sm:pr-24"
+              : hasOverflow
+                ? "pr-14 sm:pr-16"
+                : onCollapseToolbar && "pr-12",
             !expanded && MEMO_EDITOR_TOOLBAR_COLLAPSED_CLASS_NAME
           )}
         >
@@ -665,25 +673,52 @@ export const EditorToolbar = ({
             </>
           ) : null}
         </MemoEditorToolbarRow>
-        {hasOverflow && (
-          <div className="absolute right-3 top-2 z-20 flex h-8 items-center bg-gradient-to-l from-card via-card to-transparent pl-5 sm:right-4 sm:top-0.5">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  className="flex h-8 w-8 items-center justify-center rounded-md bg-card text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
-                  type="button"
-                  aria-expanded={expanded}
-                  aria-label={t(expanded ? "editorToolbar.showLess" : "editorToolbar.showMore")}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={toggleExpanded}
-                >
-                  {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {t(expanded ? "editorToolbar.showLess" : "editorToolbar.showMore")}
-              </TooltipContent>
-            </Tooltip>
+        {(hasOverflow || onCollapseToolbar) && (
+          <div
+            className={cn(
+              "absolute right-2 top-2 z-20 flex h-8 items-center gap-0.5 sm:top-0.5",
+              hasOverflow && "bg-gradient-to-l from-workspace-editor via-workspace-editor to-transparent pl-5",
+            )}
+          >
+            {hasOverflow && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    className="flex h-8 w-8 items-center justify-center rounded-md bg-workspace-editor text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-label={t(expanded ? "editorToolbar.showLess" : "editorToolbar.showMore")}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={toggleExpanded}
+                  >
+                    {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {t(expanded ? "editorToolbar.showLess" : "editorToolbar.showMore")}
+                </TooltipContent>
+              </Tooltip>
+            )}
+            {onCollapseToolbar && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    data-editor-toolbar-toggle="collapse"
+                    aria-expanded={true}
+                    aria-label={t("editor.collapseToolbar")}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={onCollapseToolbar}
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  >
+                    <PanelTopClose className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {t("editor.collapseToolbar")}
+                </TooltipContent>
+              </Tooltip>
+            )}
           </div>
         )}
       </div>

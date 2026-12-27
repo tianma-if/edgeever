@@ -3163,6 +3163,8 @@ export const enUS = {
     uploadAttachment: "Upload attachment",
     collapseFormat: "Collapse formatting",
     format: "Format",
+    collapseToolbar: "Hide editing toolbar",
+    expandToolbar: "Show editing toolbar",
     searchCurrentMemo: "Search current note",
     replaceCurrentMemo: "Replace in current note",
     versionHistory: "Version history",

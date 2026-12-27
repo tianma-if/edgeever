@@ -3382,6 +3382,8 @@ export const de = {
     "uploadAttachment": "Anhang hochladen",
     "collapseFormat": "Formatierung einklappen",
     "format": "Formatieren",
+    "collapseToolbar": "Bearbeitungsleiste ausblenden",
+    "expandToolbar": "Bearbeitungsleiste einblenden",
     "searchCurrentMemo": "In aktueller Notiz suchen",
     "replaceCurrentMemo": "In aktueller Notiz ersetzen",
     "versionHistory": "Versionsverlauf",

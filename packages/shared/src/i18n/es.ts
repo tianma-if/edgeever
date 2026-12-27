@@ -3382,6 +3382,8 @@ export const es = {
     "uploadAttachment": "Subir archivo adjunto",
     "collapseFormat": "Plegar formato",
     "format": "Formato",
+    "collapseToolbar": "Ocultar barra de edición",
+    "expandToolbar": "Mostrar barra de edición",
     "searchCurrentMemo": "Buscar en la nota actual",
     "replaceCurrentMemo": "Reemplazar en la nota actual",
     "versionHistory": "Historial de versiones",
