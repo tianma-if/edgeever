@@ -1184,6 +1184,8 @@ export const ja = {
       aria: "ウィンドウのメニューバーを自動的に隠す",
       saveFailed: "この設定を保存できませんでした。",
     },
+    numericInlineMathTitle: "数字だけのインライン数式を認識",
+    numericInlineMathDescription: "この端末で $2$ や $0.5$ を入力または貼り付けると数式に変換します。$20 などの金額はそのまま表示します。",
     spellcheckTitle: "スペルミスに下線を表示",
     spellcheckAria: "ノートエディタでスペルミスの可能性がある語に下線を表示する",
     aiSelectionMenuTitle: "文字選択時に AI アシスタントを表示",

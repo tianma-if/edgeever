@@ -3,7 +3,6 @@ import {
   VIDEO_EMBED_NODE_TYPE,
   docToMarkdown,
   extractClipboardTable,
-  markdownToDoc,
   normalizeVideoEmbedAttributes,
   parseExternalBookmarkUrl,
   parseExternalVideoUrl,
@@ -11,6 +10,7 @@ import {
 } from "@edgeever/shared";
 import { Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
+import { editorMarkdownToDoc } from "./numeric-inline-math";
 
 const HEADING_LINE = /^#{1,6}\s+\S/;
 const BLOCK_MARKDOWN_LINES = [
@@ -178,7 +178,7 @@ export const pasteBlockMarkdown = (
 
   let doc: ProseMirrorNode;
   try {
-    doc = ProseMirrorNode.fromJSON(view.state.schema, markdownToDoc(text));
+    doc = ProseMirrorNode.fromJSON(view.state.schema, editorMarkdownToDoc(text));
   } catch {
     return false;
   }

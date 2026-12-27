@@ -1184,6 +1184,8 @@ export const pl = {
       aria: "Automatycznie ukrywaj pasek menu okna",
       saveFailed: "Nie udało się zapisać tego ustawienia.",
     },
+    numericInlineMathTitle: "Traktuj liczby jako wzory w tekście",
+    numericInlineMathDescription: "Na tym urządzeniu wpisane lub wklejone $2$ i $0.5$ będą wyświetlane jako wzory. Cena, np. $20, pozostanie tekstem.",
     spellcheckTitle: "Podkreślaj błędy pisowni",
     spellcheckAria: "Podkreślaj możliwe błędy pisowni w edytorze notatek",
     aiSelectionMenuTitle: "Pokazuj asystenta AI po zaznaczeniu tekstu",

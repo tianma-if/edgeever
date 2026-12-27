@@ -1334,6 +1334,8 @@ export const es = {
       "aria": "Ocultar automáticamente la barra de menú de la ventana",
       "saveFailed": "No se pudo guardar esta configuración."
     },
+    "numericInlineMathTitle": "Reconocer números como fórmulas en línea",
+    "numericInlineMathDescription": "En este dispositivo, al escribir o pegar $2$ o $0.5$ se les da formato de fórmula. Un precio como $20 se mantiene como texto.",
     "spellcheckTitle": "Subrayar errores ortográficos",
     "spellcheckAria": "Subrayar posibles errores ortográficos en el editor de notas",
     "aiSelectionMenuTitle": "Mostrar asistente de IA al seleccionar texto",

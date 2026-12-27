@@ -1,8 +1,8 @@
 import {
   docToMarkdown,
-  markdownToDoc,
   type TiptapDoc,
 } from "@edgeever/shared";
+import { editorMarkdownToDoc as markdownToDoc } from "../../lib/numeric-inline-math";
 
 export type MarkdownModeSnapshot = {
   memoId: string;
@@ -375,6 +375,13 @@ export const selectMarkdownSourceForDocument = (
     nodesEqual(snapshot.contentJson, contentJson)
     || docToMarkdown(snapshot.contentJson) === docToMarkdown(contentJson)
   ) {
+    // After a preference change the old source may turn prices into math (or
+    // vice versa). Prefer the unambiguous projection only when they disagree.
+    if (serializedMarkdown !== snapshot.markdownSource
+      && /(?<!\\)\$[ \t]*\d+(?:[.,]\d+)?[ \t]*\$/.test(snapshot.markdownSource)
+      && !nodesEqual(markdownToDoc(snapshot.markdownSource), markdownToDoc(serializedMarkdown))) {
+      return serializedMarkdown;
+    }
     return snapshot.markdownSource;
   }
 

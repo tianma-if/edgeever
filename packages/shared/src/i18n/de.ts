@@ -1334,6 +1334,8 @@ export const de = {
       "aria": "Fenster-Menüleiste automatisch ausblenden",
       "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
     },
+    "numericInlineMathTitle": "Zahlen als Inline-Formeln erkennen",
+    "numericInlineMathDescription": "Beim Eingeben oder Einfügen auf diesem Gerät werden $2$ und $0.5$ als Formeln formatiert. Preise wie $20 bleiben Text.",
     "spellcheckTitle": "Rechtschreibfehler unterstreichen",
     "spellcheckAria": "Mögliche Rechtschreibfehler im Notiz-Editor unterstreichen",
     "aiSelectionMenuTitle": "KI-Assistent bei Textauswahl anzeigen",

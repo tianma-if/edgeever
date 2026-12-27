@@ -1195,6 +1195,8 @@ export const zhCN = {
       aria: "自动隐藏窗口顶部菜单栏",
       saveFailed: "无法保存这项设置。",
     },
+    numericInlineMathTitle: "将纯数字识别为行内公式",
+    numericInlineMathDescription: "在此设备上输入或粘贴 $2$、$0.5$ 时自动排版。单独的 $20 仍显示为金额。",
     spellcheckTitle: "标记拼写错误",
     spellcheckAria: "是否在笔记编辑器中用波浪线标记可能的拼写错误",
     aiSelectionMenuTitle: "选中文字时显示 AI 助手",
