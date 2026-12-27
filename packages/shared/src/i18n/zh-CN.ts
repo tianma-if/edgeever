@@ -2459,7 +2459,15 @@ export const zhCN = {
     whenReady: "应用就绪后",
     stagingWarning: "私有临时文件清理失败。请检查应用数据目录权限并重启。",
     cleanupWarning: "本地备份已完成，但部分旧备份清理失败。",
-    history: "备份记录（{{count}}）",
+    history: "本地备份记录（{{count}}）",
+    historyHint: "仅显示本机向当前 WebDAV 目标的上传记录，未检查远端文件。",
+    uploadState: {
+      uploading: "上传中",
+      uploaded: "已上传",
+      failed: "上传失败",
+      pending: "待上传",
+      unrecorded: "无上传记录"
+    },
     encrypted: "已加密 (ENC)",
     oncePassword: "密码仅用于本次备份，不会保存。",
     importButton: "从文件还原…",

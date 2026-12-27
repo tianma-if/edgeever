@@ -2448,7 +2448,15 @@ export const ja = {
     whenReady: "アプリの準備ができ次第",
     stagingWarning: "非公開の一時ファイルを削除できません。データフォルダーの権限を確認し、再起動してください。",
     cleanupWarning: "バックアップは完了しましたが、古いファイルの一部を削除できませんでした。",
-    history: "バックアップ履歴（{{count}}）",
+    history: "ローカルバックアップ履歴（{{count}}）",
+    historyHint: "この端末から現在の WebDAV 保存先へのアップロード履歴のみを表示します。リモートファイルは確認していません。",
+    uploadState: {
+      uploading: "アップロード中",
+      uploaded: "アップロード済み",
+      failed: "アップロード失敗",
+      pending: "アップロード待ち",
+      unrecorded: "アップロード履歴なし"
+    },
     encrypted: "暗号化済み",
     oncePassword: "このパスワードは今回のみ使用し、保存しません。",
     importButton: "ファイルから復元",

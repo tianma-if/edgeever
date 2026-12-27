@@ -2608,7 +2608,15 @@ export const de = {
     "whenReady": "Sobald die App bereit ist",
     "stagingWarning": "Private temporäre Dateien konnten nicht entfernt werden. Überprüfen Sie die Berechtigungen des App-Datenordners und starten Sie die App neu.",
     "cleanupWarning": "Lokale Sicherung abgeschlossen, aber einige ältere Sicherungen konnten nicht entfernt werden.",
-    "history": "Sicherungsverlauf ({{count}})",
+    "history": "Verlauf lokaler Sicherungen ({{count}})",
+    "historyHint": "Angezeigt werden nur Uploads von diesem Gerät zum aktuellen WebDAV-Ziel. Die Dateien auf dem Server werden nicht geprüft.",
+    "uploadState": {
+      "uploading": "Wird hochgeladen",
+      "uploaded": "Hochgeladen",
+      "failed": "Upload fehlgeschlagen",
+      "pending": "Upload ausstehend",
+      "unrecorded": "Kein Upload verzeichnet"
+    },
     "encrypted": "Verschlüsselt (ENC)",
     "oncePassword": "Dieses Passwort wird nur für eine Sicherung verwendet und nicht gespeichert.",
     "importButton": "Aus Datei wiederherstellen …",

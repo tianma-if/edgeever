@@ -2608,7 +2608,15 @@ export const es = {
     "whenReady": "Cuando la aplicación esté lista",
     "stagingWarning": "No se pudieron eliminar los archivos temporales privados. Comprueba los permisos de la carpeta de datos de la aplicación y reinicia.",
     "cleanupWarning": "Copia de seguridad local completada, pero no se pudieron eliminar algunas copias anteriores.",
-    "history": "Historial de copias de seguridad ({{count}})",
+    "history": "Historial de copias de seguridad locales ({{count}})",
+    "historyHint": "Solo se muestran las subidas desde este dispositivo al destino WebDAV actual. No se comprueban los archivos remotos.",
+    "uploadState": {
+      "uploading": "Subiendo",
+      "uploaded": "Subido",
+      "failed": "Error al subir",
+      "pending": "Pendiente de subida",
+      "unrecorded": "Sin registro de subida"
+    },
     "encrypted": "Cifrada (ENC)",
     "oncePassword": "Esta contraseña se usa para una sola copia de seguridad y no se guarda.",
     "importButton": "Restaurar desde archivo…",

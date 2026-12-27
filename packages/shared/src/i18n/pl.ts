@@ -2448,7 +2448,15 @@ export const pl = {
     whenReady: "Gdy aplikacja będzie gotowa",
     stagingWarning: "Nie usunięto prywatnych plików tymczasowych. Sprawdź uprawnienia folderu danych i uruchom aplikację ponownie.",
     cleanupWarning: "Kopia lokalna jest gotowa, ale nie udało się usunąć części starszych kopii.",
-    history: "Historia kopii zapasowych ({{count}})",
+    history: "Historia lokalnych kopii zapasowych ({{count}})",
+    historyHint: "Widoczne są tylko dane o wysyłaniu z tego urządzenia do bieżącej lokalizacji WebDAV. Pliki na serwerze nie są sprawdzane.",
+    uploadState: {
+      uploading: "Wysyłanie",
+      uploaded: "Wysłano",
+      failed: "Błąd wysyłania",
+      pending: "Oczekuje na wysłanie",
+      unrecorded: "Brak wpisu o wysyłaniu"
+    },
     encrypted: "Zaszyfrowana",
     oncePassword: "Hasło zostanie użyte tylko raz i nie będzie zapisane.",
     importButton: "Przywróć z pliku",

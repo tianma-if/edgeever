@@ -52,6 +52,21 @@ const whenAborted = (signal) => new Promise((_resolve, reject) => {
 });
 
 const targetKey = (config) => JSON.stringify([config.url, config.username, config.folder]);
+const sameArchive = (item, entry) => item?.name === entry.name && item.size === entry.size
+  && item.directory === entry.directory && item.completedAt === entry.completedAt;
+
+const archiveState = (entry, { latest, byName, active, failed, queued }) => {
+  if (sameArchive(active, entry)) return "uploading";
+  if (entry === latest && sameArchive(queued, entry)) return "pending";
+  const uploaded = byName.get(entry.name);
+  // Older upload records predate archive identity. A later file can reuse the name.
+  if (sameArchive(uploaded, entry) || (uploaded && !uploaded.completedAt && uploaded.size === entry.size
+    && Date.parse(uploaded.uploadedAt) >= Date.parse(entry.completedAt))) return "uploaded";
+  if (sameArchive(failed, entry)) return "failed";
+  // tick skips names already present at this destination, even for a replacement.
+  return entry === latest && !uploaded ? "pending" : "unrecorded";
+};
+
 // The saved password belongs to the server and account it was entered for.
 const credentialKey = (config) => JSON.stringify([config.url, config.username]);
 
@@ -90,12 +105,27 @@ export class OffsiteBackup {
     try { await file.writeFile(JSON.stringify(this.record)); await file.sync(); await file.close(); await rename(temporary, path); }
     finally { await file.close().catch(() => {}); await rm(temporary, { force: true }); }
   }
-  status() {
+  status(history) {
     if (!this.record) return null;
     const r = this.record;
+    const key = targetKey(r.config);
+    const uploads = r.uploads.filter((item) => item.target === key);
+    const last = uploads.at(-1);
+    const active = this.upload?.target === key && !this.upload.controller.signal.aborted ? this.upload : null;
+    const error = r.error?.archive && r.error.archive.target !== key ? null : r.error;
+    // Before warnings carried a target, cleanup followed the last successful upload.
+    const warning = r.warning && (r.warning.target ?? r.uploads.at(-1)?.target) === key ? { code: r.warning.code } : null;
+    let archiveStates;
+    if (r.config.enabled && history) {
+      const byName = new Map(uploads.map((item) => [item.name, item]));
+      const context = { latest: history.at(-1), byName, active, failed: error?.archive, queued: this.queued?.entry };
+      archiveStates = Object.fromEntries(history.map((entry) => [entry.name, archiveState(entry, context)]));
+    }
     return structuredClone({ config: r.config, passwordSet: Boolean(r.passwordId), secureStorageAvailable: this.secureAvailable(),
-      lastAttemptAt: r.lastAttemptAt ?? null, lastSuccessAt: r.lastSuccessAt ?? null, lastUploaded: r.uploads.at(-1) ? { name: r.uploads.at(-1).name, size: r.uploads.at(-1).size, uploadedAt: r.uploads.at(-1).uploadedAt } : null,
-      error: r.error ?? null, warning: r.warning ?? null, task: this.upload ? { name: this.upload.name, sent: this.upload.sent, total: this.upload.total } : null });
+      lastAttemptAt: r.lastAttemptAt ?? null, lastSuccessAt: last?.uploadedAt ?? null,
+      lastUploaded: last ? { name: last.name, size: last.size, uploadedAt: last.uploadedAt } : null,
+      error: error ? { code: error.code, message: error.message, status: error.status } : null,
+      warning, task: active ? { name: active.name, sent: active.sent, total: active.size } : null, archiveStates });
   }
   emit() { try { this.onChange(this.status()); } catch { /* A renderer can disappear while uploads continue. */ } }
 
@@ -233,7 +263,8 @@ export class OffsiteBackup {
     const remoteFolder = posix.join(config.folder, this.backupSetId);
     const finalPath = posix.join(remoteFolder, entry.name);
     const partPath = `${finalPath}.${randomUUID()}.part`;
-    this.upload = { controller, name: entry.name, sent: 0, total: entry.size };
+    const archive = { target: key, name: entry.name, size: entry.size, directory: entry.directory, completedAt: entry.completedAt };
+    this.upload = { controller, ...archive, sent: 0 };
     this.record.lastAttemptAt = new Date(this.now()).toISOString(); this.record.error = null;
     await this.persist().catch(() => {}); this.emit();
     let file; let client; let stall;
@@ -273,7 +304,7 @@ export class OffsiteBackup {
       const remote = await this.request((signal) => client.stat(finalPath, { signal }), controller.signal);
       if (remote?.size !== undefined && remote.size !== size) throw backupError("offsite_size_mismatch", "The uploaded copy has a different size. It will be uploaded again.");
       if (!current()) return;
-      this.record.uploads = [...this.record.uploads.filter((item) => !(item.target === key && item.remotePath === finalPath)), { name: entry.name, remotePath: finalPath, target: key, size, uploadedAt: new Date(this.now()).toISOString() }];
+      this.record.uploads = [...this.record.uploads.filter((item) => !(item.target === key && item.remotePath === finalPath)), { ...archive, remotePath: finalPath, uploadedAt: new Date(this.now()).toISOString() }];
       this.record.lastSuccessAt = this.record.uploads.at(-1).uploadedAt; this.record.error = null;
       await this.persist();
       await this.applyRetention(client, key, retention, current);
@@ -281,7 +312,7 @@ export class OffsiteBackup {
       if (generation !== this.generation) return;
       const stalled = controller.signal.reason?.code === "offsite_stalled";
       // A cancelled upload (settings changed) is not a failure.
-      this.record.error = controller.signal.aborted && !stalled ? null : offsiteErrorInfo(stalled ? controller.signal.reason : error);
+      this.record.error = controller.signal.aborted && !stalled ? null : { ...offsiteErrorInfo(stalled ? controller.signal.reason : error), archive };
       if (client && this.record.activePart?.path === partPath) {
         await this.request((signal) => client.deleteFile(partPath, { signal })).then(() => { delete this.record.activePart; }).catch(() => {});
       }
@@ -303,7 +334,7 @@ export class OffsiteBackup {
       catch (error) { if ((error?.status ?? error?.response?.status) !== 404) { failed = true; continue; } }
       this.record.uploads = this.record.uploads.filter((item) => item !== old);
     }
-    this.record.warning = failed ? { code: "offsite_cleanup_failed" } : null;
+    this.record.warning = failed ? { code: "offsite_cleanup_failed", target: key } : null;
     await this.persist();
   }
 
