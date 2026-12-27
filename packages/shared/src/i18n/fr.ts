@@ -752,7 +752,19 @@ export const fr = {
     desktopInstanceContinue: "Continuer",
     desktopChangeInstance: "Modifier l'URL de l'instance",
     desktopInstanceUrlInvalid: "Saisissez une URL d'instance valide.",
-    instanceUrlPlaceholder: "https://demo.edgeever.org"
+    instanceUrlPlaceholder: "https://demo.edgeever.org",
+    continueWithGoogle: "Continuer avec Google",
+    continueWithApple: "Continuer avec Apple",
+    continueWithGitHub: "Continuer avec GitHub",
+    oauthSameEmailHint: "Les options utilisant le même e-mail partagent automatiquement votre compte et vos données",
+    dividerOr: "ou",
+    connectSelfHosted: "Se connecter à une instance auto-hébergée",
+    backToQuickSignIn: "Retour à la connexion",
+    selfHostedLabel: "Auto-hébergé",
+    oauthWaitingTitle: "Connexion avec {{provider}} en cours dans le navigateur…",
+    oauthWaitingDescription: "Une fois autorisé, EdgeEver Desktop reviendra automatiquement.",
+    oauthReopenBrowser: "Rouvrir le navigateur",
+    oauthFailed: "La connexion n'a pas pu aboutir. Veuillez réessayer."
   },
   nav: {
     mobileMain: "Navigation principale mobile",

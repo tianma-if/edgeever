@@ -44,6 +44,8 @@ type SessionContextValue = {
   client: MobileEdgeEverClient | null;
   /** Throws the login error; `getMfaChallenge(error)` tells when a second step is needed. */
   signIn: (input: { baseUrl: string; username: string; password: string; locale?: string }) => Promise<void>;
+  /** Completes sign-in using a PKCE-exchanged bearer token. */
+  signInWithCloudToken: (input: { baseUrl: string; sessionToken: string }) => Promise<void>;
   /** Second login step. Uses a client without `onUnauthorized`, so a 401 never drops a session. */
   completeMfaSignIn: (input: MfaSignInInput) => Promise<void>;
   /** Replaces the restricted session with the rotated token returned by `confirmTotpSetup`. */
@@ -162,6 +164,17 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
     await acceptAuthSession(baseUrl, authSession);
   }, [acceptAuthSession]);
 
+  const signInWithCloudToken = useCallback(async (input: { baseUrl: string; sessionToken: string }) => {
+    const baseUrl = normalizeInstanceUrl(input.baseUrl);
+    const token = input.sessionToken.trim();
+    if (!token) {
+      throw new Error(MISSING_MOBILE_SESSION_MESSAGE);
+    }
+    const verifyClient = createMobileEdgeEverClient({ baseUrl, token, fetch: expoFetch as typeof fetch });
+    const authSession = await verifyClient.getSession();
+    await acceptAuthSession(baseUrl, { ...authSession, sessionToken: token });
+  }, [acceptAuthSession]);
+
   const completeMfaSignIn = useCallback(async (input: MfaSignInInput) => {
     const baseUrl = normalizeInstanceUrl(resolveInstanceUrlInput(input.baseUrl));
     // The challenge is bound to the device id sent with the password step.
@@ -208,11 +221,12 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       session,
       client,
       signIn,
+      signInWithCloudToken,
       completeMfaSignIn,
       finishMfaRebind,
       signOut,
     }),
-    [client, completeMfaSignIn, finishMfaRebind, isLoading, session, signIn, signOut]
+    [client, completeMfaSignIn, finishMfaRebind, isLoading, session, signIn, signInWithCloudToken, signOut]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

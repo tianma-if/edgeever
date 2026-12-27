@@ -149,6 +149,28 @@ export const saveDesktopApiBaseUrl = async (value: string) => {
   return normalized;
 };
 
+export const acceptDesktopOAuthSession = async (input: {
+  instanceUrl: string;
+  sessionToken: string;
+}): Promise<AuthSession> => {
+  const normalizedUrl = await saveDesktopApiBaseUrl(input.instanceUrl);
+  const token = input.sessionToken.trim();
+  if (!token) {
+    throw new ApiRequestError("Authentication failed", 401, "oauth_exchange_failed");
+  }
+  await setDesktopSessionToken(token);
+  desktopSessionRejected = false;
+  const session = await api.getSession();
+  if (!session.authenticated) {
+    clearCachedDesktopSession();
+    throw new ApiRequestError("Authentication failed", 401, "unauthorized");
+  }
+  const merged: AuthSession = { ...session, sessionToken: token };
+  await cacheDesktopSession(merged);
+  window.localStorage.setItem(DESKTOP_API_BASE_URL_STORAGE_KEY, normalizedUrl);
+  return merged;
+};
+
 const createWebDeviceId = () => `web-${createClientUuid()}`;
 
 export const getOrCreateClientDeviceId = () => {

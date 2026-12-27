@@ -876,5 +876,26 @@
   },
   "clipEditorFailed": {
     "message": "編集画面を開けませんでした。"
+  },
+  "quickSignInTitle": {
+    "message": "クイックログイン"
+  },
+  "quickSignInDescription": {
+    "message": "サインインすると、インスタンス URL とトークンが自動で設定されます。"
+  },
+  "continueWithGoogle": {
+    "message": "Google で続行"
+  },
+  "continueWithApple": {
+    "message": "Apple で続行"
+  },
+  "continueWithGitHub": {
+    "message": "GitHub で続行"
+  },
+  "orSelfHosted": {
+    "message": "またはセルフホストインスタンスを手動設定"
+  },
+  "quickSignInFailed": {
+    "message": "ログインを完了できませんでした。もう一度お試しください。"
   }
 }

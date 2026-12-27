@@ -876,5 +876,26 @@
   },
   "clipEditorFailed": {
     "message": "Could not open the clip editor."
+  },
+  "quickSignInTitle": {
+    "message": "Quick sign-in"
+  },
+  "quickSignInDescription": {
+    "message": "Sign in to automatically fill your workspace URL and token."
+  },
+  "continueWithGoogle": {
+    "message": "Continue with Google"
+  },
+  "continueWithApple": {
+    "message": "Continue with Apple"
+  },
+  "continueWithGitHub": {
+    "message": "Continue with GitHub"
+  },
+  "orSelfHosted": {
+    "message": "or configure a self-hosted instance manually"
+  },
+  "quickSignInFailed": {
+    "message": "Sign-in did not complete. Please try again."
   }
 }

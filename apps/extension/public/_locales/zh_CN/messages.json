@@ -876,5 +876,26 @@
   },
   "clipEditorFailed": {
     "message": "无法打开剪藏编辑窗口。"
+  },
+  "quickSignInTitle": {
+    "message": "快捷登录"
+  },
+  "quickSignInDescription": {
+    "message": "授权后自动填入实例地址与凭证，无需手动复制 API Token。"
+  },
+  "continueWithGoogle": {
+    "message": "使用 Google 账号继续"
+  },
+  "continueWithApple": {
+    "message": "使用 Apple ID 继续"
+  },
+  "continueWithGitHub": {
+    "message": "使用 GitHub 账号继续"
+  },
+  "orSelfHosted": {
+    "message": "或手动配置自托管实例"
+  },
+  "quickSignInFailed": {
+    "message": "登录未完成，请稍后重试。"
   }
 }

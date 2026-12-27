@@ -17,8 +17,8 @@ describe("author X link integration", () => {
     expect(settingsLinkSource).not.toMatch(/\btitle=/);
   });
 
-  test("renders on LoginScreen beside GitHubRepositoryLink and in SettingsPane below FeedbackLink", () => {
-    expect(loginSource).toContain("<AuthorXLink");
+  test("keeps GitHubRepositoryLink on LoginScreen (without AuthorXLink) and renders AuthorXSettingsLink in SettingsPane below FeedbackLink", () => {
+    expect(loginSource).not.toContain("<AuthorXLink");
     expect(loginSource).toContain("<GitHubRepositoryLink");
     expect(settingsPaneSource.match(/<AuthorXSettingsLink\s*\/>/g)).toHaveLength(2);
     expect(settingsPaneSource).toContain("<FeedbackLink />\n                <AuthorXSettingsLink />");

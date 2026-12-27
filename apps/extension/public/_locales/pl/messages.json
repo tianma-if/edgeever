@@ -876,5 +876,26 @@
   },
   "clipEditorFailed": {
     "message": "Nie udało się otworzyć edytora."
+  },
+  "quickSignInTitle": {
+    "message": "Szybkie logowanie"
+  },
+  "quickSignInDescription": {
+    "message": "Zaloguj się, aby automatycznie uzupełnić adres instancji i token."
+  },
+  "continueWithGoogle": {
+    "message": "Kontynuuj z Google"
+  },
+  "continueWithApple": {
+    "message": "Kontynuuj z Apple"
+  },
+  "continueWithGitHub": {
+    "message": "Kontynuuj z GitHub"
+  },
+  "orSelfHosted": {
+    "message": "lub skonfiguruj własną instancję ręcznie"
+  },
+  "quickSignInFailed": {
+    "message": "Logowanie nie zostało ukończone. Spróbuj ponownie."
   }
 }

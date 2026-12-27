@@ -133,6 +133,7 @@ export const Quote = createIcon("message-square");
 export const RefreshCw = createIcon("refresh-cw");
 export const RotateCcw = createIcon("rotate-ccw");
 export const Search = createIcon("search");
+export const Server = createIcon("server");
 export const Sliders = createIcon("sliders");
 export const Share2 = createIcon("share-2");
 export const ShieldCheck = createIcon("shield");

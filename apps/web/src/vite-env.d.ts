@@ -96,6 +96,15 @@ interface EdgeEverDesktopBridge {
   readClipboard?(): Promise<{ html: string; text: string; images: Uint8Array[] }>;
   setSessionToken(value: string): Promise<{ stored: boolean }>;
   clearSessionToken(): Promise<{ stored: false }>;
+  startCloudOAuth?(input?: {
+    provider?: "google" | "apple" | "github";
+    locale?: string;
+  }): Promise<
+    | { ok: true; instanceUrl: string; sessionToken: string }
+    | { ok: false; code: string; message?: string }
+  >;
+  reopenCloudOAuth?(): Promise<{ ok: boolean }>;
+  cancelCloudOAuth?(): Promise<{ ok: boolean }>;
   testPicGoConnection(input: { endpoint: string; serverKey?: string }): Promise<boolean>;
   uploadPicGoImage(input: {
     endpoint: string; serverKey?: string; bytes: Uint8Array; filename: string; mimeType: string;

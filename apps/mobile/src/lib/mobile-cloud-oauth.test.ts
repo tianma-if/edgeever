@@ -1,0 +1,89 @@
+import { createHash } from "node:crypto";
+import { describe, expect, test } from "bun:test";
+import {
+  buildMobileCloudOAuthUrl,
+  MOBILE_OAUTH_REDIRECT_URI,
+  parseMobileOAuthCallbackUrl,
+  runMobileCloudOAuth,
+  sha256Base64Url,
+} from "./mobile-cloud-oauth";
+
+describe("mobile cloud PKCE OAuth helper", () => {
+  test("pure-JS sha256Base64Url matches Node crypto SHA-256 RFC 7636 vector", () => {
+    const vector = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+    const expected = createHash("sha256").update(vector).digest("base64url");
+    expect(sha256Base64Url(vector)).toBe(expected);
+    expect(sha256Base64Url("")).toBe(createHash("sha256").update("").digest("base64url"));
+  });
+
+  test("builds strict mobile native start URL and validates callback state", () => {
+    const url = new URL(
+      buildMobileCloudOAuthUrl({
+        provider: "apple",
+        codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+        state: "state_mobile_1234",
+        locale: "zh-CN",
+      }),
+    );
+    expect(url.origin).toBe("https://app.edgeever.app");
+    expect(url.pathname).toBe("/_cloud/auth/native/start");
+    expect(url.searchParams.get("client")).toBe("mobile");
+    expect(url.searchParams.get("provider")).toBe("apple");
+    expect(url.searchParams.get("redirect_uri")).toBe(MOBILE_OAUTH_REDIRECT_URI);
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+
+    expect(
+      parseMobileOAuthCallbackUrl("edgeever://auth/callback?code=abc123&state=state_mobile_1234", "state_mobile_1234"),
+    ).toEqual({ ok: true, code: "abc123" });
+    expect(
+      parseMobileOAuthCallbackUrl("edgeever://auth/callback?code=abc123&state=wrong", "state_mobile_1234"),
+    ).toEqual({ ok: false, code: "oauth_state_mismatch" });
+    expect(
+      parseMobileOAuthCallbackUrl("edgeever://auth/callback?error=access_denied&state=state_mobile_1234", "state_mobile_1234"),
+    ).toEqual({ ok: false, code: "oauth_cancelled" });
+  });
+
+  test("runs end-to-end openAuthSessionAsync + PKCE exchange and handles cancel", async () => {
+    const cancelRes = await runMobileCloudOAuth({
+      provider: "google",
+      openAuthSessionAsync: async () => ({ type: "cancel" }),
+    });
+    expect(cancelRes).toEqual({ ok: false, code: "oauth_cancelled" });
+
+    let capturedChallenge = "";
+    let exchangedBody: Record<string, string> | null = null;
+    const okRes = await runMobileCloudOAuth({
+      provider: "github",
+      locale: "en-US",
+      openAuthSessionAsync: async (authUrl, redirectUri) => {
+        expect(redirectUri).toBe("edgeever://auth/callback");
+        const parsed = new URL(authUrl);
+        capturedChallenge = parsed.searchParams.get("code_challenge")!;
+        const state = parsed.searchParams.get("state")!;
+        return {
+          type: "success",
+          url: `edgeever://auth/callback?code=mob_code_xyz&state=${encodeURIComponent(state)}`,
+        };
+      },
+      fetchImpl: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+        exchangedBody = JSON.parse(String(init?.body)) as Record<string, string>;
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            instanceUrl: "https://app.edgeever.app",
+            sessionToken: "eec1.ten_mob.tok_123",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }) as typeof fetch,
+    });
+
+    expect(okRes).toEqual({
+      ok: true,
+      instanceUrl: "https://app.edgeever.app",
+      sessionToken: "eec1.ten_mob.tok_123",
+    });
+    expect(exchangedBody!.code).toBe("mob_code_xyz");
+    expect(sha256Base64Url(exchangedBody!.codeVerifier!)).toBe(capturedChallenge);
+  });
+});

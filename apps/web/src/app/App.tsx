@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
+  acceptDesktopOAuthSession,
   api,
   cacheDesktopSession,
   clearCachedDesktopSession,
@@ -159,10 +160,13 @@ const AuthenticatedWorkspace = ({
 
   const [mfaLogin, setMfaLogin] = useState<{ challenge: MfaChallenge; username: string } | null>(null);
   const [mfaExpired, setMfaExpired] = useState(false);
+  const [cloudOAuthProvider, setCloudOAuthProvider] = useState<"google" | "apple" | "github" | null>(null);
+  const [cloudOAuthError, setCloudOAuthError] = useState<{ message: string; diagnosticCode: string } | null>(null);
 
   const loginMutation = useMutation({
     mutationFn: async (payload: { instanceUrl?: string; username: string; password: string }) => {
       setMfaExpired(false);
+      setCloudOAuthError(null);
       if (desktopBridge?.isAvailable && payload.instanceUrl !== undefined) {
         await saveDesktopApiBaseUrl(payload.instanceUrl);
       }
@@ -183,6 +187,54 @@ const AuthenticatedWorkspace = ({
       if (challenge) setMfaLogin({ challenge, username: payload.username });
     },
   });
+
+  const handleCloudOAuthStart = async (provider: "google" | "apple" | "github") => {
+    if (!desktopBridge?.startCloudOAuth || cloudOAuthProvider) return;
+    setCloudOAuthError(null);
+    setMfaExpired(false);
+    loginMutation.reset();
+    setCloudOAuthProvider(provider);
+    try {
+      const result = await desktopBridge.startCloudOAuth({
+        provider,
+        locale: i18n.resolvedLanguage,
+      });
+      if (!result.ok) {
+        if (result.code !== "oauth_cancelled") {
+          setCloudOAuthError({
+            message: t("login.oauthFailed"),
+            diagnosticCode: result.code || "oauth_failed",
+          });
+        }
+        return;
+      }
+      const session = await acceptDesktopOAuthSession({
+        instanceUrl: result.instanceUrl,
+        sessionToken: result.sessionToken,
+      });
+      queryClient.clear();
+      queryClient.setQueryData(["auth", "session"], session);
+    } catch (error) {
+      const message = error instanceof Error && error.message === "Instance change cancelled"
+        ? null
+        : t("login.oauthFailed");
+      if (message) {
+        const code = error instanceof ApiRequestError ? error.code : "oauth_failed";
+        setCloudOAuthError({ message, diagnosticCode: code || "oauth_failed" });
+      }
+    } finally {
+      setCloudOAuthProvider((current) => (current === provider ? null : current));
+    }
+  };
+
+  const handleCloudOAuthCancel = () => {
+    void desktopBridge?.cancelCloudOAuth?.().catch(() => undefined);
+    setCloudOAuthProvider(null);
+  };
+
+  const handleCloudOAuthReopen = () => {
+    void desktopBridge?.reopenCloudOAuth?.().catch(() => undefined);
+  };
 
   const mfaMutation = useMutation({
     mutationFn: async (payload: { code: string } | { recoveryCode: string }) => {
@@ -317,10 +369,14 @@ const AuthenticatedWorkspace = ({
     return (
       <Suspense fallback={<AuthLoadingScreen />}>
         <LoginScreen
-          error={loginError}
+          error={cloudOAuthError ?? loginError}
           instanceUrl={desktopBridge?.isAvailable ? configuredDesktopApiBaseUrl : undefined}
           isSubmitting={loginMutation.isPending}
           onSubmit={(payload) => loginMutation.mutate(payload)}
+          onCloudOAuth={desktopBridge?.isAvailable && desktopBridge.startCloudOAuth ? handleCloudOAuthStart : undefined}
+          cloudOAuthProvider={cloudOAuthProvider}
+          onCloudOAuthReopen={desktopBridge?.reopenCloudOAuth ? handleCloudOAuthReopen : undefined}
+          onCloudOAuthCancel={desktopBridge?.cancelCloudOAuth ? handleCloudOAuthCancel : undefined}
           mfa={mfaLogin ? {
             username: mfaLogin.username,
             isSubmitting: mfaMutation.isPending,

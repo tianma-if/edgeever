@@ -29,6 +29,7 @@ import { isValidNoteWindowMemoId } from "./note-windows.mjs";
 import { PRINT_PDF_OPTIONS } from "./print-pdf.mjs";
 import { resourceRequestHeaders } from "./resource-request.mjs";
 import { isSafeResourceId, resourceIdFromRequest } from "./resource-url.mjs";
+import { createDesktopCloudOAuthManager } from "./cloud-oauth.mjs";
 import { clearInstanceSessionCookie, credentialForUrl, instanceOrigin } from "./session-credential.mjs";
 import { registerMacShareExtension } from "./share-extension-registration.mjs";
 import { readStagedResourceMetadata } from "./staged-resource-alias.mjs";
@@ -319,6 +320,44 @@ export const registerDesktopMainIpc = async ({
     clipboard,
     getMainWindow,
     getRendererUrl: sidecarAndStorage.desktopRendererEntryUrl,
+  });
+
+  const focusMainWindowForOAuth = () => {
+    const mainWindow = getMainWindow();
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  };
+  const cloudOAuth = createDesktopCloudOAuthManager({
+    openExternal: (url) => shell.openExternal(url),
+    fetchImpl: (url, init) => net.fetch(url, { ...init, credentials: "omit" }),
+    focusMainWindow: focusMainWindowForOAuth,
+    getLocale: () => app.getLocale(),
+  });
+
+  ipcMain.handle("desktop:cloud-oauth-start", async (event, input) => {
+    if (event.sender !== getMainWindow()?.webContents || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error("Cloud sign-in must come from the main window");
+    }
+    return cloudOAuth.start({
+      provider: typeof input?.provider === "string" ? input.provider : undefined,
+      locale: typeof input?.locale === "string" ? input.locale : undefined,
+    });
+  });
+
+  ipcMain.handle("desktop:cloud-oauth-reopen", async (event) => {
+    if (event.sender !== getMainWindow()?.webContents || event.senderFrame !== event.sender.mainFrame) {
+      return { ok: false };
+    }
+    return cloudOAuth.reopen();
+  });
+
+  ipcMain.handle("desktop:cloud-oauth-cancel", (event) => {
+    if (event.sender !== getMainWindow()?.webContents || event.senderFrame !== event.sender.mainFrame) {
+      return { ok: false };
+    }
+    return cloudOAuth.cancel();
   });
 
   ipcMain.handle("desktop:set-session-token", async (event, value) => {
@@ -745,6 +784,7 @@ export const registerDesktopMainIpc = async ({
     stopBackgroundTimers: () => {
       if (backupCheckTimer) clearInterval(backupCheckTimer);
       if (attachmentWritebackTimer) clearInterval(attachmentWritebackTimer);
+      cloudOAuth.dispose();
       attachmentSessionActive = false;
       attachmentWriteback?.suspend();
     },

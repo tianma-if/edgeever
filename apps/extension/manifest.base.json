@@ -21,6 +21,12 @@
     "default_popup": "popup.html"
   },
   "options_page": "options.html",
+  "web_accessible_resources": [
+    {
+      "resources": ["options.html"],
+      "matches": ["https://app.edgeever.app/*"]
+    }
+  ],
   "content_scripts": [
     {
       "matches": [
