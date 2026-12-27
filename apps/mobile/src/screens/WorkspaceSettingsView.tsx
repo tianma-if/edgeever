@@ -448,9 +448,7 @@ export const SettingsView = ({
             onSignOut={onSignOut}
           />
         ) : (
-          <View style={styles.settingsGroup}>
-            <AccountSecurityPanel active />
-          </View>
+          <AccountSecurityPanel active />
         )}
         <Pressable
           accessibilityRole="button"

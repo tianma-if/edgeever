@@ -675,7 +675,7 @@ struct WorkspaceView: View {
             VStack(spacing: 4) {
                 Image(systemName: systemImage)
                     .font(.system(size: 20, weight: active ? .semibold : .regular))
-                    .foregroundStyle(active ? AppTheme.accent : AppTheme.secondary)
+                    .foregroundStyle(active ? AppTheme.title : AppTheme.secondary)
                 Text(label)
                     .font(AppTheme.bottomNavFont)
                     .foregroundStyle(active ? AppTheme.title : AppTheme.secondary)
@@ -684,7 +684,7 @@ struct WorkspaceView: View {
             .overlay(alignment: .top) {
                 if active {
                     Capsule()
-                        .fill(AppTheme.accent)
+                        .fill(AppTheme.title)
                         .frame(width: 20, height: 3)
                 }
             }

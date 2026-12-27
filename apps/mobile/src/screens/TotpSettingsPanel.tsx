@@ -1,9 +1,9 @@
 import type { TotpReauthInput, TotpSetupResponse } from "@edgeever/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { ActivityIndicator, ShieldCheck } from "../components/icons";
-import { Text } from "../components/LocalizedText";
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, ChevronRight, RefreshCw, RotateCcw, ShieldCheck, X } from "../components/icons";
+import { Pressable, Text } from "../components/LocalizedText";
 import {
   TotpBindStep,
   TotpCodeInput,
@@ -14,7 +14,6 @@ import {
   TotpRecoveryCodesStep,
   TotpSecondaryButton,
   TotpStepProgress,
-  TOTP_PRIMARY_COLOR,
   useTwoFactorCopy,
 } from "../components/TotpFlowParts";
 import { formatMobileCopy } from "../lib/mobile-locale";
@@ -77,7 +76,10 @@ export const TotpSettingsPanel = ({ active }: { active: boolean }) => {
   };
 
   useEffect(() => {
-    if (!active) resetFlow(null);
+    if (!active) {
+      resetFlow(null);
+      setSuccessKey(null);
+    }
   }, [active]);
 
   const reauth = (): TotpReauthInput => (useRecovery ? { password, recoveryCode } : { password, code });
@@ -166,47 +168,34 @@ export const TotpSettingsPanel = ({ active }: { active: boolean }) => {
   const busy = identityMutation.isPending || verifyMutation.isPending || confirmMutation.isPending;
   const secondFactorReady = useRecovery ? isPlausibleRecoveryCode(recoveryCode) : isCompleteTotpCode(code);
   const identityReady = Boolean(password) && (flow?.kind === "enable" || secondFactorReady);
-
-  const header = (
-    <View style={styles.hero}>
-      <ShieldCheck color={TOTP_PRIMARY_COLOR} size={22} />
-      <View style={styles.flex}>
-        <View style={styles.titleRow}>
-          <Text style={styles.cardTitle}>{t.title}</Text>
-          {status ? (
-            <View style={[styles.badge, status.enabled ? styles.badgeOn : styles.badgeOff]}>
-              <Text style={[styles.badgeText, status.enabled ? styles.badgeTextOn : styles.badgeTextOff]}>
-                {status.enabled ? t.statusOn : t.statusOff}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        {status?.enabled ? (
-          <Text style={styles.help}>
-            {formatMobileCopy(t.enabledSummary, {
-              date: status.enabledAt ? new Date(status.enabledAt).toLocaleDateString(locale) : "—",
-              count: status.recoveryCodesRemaining,
-            })}
-          </Text>
-        ) : (
-          <Text style={styles.help}>{t.description}</Text>
-        )}
-      </View>
-    </View>
-  );
+  const iconColor = resolvedTheme === "dark" ? "#e2e8f0" : "#334155";
+  const dangerColor = resolvedTheme === "dark" ? "#fca5a5" : "#dc2626";
+  const statusDotColor = resolvedTheme === "dark" ? "#e2e8f0" : "#334155";
+  const chevronColor = "#94a3b8";
 
   if (!status) {
     return (
-      <View style={styles.content}>
-        {header}
-        {statusQuery.isError ? (
-          <View style={styles.stack}>
-            <Text style={styles.error}>{t[getTotpErrorKey(statusQuery.error)]}</Text>
-            <TotpSecondaryButton label="重试" onPress={() => void statusQuery.refetch()} />
-          </View>
-        ) : (
-          <ActivityIndicator color={TOTP_PRIMARY_COLOR} />
-        )}
+      <View style={styles.sectionBlock}>
+        <Text style={styles.sectionEyebrowStandalone}>{t.title}</Text>
+        <View style={styles.groupedCard}>
+          {statusQuery.isError ? (
+            <View style={styles.errorContainer}>
+              <Text style={styles.error}>{t[getTotpErrorKey(statusQuery.error)]}</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void statusQuery.refetch()}
+                style={({ pressed }) => [styles.retryPill, pressed && styles.pressed]}
+              >
+                <RefreshCw color={iconColor} size={13} />
+                <Text style={styles.retryPillText}>重试</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.stateRow}>
+              <ActivityIndicator color={iconColor} size="small" />
+            </View>
+          )}
+        </View>
       </View>
     );
   }
@@ -228,7 +217,7 @@ export const TotpSettingsPanel = ({ active }: { active: boolean }) => {
     };
     return (
       <View style={styles.stack}>
-        {description ? <Text style={styles.help}>{description}</Text> : null}
+        {description ? <Text style={styles.modalDescription}>{description}</Text> : null}
         <TotpPasswordInput label={t.currentPassword} onChangeText={setPassword} value={password} />
         {current.kind === "enable" ? null : useRecovery ? (
           <>
@@ -248,94 +237,364 @@ export const TotpSettingsPanel = ({ active }: { active: boolean }) => {
     );
   };
 
-  const renderFlow = (current: Flow) => {
-    const steps = current.kind === "enable"
+  const renderFlowModal = () => {
+    if (!flow) return null;
+    const steps = flow.kind === "enable"
       ? [t.stepVerify, t.stepBind, t.stepCodes]
-      : current.kind === "rebind"
+      : flow.kind === "rebind"
         ? [t.stepVerify, t.stepBindNew, t.stepNewCodes]
-        : current.kind === "regenerate"
+        : flow.kind === "regenerate"
           ? [t.stepVerify, t.stepNewCodes]
           : null;
-    const title = current.kind === "enable" ? t.enable : current.kind === "rebind" ? t.rebind : current.kind === "regenerate" ? t.regenerate : t.disable;
+    const title = flow.kind === "enable"
+      ? t.enable
+      : flow.kind === "rebind"
+        ? t.rebind
+        : flow.kind === "regenerate"
+          ? t.regenerate
+          : t.disable;
 
     return (
-      <View style={styles.flowCard}>
-        <Text style={styles.flowTitle}>{title}</Text>
-        {steps ? <TotpStepProgress current={stepIndex(current)} steps={steps} /> : null}
-        {current.step === "identity" ? renderIdentity(current) : null}
-        {current.step === "bind" && current.setup ? (
-          <View style={styles.stack}>
-            <TotpBindStep
-              code={bindCode}
-              onCodeChange={setBindCode}
-              onSubmit={() => { if (isCompleteTotpCode(bindCode) && !busy) verifyMutation.mutate(); }}
-              setup={current.setup}
-            />
-            {errorView}
-            <TotpPrimaryButton disabled={!isCompleteTotpCode(bindCode)} label={t.verifyAndContinue} loading={verifyMutation.isPending} onPress={() => verifyMutation.mutate()} />
-            <TotpSecondaryButton disabled={busy} label={t.cancel} onPress={() => resetFlow(null)} />
+      <Modal
+        animationType="fade"
+        onRequestClose={() => {
+          if (!busy) resetFlow(null);
+        }}
+        statusBarTranslucent
+        transparent
+        visible
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeaderRow}>
+              <Text numberOfLines={1} style={styles.modalTitle}>{title}</Text>
+              <Pressable
+                accessibilityLabel={t.cancel}
+                accessibilityRole="button"
+                disabled={busy}
+                hitSlop={8}
+                onPress={() => resetFlow(null)}
+                style={({ pressed }) => [
+                  styles.modalCloseButton,
+                  busy && styles.disabled,
+                  pressed && !busy ? styles.pressed : null,
+                ]}
+              >
+                <X color="#64748b" size={18} />
+              </Pressable>
+            </View>
+            <ScrollView
+              contentContainerStyle={styles.modalScrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {steps ? <TotpStepProgress current={stepIndex(flow)} steps={steps} /> : null}
+              {flow.step === "identity" ? renderIdentity(flow) : null}
+              {flow.step === "bind" && flow.setup ? (
+                <View style={styles.stack}>
+                  <TotpBindStep
+                    code={bindCode}
+                    onCodeChange={setBindCode}
+                    onSubmit={() => { if (isCompleteTotpCode(bindCode) && !busy) verifyMutation.mutate(); }}
+                    setup={flow.setup}
+                  />
+                  {errorView}
+                  <TotpPrimaryButton disabled={!isCompleteTotpCode(bindCode)} label={t.verifyAndContinue} loading={verifyMutation.isPending} onPress={() => verifyMutation.mutate()} />
+                  <TotpSecondaryButton disabled={busy} label={t.cancel} onPress={() => resetFlow(null)} />
+                </View>
+              ) : null}
+              {flow.step === "codes" && flow.recoveryCodes ? (
+                <View style={styles.stack}>
+                  <TotpRecoveryCodesStep
+                    codes={flow.recoveryCodes}
+                    note={flow.kind === "enable" ? t.enableNote : flow.kind === "rebind" ? t.deleteOldEntry : undefined}
+                    onSavedChange={setSaved}
+                    saved={saved}
+                  />
+                  {errorView}
+                  <TotpPrimaryButton
+                    disabled={!saved}
+                    label={flow.kind === "enable" ? t.enableConfirm : flow.kind === "rebind" ? t.rebindConfirm : t.replaceConfirm}
+                    loading={confirmMutation.isPending}
+                    onPress={() => confirmMutation.mutate(flow)}
+                  />
+                  <TotpSecondaryButton disabled={busy} label={t.cancel} onPress={() => resetFlow(null)} />
+                </View>
+              ) : null}
+            </ScrollView>
           </View>
-        ) : null}
-        {current.step === "codes" && current.recoveryCodes ? (
-          <View style={styles.stack}>
-            <TotpRecoveryCodesStep
-              codes={current.recoveryCodes}
-              note={current.kind === "enable" ? t.enableNote : current.kind === "rebind" ? t.deleteOldEntry : undefined}
-              onSavedChange={setSaved}
-              saved={saved}
-            />
-            {errorView}
-            <TotpPrimaryButton
-              disabled={!saved}
-              label={current.kind === "enable" ? t.enableConfirm : current.kind === "rebind" ? t.rebindConfirm : t.replaceConfirm}
-              loading={confirmMutation.isPending}
-              onPress={() => confirmMutation.mutate(current)}
-            />
-            <TotpSecondaryButton disabled={busy} label={t.cancel} onPress={() => resetFlow(null)} />
-          </View>
-        ) : null}
-      </View>
+        </KeyboardAvoidingView>
+      </Modal>
     );
   };
 
+  const footnoteText = status.enabled
+    ? (unavailableKey
+        ? t[unavailableKey]
+        : formatMobileCopy(t.enabledSummary, {
+            date: status.enabledAt ? new Date(status.enabledAt).toLocaleDateString(locale) : "—",
+            count: status.recoveryCodesRemaining,
+          }))
+    : (unavailableKey ? t[unavailableKey] : t.description);
+
   return (
-    <View style={styles.content}>
-      {header}
-      {successKey && !flow ? <Text accessibilityLiveRegion="polite" style={styles.success}>{t[successKey]}</Text> : null}
-      {flow ? renderFlow(flow) : status.enabled ? (
-        <View style={styles.stack}>
-          <TotpSecondaryButton label={t.rebind} onPress={() => startFlow("rebind")} />
-          <TotpSecondaryButton label={t.regenerate} onPress={() => startFlow("regenerate")} />
-          <TotpSecondaryButton danger label={t.disable} onPress={() => startFlow("disable")} />
-        </View>
-      ) : unavailableKey ? (
-        <Text style={styles.notice}>{t[unavailableKey]}</Text>
-      ) : (
-        <TotpPrimaryButton label={t.enable} onPress={() => startFlow("enable")} />
-      )}
+    <View style={styles.sectionBlock}>
+      <View style={styles.sectionHeaderRow}>
+        <Text style={styles.sectionEyebrow}>{t.title}</Text>
+        {status.enabled ? (
+          <View style={styles.statusPill}>
+            <View style={[styles.statusDot, { backgroundColor: statusDotColor }]} />
+            <Text style={styles.statusPillText}>{t.statusOn}</Text>
+          </View>
+        ) : (
+          <Text style={styles.statusOffText}>{t.statusOff}</Text>
+        )}
+      </View>
+      <View style={styles.groupedCard}>
+        {status.enabled ? (
+          unavailableKey ? (
+            <View style={styles.noticeRow}>
+              <View style={styles.iconTile}>
+                <ShieldCheck color={iconColor} size={16} />
+              </View>
+              <Text style={styles.noticeText}>{t[unavailableKey]}</Text>
+            </View>
+          ) : (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => startFlow("rebind")}
+                style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}
+              >
+                <View style={styles.rowLeft}>
+                  <View style={styles.iconTile}>
+                    <RefreshCw color={iconColor} size={15} />
+                  </View>
+                  <Text style={styles.rowTitle}>{t.rebind}</Text>
+                </View>
+                <ChevronRight color={chevronColor} size={17} />
+              </Pressable>
+              <View style={styles.insetDivider} />
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => startFlow("regenerate")}
+                style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}
+              >
+                <View style={styles.rowLeft}>
+                  <View style={styles.iconTile}>
+                    <RotateCcw color={iconColor} size={15} />
+                  </View>
+                  <Text style={styles.rowTitle}>{t.regenerate}</Text>
+                </View>
+                <ChevronRight color={chevronColor} size={17} />
+              </Pressable>
+              <View style={styles.insetDivider} />
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => startFlow("disable")}
+                style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}
+              >
+                <View style={styles.rowLeft}>
+                  <View style={styles.dangerIconTile}>
+                    <X color={dangerColor} size={16} />
+                  </View>
+                  <Text style={styles.dangerRowTitle}>{t.disable}</Text>
+                </View>
+                <ChevronRight color={chevronColor} size={17} />
+              </Pressable>
+            </>
+          )
+        ) : unavailableKey ? (
+          <View style={styles.noticeRow}>
+            <View style={styles.iconTile}>
+              <ShieldCheck color={iconColor} size={16} />
+            </View>
+            <Text style={styles.noticeText}>{t[unavailableKey]}</Text>
+          </View>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => startFlow("enable")}
+            style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}
+          >
+            <View style={styles.rowLeft}>
+              <View style={styles.iconTile}>
+                <ShieldCheck color={iconColor} size={16} />
+              </View>
+              <Text style={styles.rowTitle}>{t.enable}</Text>
+            </View>
+            <ChevronRight color={chevronColor} size={17} />
+          </Pressable>
+        )}
+      </View>
+      {!unavailableKey || (successKey && !flow) ? (
+        <Text style={styles.sectionFootnote}>
+          {successKey && !flow ? (
+            <Text style={styles.feedbackInlineOk}>{t[successKey]}{!unavailableKey ? " · " : ""}</Text>
+          ) : null}
+          {!unavailableKey ? footnoteText : null}
+        </Text>
+      ) : null}
+      {renderFlowModal()}
     </View>
   );
 };
 
 const baseTotpSettingsStyles = StyleSheet.create({
-  content: { gap: 14, padding: 16, paddingBottom: 40 },
+  sectionBlock: { gap: 0 },
+  sectionHeaderRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 8,
+    paddingHorizontal: 6,
+  },
+  sectionEyebrow: {
+    color: "#64748b",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  sectionEyebrowStandalone: {
+    color: "#64748b",
+    fontSize: 12,
+    fontWeight: "600",
+    marginBottom: 8,
+    paddingHorizontal: 6,
+  },
+  groupedCard: {
+    backgroundColor: "#ffffff",
+    borderColor: "#e2e8f0",
+    borderRadius: 16,
+    borderWidth: 1,
+    elevation: 1,
+    overflow: "hidden",
+    shadowColor: "#0f172a",
+    shadowOffset: { height: 1, width: 0 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+  },
+  stateRow: {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 56,
+    padding: 16,
+  },
+  errorContainer: { gap: 10, padding: 16 },
+  retryPill: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: "#f1f5f9",
+    borderRadius: 999,
+    flexDirection: "row",
+    gap: 6,
+    height: 32,
+    paddingHorizontal: 12,
+  },
+  retryPillText: { color: "#334155", fontSize: 12, fontWeight: "600" },
+  listRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between",
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  noticeRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  noticeText: {
+    color: "#64748b",
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  insetDivider: {
+    backgroundColor: "#f1f5f9",
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 60,
+  },
+  rowLeft: { alignItems: "center", flex: 1, flexDirection: "row", gap: 12, minWidth: 0 },
+  iconTile: {
+    alignItems: "center",
+    backgroundColor: "#f1f5f9",
+    borderRadius: 10,
+    height: 32,
+    justifyContent: "center",
+    width: 32,
+  },
+  dangerIconTile: {
+    alignItems: "center",
+    backgroundColor: "#fef2f2",
+    borderRadius: 10,
+    height: 32,
+    justifyContent: "center",
+    width: 32,
+  },
+  rowTitle: { color: "#0f172a", fontSize: 14, fontWeight: "600" },
+  dangerRowTitle: { color: "#dc2626", fontSize: 14, fontWeight: "600" },
+  statusPill: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 5,
+  },
+  statusDot: { borderRadius: 999, height: 6, width: 6 },
+  statusPillText: { color: "#334155", fontSize: 12, fontWeight: "600" },
+  statusOffText: { color: "#94a3b8", fontSize: 12, fontWeight: "500" },
+  sectionFootnote: {
+    color: "#94a3b8",
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 8,
+    paddingHorizontal: 6,
+  },
+  feedbackInlineOk: { color: "#334155", fontWeight: "600" },
   stack: { gap: 12 },
-  hero: { alignItems: "flex-start", backgroundColor: "transparent", flexDirection: "row", gap: 10 },
-  flex: { flex: 1 },
-  titleRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  cardTitle: { color: "#17211a", fontSize: 16, fontWeight: "800" },
-  help: { color: "#64748b", fontSize: 12, lineHeight: 18, marginTop: 3 },
-  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  badgeOn: { backgroundColor: TOTP_PRIMARY_COLOR },
-  badgeOff: { backgroundColor: "#f1f5f9" },
-  badgeText: { fontSize: 11, fontWeight: "800" },
-  badgeTextOn: { color: "#ffffff" },
-  badgeTextOff: { color: "#64748b" },
-  flowCard: { backgroundColor: "#ffffff", borderColor: "#e2e8f0", borderRadius: 12, borderWidth: 1, gap: 14, padding: 14 },
-  flowTitle: { color: "#17211a", fontSize: 15, fontWeight: "800" },
-  notice: { backgroundColor: "#f8fafc", borderColor: "#e2e8f0", borderRadius: 10, borderWidth: 1, color: "#475569", fontSize: 13, lineHeight: 19, padding: 12 },
-  error: { color: "#be123c", fontSize: 13, lineHeight: 19 },
-  success: { color: TOTP_PRIMARY_COLOR, fontSize: 13, fontWeight: "700", lineHeight: 19 },
+  error: { color: "#dc2626", fontSize: 13, lineHeight: 19 },
+  modalBackdrop: {
+    alignItems: "center",
+    backgroundColor: "rgba(15, 23, 42, 0.46)",
+    flex: 1,
+    justifyContent: "center",
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: "#ffffff",
+    borderColor: "#e2e8f0",
+    borderRadius: 20,
+    borderWidth: 1,
+    maxHeight: "88%",
+    maxWidth: 420,
+    padding: 20,
+    width: "100%",
+  },
+  modalHeaderRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  modalTitle: { color: "#0f172a", flex: 1, fontSize: 16, fontWeight: "700" },
+  modalCloseButton: {
+    alignItems: "center",
+    borderRadius: 999,
+    height: 30,
+    justifyContent: "center",
+    width: 30,
+  },
+  modalScrollContent: { gap: 14 },
+  modalDescription: { color: "#64748b", fontSize: 13, lineHeight: 19 },
+  disabled: { opacity: 0.42 },
+  pressed: { opacity: 0.72 },
 });
 
 let styles = baseTotpSettingsStyles;

@@ -100,8 +100,8 @@ const baseWorkspaceStyles = StyleSheet.create({
   },
   settingsMenuIcon: {
     alignItems: "center",
-    backgroundColor: "#ecfdf5",
-    borderRadius: 8,
+    backgroundColor: "#f1f5f9",
+    borderRadius: 10,
     height: 32,
     justifyContent: "center",
     width: 32,
@@ -2758,7 +2758,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     minWidth: 80,
   },
   bottomNavActiveIndicator: {
-    backgroundColor: "#10b981",
+    backgroundColor: "#0f172a",
     borderRadius: 2,
     height: 3,
     position: "absolute",
@@ -2769,7 +2769,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     position: "relative",
   },
   bottomNavIconActive: {
-    color: "#10b981",
+    color: "#0f172a",
   },
   bottomNavBadge: {
     backgroundColor: "#10b981",

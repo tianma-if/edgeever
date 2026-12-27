@@ -1,5 +1,23 @@
 {
   "exact": {
+    "登录安全": {
+      "zh-TW": "登入安全",
+      "ja": "ログインセキュリティ",
+      "pl": "Bezpieczeństwo logowania",
+      "ru": "Безопасность входа",
+      "es": "Seguridad de acceso",
+      "de": "Anmeldesicherheit",
+      "fr": "Sécurité de connexion"
+    },
+    "更多管理": {
+      "zh-TW": "更多管理",
+      "ja": "その他の管理",
+      "pl": "Zarządzanie",
+      "ru": "Управление",
+      "es": "Gestión",
+      "de": "Verwaltung",
+      "fr": "Gestion"
+    },
     "启动中…": {
       "zh-TW": "啟動中…",
       "ja": "起動しています…",

@@ -38,7 +38,13 @@ const BottomNavItem = ({
     onPress={onPress}
     style={styles.bottomNavItem}
   >
-    {active ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.bottomNavActiveIndicator} /> : null}
+    {active ? (
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.bottomNavActiveIndicator, { backgroundColor: styles.bottomNavIconActive.color }]}
+      />
+    ) : null}
     <View style={styles.bottomNavIcon}>
       {icon}
       {badge ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.bottomNavBadge} /> : null}
