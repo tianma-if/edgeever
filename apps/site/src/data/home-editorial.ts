@@ -250,8 +250,8 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
           desc: "支持独立 Excalidraw 无限白板与正文内嵌白板块，同时提供原生画布海报笔记与 AI 信息图，双击即改封面配图。",
         },
         plugins: {
-          title: "官方/社区插件市场与无代码主题",
-          desc: "内置官方待办（EdgeEver Tasks）与 AI RSS 订阅插件；通过 @edgeever/plugin-api 扩展侧边栏、任务查询与本地 ACP AI 路由，并用 JSON 主题跨端定制外观。",
+          title: "官方插件市场、自动同步与无代码主题",
+          desc: "内置官方插件市场并支持 GitHub / Manifest 一键安装，已安装插件及启停状态在 Web 与桌面端自动同步（内置 EdgeEver Tasks、EdgeEver AI Memory 等官方插件）；通过 @edgeever/plugin-api 扩展能力并用 JSON 主题定制外观。",
         },
         math: {
           title: "数学公式与代码高亮",
@@ -441,8 +441,8 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
           desc: "支援獨立 Excalidraw 無限白板與內文嵌入白板區塊，另提供原生海報畫布與 AI 資訊圖，雙擊即可編修。",
         },
         plugins: {
-          title: "官方/社群外掛市集與無程式碼主題",
-          desc: "內建官方待辦（EdgeEver Tasks）與 AI RSS 訂閱外掛；透過 @edgeever/plugin-api 擴充側邊欄、任務查詢與本機 ACP AI 路由，並以 JSON 主題跨端同步外觀。",
+          title: "官方外掛市集、自動同步與無程式碼主題",
+          desc: "內建官方外掛市集並支援 GitHub / Manifest 一鍵安裝，已安裝外掛與啟停狀態在 Web 與桌面端自動同步（內建 EdgeEver Tasks、EdgeEver AI Memory 等官方外掛）；透過 @edgeever/plugin-api 擴充能力並以 JSON 主題自訂外觀。",
         },
         math: {
           title: "數學公式與程式碼高亮",
@@ -632,8 +632,8 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
           desc: "Create standalone Excalidraw whiteboards or embed canvas blocks directly inside notes, alongside editable canvas posters and AI infographics.",
         },
         plugins: {
-          title: "Official Plugins & Codeless Themes",
-          desc: "Ships with EdgeEver Tasks and EdgeEver AI RSS; extend sidebars, task queries, and desktop ACP AI routing via @edgeever/plugin-api, or style with JSON themes.",
+          title: "Official Plugin Marketplace, Auto-Sync & Themes",
+          desc: "Built-in official plugin marketplace with one-click GitHub or Manifest install, auto-syncing installed plugins and enabled state across web and desktop (with official plugins like EdgeEver Tasks and EdgeEver AI Memory); extend via @edgeever/plugin-api and JSON themes.",
         },
         math: {
           title: "Math Formulas & Code",
@@ -790,7 +790,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "Web Clipper para 20+ plataformas", desc: "Captura limpia para WeChat, X, Reddit, GitHub, LINUX DO, Appinn Forum, USCardForum, Blizzard, Figma, Shopify, YouTube, Medium, Substack, Feishu y más." },
         tables: { title: "Tablas IA de 6 vistas, fórmulas y formularios", desc: "Tablas con vistas Tabla, Tablero, Calendario, Galería, Lista y Gráfico, fórmulas, automatizaciones, notas de fila, CSV/XLSX y formularios públicos." },
         whiteboard: { title: "Pizarras, lienzos incrustados y pósteres", desc: "Pizarras infinitas Excalidraw independientes o incrustadas en notas, más pósteres editables e infografías IA." },
-        plugins: { title: "Plugins oficiales y temas sin código", desc: "Incluye EdgeEver Tasks y EdgeEver AI RSS; amplía con @edgeever/plugin-api (con enrutamiento ACP en escritorio) y temas JSON." },
+        plugins: { title: "Marketplace oficial, auto-sync y temas sin código", desc: "Marketplace oficial integrado e instalación en un clic desde GitHub o Manifest, sincronizando automáticamente plugins y su estado entre web y escritorio (con EdgeEver Tasks y EdgeEver AI Memory); amplía con @edgeever/plugin-api y temas JSON." },
         math: {
           title: "Fórmulas matemáticas y código",
           desc: "Renderizado nativo KaTeX y resaltado de sintaxis preservando el código fuente.",
@@ -942,7 +942,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "Web Clipper für 20+ Plattformen", desc: "Strukturierte Parser für WeChat, X, Reddit, GitHub, LINUX DO, Appinn Forum, USCardForum, Blizzard-Foren, Figma, Shopify, YouTube, Medium, Substack, Feishu u. v. m." },
         tables: { title: "6-Ansichten-KI-Tabellen, Formeln & Formulare", desc: "Tabelle, Kanban, Kalender, Galerie, Liste & Diagramm mit Formeln, Automatisierung, Zeilennotizen, CSV/XLSX-Import/-Export und öffentlichen Formularen." },
         whiteboard: { title: "Whiteboards, Inline-Canvas & Poster", desc: "Eigenständige Excalidraw-Whiteboards oder direkt in Notizen eingebettete Zeichenblöcke plus Poster-Notizen und KI-Infografiken." },
-        plugins: { title: "Offizielle Plugins & No-Code-Themes", desc: "Enthält EdgeEver Tasks & EdgeEver AI RSS; erweiterbar über @edgeever/plugin-api (inkl. Desktop-ACP-Routing) und JSON-Themes." },
+        plugins: { title: "Offizieller Marktplatz, Auto-Sync & Themes", desc: "Integrierter offizieller Plugin-Marktplatz mit 1-Klick-Installation via GitHub/Manifest und automatischem Sync zwischen Web und Desktop (inkl. EdgeEver Tasks & EdgeEver AI Memory); erweiterbar per @edgeever/plugin-api und JSON-Themes." },
         math: {
           title: "Mathematische Formeln & Code",
           desc: "Klare KaTeX-Formeln und Syntax-Highlighting mit vollständig erhaltenem Quelltext.",
@@ -1094,7 +1094,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "Web Clipper 20+ plateformes", desc: "Extracteurs dédiés pour WeChat, X, Reddit, GitHub, LINUX DO, Appinn Forum, USCardForum, Blizzard, Figma, Shopify, YouTube, Medium, Substack, Feishu et plus." },
         tables: { title: "Tableaux IA 6 vues, formules et formulaires", desc: "Tableau, Kanban, Calendrier, Galerie, Liste et Graphique avec formules, automatisations, notes de ligne, CSV/XLSX et formulaires sans connexion." },
         whiteboard: { title: "Tableaux blancs, canevas intégrés et affiches", desc: "Tableaux blancs Excalidraw autonomes ou intégrés dans les notes, plus affiches éditables et infographies IA." },
-        plugins: { title: "Plugins officiels et thèmes sans code", desc: "Inclut EdgeEver Tasks et EdgeEver AI RSS ; extensible via @edgeever/plugin-api (routage ACP sur bureau) et thèmes JSON." },
+        plugins: { title: "Marketplace officielle, auto-sync et thèmes", desc: "Marketplace officielle intégrée avec installation en un clic depuis GitHub ou Manifest et synchronisation automatique entre web et bureau (avec EdgeEver Tasks et EdgeEver AI Memory) ; extensible via @edgeever/plugin-api et thèmes JSON." },
         math: {
           title: "Formules mathématiques et code",
           desc: "Rendu KaTeX net et coloration syntaxique tout en préservant le code source.",
@@ -1246,7 +1246,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "20+ プラットフォーム対応クリッパー", desc: "WeChat・X・Reddit・GitHub・LINUX DO・Appinn・USCardForum・Blizzard・Figma・Shopify・YouTube・Medium・Substack・Feishu などに対応。" },
         tables: { title: "6 ビュー AI テーブル・数式自動化 & フォーム", desc: "テーブル・カンバン・カレンダー・ギャラリー・リスト・チャートの 6 ビューに数式・自動化・行ノート・CSV/XLSX 入出力と公開フォームを搭載。" },
         whiteboard: { title: "ホワイトボード・埋め込みキャンバス & ポスター", desc: "独立 Excalidraw ホワイトボードと本文内埋め込みブロックに加え、編集可能なポスターや AI インフォグラフィックを搭載。" },
-        plugins: { title: "公式プラグイン & コード不要テーマ", desc: "EdgeEver Tasks と EdgeEver AI RSS を収録。@edgeever/plugin-api（ローカル ACP ルーティング対応）と JSON テーマで自由に拡張。" },
+        plugins: { title: "公式プラグインマーケット・自動同期・テーマ", desc: "公式プラグインマーケット内蔵＆GitHub／Manifest からワンクリック導入、導入済みプラグインと有効状態を Web・デスクトップ間で自動同期（EdgeEver Tasks、EdgeEver AI Memory 等を収録）。@edgeever/plugin-api と JSON テーマで自由に拡張。" },
         math: {
           title: "数式レンダリング & コード",
           desc: "KaTeX による美しい数式・化学式表示とシンタックスハイライトをソース保持のまま提供。",
@@ -1398,7 +1398,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "Web Clipper dla 20+ serwisów", desc: "Dedykowane parsery dla WeChat, X, Reddit, GitHub, LINUX DO, Appinn Forum, USCardForum, Blizzard, Figma, Shopify, YouTube, Medium, Substack, Feishu i innych." },
         tables: { title: "6-widokowe tabele AI, formuły i formularze", desc: "Tabela, Tablica, Kalendarz, Galeria, Lista i Wykres z formułami, automatyzacjami, notatkami wierszy, CSV/XLSX i formularzami bez logowania." },
         whiteboard: { title: "Tablice, płótna osadzone i plakaty", desc: "Niezależne tablice Excalidraw lub bloki tablicy w treści notatek oraz edytowalne plakaty i infografiki AI." },
-        plugins: { title: "Oficjalne wtyczki i motywy bez kodu", desc: "Zawiera EdgeEver Tasks i EdgeEver AI RSS; rozszerzaj przez @edgeever/plugin-api (z routingiem ACP na desktopie) i motywy JSON." },
+        plugins: { title: "Oficjalny marketplace, auto-sync i motywy", desc: "Wbudowany oficjalny marketplace z instalacją jednym kliknięciem z GitHuba lub Manifestu i automatyczną synchronizacją między webem a desktopem (z EdgeEver Tasks i EdgeEver AI Memory); rozszerzaj przez @edgeever/plugin-api i motywy JSON." },
         math: {
           title: "Wzory matematyczne i kod",
           desc: "Czytelne wzory KaTeX i podświetlanie składni z zachowaniem pełnego źródła.",
@@ -1550,7 +1550,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "Веб-клиппер для 20+ сайтов", desc: "Точные парсеры для WeChat, X, Reddit, GitHub, LINUX DO, Appinn Forum, USCardForum, Blizzard, Figma, Shopify, YouTube, Medium, Substack, Feishu и др." },
         tables: { title: "ИИ-таблицы (6 видов), формулы и формы", desc: "Таблица, Канбан, Календарь, Галерея, Список и График с формулами, автоматизациями, заметками строк, CSV/XLSX и формами без входа." },
         whiteboard: { title: "Доски, встроенные холсты и постеры", desc: "Отдельные бесконечные доски Excalidraw или блоки доски внутри заметок, редактируемые постеры и ИИ-инфографика." },
-        plugins: { title: "Официальные плагины и темы без кода", desc: "Включает EdgeEver Tasks и EdgeEver AI RSS; расширение через @edgeever/plugin-api (с маршрутизацией ACP на десктопе) и JSON-темы." },
+        plugins: { title: "Официальный маркетплейс, автосинхронизация и темы", desc: "Встроенный официальный маркетплейс с установкой в один клик с GitHub/Manifest и автосинхронизацией между вебом и десктопом (включая EdgeEver Tasks и EdgeEver AI Memory); расширение через @edgeever/plugin-api и JSON-темы." },
         math: {
           title: "Формулы и подсветка кода",
           desc: "Чёткий рендеринг формул KaTeX и подсветка синтаксиса с сохранением исходного текста.",

@@ -321,12 +321,12 @@ Select **"Copy as Rich Text"** from the note menu to copy your note with its for
 
 ### 19. Open Plugin API & Custom Plugin Development
 
-EdgeEver features an extension manager supporting one-click installation from the marketplace or GitHub repositories, with settings synced across Web and Desktop.
+EdgeEver features a built-in official plugin marketplace with one-click installation from the marketplace, GitHub repositories, or Manifest URLs, automatically syncing installed plugins and enabled state across Web and Desktop via your workspace.
 
 - **Core Capabilities**: Extend note reading/writing, add custom UI panels, and invoke workspace-configured AI models directly.
 - **Official Open-Source Reference Implementations**:
   - **Task Aggregation ([EdgeEver Tasks](https://github.com/tianma-if/edgeever-tasks))**: Aggregates Markdown todo items across all notes with status filtering and two-way navigation.
-  - **AI RSS Feed Assistant ([EdgeEver AI RSS](https://github.com/tianma-if/edgeever-ai-rss))**: Automatically captures RSS/Atom feeds and uses AI to generate structured daily digest notes.
+  - **Cross-AI Long-Term Memory ([EdgeEver AI Memory](https://github.com/tianma-if/edgeever-ai-memory))**: Automatically distills preferences, project decisions, and lessons across AI tools into editable, synced EdgeEver notes that can be shared with any AI.
 - For complete API documentation and development workflows, refer to the [EdgeEver Plugin Development Guide](plugin-development.md).
 
 | 1. Extension & Plugin Management Center |

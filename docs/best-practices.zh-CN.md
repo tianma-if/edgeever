@@ -321,12 +321,12 @@ EdgeEver 采用「目录树 · 笔记列表 · 编辑区」三栏布局：
 
 ### 19. 开放插件 API 与自定义插件开发
 
-EdgeEver 内置插件扩展管理，支持通过插件市场或 GitHub 仓库一键安装，配置在 Web 与桌面端跨设备同步。
+EdgeEver 内置官方插件市场，支持从市场、GitHub 仓库或 Manifest 地址一键安装，已安装插件及启停状态随工作区在 Web 与桌面端自动同步。
 
 - **核心能力**：支持扩展笔记读写、自定义界面面板，并直接调用工作区已配置的 AI 模型。
 - **官方开源参考范式**：
   - **待办任务 ([EdgeEver Tasks](https://github.com/tianma-if/edgeever-tasks))**：跨笔记自动汇总 Markdown 待办，支持状态过滤与一键定位跳转。
-  - **AI RSS 订阅助手 ([EdgeEver AI RSS](https://github.com/tianma-if/edgeever-ai-rss))**：抓取订阅源并结合 AI 生成分类每日简报。
+  - **跨 AI 长期记忆 ([EdgeEver AI Memory](https://github.com/tianma-if/edgeever-ai-memory))**：自动将不同 AI 工具中的偏好、项目决策与经验沉淀为可编辑、多端同步的 EdgeEver 笔记，并可共享给其他 AI。
 - 更多规范与指南详见 [EdgeEver 插件开发指南](plugin-development.zh-CN.md)。
 
 | 1. 插件与主题管理中心 |
