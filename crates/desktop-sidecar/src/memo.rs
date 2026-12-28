@@ -91,6 +91,37 @@ pub(crate) fn memo_value(
         .map_err(|e| e.to_string())
 }
 
+pub(crate) fn acknowledge_move(database: &Connection, params: &Value) -> Result<Value, String> {
+    let memo_id = string_param(params, "memoId")?;
+    let notebook_id = string_param(params, "notebookId")?;
+    let updated_at = string_param(params, "updatedAt")?;
+    let revision = params["revision"].as_i64().ok_or("Missing revision")?;
+    let tx = database
+        .unchecked_transaction()
+        .map_err(|e| e.to_string())?;
+    // A move can arrive after another sync. Never replay its body over a draft or newer revision.
+    let advanced = tx
+        .execute(
+            "UPDATE memo_contents SET revision = ?2 WHERE memo_id = ?1 AND revision < ?2",
+            rusqlite::params![memo_id, revision],
+        )
+        .map_err(|e| e.to_string())?;
+    if advanced != 0 {
+        tx.execute(
+            "UPDATE memos SET notebook_id = ?2, updated_at = MAX(updated_at, ?3) WHERE id = ?1 AND is_deleted = 0",
+            rusqlite::params![memo_id, notebook_id, updated_at],
+        ).map_err(|e| e.to_string())?;
+    }
+    let queued: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM _edgeever_sidecar_outbox WHERE entity_id = ?1 AND kind = 'memo.update')",
+        [&memo_id],
+        |row| row.get(0),
+    ).map_err(|e| e.to_string())?;
+    let memo = memo_value(&tx, &memo_id, false)?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(json!({ "memo": memo, "queued": queued }))
+}
+
 pub(crate) fn list_todo_memos(database: &Connection) -> Result<Value, String> {
     let mut statement = database
         .prepare(

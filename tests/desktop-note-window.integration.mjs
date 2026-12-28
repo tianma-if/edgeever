@@ -247,7 +247,15 @@ try {
       if (ready) resolveUrl(ready[1]);
     });
   });
-  notebookId = (await api("/api/v1/notebooks", { method: "POST", body: JSON.stringify({ name: "Note windows" }) })).notebook.id;
+  const createBook = async (name) =>
+    (await api("/api/v1/notebooks", { method: "POST", body: JSON.stringify({ name }) })).notebook;
+  const source = await createBook("Move source");
+  const target = await createBook("Move destination");
+  const { memo: moveMemo } = await api("/api/v1/memos", {
+    method: "POST",
+    body: JSON.stringify({ notebookId: source.id, title: "Move this note", contentMarkdown: "Move me" }),
+  });
+  notebookId = (await createBook("Note windows")).id;
   const memoA = await createMemo("Window A", "Alpha body");
   const memoB = await createMemo("Window B", "Bravo body");
   const memoC = await createMemo("Window C", "Charlie body");
@@ -502,6 +510,27 @@ try {
     await page.getByRole("button", { name: "Use cloud versions" }).click({ timeout: 20_000 });
     await expect(noteEditor()).toContainText("remote-edit-two", { timeout: 40_000 });
     await expect.poll(() => outboxStatuses(memoE.id), { timeout: 20_000 }).toEqual([]);
+  });
+
+  await step("J1: moving a rich text note refreshes both notebook counts and the destination list", async () => {
+    await page.getByPlaceholder("Search notes").first().fill("");
+    const counts = () => page.evaluate(async (ids) => {
+      const { notebooks } = await window.edgeeverDesktop.sidecarRequest("notebook.list");
+      return ids.map((id) => notebooks.find((book) => book.id === id)?.memoCount);
+    }, [source.id, target.id]);
+    await expect.poll(counts, { timeout: 30_000 }).toEqual([1, 0]);
+    const book = (id) => page.locator(`[data-notebook-id="${id}"] [data-notebook-tree-button]`);
+    await book(source.id).click();
+    const card = page.locator(`[data-memo-id="${moveMemo.id}"]`);
+    await card.locator("button").first().click();
+    await page.getByRole("combobox", { name: "Current notebook: Move source" }).click();
+    await page.getByRole("option", { name: target.name, exact: true }).click();
+    await expect(book(target.id)).toHaveAttribute("aria-current", "page");
+    await expect(counts()).resolves.toEqual([0, 1]);
+    await expect(book(source.id)).toHaveAccessibleName("Switch to Move source, 0 notes");
+    await expect(book(target.id)).toHaveAccessibleName("Current: Move destination, 1 notes");
+    await expect(card).toBeVisible();
+    assert.equal((await api(`/api/v1/memos/${moveMemo.id}`)).memo.notebookId, target.id);
   });
 } finally {
   signalSidecars("SIGCONT");

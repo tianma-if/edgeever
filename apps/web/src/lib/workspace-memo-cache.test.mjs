@@ -142,6 +142,25 @@ describe("idle memo detail eviction", () => {
 });
 
 describe("saved memo notebook count updates", () => {
+  test("a late save still follows the note without counting the synced move twice", () => {
+    const queryClient = new QueryClient();
+    const notebooks = [{ id: "src", memoCount: 1 }, { id: "dst", memoCount: 1 }];
+    queryClient.setQueryData(["notebooks"], { notebooks });
+    const moved = [];
+    const previousMemo = memo("memo-1", "src");
+    const changed = applySavedMemoToWorkspaceCache({
+      queryClient,
+      memo: { ...previousMemo, notebookId: "dst", contentMarkdown: "new", contentText: "new" },
+      previousMemo,
+      memoView: "notebook",
+      optimisticNotebookCounts: false,
+      onNotebookMoved: (event) => moved.push(event),
+    });
+    expect(changed).toBe(true);
+    expect(moved).toEqual([{ id: "memo-1", notebookId: "dst" }]);
+    expect(queryClient.getQueryData(["notebooks"])).toEqual({ notebooks });
+  });
+
   test("shifts cached notebook counts and actively invalidates notebooks when a note moves notebooks", async () => {
     const queryClient = new QueryClient();
     const previousMemo = {
