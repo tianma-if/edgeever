@@ -152,6 +152,11 @@ export const isTextEntryTarget = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   Boolean(target.closest("input, textarea, select, [contenteditable='true'], [role='textbox'], .ProseMirror"));
 
+/** Whiteboards and diagrams use Ctrl/Cmd for their own copy, paste and multi-select. */
+export const isCanvasTarget = (target: EventTarget | null) =>
+  target instanceof Element &&
+  Boolean(target.closest(".edgeever-whiteboard-canvas, .edgeever-diagram-canvas"));
+
 export const getSearchShortcutScope = (selectedMemoId: string | null): "note" | "memo-list" =>
   selectedMemoId ? "note" : "memo-list";
 
