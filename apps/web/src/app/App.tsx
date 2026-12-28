@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { type QueryClient, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
@@ -56,14 +57,20 @@ const NoteWindowApp = lazy(() => import("@/components/NoteWindowApp").then((modu
 const NotebookSiteManagementPage = lazy(() => import("@/components/NotebookSiteManagementPage").then((module) => ({ default: module.NotebookSiteManagementPage })));
 const OAuthAuthorizePage = lazy(() => import("@/components/OAuthAuthorizePage").then((module) => ({ default: module.OAuthAuthorizePage })));
 
-const AuthLoadingScreen = ({ title = "EdgeEver", detail }: { title?: string; detail?: string }) => (
-  <div className="flex h-[100dvh] items-center justify-center bg-slate-50 px-6 text-center text-slate-700">
-    <div role="status" aria-live="polite">
-      <div className="text-sm font-semibold">{title}</div>
-      {detail && <div className="mt-2 text-xs text-slate-500">{detail}</div>}
+export const AuthLoadingScreen = ({ title = "EdgeEver", detail }: { title?: string; detail?: string }) => {
+  const { t } = useTranslation();
+  const statusDetail = detail ?? `${t("common.loading")}…`;
+
+  return (
+    <div className="flex h-[100dvh] items-center justify-center bg-workspace-canvas px-6 text-center text-foreground">
+      <div role="status" aria-live="polite" className="flex flex-col items-center">
+        <Loader2 aria-hidden="true" className="mb-3 h-5 w-5 animate-spin text-muted-foreground motion-reduce:animate-none" />
+        <div className="text-sm font-semibold tracking-tight">{title}</div>
+        {statusDetail && <div className="mt-1.5 text-xs text-muted-foreground">{statusDetail}</div>}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const EvernoteMigrationRoute = () => {
   const navigate = useNavigate();
