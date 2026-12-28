@@ -81,7 +81,7 @@ export const AccountInfoCard = ({
     : t("accountInfo.cloudBilling");
   const isUpgradeCta = cloudTier === "trial" || cloudTier === "free";
   const trialDaysRemaining = cloudTier === "trial" ? computeTrialDaysRemaining(cloud?.trialEndsAt) : null;
-  const showInstanceUrl = Boolean(instanceUrl && (!cloud || desktopClient));
+  const showInstanceUrl = Boolean(instanceUrl && !cloud);
   const accountHandle = user?.username.includes("@") ? user.username : `@${user?.username ?? ""}`;
 
   if (!user) return null;

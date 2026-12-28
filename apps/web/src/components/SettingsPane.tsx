@@ -405,7 +405,7 @@ export const SettingsPane = ({
               onLogout={onLogout}
             />
             {cloud && !demoMode ? <CloudAccountSettingsCard cloud={cloud} onLogout={onLogout} /> : null}
-            {authRequired ? (
+            {authRequired && !cloud ? (
               <SettingsGroup>
                 <PasswordCard authRequired={authRequired} demoMode={demoMode} />
                 {demoMode ? null : <TwoFactorCard authRequired={authRequired} />}

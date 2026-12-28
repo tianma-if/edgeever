@@ -76,12 +76,23 @@ describe("cloud settings cards", () => {
       const doc = parseHTML(html).document;
       const text = doc.querySelector("div")?.textContent ?? html;
       expect(text).toContain(enUS.cloudAccount.title);
-      expect(text).toContain("Google · Unlink");
-      expect(text).toContain("+ Link Apple");
-      expect(text).toContain("+ Link GitHub");
-      const appleLink = Array.from(doc.querySelectorAll("a")).find((anchor) =>
-        anchor.textContent?.includes("Apple"),
-      );
+      const googleRow = doc.querySelector('[data-identity-provider="google"]');
+      const appleRow = doc.querySelector('[data-identity-provider="apple"]');
+      const githubRow = doc.querySelector('[data-identity-provider="github"]');
+      expect(googleRow?.getAttribute("data-identity-linked")).toBe("true");
+      expect(googleRow?.textContent).toContain("Google");
+      expect(googleRow?.textContent).toContain("alice@example.com");
+      expect(googleRow?.textContent).toContain(enUS.cloudAccount.providerStatusLinked);
+      expect(googleRow?.querySelector("button")).toBeNull();
+      expect(googleRow?.querySelector("svg")).toBeTruthy();
+      expect(appleRow?.getAttribute("data-identity-linked")).toBe("false");
+      expect(appleRow?.textContent).toContain("Apple ID");
+      expect(appleRow?.textContent).toContain(enUS.cloudAccount.providerStatusUnlinked);
+      expect(appleRow?.querySelector("svg")).toBeTruthy();
+      expect(githubRow?.getAttribute("data-identity-linked")).toBe("false");
+      expect(githubRow?.textContent).toContain("GitHub");
+      expect(githubRow?.querySelector("svg")).toBeTruthy();
+      const appleLink = appleRow?.querySelector("a");
       expect(appleLink?.getAttribute("href")).toBe(
         "/_cloud/auth/apple/start?mode=link&return_to=%2Fsettings%3Ftab%3Daccount",
       );

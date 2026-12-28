@@ -14,8 +14,9 @@ import {
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import type { CloudInstanceInfo } from "@edgeever/shared";
+import { OAuthProviderIcon } from "@/components/OAuthProviderIcons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -41,17 +42,15 @@ import {
   type CloudAuthProvider,
 } from "@/lib/cloud-account";
 import {
-  SETTINGS_CARD_DESCRIPTION_CLASSNAME,
   SETTINGS_CARD_HEADER_CLASSNAME,
   SETTINGS_CARD_ICON_CLASSNAME,
   SETTINGS_CARD_TITLE_CLASSNAME,
-  SETTINGS_ITEM_DESCRIPTION_CLASSNAME,
   SETTINGS_ITEM_TITLE_CLASSNAME,
 } from "./settings-ui";
 
 const CLOUD_PROVIDERS: Array<{ key: CloudAuthProvider; label: string }> = [
   { key: "google", label: "Google" },
-  { key: "apple", label: "Apple" },
+  { key: "apple", label: "Apple ID" },
   { key: "github", label: "GitHub" },
 ];
 
@@ -220,7 +219,10 @@ export const CloudAccountSettingsCard = ({
   };
 
   const accountEmail = statusQuery.data?.account.email ?? "";
-  const linkedSet = new Set((statusQuery.data?.account.identities ?? []).map((item) => item.provider));
+  const identitiesByProvider = new Map(
+    (statusQuery.data?.account.identities ?? []).map((item) => [item.provider, item] as const),
+  );
+  const linkedCount = identitiesByProvider.size;
   const marketingConsent = Boolean(statusQuery.data?.account.marketingConsent);
   const canConfirmDelete =
     Boolean(accountEmail) &&
@@ -228,107 +230,163 @@ export const CloudAccountSettingsCard = ({
 
   return (
     <>
-      <Card className="w-full min-w-0 overflow-hidden shadow-none">
-        <CardHeader className={SETTINGS_CARD_HEADER_CLASSNAME}>
-          <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
-            <ShieldCheck className={SETTINGS_CARD_ICON_CLASSNAME} />
-            {t("cloudAccount.title")}
-          </CardTitle>
-          <CardDescription className={SETTINGS_CARD_DESCRIPTION_CLASSNAME}>
-            {t("cloudAccount.description")}
-          </CardDescription>
-        </CardHeader>
+      <div className="grid gap-4">
+        {/* Sign-in methods card (direct grouped list, no inner card nesting) */}
+        <Card className="w-full min-w-0 overflow-hidden shadow-none">
+          <CardHeader className={SETTINGS_CARD_HEADER_CLASSNAME}>
+            <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
+              <KeyRound className={SETTINGS_CARD_ICON_CLASSNAME} />
+              {t("cloudAccount.identitiesTitle")}
+            </CardTitle>
+          </CardHeader>
 
-        <CardContent className="divide-y divide-slate-100 border-t border-slate-100 p-0 dark:divide-slate-800 dark:border-slate-800">
-          {statusQuery.isPending ? (
-            <div className="flex items-center gap-2 p-4 text-xs text-slate-500" role="status">
-              <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-              <span>{t("cloudAccount.loading")}</span>
-            </div>
-          ) : statusQuery.isError ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 p-4">
-              <p className="text-xs text-rose-600" role="alert">
-                {t("cloudAccount.loadFailed")}
-              </p>
-              <Button size="sm" variant="outline" onClick={() => void statusQuery.refetch()}>
-                {t("sharing.retry")}
-              </Button>
-            </div>
-          ) : (
-            <>
-              {/* Linked sign-in providers */}
-              <section className="space-y-3 p-4">
-                <div className="flex items-start gap-2.5">
-                  <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <p className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("cloudAccount.identitiesTitle")}</p>
-                    <p className={SETTINGS_ITEM_DESCRIPTION_CLASSNAME}>
-                      {desktopClient
-                        ? t("cloudAccount.identitiesDesktopHint")
-                        : t("cloudAccount.identitiesDescription")}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 pl-6">
-                  {CLOUD_PROVIDERS.map((provider) => {
-                    const isLinked = linkedSet.has(provider.key);
-                    if (isLinked) {
-                      return (
-                        <Button
-                          key={provider.key}
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-8 text-xs"
-                          disabled={unlinkMutation.isPending}
-                          onClick={() => {
-                            setIdentityFeedback(null);
-                            unlinkMutation.mutate(provider.key);
-                          }}
-                        >
-                          {t("cloudAccount.unlinkProvider", { provider: provider.label })}
-                        </Button>
-                      );
-                    }
-                    const linkAction = buildCloudIdentityLinkAction(provider.key, cloud);
-                    return (
-                      <a
-                        key={provider.key}
-                        href={linkAction.href}
-                        target={linkAction.openInNewTab ? "_blank" : undefined}
-                        rel={linkAction.openInNewTab ? "noopener noreferrer" : undefined}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-card px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          <CardContent className="border-t border-slate-100 p-0 dark:border-slate-800">
+            {statusQuery.isPending ? (
+              <div className="flex items-center gap-2 p-4 text-xs text-slate-500" role="status">
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                <span>{t("cloudAccount.loading")}</span>
+              </div>
+            ) : statusQuery.isError ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 p-4">
+                <p className="text-xs text-rose-600" role="alert">
+                  {t("cloudAccount.loadFailed")}
+                </p>
+                <Button size="sm" variant="outline" onClick={() => void statusQuery.refetch()}>
+                  {t("sharing.retry")}
+                </Button>
+              </div>
+            ) : (
+              <div>
+                {CLOUD_PROVIDERS.map((provider, index) => {
+                  const identity = identitiesByProvider.get(provider.key);
+                  const isLinked = Boolean(identity);
+                  const canUnlink = isLinked && linkedCount > 1;
+                  const isUnlinkingThis = unlinkMutation.isPending && unlinkMutation.variables === provider.key;
+                  const linkAction = isLinked ? null : buildCloudIdentityLinkAction(provider.key, cloud);
+                  const subtitle = isLinked
+                    ? (identity?.email?.trim() || identity?.displayName?.trim() || t("cloudAccount.providerStatusLinked"))
+                    : t("cloudAccount.providerStatusUnlinked");
+
+                  return (
+                    <div key={provider.key}>
+                      {index > 0 ? (
+                        <div className="ml-[60px] h-px bg-slate-100 dark:bg-slate-800/80" />
+                      ) : null}
+                      <div
+                        data-identity-provider={provider.key}
+                        data-identity-linked={isLinked ? "true" : "false"}
+                        className="flex items-center justify-between gap-3 px-4 py-3"
                       >
-                        <span>{t("cloudAccount.linkProvider", { provider: provider.label })}</span>
-                        {linkAction.openInNewTab ? (
-                          <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
-                        ) : null}
-                      </a>
-                    );
-                  })}
-                </div>
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className={
+                              isLinked
+                                ? "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100/90 text-[#2a3037] dark:bg-white/[0.06] dark:text-[#eceff3]"
+                                : "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100/60 text-slate-500 opacity-75 dark:bg-white/[0.04] dark:text-slate-400"
+                            }
+                          >
+                            <OAuthProviderIcon
+                              provider={provider.key}
+                              className={
+                                provider.key === "apple"
+                                  ? "block h-[17px] w-[17px] -translate-y-[0.5px]"
+                                  : "block h-4 w-4"
+                              }
+                            />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-medium leading-tight text-[#2a3037] dark:text-[#eceff3]">
+                              {provider.label}
+                            </p>
+                            <p
+                              className={
+                                isLinked
+                                  ? "mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400"
+                                  : "mt-0.5 truncate text-xs text-slate-400 dark:text-slate-500"
+                              }
+                            >
+                              {subtitle}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="shrink-0">
+                          {isLinked ? (
+                            canUnlink ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 rounded-full px-3 text-xs"
+                                aria-label={t("cloudAccount.unlinkProvider", { provider: provider.label })}
+                                disabled={unlinkMutation.isPending}
+                                onClick={() => {
+                                  setIdentityFeedback(null);
+                                  unlinkMutation.mutate(provider.key);
+                                }}
+                              >
+                                {isUnlinkingThis ? t("cloudAccount.saving") : t("cloudAccount.unlinkAction")}
+                              </Button>
+                            ) : (
+                              <span
+                                title={t("cloudAccount.unlinkLastHint")}
+                                className="inline-flex items-center px-1 text-xs font-medium text-slate-500 dark:text-slate-400"
+                              >
+                                {t("cloudAccount.providerStatusLinked")}
+                              </span>
+                            )
+                          ) : linkAction ? (
+                            <a
+                              href={linkAction.href}
+                              target={linkAction.openInNewTab ? "_blank" : undefined}
+                              rel={linkAction.openInNewTab ? "noopener noreferrer" : undefined}
+                              aria-label={t("cloudAccount.linkProvider", { provider: provider.label })}
+                              className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-200 bg-card px-3 text-xs font-medium text-[#2a3037] transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                            >
+                              <span>{t("cloudAccount.linkAction")}</span>
+                              {linkAction.openInNewTab ? (
+                                <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
+                              ) : null}
+                            </a>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
                 {identityFeedback ? (
                   <p
                     role={identityFeedback.kind === "error" ? "alert" : "status"}
                     className={
                       identityFeedback.kind === "error"
-                        ? "pl-6 text-xs leading-5 text-rose-600"
-                        : "pl-6 text-xs leading-5 text-slate-600 dark:text-slate-300"
+                        ? "border-t border-slate-100 px-4 py-2.5 text-xs leading-5 text-rose-600 dark:border-slate-800"
+                        : "border-t border-slate-100 px-4 py-2.5 text-xs leading-5 text-slate-600 dark:border-slate-800 dark:text-slate-300"
                     }
                   >
                     {identityFeedback.message}
                   </p>
                 ) : null}
-              </section>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
+        {/* Cloud account management & security card */}
+        {!statusQuery.isPending && !statusQuery.isError ? (
+          <Card className="w-full min-w-0 overflow-hidden shadow-none">
+            <CardHeader className={SETTINGS_CARD_HEADER_CLASSNAME}>
+              <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
+                <ShieldCheck className={SETTINGS_CARD_ICON_CLASSNAME} />
+                {t("cloudAccount.title")}
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent className="divide-y divide-slate-100 border-t border-slate-100 p-0 dark:divide-slate-800 dark:border-slate-800">
               {/* Email notifications */}
-              <div className="flex items-center justify-between gap-4 p-4">
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <p className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("cloudAccount.marketingTitle")}</p>
-                    <p className={SETTINGS_ITEM_DESCRIPTION_CLASSNAME}>{t("cloudAccount.marketingDescription")}</p>
-                  </div>
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Mail className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                  <p className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("cloudAccount.marketingTitle")}</p>
                 </div>
                 <Switch
                   checked={marketingConsent}
@@ -342,13 +400,10 @@ export const CloudAccountSettingsCard = ({
               </div>
 
               {/* Export account metadata */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <Download className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <p className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("cloudAccount.exportMetaTitle")}</p>
-                    <p className={SETTINGS_ITEM_DESCRIPTION_CLASSNAME}>{t("cloudAccount.exportMetaDescription")}</p>
-                  </div>
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <Download className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                  <p className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("cloudAccount.exportMetaTitle")}</p>
                 </div>
                 <Button
                   type="button"
@@ -363,13 +418,10 @@ export const CloudAccountSettingsCard = ({
               </div>
 
               {/* Sign out all devices */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <LogOut className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <p className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("cloudAccount.revokeAllTitle")}</p>
-                    <p className={SETTINGS_ITEM_DESCRIPTION_CLASSNAME}>{t("cloudAccount.revokeAllDescription")}</p>
-                  </div>
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <LogOut className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                  <p className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("cloudAccount.revokeAllTitle")}</p>
                 </div>
                 <Button
                   type="button"
@@ -402,15 +454,12 @@ export const CloudAccountSettingsCard = ({
               ) : null}
 
               {/* Danger zone: delete account */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-rose-50/40 p-4 dark:bg-rose-950/15">
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium leading-5 text-rose-700 dark:text-rose-300">
-                      {t("cloudAccount.deleteTitle")}
-                    </p>
-                    <p className={SETTINGS_ITEM_DESCRIPTION_CLASSNAME}>{t("cloudAccount.deleteDescription")}</p>
-                  </div>
+              <div className="flex items-center justify-between gap-3 bg-rose-50/35 px-4 py-3 dark:bg-rose-950/15">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                  <p className="text-xs font-medium leading-5 text-rose-700 dark:text-rose-300">
+                    {t("cloudAccount.deleteTitle")}
+                  </p>
                 </div>
                 <Button
                   type="button"
@@ -427,10 +476,10 @@ export const CloudAccountSettingsCard = ({
                   {t("cloudAccount.deleteAction")}
                 </Button>
               </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        ) : null}
+      </div>
 
       {/* Revoke all sessions dialog */}
       <Dialog
