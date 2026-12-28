@@ -28,7 +28,7 @@ if (!process.versions.electron) {
     }).finally(() => clearTimeout(timeout));
     assert.equal(code, 0, "Electron print regression must succeed");
     const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-    for (const name of ["long", "short", "mixed"]) {
+    for (const name of ["long", "short", "mixed", "tableCrossPage"]) {
       const metrics = JSON.parse(await readFile(join(directory, `${name}.json`), "utf8"));
       const task = getDocument({ data: new Uint8Array(await readFile(join(directory, `${name}.pdf`))) });
       const pdf = await task.promise;
@@ -36,9 +36,22 @@ if (!process.versions.electron) {
       let text = "";
       for (let page = 1; page <= pdf.numPages; page++) {
         const content = await (await pdf.getPage(page)).getTextContent();
-        text += content.items.map((item) => item.str ?? "").join(" ");
+        const pageText = content.items.map((item) => item.str ?? "").join(" ");
+        assert.ok(pageText.trim().length > 0, `${name}: PDF page ${page} must not be blank`);
+        text += ` ${pageText}`;
       }
       assert.ok(text.includes("END-OF-NOTE"), `${name}: PDF must contain final paragraph`);
+      if (name === "mixed") {
+        for (let row = 1; row <= 80; row++) {
+          assert.ok(text.includes(`Row ${row}`), `${name}: PDF must contain Row ${row}`);
+        }
+      }
+      if (name === "tableCrossPage") {
+        for (let row = 1; row <= 7; row++) {
+          assert.ok(text.includes(`CrossPageRow-${row}`), `${name}: PDF must contain CrossPageRow-${row}`);
+        }
+        assert.equal(metrics.capturingAfterContent, "none", `${name}: capturing mode must suppress ::after 0 / 0 counter`);
+      }
       console.log(`PASS ${name}: ${pdf.numPages} PDF pages, final paragraph present, empty paragraphs retain line height`);
       await task.destroy();
     }
@@ -80,6 +93,7 @@ if (!process.versions.electron) {
         long: '<p>Before</p><p></p><p></p><p>After</p>' + Array.from({ length: 70 }, (_, i) => `<p>Paragraph ${i + 1}</p>`).join(""),
         short: '<p>Before</p><p></p><p>After</p>',
         mixed: '<p>Before</p><p></p><p>After</p><ul><li><p>List item</p><p></p></li></ul><img width="120" height="60" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27120%27 height=%2760%27%3E%3Crect width=%27120%27 height=%2760%27 fill=%27gray%27/%3E%3C/svg%3E"><table><tbody>' + Array.from({ length: 80 }, (_, i) => `<tr><td><p>Row ${i + 1}</p></td></tr>`).join("") + '</tbody></table>',
+        tableCrossPage: '<blockquote><p></p></blockquote><p></p><div class="tableWrapper"><table><thead><tr><th>Col 1</th><th>Col 2</th><th>Col 3</th><th>Col 4</th></tr></thead><tbody>' + Array.from({ length: 7 }, (_, i) => `<tr><td><p>CrossPageRow-${i + 1}</p></td><td><p>Line A<br>Line B<br>Line C<br>Line D<br>Line E</p></td><td><p>Detail 1<br>Detail 2<br>Detail 3<br>Detail 4<br>Detail 5</p></td><td><p>Notes<br>More<br>Text<br>Here<br>End</p></td></tr>`).join("") + '</tbody></table></div><p></p>',
       })) {
         const created = new Promise((resolveWindow) => opener.webContents.once("did-create-window", resolveWindow));
         await opener.webContents.executeJavaScript(`window.preview = window.open('/note-print.html?token=regression'); void 0`);
@@ -105,7 +119,16 @@ if (!process.versions.electron) {
               return setTimeout(check, 50);
             }
             const empty = [...document.querySelectorAll('.edgeever-print-content p:empty')];
+            const firstPage = document.querySelector('.pagedjs_page');
+            const firstMargin = firstPage?.querySelector('.pagedjs_margin-bottom-center .pagedjs_margin-content');
+            let capturingAfterContent = null;
+            if (firstPage && firstMargin) {
+              firstPage.classList.add('edgeever-print-pdf-capturing');
+              capturingAfterContent = getComputedStyle(firstMargin, '::after').content;
+              firstPage.classList.remove('edgeever-print-pdf-capturing');
+            }
             resolve({ pages: document.querySelectorAll('.pagedjs_page').length,
+              capturingAfterContent,
               blankHeights: empty.map(p => p.getBoundingClientRect().height),
               lineHeights: empty.map(p => parseFloat(getComputedStyle(p).lineHeight)) });
           }; check();

@@ -108,6 +108,12 @@ body {
   box-shadow: 0 14px 35px rgb(15 23 42 / 0.18);
 }
 
+/* Hide Paged.js CSS counter() pseudo-element during html-to-image capture
+ * because cloned counters reset to 0 / 0 alongside the explicit JS label. */
+.pagedjs_page.edgeever-print-pdf-capturing .pagedjs_margin-bottom-center .pagedjs_margin-content::after {
+  content: none !important;
+}
+
 @media (max-width: 760px) {
   .print-toolbar {
     align-items: flex-start;

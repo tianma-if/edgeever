@@ -5,6 +5,12 @@ declare module "pagedjs" {
     pages: unknown[];
   };
 
+  export class Handler {
+    constructor(chunker?: unknown, polisher?: unknown, caller?: unknown);
+  }
+
+  export function registerHandlers(...handlers: Array<typeof Handler>): void;
+
   export class Previewer {
     preview(
       content?: DocumentFragment | Element | string,

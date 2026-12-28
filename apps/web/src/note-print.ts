@@ -1,4 +1,4 @@
-import { Previewer } from "pagedjs";
+import { Handler, Previewer, registerHandlers } from "pagedjs";
 import hljs from "highlight.js/lib/common";
 import { MERMAID_THEME_PALETTES } from "@/components/ThemeProvider";
 import { renderThemedMermaidSvg } from "@/lib/mermaid-renderer";
@@ -7,6 +7,7 @@ import {
   NOTE_PRINT_READY_MESSAGE,
   type NotePrintPayload,
 } from "@/lib/note-print";
+import { findTableRowOverflowRange } from "@/lib/note-print-table-pagination";
 import type { MermaidThemeName } from "@/components/ThemeProvider";
 import { getMessageTargetOrigin } from "@/lib/app-page-path";
 import { notePrintMessageOrigin } from "@/lib/note-print-window";
@@ -30,6 +31,19 @@ const closeButton = document.getElementById("print-close") as HTMLButtonElement 
 const printButton = document.getElementById("print-action") as HTMLButtonElement | null;
 const preview = document.getElementById("print-preview");
 const token = new URLSearchParams(window.location.search).get("token");
+
+class TableRowPaginationHandler extends Handler {
+  onOverflow(
+    overflow: Range | undefined,
+    rendered: Element,
+    bounds: DOMRect,
+    layout: { gap: number },
+  ) {
+    return findTableRowOverflowRange(overflow, rendered, bounds, layout.gap);
+  }
+}
+
+registerHandlers(TableRowPaginationHandler);
 
 const setText = (element: HTMLElement | null, value: string) => {
   if (element) {
