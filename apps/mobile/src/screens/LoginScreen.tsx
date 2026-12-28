@@ -48,7 +48,7 @@ const isCustomSelfHostedUrl = (raw: string | null | undefined): boolean => {
 };
 
 const EdgeEverBrandIcon = () => (
-  <Svg width={44} height={44} viewBox="0 0 1024 1024">
+  <Svg width={40} height={40} viewBox="100 100 824 824">
     <Defs>
       <LinearGradient id="eeMobileTile" gradientUnits="userSpaceOnUse" x1="100" y1="100" x2="924" y2="924">
         <Stop offset="0%" stopColor="#36d98e" />
@@ -224,6 +224,7 @@ export const LoginScreen = () => {
   };
 
   const providerIconColor = resolvedTheme === "dark" ? "#eceff3" : "#2a3037";
+  const githubRepoIconColor = resolvedTheme === "dark" ? "#94a3b8" : "#7b8490";
   const isOAuthView = !mfa && !showSelfHostedForm;
 
   return (
@@ -246,10 +247,14 @@ export const LoginScreen = () => {
               <Pressable
                 accessibilityLabel="GitHub 仓库"
                 accessibilityRole="link"
+                hitSlop={12}
                 onPress={() => Linking.openURL(GITHUB_REPOSITORY_URL)}
-                style={styles.githubButton}
+                style={({ pressed }) => [
+                  styles.githubButton,
+                  pressed ? styles.githubButtonPressed : null,
+                ]}
               >
-                <GitHub color="#64748b" size={15} />
+                <GitHub color={githubRepoIconColor} size={17} />
               </Pressable>
             </View>
             {mfa ? (
@@ -466,14 +471,10 @@ const baseLoginStyles = StyleSheet.create({
   },
   githubButton: {
     alignItems: "center",
-    backgroundColor: "#f3f5f8",
-    borderColor: "#e4e7ec",
-    borderRadius: 999,
-    borderWidth: 1,
-    height: 32,
     justifyContent: "center",
-    opacity: 0.8,
-    width: 32,
+  },
+  githubButtonPressed: {
+    opacity: 0.6,
   },
   keyboard: {
     flex: 1,
@@ -486,7 +487,7 @@ const baseLoginStyles = StyleSheet.create({
   header: {
     alignItems: "center",
     flexDirection: "row",
-    gap: 14,
+    gap: 12,
     marginBottom: 8,
   },
   headerText: {
@@ -496,10 +497,14 @@ const baseLoginStyles = StyleSheet.create({
     color: "#2a3037",
     fontSize: 20,
     fontWeight: "800",
+    includeFontPadding: false,
+    lineHeight: 24,
   },
   subtitle: {
     color: "#525b66",
     fontSize: 12,
+    includeFontPadding: false,
+    lineHeight: 16,
     marginTop: 2,
   },
   form: {
@@ -547,6 +552,7 @@ const baseLoginStyles = StyleSheet.create({
     color: "#2a3037",
     fontSize: 14,
     fontWeight: "600",
+    includeFontPadding: false,
     textAlign: "left",
   },
   sameEmailHint: {
@@ -587,6 +593,7 @@ const baseLoginStyles = StyleSheet.create({
     color: "#525b66",
     fontSize: 13.5,
     fontWeight: "600",
+    includeFontPadding: false,
   },
   selfHostedTopBar: {
     alignItems: "center",

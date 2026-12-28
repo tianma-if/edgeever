@@ -84,7 +84,20 @@ export const FileText = createIcon("file-text");
 export const Folder = createIcon("folder");
 export const GitBranch = createIcon("git-branch");
 export const Grid = createIcon("grid");
-export const GitHub = createIcon("github");
+export const GitHub = ({ color, size = 20, ...props }: VectorIconProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const fill = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="1.8 1.8 20.4 20.4" {...props}>
+      <Path
+        fill={fill}
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M12 2C6.477 2 2 6.59 2 12.253c0 4.53 2.865 8.372 6.839 9.728.5.094.683-.222.683-.494 0-.244-.009-.89-.014-1.747-2.782.619-3.369-1.375-3.369-1.375-.455-1.183-1.11-1.498-1.11-1.498-.908-.636.069-.623.069-.623 1.004.072 1.532 1.057 1.532 1.057.892 1.568 2.341 1.115 2.91.852.091-.663.349-1.115.635-1.371-2.221-.259-4.555-1.139-4.555-5.068 0-1.12.39-2.035 1.03-2.752-.103-.26-.446-1.302.098-2.714 0 0 .84-.276 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.327 2.748-1.051 2.748-1.051.546 1.412.203 2.454.1 2.714.64.717 1.028 1.632 1.028 2.752 0 3.939-2.338 4.806-4.566 5.06.359.317.679.944.679 1.903 0 1.374-.012 2.482-.012 2.819 0 .275.18.594.688.493C19.138 20.621 22 16.78 22 12.253 22 6.59 17.523 2 12 2Z"
+      />
+    </Svg>
+  );
+};
 export const GooglePlay = ({ color, size = 24, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
   const fill = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
