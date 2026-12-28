@@ -19,7 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { NotebookSiteSettings } from "../NotebookSiteSettings";
 import type { AuthSession } from "@edgeever/shared";
-import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { api, getConfiguredDesktopApiBaseUrl, getWorkspaceSession } from "@/lib/api";
+import { markCloudBillingReturnPending } from "@/lib/cloud-entitlement-sync";
 import { isMobileAppShell, resolveBillingLink } from "@/lib/cloud-tier";
 import { copyTextToClipboard } from "@/lib/clipboard";
 
@@ -44,7 +45,12 @@ export const ShareNotebookDialog = ({
   const { t } = useTranslation();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const session = queryClient.getQueryData<AuthSession>(["auth", "session"]);
+  const sessionQuery = useQuery<AuthSession>({
+    queryKey: ["auth", "session"],
+    queryFn: getWorkspaceSession,
+    enabled: false,
+  });
+  const session = sessionQuery.data ?? queryClient.getQueryData<AuthSession>(["auth", "session"]);
   const demoMode = session?.demoMode === true;
   const publicSharingDisabled = session?.publicSharingEnabled === false;
   const publicShareOrigin = session?.publicShareOrigin ?? null;
@@ -191,6 +197,7 @@ export const ShareNotebookDialog = ({
                 href={billingLink.href}
                 target={billingLink.openInNewTab ? "_blank" : undefined}
                 rel={billingLink.openInNewTab ? "noopener noreferrer" : undefined}
+                onClick={() => markCloudBillingReturnPending()}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2a3037] px-3 text-xs font-medium text-white transition-colors hover:bg-[#363c44] dark:bg-[#e8eaed] dark:text-[#141619] dark:hover:bg-white"
               >
                 <span>{t("accountInfo.cloudUpgrade")}</span>

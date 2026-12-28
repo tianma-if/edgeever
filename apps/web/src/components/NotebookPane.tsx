@@ -56,6 +56,7 @@ import {
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 import { ClientDownloadLinks } from "./ClientDownloadLinks";
 import { resolveAvatarInitials, resolveSafeAvatarUrl } from "@/lib/avatar";
+import { markCloudBillingReturnPending } from "@/lib/cloud-entitlement-sync";
 import {
   computeTrialDaysRemaining,
   getCloudTierBadgeClassName,
@@ -695,6 +696,7 @@ export const NotebookPane = ({
               href={sidebarBillingLink.href}
               target={sidebarBillingLink.openInNewTab ? "_blank" : undefined}
               rel={sidebarBillingLink.openInNewTab ? "noopener noreferrer" : undefined}
+              onClick={() => markCloudBillingReturnPending()}
               data-cloud-trial-entry="true"
               className={cn(
                 "group flex h-8 w-full items-center justify-between gap-2 rounded-lg border px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70",

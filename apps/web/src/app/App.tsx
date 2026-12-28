@@ -16,6 +16,14 @@ import {
   getWorkspaceSession,
   saveDesktopApiBaseUrl,
 } from "@/lib/api";
+import {
+  buildSessionEntitlementSignature,
+  clearPendingCloudBillingReturn,
+  CLOUD_ENTITLEMENT_CHANGED_EVENT,
+  resetCloudEntitlementTracker,
+  startCloudBillingReturnListener,
+  syncCloudEntitlementSessionSignature,
+} from "@/lib/cloud-entitlement-sync";
 import { classifyLoginError, getLoginProblemMessageKey } from "@/lib/login-error";
 import { EVERNOTE_MIGRATION_PATH } from "@/lib/routes";
 import { syncPublishedNoteBodyFont } from "@/lib/published-note-body-font";
@@ -133,10 +141,38 @@ const AuthenticatedWorkspace = ({
 
   const sessionUserId = sessionQuery.data?.user?.id ?? null;
   const sessionCloudName = sessionQuery.data?.authenticated ? sessionQuery.data.cloud?.name?.trim() || null : null;
+  const sessionEntitlementSignature = buildSessionEntitlementSignature(sessionQuery.data);
+  const isCloudSession = Boolean(sessionQuery.data?.authenticated && sessionQuery.data.cloud);
   useEffect(() => {
     // Code block language memory lasts for one editing session only.
     resetRememberedCodeBlockLanguage();
   }, [sessionUserId]);
+
+  useEffect(() => {
+    const changed = syncCloudEntitlementSessionSignature(sessionEntitlementSignature);
+    if (changed) {
+      void queryClient.invalidateQueries({ queryKey: ["cloud", "account-status"] });
+    }
+  }, [queryClient, sessionEntitlementSignature]);
+
+  useEffect(() => {
+    const handleEntitlementChanged = () => {
+      void queryClient.invalidateQueries({ queryKey: ["auth", "session"] });
+      void queryClient.invalidateQueries({ queryKey: ["cloud", "account-status"] });
+    };
+
+    window.addEventListener(CLOUD_ENTITLEMENT_CHANGED_EVENT, handleEntitlementChanged);
+    return () => window.removeEventListener(CLOUD_ENTITLEMENT_CHANGED_EVENT, handleEntitlementChanged);
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (!isCloudSession) return;
+    return startCloudBillingReturnListener({
+      onRefresh: () => {
+        void queryClient.invalidateQueries({ queryKey: ["auth", "session"] });
+      },
+    });
+  }, [isCloudSession, queryClient]);
 
   useEffect(() => {
     if (siteManagement || oauthAuthorize) return;
@@ -303,6 +339,8 @@ const AuthenticatedWorkspace = ({
           mirror.createLocalDataScope(paths.getPersistentDataScopeOrigin(window.location.origin), userId),
         ).catch(() => undefined);
       }
+      resetCloudEntitlementTracker();
+      clearPendingCloudBillingReturn();
       queryClient.clear();
       queryClient.setQueryData<AuthSession>(["auth", "session"], {
         authRequired: true,

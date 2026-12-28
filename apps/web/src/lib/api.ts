@@ -15,6 +15,11 @@ import {
   POSTER_RENDER_SESSION_PROTOCOL_PREFIX,
 } from "@edgeever/shared/poster-render-events";
 import { createClientUuid } from "./client-id";
+import {
+  clearPendingCloudBillingReturn,
+  observeCloudEntitlementResponse,
+  resetCloudEntitlementTracker,
+} from "./cloud-entitlement-sync";
 
 export { ApiRequestError };
 export type {
@@ -101,6 +106,8 @@ export const cacheDesktopSession = async (session: AuthSession) => {
 };
 
 export const clearCachedDesktopSession = () => {
+  resetCloudEntitlementTracker();
+  clearPendingCloudBillingReturn();
   if (typeof window === "undefined" || !window.edgeeverDesktop?.isAvailable) return;
   try {
     window.localStorage.removeItem(DESKTOP_SESSION_STORAGE_KEY);
@@ -402,9 +409,23 @@ const companionAttachmentTools: WebCompanionAttachmentTools = {
   transcribeResource: async (input) => (await loadCompanionAttachmentTools()).transcribeResource(input),
 };
 
+const apiFetch: typeof fetch = async (input, init) => {
+  const scope = `${getConfiguredDesktopApiBaseUrl()}\0${getDesktopSessionToken() ?? ""}`;
+  const response = await globalThis.fetch(input, init);
+  if (scope === `${getConfiguredDesktopApiBaseUrl()}\0${getDesktopSessionToken() ?? ""}`) {
+    observeCloudEntitlementResponse({
+      scope,
+      url: typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+      response,
+    });
+  }
+  return response;
+};
+
 const client = createEdgeEverClient({
   baseUrl: getConfiguredDesktopApiBaseUrl,
   token: getDesktopSessionToken,
+  fetch: apiFetch,
   beforeRequest,
   shouldAttachToken: (path) => !isLoginRequest(path),
   onUnauthorized: handleUnauthorized,

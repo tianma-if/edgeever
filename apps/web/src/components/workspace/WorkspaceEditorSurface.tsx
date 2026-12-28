@@ -1,5 +1,6 @@
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import type { QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { getWorkspaceSession } from "@/lib/api";
 import { useTranslation } from "react-i18next";
 import {
   markdownToDoc,
@@ -192,7 +193,12 @@ export const WorkspaceEditorSurface = ({
   onEditorMemoNotebookChanged,
 }: WorkspaceEditorSurfaceProps) => {
   const { t, i18n } = useTranslation();
-  const instanceReadOnly = queryClient.getQueryData<{ readOnly?: boolean }>(["auth", "session"])?.readOnly === true;
+  const authSessionQuery = useQuery<{ readOnly?: boolean }>({
+    queryKey: ["auth", "session"],
+    queryFn: getWorkspaceSession,
+    enabled: false,
+  });
+  const instanceReadOnly = (authSessionQuery.data ?? queryClient.getQueryData<{ readOnly?: boolean }>(["auth", "session"]))?.readOnly === true;
   const isReadOnlyStructuredNote = Boolean(
     selectedMemo && (memoView === "trash" || memoView === "shared" || selectedMemo.isDeleted || instanceReadOnly),
   );

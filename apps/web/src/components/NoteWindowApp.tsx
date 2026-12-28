@@ -8,6 +8,7 @@ import { EditorPaneErrorBoundary } from "@/components/EditorPaneErrorBoundary";
 import { Button } from "@/components/ui/button";
 import { api, getCachedDesktopSession } from "@/lib/api";
 import { getPersistentDataScopeOrigin } from "@/lib/app-page-path";
+import { CLOUD_ENTITLEMENT_CHANGED_EVENT } from "@/lib/cloud-entitlement-sync";
 import {
   DESKTOP_FOCUS_WIDTH_STORAGE_KEY,
   getShortcutActionForEvent,
@@ -54,6 +55,13 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
     initialData: () => getCachedDesktopSession() ?? undefined,
     retry: false,
   });
+  useEffect(() => {
+    const handleEntitlementChanged = () => {
+      void queryClient.invalidateQueries({ queryKey: ["auth", "session"] });
+    };
+    window.addEventListener(CLOUD_ENTITLEMENT_CHANGED_EVENT, handleEntitlementChanged);
+    return () => window.removeEventListener(CLOUD_ENTITLEMENT_CHANGED_EVENT, handleEntitlementChanged);
+  }, [queryClient]);
   const userId = sessionQuery.data?.authenticated ? sessionQuery.data.user?.id ?? null : null;
   const localDataScope = useMemo(
     () => createLocalDataScope(getPersistentDataScopeOrigin(window.location.origin), userId),

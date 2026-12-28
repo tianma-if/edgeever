@@ -20,7 +20,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { lazy, Suspense, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getWorkspaceSession } from "@/lib/api";
 import { isDesktopViewport } from "@/lib/workspace-shell";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
@@ -151,7 +152,12 @@ export const SettingsPane = ({
 }: SettingsPaneProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const authSession = queryClient.getQueryData<AuthSession>(["auth", "session"]);
+  const authSessionQuery = useQuery<AuthSession>({
+    queryKey: ["auth", "session"],
+    queryFn: getWorkspaceSession,
+    enabled: false,
+  });
+  const authSession = authSessionQuery.data ?? queryClient.getQueryData<AuthSession>(["auth", "session"]);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const selectTab = (tab: TabKey | null) => setSearchParams(tab ? { tab } : {}, { replace: true });

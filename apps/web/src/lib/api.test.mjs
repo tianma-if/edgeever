@@ -945,4 +945,45 @@ describe("desktop workspace during a server outage", () => {
     expect(appSource).toContain("initialData: getInitialDesktopWorkspaceSession");
     expect(appSource).toContain("initialDataUpdatedAt: 0");
   });
+
+  test("dispatches cloud-entitlement-changed when an API response returns a new X-EdgeEver-Cloud-Entitlement header", async () => {
+    await establishSession();
+    events.length = 0;
+
+    let entitlementHeader = "pro|1|2027-01-27T00:00:00.000Z|536870912|0|0|0";
+    globalThis.fetch = async (url) => {
+      const target = String(url);
+      if (target.endsWith("/api/v1/auth/session")) {
+        return new Response(JSON.stringify(session), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+            "X-EdgeEver-Cloud-Entitlement": entitlementHeader,
+          },
+        });
+      }
+      return new Response(JSON.stringify({ notebooks: [] }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "X-EdgeEver-Cloud-Entitlement": entitlementHeader,
+        },
+      });
+    };
+
+    await getWorkspaceSession();
+    expect(events).toEqual([]);
+
+    await api.listNotebooks();
+    expect(events).toEqual([]);
+
+    // Another device completes subscription payment -> next regular API response carries new entitlement
+    entitlementHeader = "pro|0||10737418240|0|1|1";
+    await api.listNotebooks();
+    expect(events).toEqual(["edgeever:cloud-entitlement-changed"]);
+
+    // Repeating with the upgraded header does not re-dispatch
+    await api.listNotebooks();
+    expect(events).toEqual(["edgeever:cloud-entitlement-changed"]);
+  });
 });
