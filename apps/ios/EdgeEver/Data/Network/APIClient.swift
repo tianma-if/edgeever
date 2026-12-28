@@ -1,10 +1,15 @@
 import Foundation
 
 actor APIClient {
+    static let cloudEntitlementHeader = "X-EdgeEver-Cloud-Entitlement"
+
     private(set) var baseURL: URL
     private(set) var token: String?
     var onUnauthorized: (@Sendable () -> Void)?
     private var onMfaRebindRequired: (@Sendable () -> Void)?
+    private var onEntitlementChanged: (@Sendable (String) -> Void)?
+    private var lastObservedEntitlementFingerprint: String?
+    private var expectCloudEntitlementBaseline = false
 
     let session: URLSession
     /// The models.dev fallback for model limits (#652); `nil` turns it off.
@@ -29,11 +34,26 @@ actor APIClient {
     }
 
     func update(baseURL: URL, token: String?, onUnauthorized: (@Sendable () -> Void)? = nil) {
-        self.baseURL = baseURL.edgeEverNormalizedBase
+        let normalizedBase = baseURL.edgeEverNormalizedBase
+        if normalizedBase != self.baseURL || token != self.token {
+            lastObservedEntitlementFingerprint = nil
+            expectCloudEntitlementBaseline = false
+        }
+        self.baseURL = normalizedBase
         self.token = token
         if let onUnauthorized {
             self.onUnauthorized = onUnauthorized
         }
+    }
+
+    func configureEntitlementTracking(persistedFingerprint: String?, isCloudSession: Bool) {
+        let trimmed = persistedFingerprint?.trimmingCharacters(in: .whitespacesAndNewlines)
+        lastObservedEntitlementFingerprint = (trimmed?.isEmpty == false) ? trimmed : nil
+        expectCloudEntitlementBaseline = isCloudSession
+    }
+
+    var currentEntitlementFingerprint: String? {
+        lastObservedEntitlementFingerprint
     }
 
     func setOnUnauthorized(_ handler: (@Sendable () -> Void)?) {
@@ -44,6 +64,11 @@ actor APIClient {
     /// recovery-code session). The UI must switch to the forced rebind screen.
     func setOnMfaRebindRequired(_ handler: (@Sendable () -> Void)?) {
         onMfaRebindRequired = handler
+    }
+
+    /// Called when an authenticated API response returns a changed `X-EdgeEver-Cloud-Entitlement` header.
+    func setOnEntitlementChanged(_ handler: (@Sendable (String) -> Void)?) {
+        onEntitlementChanged = handler
     }
 
     // MARK: - Instance diagnostics
@@ -494,6 +519,11 @@ actor APIClient {
         }
         if http.statusCode == 401, notifyUnauthorized {
             onUnauthorized?()
+        } else if http.statusCode != 401 {
+            observeEntitlementHeader(
+                http.value(forHTTPHeaderField: Self.cloudEntitlementHeader),
+                path: request.url?.path ?? ""
+            )
         }
         guard (200 ..< 300).contains(http.statusCode) else {
             let error = Self.decodeAPIError(
@@ -507,6 +537,29 @@ actor APIClient {
             throw error
         }
         return data
+    }
+
+    private func observeEntitlementHeader(_ rawHeader: String?, path: String) {
+        guard let fingerprint = rawHeader?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !fingerprint.isEmpty
+        else { return }
+
+        if path == "/api/v1/auth/session" {
+            lastObservedEntitlementFingerprint = fingerprint
+            return
+        }
+
+        if let previous = lastObservedEntitlementFingerprint {
+            guard previous != fingerprint else { return }
+            lastObservedEntitlementFingerprint = fingerprint
+            onEntitlementChanged?(fingerprint)
+            return
+        }
+
+        lastObservedEntitlementFingerprint = fingerprint
+        if expectCloudEntitlementBaseline {
+            onEntitlementChanged?(fingerprint)
+        }
     }
 
     /// Build an `APIError` from an `{ "error": { code, message, details? } }` body.

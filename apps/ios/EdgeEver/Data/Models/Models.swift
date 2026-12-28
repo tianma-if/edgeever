@@ -52,6 +52,8 @@ struct MobileSession: Codable, Equatable, Sendable {
     var publicSharingEnabled: Bool?
     var storageQuotaBytes: Int?
     var storageUsedBytes: Int?
+    /// Last observed `X-EdgeEver-Cloud-Entitlement` header for cross-device subscription sync.
+    var entitlementFingerprint: String?
 
     var isCloudSession: Bool {
         cloud != nil || CloudAccountService.isManagedCloudOrigin(baseUrl)
