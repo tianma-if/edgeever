@@ -26,6 +26,7 @@ enum AppTheme {
     static let muted = Color(light: 0x94A3B8, dark: 0x949598)
     static let slate = Color(light: 0x475569, dark: 0xDDDDDF)
     static let filterActive = Color(light: 0x334155, dark: 0x484A4C)
+    static let switchTint = Color(light: 0x334155, dark: 0x64748B)
 
     // Brand
     static let accent = Color(light: 0x059669, dark: 0x82AB97)

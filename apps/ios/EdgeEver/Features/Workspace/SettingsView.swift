@@ -20,7 +20,6 @@ struct SettingsView: View {
     @State private var tab: RootTab?
     @State private var edgeSwipeOffset: CGFloat = 0
     @State private var isEdgeSwiping = false
-    @State private var showLocalePicker = false
     @State private var cloudAccountEmail: String?
     @State var copiedSystemInfo = false
     @State var instanceHealth: InstanceHealth?
@@ -154,23 +153,25 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 4)
 
-            Button {
-                withAnimation(Motion.chip) {
-                    env.preferences.theme = resolvedDarkMode ? "light" : "dark"
+            if tab == nil {
+                Button {
+                    withAnimation(Motion.chip) {
+                        env.preferences.theme = resolvedDarkMode ? "light" : "dark"
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: resolvedDarkMode ? "sun.max" : "moon")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text(themeToggleLabel)
+                            .font(.system(size: 14, weight: .bold))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(AppTheme.slate)
+                    .padding(.horizontal, 8)
+                    .frame(height: 36)
                 }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: resolvedDarkMode ? "sun.max" : "moon")
-                        .font(.system(size: 16, weight: .semibold))
-                    Text(themeToggleLabel)
-                        .font(.system(size: 14, weight: .bold))
-                        .lineLimit(1)
-                }
-                .foregroundStyle(AppTheme.slate)
-                .padding(.horizontal, 8)
-                .frame(height: 36)
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 56)
@@ -335,104 +336,124 @@ struct SettingsView: View {
     }
 
     private var generalContent: some View {
-        VStack(spacing: 16) {
-            settingsGroup(
-                title: env.preferences.t("偏好设置", en: "Preferences", pl: "Preferencje"),
-                icon: "photo"
+        VStack(spacing: 20) {
+            generalSettingsSection(
+                title: env.preferences.t("外观与语言", en: "Appearance & Language", ja: "外観と言語", pl: "Wygląd i język")
             ) {
-                preferenceBlock(
-                    title: env.preferences.t("界面语言", en: "Language", pl: "Język"),
-                    description: env.preferences.t("切换产品界面的显示语言。", en: "Switch the product UI language.", pl: "Zmień język interfejsu aplikacji.")
+                generalMenuRow(
+                    title: env.preferences.t("外观", en: "Appearance", ja: "外観", pl: "Wygląd"),
+                    value: themeLabel,
+                    showTopBorder: false
                 ) {
-                    Menu {
-                        Button(env.preferences.t("跟随系统", en: "System", ja: "システムに合わせる", pl: "Systemowy")) {
-                            env.preferences.localeCode = "system"
-                        }
-                        ForEach(AppUILanguage.allCases, id: \.self) { language in
-                            Button(language.displayName) {
-                                env.preferences.localeCode = language.rawValue
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            Text(localeLabel)
-                                .font(.system(size: 14))
-                                .foregroundStyle(AppTheme.title)
-                            Spacer()
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(AppTheme.secondary)
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 40)
-                        .background(AppTheme.card)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8).stroke(AppTheme.border, lineWidth: 1)
-                        )
+                    menuChoiceButton(
+                        title: env.preferences.t("跟随系统", en: "System", ja: "システムに合わせる", pl: "Systemowy"),
+                        selected: env.preferences.theme != "light" && env.preferences.theme != "dark"
+                    ) {
+                        withAnimation(Motion.chip) { env.preferences.theme = "system" }
+                    }
+                    menuChoiceButton(
+                        title: env.preferences.t("浅色", en: "Light", ja: "ライト", pl: "Jasny"),
+                        selected: env.preferences.theme == "light"
+                    ) {
+                        withAnimation(Motion.chip) { env.preferences.theme = "light" }
+                    }
+                    menuChoiceButton(
+                        title: env.preferences.t("深色", en: "Dark", ja: "ダーク", pl: "Ciemny"),
+                        selected: env.preferences.theme == "dark"
+                    ) {
+                        withAnimation(Motion.chip) { env.preferences.theme = "dark" }
                     }
                 }
 
-                preferenceBlock(
-                    title: env.preferences.t("压缩笔记内图片", en: "Compress note images", pl: "Kompresuj obrazy w notatkach"),
-                    description: env.preferences.t(
-                        "上传前在本地压缩大图以节省空间，自动保护长截图宽度并跳过小图与动图；关闭可始终保留原图。",
-                        en: "Compress large images locally before upload while preserving long-screenshot width and skipping small or animated images. Turn off to always keep originals.",
-                        ja: "アップロード前に大きな画像を端末内で圧縮して容量を節約します（縦長スクショの幅を保ち、小さい画像やアニメーションは除外）。オフにすると常に元画像を保持します。",
-                        pl: "Kompresuj duże obrazy lokalnie przed przesłaniem, zachowując szerokość długich zrzutów ekranu i pomijając małe lub animowane obrazy. Wyłącz, aby zawsze zachowywać oryginały."
-                    ),
+                generalMenuRow(
+                    title: env.preferences.t("界面语言", en: "Language", pl: "Język"),
+                    value: localeLabel,
                     showTopBorder: true
                 ) {
-                    Toggle("", isOn: Bindable(env.preferences).useCompression)
-                        .labelsHidden()
-                        .tint(AppTheme.accent)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    menuChoiceButton(
+                        title: env.preferences.t("跟随系统", en: "System", ja: "システムに合わせる", pl: "Systemowy"),
+                        selected: env.preferences.localeCode == "system"
+                    ) {
+                        env.preferences.localeCode = "system"
+                    }
+                    ForEach(AppUILanguage.allCases, id: \.self) { language in
+                        menuChoiceButton(
+                            title: language.displayName,
+                            selected: env.preferences.localeCode == language.rawValue
+                        ) {
+                            env.preferences.localeCode = language.rawValue
+                        }
+                    }
                 }
+            }
 
-                preferenceBlock(
+            generalSettingsSection(
+                title: env.preferences.t("浏览与编辑", en: "Reading & Editing", ja: "閲覧と編集", pl: "Czytanie i edycja")
+            ) {
+                generalToggleRow(
                     title: env.preferences.t("父笔记本中显示子笔记本笔记", en: "Show notes from sub-notebooks", ja: "サブノートブックのノートを表示", pl: "Pokazuj notatki z podnotatników"),
-                    showTopBorder: true
-                ) {
-                    Toggle("", isOn: Bindable(env.preferences).showDescendantNotes)
-                        .labelsHidden()
-                        .tint(AppTheme.accent)
-                        .accessibilityLabel(env.preferences.t(
-                            "是否在父笔记本中显示子笔记本中的笔记",
-                            en: "Show notes from sub-notebooks in parent notebooks",
-                            ja: "親ノートブックにサブノートブックのノートを表示する",
-                            pl: "Pokazuj notatki z podnotatników w notatnikach nadrzędnych"
-                        ))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                    subtitle: env.preferences.t(
+                        "查看父笔记本时，一并列出子笔记本中的笔记。",
+                        en: "Include notes from sub-notebooks when viewing a parent notebook.",
+                        ja: "親ノートブックを開くとき、サブノートブックのノートもあわせて表示します。",
+                        pl: "Wyświetlaj też notatki z podnotatników podczas przeglądania notatnika nadrzędnego."
+                    ),
+                    accessibilityLabel: env.preferences.t(
+                        "是否在父笔记本中显示子笔记本中的笔记",
+                        en: "Show notes from sub-notebooks in parent notebooks",
+                        ja: "親ノートブックにサブノートブックのノートを表示する",
+                        pl: "Pokazuj notatki z podnotatników w notatnikach nadrzędnych"
+                    ),
+                    isOn: Bindable(env.preferences).showDescendantNotes,
+                    showTopBorder: false
+                )
 
-                preferenceBlock(
+                generalToggleRow(
                     title: env.preferences.t(
                         "点击正文直接进入编辑",
                         en: "Tap body to edit",
                         ja: "本文タップで編集を開始",
                         pl: "Dotknij treści, aby edytować"
                     ),
-                    description: env.preferences.t(
-                        "开启后，在阅读页点击正文空白或文字位置即可直接在点击处落光标编辑；关闭时仍需双击正文或点击右下角编辑按钮。",
-                        en: "When enabled, tapping text or body space in read view enters edit mode at that position. When off, double-tap the body or tap the edit button.",
-                        ja: "オンにすると、閲覧中に本文の文字や余白をタップした位置へカーソルを置いてすぐ編集できます。オフの場合はダブルタップまたは編集ボタンで編集に入ります。",
-                        pl: "Po włączeniu dotknięcie tekstu lub treści w widoku czytania otwiera edycję w dotkniętym miejscu. Gdy wyłączone, użyj podwójnego dotknięcia lub przycisku edycji."
+                    subtitle: env.preferences.t(
+                        "阅读时轻点正文即可落光标编辑；关闭时需双击或点编辑按钮。",
+                        en: "Tap text in read view to place the cursor and edit; when off, double-tap or use the edit button.",
+                        ja: "閲覧中に本文をタップしてすぐ編集できます。オフの場合はダブルタップか編集ボタンを使います。",
+                        pl: "Dotknij treści w widoku czytania, aby zacząć edycję; po wyłączeniu użyj podwójnego dotknięcia lub przycisku edycji."
                     ),
+                    accessibilityLabel: env.preferences.t(
+                        "是否在阅读页点击正文直接进入编辑",
+                        en: "Tap note body in read view to start editing",
+                        ja: "閲覧中に本文をタップしてすぐ編集を開始する",
+                        pl: "Dotknij treści notatki w widoku czytania, aby rozpocząć edycję"
+                    ),
+                    isOn: Bindable(env.preferences).tapBodyToEdit,
                     showTopBorder: true
-                ) {
-                    Toggle("", isOn: Bindable(env.preferences).tapBodyToEdit)
-                        .labelsHidden()
-                        .tint(AppTheme.accent)
-                        .accessibilityLabel(env.preferences.t(
-                            "是否在阅读页点击正文直接进入编辑",
-                            en: "Tap note body in read view to start editing",
-                            ja: "閲覧中に本文をタップしてすぐ編集を開始する",
-                            pl: "Dotknij treści notatki w widoku czytania, aby rozpocząć edycję"
-                        ))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                // List density lives in list-options sheet (Android NotesActionsModal), not here.
+                )
             }
+
+            generalSettingsSection(
+                title: env.preferences.t("图片", en: "Images", ja: "画像", pl: "Obrazy")
+            ) {
+                generalToggleRow(
+                    title: env.preferences.t("压缩笔记内图片", en: "Compress note images", pl: "Kompresuj obrazy w notatkach"),
+                    subtitle: env.preferences.t(
+                        "上传前在本地压缩大图，保留长截图清晰度并跳过小图与动图。",
+                        en: "Compress large images locally before upload while preserving long-screenshot clarity and skipping small or animated images.",
+                        ja: "アップロード前に大きな画像を端末内で圧縮し、縦長スクショの鮮明さを保ちつつ小さい画像や動画像は除外します。",
+                        pl: "Kompresuj duże obrazy lokalnie przed przesłaniem, zachowując ostrość długich zrzutów ekranu i pomijając małe lub animowane obrazy."
+                    ),
+                    accessibilityLabel: env.preferences.t(
+                        "是否压缩笔记内图片",
+                        en: "Compress images in notes",
+                        ja: "ノート内の画像を圧縮する",
+                        pl: "Kompresuj obrazy w notatkach"
+                    ),
+                    isOn: Bindable(env.preferences).useCompression,
+                    showTopBorder: false
+                )
+            }
+            // List density lives in list-options sheet (Android NotesActionsModal), not here.
         }
     }
 
@@ -604,6 +625,17 @@ struct SettingsView: View {
 
     // MARK: - Building blocks
 
+    private var themeLabel: String {
+        switch env.preferences.theme {
+        case "light":
+            return env.preferences.t("浅色", en: "Light", ja: "ライト", pl: "Jasny")
+        case "dark":
+            return env.preferences.t("深色", en: "Dark", ja: "ダーク", pl: "Ciemny")
+        default:
+            return env.preferences.t("跟随系统", en: "System", ja: "システムに合わせる", pl: "Systemowy")
+        }
+    }
+
     private var localeLabel: String {
         if env.preferences.localeCode != "system",
            let matched = AppUILocale.match(env.preferences.localeCode)
@@ -611,6 +643,110 @@ struct SettingsView: View {
             return matched.displayName
         }
         return env.preferences.t("跟随系统", en: "System", ja: "システムに合わせる", pl: "Systemowy")
+    }
+
+    private func generalSettingsSection<Content: View>(
+        title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(AppTheme.secondary)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 8)
+            settingsMenuCard {
+                content()
+            }
+        }
+    }
+
+    private func menuChoiceButton(
+        title: String,
+        selected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            if selected {
+                Label(title, systemImage: "checkmark")
+            } else {
+                Text(title)
+            }
+        }
+    }
+
+    private func generalMenuRow<MenuContent: View>(
+        title: String,
+        value: String,
+        showTopBorder: Bool,
+        @ViewBuilder menuContent: () -> MenuContent
+    ) -> some View {
+        Menu {
+            menuContent()
+        } label: {
+            HStack(spacing: 12) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(AppTheme.title)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 4) {
+                    Text(value)
+                        .font(.system(size: 14))
+                        .foregroundStyle(AppTheme.secondary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppTheme.muted)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .frame(minHeight: 54)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .top) {
+            if showTopBorder {
+                Rectangle().fill(AppTheme.cardBorder).frame(height: 1)
+                    .padding(.leading, 16)
+            }
+        }
+    }
+
+    private func generalToggleRow(
+        title: String,
+        subtitle: String? = nil,
+        accessibilityLabel: String,
+        isOn: Binding<Bool>,
+        showTopBorder: Bool
+    ) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(AppTheme.title)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .tint(AppTheme.switchTint)
+                .accessibilityLabel(accessibilityLabel)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .frame(minHeight: 58)
+        .overlay(alignment: .top) {
+            if showTopBorder {
+                Rectangle().fill(AppTheme.cardBorder).frame(height: 1)
+                    .padding(.leading, 16)
+            }
+        }
     }
 
     func settingsGroup<Content: View>(
@@ -636,34 +772,5 @@ struct SettingsView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(AppTheme.border, lineWidth: 1)
         )
-    }
-
-    private func preferenceBlock<Content: View>(
-        title: String,
-        description: String? = nil,
-        showTopBorder: Bool = false,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(AppTheme.title)
-                if let description {
-                    Text(description)
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppTheme.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            content()
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) {
-            if showTopBorder {
-                Rectangle().fill(AppTheme.cardBorder).frame(height: 1)
-            }
-        }
     }
 }

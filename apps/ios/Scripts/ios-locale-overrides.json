@@ -1,5 +1,50 @@
 {
   "exact": {
+    "外观与语言": {
+      "zh-TW": "外觀與語言",
+      "ja": "外観と言語",
+      "pl": "Wygląd i język",
+      "ru": "Внешний вид и язык",
+      "es": "Apariencia e idioma",
+      "de": "Darstellung & Sprache",
+      "fr": "Apparence et langue"
+    },
+    "浏览与编辑": {
+      "zh-TW": "瀏覽與編輯",
+      "ja": "閲覧と編集",
+      "pl": "Czytanie i edycja",
+      "ru": "Чтение и редактирование",
+      "es": "Lectura y edición",
+      "de": "Lesen & Bearbeiten",
+      "fr": "Lecture et édition"
+    },
+    "查看父笔记本时，一并列出子笔记本中的笔记。": {
+      "zh-TW": "檢視父筆記本時，一併列出子筆記本中的筆記。",
+      "ja": "親ノートブックを開くとき、サブノートブックのノートもあわせて表示します。",
+      "pl": "Wyświetlaj też notatki z podnotatników podczas przeglądania notatnika nadrzędnego.",
+      "ru": "Показывать заметки из вложенных блокнотов при просмотре родительского.",
+      "es": "Incluye las notas de los subcuadernos al ver un cuaderno principal.",
+      "de": "Notizen aus Unternotizbüchern im übergeordneten Notizbuch mit anzeigen.",
+      "fr": "Inclure les notes des sous-carnets lors de l'affichage d'un carnet parent."
+    },
+    "阅读时轻点正文即可落光标编辑；关闭时需双击或点编辑按钮。": {
+      "zh-TW": "閱讀時輕點正文即可落游標編輯；關閉時需雙擊或點編輯按鈕。",
+      "ja": "閲覧中に本文をタップしてすぐ編集できます。オフの場合はダブルタップか編集ボタンを使います。",
+      "pl": "Dotknij treści w widoku czytania, aby zacząć edycję; po wyłączeniu użyj podwójnego dotknięcia lub przycisku edycji.",
+      "ru": "Нажмите на текст при чтении, чтобы сразу перейти к редактированию; при отключении используйте двойное нажатие или кнопку редактирования.",
+      "es": "Toca el texto al leer para colocar el cursor y editar; si está desactivado, haz doble toque o usa el botón de editar.",
+      "de": "Beim Lesen auf den Text tippen, um direkt zu bearbeiten; deaktiviert per Doppeltipp oder Bearbeiten-Taste.",
+      "fr": "Touchez le texte en lecture pour éditer directement ; désactivé, utilisez un double appui ou le bouton d'édition."
+    },
+    "上传前在本地压缩大图，保留长截图清晰度并跳过小图与动图。": {
+      "zh-TW": "上傳前在本機壓縮大圖，保留長截圖清晰度並略過小圖與動圖。",
+      "ja": "アップロード前に大きな画像を端末内で圧縮し、縦長スクショの鮮明さを保ちつつ小さい画像や動画像は除外します。",
+      "pl": "Kompresuj duże obrazy lokalnie przed przesłaniem, zachowując ostrość długich zrzutów ekranu i pomijając małe lub animowane obrazy.",
+      "ru": "Сжимать большие изображения локально перед загрузкой, сохраняя чёткость длинных скриншотов и пропуская маленькие или анимированные.",
+      "es": "Comprime localmente las imágenes grandes antes de subirlas, manteniendo la nitidez de capturas largas y omitiendo imágenes pequeñas o animadas.",
+      "de": "Große Bilder vor dem Hochladen lokal komprimieren, dabei lange Screenshots scharf halten und kleine oder animierte Bilder überspringen.",
+      "fr": "Compresser localement les grandes images avant l'envoi, en préservant la netteté des captures longues et en ignorant les petites images ou animations."
+    },
     "工作区到期及状态变更提醒将发送至注册邮箱。": {
       "zh-TW": "工作區到期及狀態變更提醒將寄送至註冊電子郵件。",
       "ja": "ワークスペースの期限や状態変更のお知らせは登録メールアドレス宛に送信されます。",

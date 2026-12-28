@@ -174,4 +174,28 @@ describe("mobile locale translation", () => {
       expect({ locale, untranslated }).toEqual({ locale, untranslated: [] });
     }
   });
+
+  test("translates redesigned general settings copy across locales", () => {
+    const keys = [
+      "外观与语言",
+      "浏览与编辑",
+      "媒体与存储",
+      "外观",
+      "浅色",
+      "深色",
+      "清理",
+      "查看父笔记本时，一并列出子笔记本中的笔记。",
+      "阅读时轻点正文即可落光标编辑；关闭时需双击或点编辑按钮。",
+      "切回应用时检测网页链接并提示剪藏；关闭可减少系统读取提示。",
+      "上传前将大图转为 WebP，保留长截图清晰度并跳过小图与动图。",
+    ];
+    const sameInTraditionalChinese = new Set(["清理", "深色"]);
+    const sameInJapanese = new Set(["外观"]);
+    for (const locale of ["en-US", "ja", "pl", "zh-TW", "ru", "es", "de", "fr"]) {
+      const untranslated = keys.filter((key) => translateMobileText(key, locale) === key
+        && !(locale === "zh-TW" && sameInTraditionalChinese.has(key))
+        && !(locale === "ja" && sameInJapanese.has(key)));
+      expect({ locale, untranslated }).toEqual({ locale, untranslated: [] });
+    }
+  });
 });
