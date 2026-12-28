@@ -209,6 +209,7 @@ export const WorkspaceEditorSurface = ({
   const syncSavedMemo = async (
     memo: MemoDetail,
     options?: {
+      optimisticNotebookCounts?: boolean;
       beforeInvalidate?: () => Promise<void>;
       extraInvalidations?: Array<Promise<unknown>>;
     },
@@ -218,6 +219,7 @@ export const WorkspaceEditorSurface = ({
       queryClient,
       memo,
       previousMemo: selectedMemo,
+      optimisticNotebookCounts: options?.optimisticNotebookCounts,
       memoView,
       onNotebookMoved: onEditorMemoNotebookChanged,
     });
@@ -416,6 +418,8 @@ export const WorkspaceEditorSurface = ({
           onBackToList={onBackToListFromRichEditor}
           onSaved={(memo) =>
             syncSavedMemo(memo, {
+              // Desktop sync may have already counted this move while its PATCH was in flight.
+              optimisticNotebookCounts: !window.edgeeverDesktop?.isAvailable,
               beforeInvalidate: async () => {
                 if (memo.rowPage && memo.title !== selectedMemo?.title) await onRunQueuedSync();
               },

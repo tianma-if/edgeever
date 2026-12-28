@@ -930,6 +930,30 @@ const todoMemos = (await request("memo.listTodoMemos")).memos;
 assert.ok(todoMemos.some((memo) => memo.id === todoCreated.id), "memo.listTodoMemos should include notes with task items");
 assert.ok(!todoMemos.some((memo) => memo.id === plainCreated.id), "memo.listTodoMemos should skip notes without task items");
 
+const moveSource = remoteMemo("memo_move_ack");
+await applyRemoteMemo(moveSource);
+await request("memo.update", {
+  memoId: moveSource.id, contentMarkdown: "pending draft",
+  expectedRevision: moveSource.revision, expectedContentHash: moveSource.contentHash,
+});
+const beforeMove = await request("sync.outbox.list", { limit: 200, includeConflicts: true });
+const receipt = { memoId: moveSource.id, notebookId: batchNotebook.id, revision: 1, updatedAt: moveSource.updatedAt };
+const moved = await request("memo.acknowledgeMove", receipt);
+assert.equal(moved.queued, true);
+assert.equal(moved.memo.contentMarkdown, "pending draft");
+assert.equal(moved.memo.notebookId, batchNotebook.id);
+assert.equal(moved.memo.revision, 1);
+assert.deepEqual(await request("sync.outbox.list", { limit: 200, includeConflicts: true }), beforeMove);
+
+const draft = beforeMove.items.find(item => item.entityId === moveSource.id);
+const newer = { ...moveSource, revision: 2, contentMarkdown: "newer body", contentHash: "newer" };
+await request("sync.outbox.ack", { id: draft.id, version: draft.version, remoteMemo: newer });
+const late = await request("memo.acknowledgeMove", receipt);
+assert.equal(late.queued, false);
+assert.equal(late.memo.contentMarkdown, newer.contentMarkdown);
+assert.equal(late.memo.notebookId, newer.notebookId);
+assert.equal(late.memo.revision, 2);
+
 child.stdin.end();
 await new Promise((resolve) => child.once("close", resolve));
-console.log(JSON.stringify({ ok: true, checked: ["notebook.appearance.roundtrip-sync-rollback", "memo.create", "memo.list.search", "memo.list.untitled", "memo.list.noteKind", "memo.table.v4.edit-restore", "memo.list.tag", "memo.list.subtree", "memo.listTodoMemos", "memo.update", "memo.update.coalesce", "memo.revisions", "memo.restoreRevision", "memo.revision.cache", "tag.rename", "memo.moveBatch", "memo.pinBatch", "memo.deleteBatch", "memo.restore", "memo.emptyTrash", "memo.merge", "template.cache", "template.create.payload", "template.delete", "storage.backup", "storage.backups", "storage.restore", "sync.apply.merge-page-order", "sync.apply.deleted-notebook", "sync.apply.renamed-inbox", "sync.outbox", "sync.outbox.notebook-remap", "sync.outbox.notebook-remap-rollback", "sync.outbox.retry", "sync.outbox.recoverMemoUpdate", "sync.outbox.discard", "notebook.delete.empty-tree", "notebook.delete.not-empty", "sync.outbox.adopt-and-ack", "sync.outbox.missing-404"] }));
+console.log(JSON.stringify({ ok: true, checked: ["notebook.appearance.roundtrip-sync-rollback", "memo.create", "memo.list.search", "memo.list.untitled", "memo.list.noteKind", "memo.table.v4.edit-restore", "memo.list.tag", "memo.list.subtree", "memo.listTodoMemos", "memo.update", "memo.update.coalesce", "memo.revisions", "memo.restoreRevision", "memo.revision.cache", "tag.rename", "memo.acknowledgeMove", "memo.moveBatch", "memo.pinBatch", "memo.deleteBatch", "memo.restore", "memo.emptyTrash", "memo.merge", "template.cache", "template.create.payload", "template.delete", "storage.backup", "storage.backups", "storage.restore", "sync.apply.merge-page-order", "sync.apply.deleted-notebook", "sync.apply.renamed-inbox", "sync.outbox", "sync.outbox.notebook-remap", "sync.outbox.notebook-remap-rollback", "sync.outbox.retry", "sync.outbox.recoverMemoUpdate", "sync.outbox.discard", "notebook.delete.empty-tree", "notebook.delete.not-empty", "sync.outbox.adopt-and-ack", "sync.outbox.missing-404"] }));

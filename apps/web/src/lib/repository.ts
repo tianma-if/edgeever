@@ -94,6 +94,7 @@ export type EdgeEverRepository = {
   listTags(): Promise<{ tags: TagSummary[] }>;
   renameTag(tag: string, name: string): Promise<{ ok: true; updated: number }>;
   deleteTag(tag: string): Promise<{ ok: true; updated: number }>;
+  moveMemo(memoId: string, input: { expectedRevision: number; notebookId: string }): Promise<{ memo: MemoDetail; queued?: boolean }>;
   moveMemos(input: { memoIds: string[]; notebookId: string }): Promise<{ ok: true; moved: number }>;
   deleteMemos(input: { memoIds: string[]; permanent?: boolean }): Promise<{ ok: true; deleted: number }>;
   emptyTrash(): Promise<{ ok: true; deleted: number }>;
@@ -506,6 +507,7 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
     return { ok: true as const, updated };
   },
+  moveMemo: (memoId, input) => api.updateMemo(memoId, input),
   moveMemos: async (input) => {
     const moved = await applyLocalMemoMove(scope, input.memoIds, input.notebookId);
     await queueLocalAction(scope, "memo.moveBatch", input.memoIds.join(","), input);

@@ -195,11 +195,13 @@ export const applySavedMemoToWorkspaceCache = ({
   previousMemo,
   memoView,
   onNotebookMoved,
+  optimisticNotebookCounts = true,
 }: {
   queryClient: QueryClient;
   memo: MemoDetail;
   previousMemo: Pick<MemoDetail, "id" | "notebookId"> | null;
   memoView: MemoView;
+  optimisticNotebookCounts?: boolean;
   onNotebookMoved?: (moved: { id: string; notebookId: string }) => void;
 }) => {
   const movedNotebook = Boolean(
@@ -208,7 +210,7 @@ export const applySavedMemoToWorkspaceCache = ({
   cacheMemoDetail(queryClient, memo, memoView);
   updateMemoSummaryInLists(queryClient, memoToSummary(memo));
   if (movedNotebook && previousMemo) {
-    if (!memo.isDeleted) {
+    if (optimisticNotebookCounts && !memo.isDeleted) {
       moveNotebookMemoCount(queryClient, previousMemo.notebookId, memo.notebookId);
     }
     onNotebookMoved?.({ id: memo.id, notebookId: memo.notebookId });

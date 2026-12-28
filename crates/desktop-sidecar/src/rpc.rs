@@ -226,6 +226,7 @@ pub(crate) fn handle(
         "tag.list" => list_tags(database),
         "tag.rename" => rewrite_tag(database, &params, false),
         "tag.delete" => rewrite_tag(database, &params, true),
+        "memo.acknowledgeMove" => crate::memo::acknowledge_move(database, &params),
         "memo.moveBatch" => move_memos(database, &params),
         "memo.deleteBatch" => delete_memos(database, &params),
         "memo.emptyTrash" => empty_trash(database),

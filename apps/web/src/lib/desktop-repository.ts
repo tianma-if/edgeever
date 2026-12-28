@@ -396,6 +396,16 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
     window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
     return result;
   }),
+  moveMemo: async (memoId, input) => {
+    const { memo } = await api.updateMemo(memoId, input);
+    const stored = await request("memo.acknowledgeMove", {
+      memoId,
+      notebookId: memo.notebookId,
+      revision: memo.revision,
+      updatedAt: memo.updatedAt,
+    });
+    return { memo: await repairDisplayedMemo(stored.memo), queued: stored.queued };
+  },
   moveMemos: (input) => request("memo.moveBatch", input).then((result) => {
     window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
     return result;

@@ -48,6 +48,7 @@ export const DESKTOP_RPC_METHODS = [
   "tag.list",
   "tag.rename",
   "tag.delete",
+  "memo.acknowledgeMove",
   "memo.moveBatch",
   "memo.deleteBatch",
   "memo.emptyTrash",
@@ -124,6 +125,7 @@ export type DesktopRpcResponses = {
   "tag.list": { tags: import("./types").TagSummary[] };
   "tag.rename": { ok: true; updated: number };
   "tag.delete": { ok: true; updated: number };
+  "memo.acknowledgeMove": { memo: MemoDetail; queued: boolean };
   "memo.moveBatch": { ok: true; moved: number };
   "memo.deleteBatch": { ok: true; deleted: number };
   "memo.emptyTrash": { ok: true; deleted: number };
@@ -178,6 +180,7 @@ export type DesktopRpcParams = {
   "tag.list": Record<string, never>;
   "tag.rename": { tag: string; name: string };
   "tag.delete": { tag: string };
+  "memo.acknowledgeMove": { memoId: string; notebookId: string; revision: number; updatedAt: string };
   "memo.moveBatch": { memoIds: string[]; notebookId: string };
   "memo.deleteBatch": { memoIds: string[]; permanent?: boolean };
   "memo.emptyTrash": Record<string, never>;
