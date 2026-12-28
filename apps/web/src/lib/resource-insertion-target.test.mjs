@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { Editor } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import StarterKit from "@tiptap/starter-kit";
+import { createEdgeEverDocumentExtensions } from "../../../../packages/shared/src/index.ts";
 import {
+  appendTrailingParagraphAtDocumentEnd,
   clampResourceInsertionTarget,
   clearNodeSelectionAtDocumentEnd,
   getResourceInsertionTarget,
@@ -117,5 +119,44 @@ describe("resource insertion target", () => {
       "second.webp",
     ]);
     editor.destroy();
+  });
+
+  test("appends and focuses a trailing paragraph when requested after trailing non-paragraph blocks", () => {
+    const trailingBlocks = [
+      { type: "codeBlock", content: [{ type: "text", text: "const x = 1;" }] },
+      {
+        type: "table",
+        content: [{ type: "tableRow", content: [{ type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "cell" }] }] }] }],
+      },
+      { type: "image", attrs: { src: "tail.webp" } },
+      { type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: "quote" }] }] },
+      { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "item" }] }] }] },
+    ];
+
+    for (const block of trailingBlocks) {
+      const editor = new Editor({
+        extensions: createEdgeEverDocumentExtensions({
+          mathematics: [],
+          starterKit: { trailingNode: false },
+        }),
+        content: { type: "doc", content: [block] },
+      });
+      expect(appendTrailingParagraphAtDocumentEnd(editor)).toBe(true);
+      const nodes = editor.getJSON().content ?? [];
+      expect(nodes).toHaveLength(2);
+      expect(nodes[1]?.type).toBe("paragraph");
+      expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+      expect(appendTrailingParagraphAtDocumentEnd(editor)).toBe(false);
+      editor.destroy();
+    }
+
+    const readOnlyEditor = new Editor({
+      editable: false,
+      extensions: [StarterKit],
+      content: { type: "doc", content: [{ type: "codeBlock", content: [{ type: "text", text: "ro" }] }] },
+    });
+    expect(appendTrailingParagraphAtDocumentEnd(readOnlyEditor)).toBe(false);
+    expect(readOnlyEditor.getJSON().content).toHaveLength(1);
+    readOnlyEditor.destroy();
   });
 });

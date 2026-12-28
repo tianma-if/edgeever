@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { Selection } from "@tiptap/pm/state";
-import { NodeSelection, Selection as ProseMirrorSelection } from "@tiptap/pm/state";
+import { NodeSelection, Selection as ProseMirrorSelection, TextSelection } from "@tiptap/pm/state";
 import { IMAGE_GALLERY_NODE_TYPE } from "@edgeever/shared";
 import type { Mapping } from "@tiptap/pm/transform";
 
@@ -82,5 +82,29 @@ export const clearNodeSelectionAtDocumentEnd = (editor: Editor) => {
   }
 
   editor.view.dispatch(editor.state.tr.setSelection(nextSelection));
+  return true;
+};
+
+/** Append a trailing paragraph when clicking below a trailing non-paragraph block. */
+export const appendTrailingParagraphAtDocumentEnd = (editor: Editor) => {
+  if (!editor.isEditable) {
+    return false;
+  }
+
+  const { doc, schema } = editor.state;
+  const lastChild = doc.lastChild;
+  if (!lastChild || lastChild.type.name === "paragraph") {
+    return false;
+  }
+
+  const paragraph = schema.nodes.paragraph?.createAndFill();
+  if (!paragraph) {
+    return false;
+  }
+
+  const insertPos = doc.content.size;
+  const tr = editor.state.tr.insert(insertPos, paragraph);
+  tr.setSelection(TextSelection.create(tr.doc, insertPos + 1));
+  editor.view.dispatch(tr);
   return true;
 };

@@ -38,7 +38,10 @@ import {
   type NoteLinkResolution,
 } from "@/lib/note-link-validation";
 import type { EdgeEverRepository } from "@/lib/repository";
-import { clearNodeSelectionAtDocumentEnd } from "@/lib/resource-insertion-target";
+import {
+  appendTrailingParagraphAtDocumentEnd,
+  clearNodeSelectionAtDocumentEnd,
+} from "@/lib/resource-insertion-target";
 import {
   getAttachmentHoverTarget,
   isInsideAttachmentHoverRegion,
@@ -557,13 +560,43 @@ export function useEditorLinkInteractions({
 
       const target = event.target;
       const proseMirror = event.currentTarget.querySelector<HTMLElement>(".ProseMirror");
+      const targetElement = target instanceof Element ? target : null;
+      const inEditorColumn = target === proseMirror
+        || target === event.currentTarget
+        || Boolean(targetElement?.closest("[data-editor-column]"));
       const clickedEmptyCanvas = target === proseMirror || (
         target instanceof Node &&
         proseMirror !== null &&
-        !proseMirror.contains(target)
+        !proseMirror.contains(target) &&
+        inEditorColumn
       );
       if (clickedEmptyCanvas) {
         editorCanvasInteractionVersionRef.current += 1;
+        const lastBlock = proseMirror
+          ? Array.from(proseMirror.children).reverse().find((child) => (
+            !child.classList.contains("ProseMirror-gapcursor")
+            && !child.classList.contains("ProseMirror-trailingBreak")
+          ))
+          : null;
+        const clickedBelowDocumentContent = Boolean(
+          proseMirror
+          && event.clientY > (lastBlock?.getBoundingClientRect().bottom ?? proseMirror.getBoundingClientRect().bottom),
+        );
+        const isInteractiveTarget = Boolean(
+          targetElement?.closest("button, a, input, textarea, select, [role='button'], [role='menu'], [role='dialog']"),
+        );
+        if (
+          !effectiveReadOnly
+          && isEditorReady(editor)
+          && editor.isEditable
+          && clickedBelowDocumentContent
+          && !isInteractiveTarget
+        ) {
+          if (appendTrailingParagraphAtDocumentEnd(editor)) {
+            editor.view.focus();
+            return;
+          }
+        }
         if (
           target === event.currentTarget &&
           !isMobileViewport &&

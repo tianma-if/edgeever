@@ -281,6 +281,7 @@ export const EditorPaneCanvas = ({
             : undefined}
         >
           <div
+            data-editor-column=""
             className={cn(
               "min-w-0 flex-1 transition-[max-width] duration-200",
               useMarkdownSourceEditor && "flex h-full min-h-0 flex-col",
