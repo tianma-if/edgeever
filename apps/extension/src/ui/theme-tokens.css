@@ -1,19 +1,20 @@
 /* One palette for extension pages and the Shadow DOM notification component. */
 :root,
 :host {
-  --background: #f5f5f5;
-  --foreground: #212121;
-  --card: #fff;
-  --primary: #171717;
-  --primary-foreground: #fff;
-  --muted: #f5f5f5;
-  --muted-foreground: #666666;
-  --popover: #fff;
-  --popover-foreground: #334155;
-  --border: #e0e0e0;
-  --ring: #262626;
+  --background: #f7f7f8;
+  --foreground: #2a3037;
+  --card: #ffffff;
+  --primary: #2a3037;
+  --primary-foreground: #ffffff;
+  --muted: #f4f5f6;
+  --muted-foreground: #6e747c;
+  --accent: #eceef0;
+  --popover: #ffffff;
+  --popover-foreground: #2a3037;
+  --border: #e8eaed;
+  --ring: #363c44;
   --radius: 0.5rem;
-  --notification-success-icon: #16a06e;
+  --notification-success-icon: #2a3037;
   --notification-error-icon: #be123c;
 }
 
@@ -28,9 +29,11 @@
     --primary-foreground: #17181a;
     --muted: #292a2d;
     --muted-foreground: #a1a1a1;
+    --accent: #323438;
     --popover: #202124;
     --popover-foreground: #e8e8e8;
     --border: #3a3c40;
     --ring: #a1a1a1;
+    --notification-success-icon: #e8e8e8;
   }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bookmark, Check, LockKeyhole, MousePointer2, Save, Settings } from "lucide-react";
+import { Bookmark, Check, FileText, LoaderCircle, LockKeyhole, Settings, SquareDashedMousePointer } from "lucide-react";
 import { getSettings, type ExtensionSettings, type SavedClip } from "../extension";
 import { captureCurrentPage, startRegionClip } from "../popup";
 import { t } from "../i18n";
@@ -7,11 +7,14 @@ import { Button, Status, type Feedback } from "./primitives";
 import { ClipEditor } from "./clip-editor";
 
 type CaptureMode = { kind?: string; platform?: string; access?: "login-required" | "content-restricted" };
+type PopupActionKey = ExtensionSettings["defaultCaptureMode"] | "region";
+
 export function Popup({ initialClip }: { initialClip?: SavedClip }) {
   const [clip, setClip] = useState(initialClip);
   const [settings, setSettings] = useState<ExtensionSettings | null>(null);
   const [mode, setMode] = useState<CaptureMode | null>(null);
   const [busy, setBusy] = useState(false);
+  const [activeAction, setActiveAction] = useState<PopupActionKey | null>(null);
   const [feedback, setFeedback] = useState<Feedback>({ message: "" });
   const [imageUpdate, setImageUpdate] = useState<{ memoId: string; message: string } | null>(null);
   useEffect(() => {
@@ -42,6 +45,7 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
   async function save(action: ExtensionSettings["defaultCaptureMode"]) {
     if (!settings || busy || mode?.kind === "unavailable") return;
     setBusy(true);
+    setActiveAction(action);
     setFeedback({ message: action === "bookmark" ? t("savingBookmark") : t("readingAndSaving") });
     setImageUpdate(null);
     setClip(undefined);
@@ -51,55 +55,136 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
       setFeedback({ message: result.message, kind: "success" });
     }
     catch (error) { setFeedback({ message: error instanceof Error ? error.message : t("saveFailed"), kind: "error" }); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setActiveAction(null); }
   }
   async function selectRegion() {
     if (!settings || busy || mode?.kind === "unavailable") return;
-    setBusy(true); setFeedback({ message: "" });
+    setBusy(true); setActiveAction("region"); setFeedback({ message: "" });
     try { await startRegionClip(settings); window.close(); }
     catch (error) { setFeedback({ message: error instanceof Error ? error.message : t("saveFailed"), kind: "error" }); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setActiveAction(null); }
   }
   const captureDisabled = !settings || !mode || busy || mode.kind === "unavailable";
   const primary = settings?.defaultCaptureMode ?? "clip";
-  function saveButton(action: ExtensionSettings["defaultCaptureMode"]) {
-    const bookmark = action === "bookmark";
-    const Icon = bookmark ? Bookmark : Save;
-    const main = action === primary;
-    return <Button id={bookmark ? "save-bookmark" : "save"} variant={clip ? "ghost" : main ? "solid" : "outline"} size={clip ? "sm" : "md"}
-      className={`h-auto whitespace-normal rounded-lg px-2 ${main ? "col-span-2" : ""} ${clip ? "text-muted-foreground" : main
-        ? "min-h-10 border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800 hover:text-white" : "min-h-10 border-border"}`}
-      disabled={captureDisabled} onClick={() => void save(action)}>
-      <Icon aria-hidden="true" className="size-4" />{bookmark ? t("saveBookmark") : t("saveCurrentPage")}
-    </Button>;
-  }
-  const captureActions = !initialClip && <div className={`mt-4 grid grid-cols-2 gap-2 ${clip ? "border-t border-border pt-3" : ""}`}>
-    {saveButton(primary)}
-    {saveButton(primary === "clip" ? "bookmark" : "clip")}
-    <Button id="select-region" variant={clip ? "ghost" : "outline"} size={clip ? "sm" : "md"}
-      className={`h-auto whitespace-normal px-2 ${clip ? "text-muted-foreground" : "min-h-10 rounded-lg border-border"}`}
-      disabled={captureDisabled} onClick={() => void selectRegion()}>
-      <MousePointer2 aria-hidden="true" className="size-4" />{t("regionSelect")}
-    </Button>
-  </div>;
-  return <main className={initialClip ? "min-h-screen bg-card p-5" : "w-[340px] bg-card p-4"}>
-    <header className="flex items-center gap-2">
-      <img src="/icons/icon-32.png" width={28} height={28} alt="" className="shrink-0 rounded-lg" />
-      <h1 className="text-base font-semibold tracking-tight">EdgeEver</h1>
+  const secondary: ExtensionSettings["defaultCaptureMode"] = primary === "clip" ? "bookmark" : "clip";
+  const actionMeta = {
+    clip: {
+      id: "save",
+      icon: FileText,
+      title: t("saveCurrentPage"),
+      run: () => void save("clip"),
+    },
+    bookmark: {
+      id: "save-bookmark",
+      icon: Bookmark,
+      title: t("saveBookmark"),
+      run: () => void save("bookmark"),
+    },
+    region: {
+      id: "select-region",
+      icon: SquareDashedMousePointer,
+      title: t("regionSelect"),
+      run: () => void selectRegion(),
+    },
+  } as const;
+  const primaryItem = actionMeta[primary];
+  const secondaryItems = [actionMeta[secondary], actionMeta.region] as const;
+  const orderedActions: PopupActionKey[] = [primary, secondary, "region"];
+
+  const primaryRunning = busy && activeAction === primary;
+  const PrimaryIcon = primaryRunning ? LoaderCircle : primaryItem.icon;
+
+  const menuActions = !initialClip && (
+    <div className="px-3 pt-3 pb-2" role="group" aria-label={t("actionTitle")}>
+      <button
+        id={primaryItem.id}
+        type="button"
+        disabled={captureDisabled}
+        onClick={primaryItem.run}
+        className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#d5d9df] bg-gradient-to-b from-white to-[#f5f6f8] px-3.5 text-[13px] font-semibold text-foreground shadow-[0_1px_2px_rgba(42,48,55,0.07),inset_0_1px_0_rgba(255,255,255,0.9)] transition-[background-color,border-color,box-shadow,transform] duration-150 hover:border-[#c5cad2] hover:from-[#fcfcfd] hover:to-[#eef0f3] active:scale-[0.99] active:from-[#eef0f3] active:to-[#eef0f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45"
+      >
+        <PrimaryIcon
+          aria-hidden="true"
+          className={`size-[15px] shrink-0 text-foreground/85 ${primaryRunning ? "animate-spin motion-reduce:animate-none" : ""}`}
+        />
+        <span className="truncate">{primaryItem.title}</span>
+      </button>
+      <div className="mt-2.5 grid grid-cols-2 gap-1 border-t border-border/75 pt-2">
+        {secondaryItems.map((item) => {
+          const actionKey: PopupActionKey = item.id === "select-region" ? "region" : secondary;
+          const isRunning = busy && activeAction === actionKey;
+          const Icon = isRunning ? LoaderCircle : item.icon;
+          return (
+            <button
+              key={item.id}
+              id={item.id}
+              type="button"
+              disabled={captureDisabled}
+              onClick={item.run}
+              className="group flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-md bg-transparent px-2 text-[12px] font-normal text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-45"
+            >
+              <Icon
+                aria-hidden="true"
+                className={`size-3.5 shrink-0 text-muted-foreground/80 transition-colors group-hover:text-foreground ${isRunning ? "animate-spin motion-reduce:animate-none" : ""}`}
+              />
+              <span className="truncate">{item.title}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const compactActions = !initialClip && (
+    <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/80 bg-muted/35 px-2 py-1.5" role="group" aria-label={t("actionTitle")}>
+      {orderedActions.map((key) => {
+        const item = actionMeta[key];
+        const Icon = item.icon;
+        return (
+          <Button
+            key={key}
+            id={item.id}
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 rounded-md px-2 text-[11.5px] font-medium text-muted-foreground hover:bg-card hover:text-foreground hover:shadow-[0_1px_2px_rgba(42,48,55,0.05)]"
+            disabled={captureDisabled}
+            onClick={item.run}
+          >
+            <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>{item.title}</span>
+          </Button>
+        );
+      })}
+    </div>
+  );
+
+  const statusMessage = clip && imageUpdate?.memoId === clip.memoId ? imageUpdate.message : feedback.message || hint;
+  const statusKind = clip && imageUpdate?.memoId === clip.memoId ? "success" : feedback.kind;
+
+  return <main className={initialClip ? "min-h-screen bg-card text-foreground" : "w-[320px] bg-card text-foreground"}>
+    <header className="flex items-center gap-2 border-b border-border/80 px-3.5 py-2.5">
+      <img src="/icons/icon-32.png" width={20} height={20} alt="" className="size-5 shrink-0 rounded-[5px]" />
+      <h1 className="text-[13.5px] font-semibold tracking-tight text-foreground">EdgeEver</h1>
       {!initialClip && <div id="capture-context" data-kind={access || (adapted ? "adapted" : "generic")} aria-live="polite"
         aria-label={mode?.platform ? `${mode.platform} · ${label}` : undefined}
-        className="flex min-w-0 items-center gap-1 border-s border-border ps-2 text-xs text-muted-foreground">
-        {access ? <LockKeyhole aria-hidden="true" className="size-3 shrink-0 text-amber-600" /> : adapted && <Check aria-hidden="true" className="size-3 shrink-0" />}
-        <span id="capture-mode">{label}</span>
+        className={`inline-flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+          access
+            ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200/70"
+            : "bg-muted text-muted-foreground"
+        }`}>
+        {access ? <LockKeyhole aria-hidden="true" className="size-3 shrink-0 text-amber-600" /> : adapted && <Check aria-hidden="true" className="size-3 shrink-0 text-foreground/70" />}
+        <span id="capture-mode" className="truncate">{label}</span>
       </div>}
-      <Button id="settings" variant="ghost" size="icon-sm" className="ms-auto" title={t("pluginSettings")} aria-label={t("pluginSettings")}
-        onClick={() => void chrome.runtime.openOptionsPage()}><Settings aria-hidden="true" className="size-4" /></Button>
+      <Button id="settings" variant="ghost" size="icon-sm" className="ms-auto size-7 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" title={t("pluginSettings")} aria-label={t("pluginSettings")}
+        onClick={() => void chrome.runtime.openOptionsPage()}><Settings aria-hidden="true" className="size-[15px]" /></Button>
     </header>
-    {!clip && captureActions}
-    <div className="[&_[data-kind=success]>svg]:text-emerald-700"><Status {...feedback} message={clip && imageUpdate?.memoId === clip.memoId ? imageUpdate.message : feedback.message || hint} busy={busy} /></div>
+    {!clip && menuActions}
+    <div className={statusMessage ? `${clip ? "border-b" : "border-t"} border-border/80 px-3.5 py-2.5 ${statusKind === "error" ? "bg-rose-50/75" : "bg-muted/45"}` : "sr-only"}>
+      <Status kind={statusKind} message={statusMessage} busy={busy} className="mt-0" />
+    </div>
     {settings && clip && (clip.instanceUrl === settings.instanceUrl
       ? <ClipEditor key={clip.memoId} clip={clip} settings={settings} />
-      : <Status message={t("clipInstanceChanged")} kind="error" />)}
-    {clip && captureActions}
+      : <div className="px-3.5 py-3"><Status message={t("clipInstanceChanged")} kind="error" className="mt-0" /></div>)}
+    {clip && compactActions}
   </main>;
 }
