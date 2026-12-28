@@ -897,5 +897,29 @@
   },
   "quickSignInFailed": {
     "message": "ログインを完了できませんでした。もう一度お試しください。"
+  },
+  "cloudConnected": {
+    "message": "EdgeEver Cloud に接続済み"
+  },
+  "disconnectCloud": {
+    "message": "サインアウト"
+  },
+  "cloudDisconnected": {
+    "message": "EdgeEver Cloud からサインアウトしました。"
+  },
+  "openSettingsToSignIn": {
+    "message": "設定を開いてサインイン"
+  },
+  "sessionExpiredSignInAgain": {
+    "message": "セッションの有効期限が切れました。設定から再サインインしてください。"
+  },
+  "workspaceSuspendedError": {
+    "message": "ワークスペースは一時停止中です。EdgeEver Cloud のアカウント状態を確認してください。"
+  },
+  "workspaceReadOnlyError": {
+    "message": "ワークスペースは読み取り専用モードのため、新しいクリップを保存できません。"
+  },
+  "storageQuotaExceededError": {
+    "message": "クラウドストレージ上限に達しました。空き容量を確保するかプランをアップグレードしてください。"
   }
 }

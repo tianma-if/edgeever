@@ -491,11 +491,21 @@ struct SettingsView: View {
             )
             .shadow(color: Color.black.opacity(0.04), radius: 3, x: 0, y: 1)
 
-            // Sign-in security (Change password row -> sheet)
-            AccountPasswordPanel()
+            // Cloud account settings vs self-hosted password + TOTP
+            if env.session.session?.isCloudSession == true {
+                CloudAccountSettingsPanel(onAccountEmailResolved: nil) {
+                    Task {
+                        await env.session.signOut()
+                        onClose()
+                    }
+                }
+            } else {
+                // Sign-in security (Change password row -> sheet)
+                AccountPasswordPanel()
 
-            // Two-factor authentication (TOTP) — issue #671
-            TotpSettingsPanel()
+                // Two-factor authentication (TOTP) — issue #671
+                TotpSettingsPanel()
+            }
 
             // Extended links (tokens/devices/users/tags)
             VStack(alignment: .leading, spacing: 0) {
@@ -517,7 +527,7 @@ struct SettingsView: View {
                             title: env.preferences.t("标签管理", en: "Tags", pl: "Tagi"), showBorder: true) {
                         withAnimation(Motion.chip) { tab = .tags }
                     }
-                    if env.session.session?.user?.role == "owner" {
+                    if env.session.session?.user?.role == "owner" && env.session.session?.isCloudSession != true {
                         menuRow(icon: "person.2", iconTint: AppTheme.meta, iconBg: AppTheme.searchFill,
                                 title: env.preferences.t("用户管理", en: "Users", pl: "Użytkownicy"), showBorder: true) {
                             withAnimation(Motion.chip) { tab = .users }

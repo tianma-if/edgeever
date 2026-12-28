@@ -9,15 +9,29 @@ struct AuthUser: Codable, Equatable, Sendable, Identifiable {
     var role: String
 }
 
+struct CloudInstanceInfo: Codable, Equatable, Sendable {
+    var name: String
+    var planCode: String?
+    var isTrial: Bool?
+    var trialEndsAt: String?
+    var billingUrl: String?
+}
+
 struct AuthSession: Codable, Equatable, Sendable {
     var authRequired: Bool
     var authenticated: Bool
     var demoMode: Bool
+    var publicShareOrigin: String?
+    var publicSharingEnabled: Bool?
+    var readOnly: Bool?
+    var storageQuotaBytes: Int?
+    var storageUsedBytes: Int?
     var user: AuthUser?
     var sessionToken: String?
     /// `true` only for a restricted session created with a TOTP recovery code:
     /// the client must force an authenticator rebind before any business API.
     var mfaRebindRequired: Bool?
+    var cloud: CloudInstanceInfo?
 }
 
 struct LoginInput: Encodable, Sendable {
@@ -33,6 +47,15 @@ struct MobileSession: Codable, Equatable, Sendable {
     /// Persisted so a cold start of a restricted (recovery-code) session still lands
     /// on the forced rebind screen. Optional for backward-compatible decoding.
     var mfaRebindRequired: Bool?
+    var cloud: CloudInstanceInfo?
+    var readOnly: Bool?
+    var publicSharingEnabled: Bool?
+    var storageQuotaBytes: Int?
+    var storageUsedBytes: Int?
+
+    var isCloudSession: Bool {
+        cloud != nil || CloudAccountService.isManagedCloudOrigin(baseUrl)
+    }
 }
 
 struct InstanceStorageDiagnostics: Codable, Equatable, Sendable {
@@ -730,6 +753,7 @@ struct OutboxItem: Codable, Equatable, Sendable, Identifiable {
     var payloadJSON: String
     var attemptCount: Int
     var lastError: String?
+    var retryable: Bool = true
     var nextAttemptAt: String?
     var createdAt: String
     var updatedAt: String

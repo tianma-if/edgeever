@@ -82,6 +82,7 @@ export const CloudAccountSettingsCard = ({
     queryKey,
     queryFn: () => fetchCloudAccountStatus(cloud),
     retry: false,
+    refetchOnWindowFocus: desktopClient,
   });
 
   useEffect(() => {

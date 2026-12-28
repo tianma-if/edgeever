@@ -192,7 +192,10 @@ export const WorkspaceEditorSurface = ({
   onEditorMemoNotebookChanged,
 }: WorkspaceEditorSurfaceProps) => {
   const { t, i18n } = useTranslation();
-  const isReadOnlyStructuredNote = Boolean(selectedMemo && (memoView === "trash" || memoView === "shared" || selectedMemo.isDeleted));
+  const instanceReadOnly = queryClient.getQueryData<{ readOnly?: boolean }>(["auth", "session"])?.readOnly === true;
+  const isReadOnlyStructuredNote = Boolean(
+    selectedMemo && (memoView === "trash" || memoView === "shared" || selectedMemo.isDeleted || instanceReadOnly),
+  );
 
   const beforeCompanionApply = async () => {
     const { assertCompanionChangesSynced } = await import("@/lib/companion-actions");
@@ -380,7 +383,7 @@ export const WorkspaceEditorSurface = ({
           noteProse={noteProse}
           mobileDefaultEditMemoId={createdMemoEditId}
           isTrashView={memoView === "trash"}
-          readOnly={memoView === "shared"}
+          readOnly={memoView === "shared" || instanceReadOnly}
           sharedOwnerLabel={
             memoView === "shared" && selectedMemo && "owner" in selectedMemo
               ? ((selectedMemo as { owner: { username: string; displayName: string | null } }).owner.displayName ||

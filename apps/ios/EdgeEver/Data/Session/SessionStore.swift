@@ -84,6 +84,20 @@ final class SessionStore {
         return .signedIn
     }
 
+    /// Completes sign-in using a PKCE-exchanged cloud bearer session token.
+    func signInWithCloudToken(baseUrl: String, sessionToken: String) async throws {
+        lastError = nil
+        let url = try EdgeEverURLNormalizer.normalizeInstanceURL(baseUrl)
+        let trimmedToken = sessionToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedToken.isEmpty else {
+            throw APIError(status: 400, code: "missing_session_token", message: "Sign-in did not return a session token.")
+        }
+        await client.update(baseURL: url, token: trimmedToken)
+        var auth = try await client.getSession()
+        auth.sessionToken = trimmedToken
+        try await finishSignIn(url: url, auth: auth)
+    }
+
     /// Second login step. Exactly one of `code` / `recoveryCode` must be set.
     func completeMfaSignIn(_ pending: PendingMfaLogin, code: String?, recoveryCode: String?) async throws {
         lastError = nil
@@ -121,6 +135,11 @@ final class SessionStore {
             let refreshed = try await client.getSession()
             current.user = refreshed.user ?? current.user
             current.mfaRebindRequired = refreshed.mfaRebindRequired == true ? true : nil
+            if let cloud = refreshed.cloud { current.cloud = cloud }
+            if let readOnly = refreshed.readOnly { current.readOnly = readOnly }
+            if let publicSharingEnabled = refreshed.publicSharingEnabled { current.publicSharingEnabled = publicSharingEnabled }
+            if let storageQuotaBytes = refreshed.storageQuotaBytes { current.storageQuotaBytes = storageQuotaBytes }
+            if let storageUsedBytes = refreshed.storageUsedBytes { current.storageUsedBytes = storageUsedBytes }
         } catch {
             // Without a rotated token we cannot know the session state; surface the error.
             // A 401 already cleared the local session; never resurrect it.
@@ -142,7 +161,12 @@ final class SessionStore {
             baseUrl: url.absoluteString,
             token: token,
             user: auth.user,
-            mfaRebindRequired: auth.mfaRebindRequired == true ? true : nil
+            mfaRebindRequired: auth.mfaRebindRequired == true ? true : nil,
+            cloud: auth.cloud,
+            readOnly: auth.readOnly,
+            publicSharingEnabled: auth.publicSharingEnabled,
+            storageQuotaBytes: auth.storageQuotaBytes,
+            storageUsedBytes: auth.storageUsedBytes
         )
         try persist(next)
         await client.update(baseURL: url, token: token)

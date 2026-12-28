@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useParams } from "react-router";
 import { api } from "@/lib/api";
+import { guardedPollInterval } from "@/lib/poll-guard";
 import { Button } from "@/components/ui/button";
 import { isSharePasswordError, PublicSharePasswordForm, PublicShareArticle } from "./PublicSharePage";
 import { PublicNotebookSite } from "./PublicNotebookSite";
@@ -27,7 +28,7 @@ export const PublicNotebookSharePage = () => {
     retry: false,
     staleTime: 0,
     refetchOnMount: "always",
-    refetchInterval: 30_000,
+    refetchInterval: (query) => guardedPollInterval(30_000, query.state.error),
   });
   const share = directory.isError || identity.isError ? undefined : directory.data?.share;
   const memoId = routeMemoId || (new URLSearchParams(location.search).has("contents") ? undefined : share?.settings?.homeMemoId ?? undefined);
@@ -38,7 +39,7 @@ export const PublicNotebookSharePage = () => {
     retry: false,
     staleTime: 0,
     refetchOnMount: "always",
-    refetchInterval: 30_000,
+    refetchInterval: (query) => guardedPollInterval(30_000, query.state.error),
   });
   const note = memo.isError ? undefined : memo.data?.share;
   const access = useMemo(

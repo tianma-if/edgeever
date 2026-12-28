@@ -9,6 +9,8 @@ import {
   getNextSyncQueueRetryDelay,
   getSyncRetryAt,
   isMemoSyncBaseCurrent,
+  isRetryableSyncStatus,
+  isSyncQueueItemAutoRetryable,
   markdownToDoc,
   summarizeSyncQueue,
   type MemoDetail,
@@ -48,6 +50,7 @@ type MobileSyncQueueItemBase = {
   status: "pending" | "syncing" | "conflict" | "error";
   attemptCount: number;
   lastError: string | null;
+  retryable?: boolean;
   nextAttemptAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -89,6 +92,7 @@ export const queueMobileMemoCreate = async (scope: string, payload: MobileMemoCr
       payload,
       attemptCount: existing?.attemptCount ?? 0,
       lastError: null,
+      retryable: true,
       nextAttemptAt: null,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -117,6 +121,7 @@ export const queueMobileMemoUpdate = async (scope: string, payload: MobileMemoUp
           tags: payload.tags,
         },
         lastError: null,
+        retryable: true,
         nextAttemptAt: null,
         updatedAt: now,
         version: pendingCreate.version + 1,
@@ -131,6 +136,7 @@ export const queueMobileMemoUpdate = async (scope: string, payload: MobileMemoUp
       payload,
       attemptCount: existing?.attemptCount ?? 0,
       lastError: null,
+      retryable: true,
       nextAttemptAt: null,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -165,17 +171,25 @@ export const clearMobileMemoUpdateQueueItem = async (scope: string, memoId: stri
  * Clear backoff so the next sync pass retries immediately.
  * Conflict items stay conflicted until the user resolves them.
  */
-export const armMobileSyncQueueImmediateRetry = async (scope: string) => {
+export const armMobileSyncQueueImmediateRetry = async (
+  scope: string,
+  options: { includeNonRetryable?: boolean } = {},
+) => {
+  const includeNonRetryable = options.includeNonRetryable ?? true;
   const now = new Date().toISOString();
   await mutateMobileSyncQueue(scope, (items) =>
     items.map((item) => {
       if (item.status === "conflict") {
         return item;
       }
+      if (!includeNonRetryable && !isSyncQueueItemAutoRetryable(item)) {
+        return item;
+      }
       if (item.status === "pending" || item.status === "error" || item.status === "syncing") {
         return {
           ...item,
           status: "pending",
+          retryable: true,
           nextAttemptAt: null,
           updatedAt: now,
         };
@@ -226,8 +240,23 @@ export const markMobileMemoUpdateError = async (scope: string, memoId: string, l
   return loadMobileSyncQueueSummary(scope);
 };
 
-export const getMobileSyncErrorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "Sync failed";
+export const getMobileSyncErrorMessage = (error: unknown) => {
+  if (error instanceof ApiRequestError) {
+    if (error.status === 402 || error.code === "tenant_suspended") {
+      return "当前工作区已暂停，请检查账号状态。";
+    }
+    if (error.status === 410 || error.code === "tenant_deleted") {
+      return "当前工作区不可用。";
+    }
+    if (error.code === "instance_read_only" || error.code === "maintenance_read_only") {
+      return "当前工作区处于只读模式，暂不可保存更改。";
+    }
+    if (error.code === "storage_quota_exceeded" || error.status === 413) {
+      return "存储空间已达上限，请清理附件后重试。";
+    }
+  }
+  return error instanceof Error ? error.message : "Sync failed";
+};
 
 export const isMobileSyncConflictError = (error: unknown) => {
   if (!(error instanceof ApiRequestError)) {
@@ -318,7 +347,7 @@ export const syncMobileQueuedChanges = async (
   const now = new Date();
   const items = (await readMobileSyncQueue(scope))
     .filter((item) => item.status === "pending" || item.status === "error" || item.status === "syncing")
-    .filter((item) => options.force || !item.nextAttemptAt || new Date(item.nextAttemptAt) <= now)
+    .filter((item) => options.force || (isSyncQueueItemAutoRetryable(item) && (!item.nextAttemptAt || new Date(item.nextAttemptAt) <= now)))
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 
   for (const item of items) {
@@ -355,13 +384,17 @@ export const syncMobileQueuedChanges = async (
       result.synced += 1;
     } catch (error) {
       const status = isMobileSyncConflictError(error) ? "conflict" : "error";
+      const retryable = status === "error"
+        && (!(error instanceof ApiRequestError) || isRetryableSyncStatus(error.status));
+      const retryAfterSeconds = error instanceof ApiRequestError ? error.retryAfterSeconds : undefined;
       const attemptCount = item.attemptCount + 1;
 
       await updateMobileSyncQueueItem(scope, item.id, {
         status,
         attemptCount,
         lastError: getMobileSyncErrorMessage(error),
-        nextAttemptAt: status === "error" ? getSyncRetryAt(attemptCount) : null,
+        retryable,
+        nextAttemptAt: retryable ? getSyncRetryAt(attemptCount, Date.now(), retryAfterSeconds) : null,
         updatedAt: new Date().toISOString(),
       }, itemVersion);
 

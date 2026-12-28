@@ -30,6 +30,10 @@ export type MobileSession = {
   mfaRebindRequired?: boolean;
   /** Present when connected to a managed EdgeEver Cloud instance; absent on self-hosted instances. */
   cloud?: CloudInstanceInfo | null;
+  readOnly?: boolean;
+  publicSharingEnabled?: boolean;
+  storageQuotaBytes?: number | null;
+  storageUsedBytes?: number | null;
 };
 
 export type MfaSignInInput = {
@@ -148,6 +152,10 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       user: authSession.user,
       ...(authSession.mfaRebindRequired ? { mfaRebindRequired: true } : {}),
       ...(authSession.cloud ? { cloud: authSession.cloud } : {}),
+      ...(authSession.readOnly !== undefined ? { readOnly: authSession.readOnly } : {}),
+      ...(authSession.publicSharingEnabled !== undefined ? { publicSharingEnabled: authSession.publicSharingEnabled } : {}),
+      ...(authSession.storageQuotaBytes !== undefined ? { storageQuotaBytes: authSession.storageQuotaBytes } : {}),
+      ...(authSession.storageUsedBytes !== undefined ? { storageUsedBytes: authSession.storageUsedBytes } : {}),
     });
     void writeMobileLastInstanceUrl(baseUrl);
     void reportMobileTelemetry({ baseUrl, authToken: authSession.sessionToken });
@@ -205,6 +213,10 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       user: authSession?.user ?? current.user,
       ...(authSession?.mfaRebindRequired ? { mfaRebindRequired: true } : {}),
       ...(authSession?.cloud ?? current.cloud ? { cloud: authSession?.cloud ?? current.cloud } : {}),
+      ...(authSession?.readOnly !== undefined ? { readOnly: authSession.readOnly } : current.readOnly !== undefined ? { readOnly: current.readOnly } : {}),
+      ...(authSession?.publicSharingEnabled !== undefined ? { publicSharingEnabled: authSession.publicSharingEnabled } : current.publicSharingEnabled !== undefined ? { publicSharingEnabled: current.publicSharingEnabled } : {}),
+      ...(authSession?.storageQuotaBytes !== undefined ? { storageQuotaBytes: authSession.storageQuotaBytes } : current.storageQuotaBytes !== undefined ? { storageQuotaBytes: current.storageQuotaBytes } : {}),
+      ...(authSession?.storageUsedBytes !== undefined ? { storageUsedBytes: authSession.storageUsedBytes } : current.storageUsedBytes !== undefined ? { storageUsedBytes: current.storageUsedBytes } : {}),
     });
   }, [persistSession, queryClient]);
 

@@ -897,5 +897,29 @@
   },
   "quickSignInFailed": {
     "message": "Sign-in did not complete. Please try again."
+  },
+  "cloudConnected": {
+    "message": "Connected to EdgeEver Cloud"
+  },
+  "disconnectCloud": {
+    "message": "Sign out"
+  },
+  "cloudDisconnected": {
+    "message": "Signed out of EdgeEver Cloud."
+  },
+  "openSettingsToSignIn": {
+    "message": "Open settings to sign in"
+  },
+  "sessionExpiredSignInAgain": {
+    "message": "Session expired. Open settings to sign in again."
+  },
+  "workspaceSuspendedError": {
+    "message": "Workspace is paused. Check your EdgeEver Cloud account status."
+  },
+  "workspaceReadOnlyError": {
+    "message": "Workspace is in read-only mode. New clips cannot be saved right now."
+  },
+  "storageQuotaExceededError": {
+    "message": "Cloud storage quota reached. Free up space or upgrade your plan."
   }
 }

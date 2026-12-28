@@ -9,6 +9,7 @@ import {
 import {
   DEFAULT_SETTINGS,
   getSettings,
+  isManagedCloudInstanceUrl,
   requestInstancePermission,
   saveSettings,
   testConnection,
@@ -184,6 +185,24 @@ export function Options() {
   }
   const field = (key: keyof ExtensionSettings, value: string) => setSettings(current => ({ ...current, [key]: value }));
   const oauthLabelStyle = oauthLabelWidth ? { minWidth: `${oauthLabelWidth}px` } : undefined;
+  const connectedToCloud = isManagedCloudInstanceUrl(settings.instanceUrl) && Boolean(settings.token.trim());
+
+  async function disconnectCloud() {
+    if (busy || !ready) return;
+    setBusy(true);
+    try {
+      const next: ExtensionSettings = { ...settings, instanceUrl: "", token: "", notebookId: "" };
+      await saveSettings(next);
+      setSettings(next);
+      setNotebooks([]);
+      setFeedback({ message: t("cloudDisconnected"), kind: "success" });
+      setDiagnostics(await getDiagnosticInfo(next));
+    } catch (error) {
+      setFeedback({ message: error instanceof Error ? error.message : t("settingsSaveFailed"), kind: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return <main className="mx-auto max-w-[640px] px-6 py-8">
     <h1 className="text-[22px] font-semibold">{t("extensionName")}</h1>
@@ -202,6 +221,14 @@ export function Options() {
     <section className="mt-6 rounded-xl border border-border bg-card p-4 sm:p-[22px]">
       <h2 className="text-sm font-semibold text-neutral-800">{t("quickSignInTitle")}</h2>
       <p className="mt-1 text-xs text-muted-foreground">{t("quickSignInDescription")}</p>
+      {connectedToCloud && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-xs">
+          <span className="font-medium text-neutral-800">{t("cloudConnected")}</span>
+          <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-xs" disabled={busy} onClick={() => void disconnectCloud()}>
+            {t("disconnectCloud")}
+          </Button>
+        </div>
+      )}
       <div ref={oauthStackRef} className="mt-3.5 grid gap-2">
         {(
           [

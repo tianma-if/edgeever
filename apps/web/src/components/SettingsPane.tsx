@@ -20,6 +20,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { lazy, Suspense, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { isDesktopViewport } from "@/lib/workspace-shell";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
@@ -38,7 +39,7 @@ import type { StartupNotebookSettingsProps } from "./settings/StartupNotebookSet
 import { PreferenceCard } from "./settings/PreferenceCard";
 import { SponsorSettingsLink } from "./settings/SponsorSettingsLink";
 import { ThemeToggle } from "./ThemeToggle";
-import type { AuthUser, CloudInstanceInfo } from "@edgeever/shared";
+import type { AuthSession, AuthUser, CloudInstanceInfo } from "@edgeever/shared";
 import { contentEnterMotion } from "@/lib/motion";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
 import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterButton";
@@ -149,6 +150,8 @@ export const SettingsPane = ({
   onOpenNotebook,
 }: SettingsPaneProps) => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const authSession = queryClient.getQueryData<AuthSession>(["auth", "session"]);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const selectTab = (tab: TabKey | null) => setSearchParams(tab ? { tab } : {}, { replace: true });
@@ -392,7 +395,15 @@ export const SettingsPane = ({
       case "account":
         return (
           <div className="grid gap-4">
-            <AccountInfoCard user={user} cloud={cloud} isLoggingOut={isLoggingOut} onLogout={onLogout} />
+            <AccountInfoCard
+              user={user}
+              cloud={cloud}
+              storageQuotaBytes={authSession?.storageQuotaBytes ?? null}
+              storageUsedBytes={authSession?.storageUsedBytes ?? null}
+              readOnly={authSession?.readOnly === true}
+              isLoggingOut={isLoggingOut}
+              onLogout={onLogout}
+            />
             {cloud && !demoMode ? <CloudAccountSettingsCard cloud={cloud} onLogout={onLogout} /> : null}
             {authRequired ? (
               <SettingsGroup>

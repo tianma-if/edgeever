@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { guardedPollInterval } from "@/lib/poll-guard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
@@ -88,7 +89,7 @@ const LegacyManualScheduledTasksSection = () => {
     queryKey: ["scheduled-tasks", deviceId],
     queryFn: () => api.listScheduledTasks(deviceId ?? undefined),
     enabled: Boolean(deviceId),
-    refetchInterval: 60_000,
+    refetchInterval: (query) => guardedPollInterval(60_000, query.state.error),
   });
 
   if (!deviceId) return null;

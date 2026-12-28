@@ -160,6 +160,14 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
 
   const statusMessage = clip && imageUpdate?.memoId === clip.memoId ? imageUpdate.message : feedback.message || hint;
   const statusKind = clip && imageUpdate?.memoId === clip.memoId ? "success" : feedback.kind;
+  const isUnconfigured = Boolean(settings && (!settings.instanceUrl.trim() || !settings.token.trim()));
+  const needsSettingsAction = isUnconfigured || (
+    statusKind === "error" && (
+      statusMessage === t("completePluginConfiguration")
+      || statusMessage === t("instancePermissionRequired")
+      || statusMessage === t("sessionExpiredSignInAgain")
+    )
+  );
 
   return <main className={initialClip ? "min-h-screen bg-card text-foreground" : "w-[320px] bg-card text-foreground"}>
     <header className="flex items-center gap-2 border-b border-border/80 px-3.5 py-2.5">
@@ -179,8 +187,22 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
         onClick={() => void chrome.runtime.openOptionsPage()}><Settings aria-hidden="true" className="size-[15px]" /></Button>
     </header>
     {!clip && menuActions}
-    <div className={statusMessage ? `${clip ? "border-b" : "border-t"} border-border/80 px-3.5 py-2.5 ${statusKind === "error" ? "bg-rose-50/75" : "bg-muted/45"}` : "sr-only"}>
+    <div className={statusMessage || isUnconfigured ? `${clip ? "border-b" : "border-t"} border-border/80 px-3.5 py-2.5 ${statusKind === "error" ? "bg-rose-50/75" : "bg-muted/45"}` : "sr-only"}>
       <Status kind={statusKind} message={statusMessage} busy={busy} className="mt-0" />
+      {needsSettingsAction ? (
+        <div className={statusMessage ? "mt-2" : ""}>
+          <Button
+            id="open-settings-signin"
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 w-full justify-center text-xs font-medium"
+            onClick={() => void chrome.runtime.openOptionsPage()}
+          >
+            {t("openSettingsToSignIn")}
+          </Button>
+        </div>
+      ) : null}
     </div>
     {settings && clip && (clip.instanceUrl === settings.instanceUrl
       ? <ClipEditor key={clip.memoId} clip={clip} settings={settings} />

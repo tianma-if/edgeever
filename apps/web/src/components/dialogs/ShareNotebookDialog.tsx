@@ -20,10 +20,11 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { NotebookSiteSettings } from "../NotebookSiteSettings";
 import type { AuthSession } from "@edgeever/shared";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { isMobileAppShell, resolveBillingLink } from "@/lib/cloud-tier";
 import { copyTextToClipboard } from "@/lib/clipboard";
 
-export const getPublicNotebookShareUrl = (token: string, slug?: string | null) =>
-  `${(getConfiguredDesktopApiBaseUrl() || window.location.origin).replace(/\/$/, "")}${slug ? `/s/${encodeURIComponent(slug)}` : `/share/notebook/${encodeURIComponent(token)}`}`;
+export const getPublicNotebookShareUrl = (token: string, slug?: string | null, originOverride?: string | null) =>
+  `${(originOverride?.trim() || getConfiguredDesktopApiBaseUrl() || window.location.origin).replace(/\/$/, "")}${slug ? `/s/${encodeURIComponent(slug)}` : `/share/notebook/${encodeURIComponent(token)}`}`;
 
 export const ShareNotebookDialog = ({
   notebookId,
@@ -43,7 +44,12 @@ export const ShareNotebookDialog = ({
   const { t } = useTranslation();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
+  const session = queryClient.getQueryData<AuthSession>(["auth", "session"]);
+  const demoMode = session?.demoMode === true;
+  const publicSharingDisabled = session?.publicSharingEnabled === false;
+  const publicShareOrigin = session?.publicShareOrigin ?? null;
+  const desktopClient = typeof window !== "undefined" && window.edgeeverDesktop?.isAvailable === true;
+  const billingLink = isMobileAppShell() ? null : resolveBillingLink(session?.cloud?.billingUrl, desktopClient);
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const copyResetTimerRef = useRef<number | null>(null);
@@ -58,7 +64,7 @@ export const ShareNotebookDialog = ({
   const query = useQuery({
     queryKey,
     queryFn: () => api.getNotebookShare(notebookId),
-    enabled: open && activeTab === "public" && !demoMode,
+    enabled: open && activeTab === "public" && !demoMode && !publicSharingDisabled,
     retry: false,
     gcTime: 0,
     refetchOnMount: "always",
@@ -109,7 +115,7 @@ export const ShareNotebookDialog = ({
 
   const revealedPassword = share?.passwordProtected ? share.password ?? "" : "";
 
-  const shareUrl = share ? getPublicNotebookShareUrl(share.token, share.siteSlug) : "";
+  const shareUrl = share ? getPublicNotebookShareUrl(share.token, share.siteSlug, publicShareOrigin) : "";
   const sitePath = `/notebooks/${encodeURIComponent(notebookId)}/site`;
   const busy = query.isFetching || create.isPending || revoke.isPending || passwordMutation.isPending;
   const failed = query.isError || create.isError || revoke.isError || passwordMutation.isError;
@@ -177,6 +183,21 @@ export const ShareNotebookDialog = ({
           <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
             {t("sharing.demoDisabled")}
           </p>
+        ) : publicSharingDisabled ? (
+          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300" role="status">
+            <p>{session?.cloud?.isTrial ? t("sharing.trialDisabled") : t("sharing.instanceDisabled")}</p>
+            {session?.cloud?.isTrial && billingLink ? (
+              <a
+                href={billingLink.href}
+                target={billingLink.openInNewTab ? "_blank" : undefined}
+                rel={billingLink.openInNewTab ? "noopener noreferrer" : undefined}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2a3037] px-3 text-xs font-medium text-white transition-colors hover:bg-[#363c44] dark:bg-[#e8eaed] dark:text-[#141619] dark:hover:bg-white"
+              >
+                <span>{t("accountInfo.cloudUpgrade")}</span>
+                {billingLink.openInNewTab ? <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}
+              </a>
+            ) : null}
+          </div>
         ) : (
         <>
         {query.isPending ? (

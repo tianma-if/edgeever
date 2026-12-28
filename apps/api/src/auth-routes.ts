@@ -31,7 +31,9 @@ import { createLoginChallenge, getUserTotp, hashPasswordForUser, isTotpEnabled }
 import { isoNow } from "./entity-utils";
 import {
   getCloudInstanceInfo,
+  getInstanceUsedStorageBytes,
   getPublicShareOrigin,
+  getStorageQuotaBytes,
   isExternalObjectStorageAllowed,
   isInstanceReadOnly,
   isPublicSharingEnabled,
@@ -178,20 +180,31 @@ export const registerAuthRoutes = (
   app.get("/api/v1/auth/session", async (context) => {
     const authMode = await dependencies.getInstanceAuthMode(context.env);
     const cloud = getCloudInstanceInfo(context.env);
+    const storageQuotaBytes = getStorageQuotaBytes(context.env);
     const policy = {
       publicShareOrigin: getPublicShareOrigin(context.env),
       publicSharingEnabled: isPublicSharingEnabled(context.env),
       readOnly: isInstanceReadOnly(context.env),
       allowExternalObjectStorage: isExternalObjectStorageAllowed(context.env),
     };
+    const resolveStorageUsage = async () => {
+      if (storageQuotaBytes === null) return {};
+      const storageUsedBytes = await getInstanceUsedStorageBytes(context.env.storage.db).catch(() => null);
+      return {
+        storageQuotaBytes,
+        ...(storageUsedBytes !== null ? { storageUsedBytes } : {}),
+      };
+    };
 
     if (authMode === "unconfigured") return authNotConfigured(context);
     if (authMode === "disabled") {
+      const storageUsage = await resolveStorageUsage();
       return context.json({
         authRequired: false,
         authenticated: true,
         demoMode: dependencies.isDemoEnvironment(context.env),
         ...policy,
+        ...storageUsage,
         ...(cloud ? { cloud } : {}),
         user: {
           id: "local",
@@ -205,11 +218,13 @@ export const registerAuthRoutes = (
 
     const auth = await dependencies.authenticateRequest(context, false, { allowMfaRestricted: true });
     const authenticated = Boolean(auth && auth.kind === "user");
+    const storageUsage = authenticated ? await resolveStorageUsage() : {};
     return context.json({
       authRequired: true,
       authenticated,
       demoMode: dependencies.isDemoEnvironment(context.env),
       ...policy,
+      ...storageUsage,
       ...(authenticated && cloud ? { cloud } : {}),
       user: auth?.kind === "user" ? {
         id: auth.actorId,

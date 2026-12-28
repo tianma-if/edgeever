@@ -76,6 +76,7 @@ export type SyncQueueItem = {
   lastError: string | null;
   lastErrorCode?: string | null;
   lastErrorDetails?: Record<string, unknown> | null;
+  retryable?: boolean;
   nextAttemptAt: string | null;
   claimId: string | null;
   createdAt: string;

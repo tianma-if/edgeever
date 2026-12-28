@@ -897,5 +897,29 @@
   },
   "quickSignInFailed": {
     "message": "登录未完成，请稍后重试。"
+  },
+  "cloudConnected": {
+    "message": "已连接 EdgeEver Cloud"
+  },
+  "disconnectCloud": {
+    "message": "退出登录"
+  },
+  "cloudDisconnected": {
+    "message": "已退出 EdgeEver Cloud。"
+  },
+  "openSettingsToSignIn": {
+    "message": "前往设置登录"
+  },
+  "sessionExpiredSignInAgain": {
+    "message": "登录状态已失效，请前往设置重新登录。"
+  },
+  "workspaceSuspendedError": {
+    "message": "当前工作区已暂停，请检查 EdgeEver Cloud 账号状态。"
+  },
+  "workspaceReadOnlyError": {
+    "message": "当前工作区处于只读模式，暂不可保存新剪藏。"
+  },
+  "storageQuotaExceededError": {
+    "message": "云端存储空间已达上限，请清理回收站或升级方案。"
   }
 }

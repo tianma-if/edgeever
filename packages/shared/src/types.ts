@@ -403,6 +403,8 @@ export type AuthSession = {
   publicSharingEnabled?: boolean;
   readOnly?: boolean;
   allowExternalObjectStorage?: boolean;
+  storageQuotaBytes?: number | null;
+  storageUsedBytes?: number | null;
   user: AuthUser | null;
   sessionToken?: string;
   /** Signed in with a recovery code: only TOTP rebinding is allowed until done. */

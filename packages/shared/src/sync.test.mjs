@@ -9,7 +9,9 @@ import {
   hasSyncCursorRewound,
   hasSyncIdentityChanged,
   hasSyncStateReset,
+  isRetryableSyncStatus,
   isSyncMetadataInitialized,
+  isSyncQueueItemAutoRetryable,
   isMemoSyncBaseCurrent,
   memoUpdatePayloadMatchesRemote,
   resolveSameDeviceMemoSyncRecovery,
@@ -60,6 +62,28 @@ describe("shared sync queue contract", () => {
     expect(getSyncRetryDelayMs(1)).toBe(2_000);
     expect(getSyncRetryDelayMs(20)).toBe(64_000);
     expect(getSyncRetryAt(2, now)).toBe("2026-08-01T00:00:04.000Z");
+    expect(getSyncRetryAt(1, now, 120)).toBe("2026-08-01T00:02:00.000Z");
+    expect(getSyncRetryAt(1, now, 99_999)).toBe("2026-08-01T00:15:00.000Z");
+  });
+
+  test("halts automatic retries for non-retryable 4xx SaaS states", () => {
+    const now = Date.parse("2026-08-01T00:00:00.000Z");
+
+    expect(isRetryableSyncStatus(0)).toBe(true);
+    expect(isRetryableSyncStatus(408)).toBe(true);
+    expect(isRetryableSyncStatus(429)).toBe(true);
+    expect(isRetryableSyncStatus(503)).toBe(true);
+    expect(isRetryableSyncStatus(401)).toBe(false);
+    expect(isRetryableSyncStatus(402)).toBe(false);
+    expect(isRetryableSyncStatus(403)).toBe(false);
+    expect(isRetryableSyncStatus(410)).toBe(false);
+    expect(isRetryableSyncStatus(413)).toBe(false);
+
+    expect(isSyncQueueItemAutoRetryable({ status: "error", retryable: false })).toBe(false);
+    expect(isSyncQueueItemAutoRetryable({ status: "error" })).toBe(true);
+    expect(getNextSyncQueueRetryDelay([
+      { status: "error", retryable: false, nextAttemptAt: null },
+    ], now)).toBeNull();
   });
 
   test("finds the earliest retry while ignoring conflicts", () => {

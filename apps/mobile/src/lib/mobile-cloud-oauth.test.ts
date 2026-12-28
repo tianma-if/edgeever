@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, test } from "bun:test";
 import {
   buildMobileCloudOAuthUrl,
+  generateSecureRandomBytes,
   MOBILE_OAUTH_REDIRECT_URI,
   parseMobileOAuthCallbackUrl,
   runMobileCloudOAuth,
@@ -85,5 +86,25 @@ describe("mobile cloud PKCE OAuth helper", () => {
     });
     expect(exchangedBody!.code).toBe("mob_code_xyz");
     expect(sha256Base64Url(exchangedBody!.codeVerifier!)).toBe(capturedChallenge);
+  });
+
+  test("uses expo-crypto fallback and fails closed instead of falling back to Math.random", () => {
+    const fromExpo = generateSecureRandomBytes(8, {
+      getRandomValues: undefined,
+      getExpoRandomBytes: (len) => new Uint8Array(len).fill(7),
+    });
+    expect(fromExpo.length).toBe(8);
+
+    const originalCrypto = globalThis.crypto;
+    Object.defineProperty(globalThis, "crypto", { configurable: true, value: undefined });
+    try {
+      expect(() =>
+        generateSecureRandomBytes(16, {
+          getExpoRandomBytes: undefined,
+        }),
+      ).toThrow("Secure random generator is unavailable");
+    } finally {
+      Object.defineProperty(globalThis, "crypto", { configurable: true, value: originalCrypto });
+    }
   });
 });

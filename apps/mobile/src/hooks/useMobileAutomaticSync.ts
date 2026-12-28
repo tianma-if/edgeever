@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import type { createMobileEdgeEverClient } from "@edgeever/client/mobile";
-import type { MemoDetail } from "@edgeever/shared";
+import { isSyncQueueItemAutoRetryable, type MemoDetail } from "@edgeever/shared";
 import {
+  armMobileSyncQueueImmediateRetry,
   getMobileSyncRetryDelay,
   listMobileSyncQueueItems,
   loadMobileSyncQueueSummary,
@@ -73,10 +74,12 @@ export const useMobileAutomaticSync = ({
     const passPromise = (async () => {
       try {
         for (;;) {
-          const summary = await loadMobileSyncQueueSummary(syncQueueScope);
-          const retryable = summary.pending + summary.error + summary.syncing;
+          const currentItems = await listMobileSyncQueueItems(syncQueueScope);
+          const hasWork = shouldForce
+            ? currentItems.some((item) => item.status === "pending" || item.status === "error" || item.status === "syncing")
+            : currentItems.some((item) => (item.status === "pending" || item.status === "error" || item.status === "syncing") && isSyncQueueItemAutoRetryable(item));
 
-          if (retryable > 0) {
+          if (hasWork) {
             await syncMobileQueuedChanges(client, syncQueueScope, {
               force: shouldForce,
               onSynced: async (memo, item) => {
@@ -151,8 +154,10 @@ export const useMobileAutomaticSync = ({
 
     const subscription = AppState.addEventListener("change", (nextState: AppStateStatus) => {
       if (nextState === "active") {
-        // Returning to the app should immediately retry any deferred failures.
-        void runRef.current(true);
+        // Returning to the app retries transient failures immediately without re-hammering halted 4xx items.
+        void armMobileSyncQueueImmediateRetry(syncQueueScope, { includeNonRetryable: false }).then(() =>
+          runRef.current(false),
+        );
       }
     });
 

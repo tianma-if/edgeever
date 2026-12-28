@@ -19,16 +19,39 @@ const bytesToBase64Url = (bytes: Uint8Array): string => {
   return out;
 };
 
-const randomBytes = (length: number): Uint8Array => {
-  const bytes = new Uint8Array(length);
-  if (typeof globalThis.crypto?.getRandomValues === "function") {
-    globalThis.crypto.getRandomValues(bytes);
+const loadExpoRandomBytes = (): ((length: number) => Uint8Array) | null => {
+  try {
+    // Dynamic require keeps Bun unit tests decoupled from React Native native modules
+    // while giving Hermes/Android a guaranteed CSPRNG via expo-crypto.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require("expo-crypto") as { getRandomBytes?: (byteCount: number) => Uint8Array };
+    return typeof mod?.getRandomBytes === "function" ? mod.getRandomBytes : null;
+  } catch {
+    return null;
+  }
+};
+
+export const generateSecureRandomBytes = (
+  length: number,
+  options?: {
+    getRandomValues?: (target: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>;
+    getExpoRandomBytes?: (byteCount: number) => Uint8Array;
+  },
+): Uint8Array => {
+  const bytes = new Uint8Array(new ArrayBuffer(length));
+  const webGetRandomValues = options?.getRandomValues
+    ?? (typeof globalThis.crypto?.getRandomValues === "function"
+      ? (target: Uint8Array<ArrayBuffer>) => globalThis.crypto.getRandomValues(target)
+      : null);
+  if (webGetRandomValues) {
+    webGetRandomValues(bytes);
     return bytes;
   }
-  for (let i = 0; i < length; i += 1) {
-    bytes[i] = Math.floor(Math.random() * 256);
+  const expoRandom = options?.getExpoRandomBytes ?? loadExpoRandomBytes();
+  if (expoRandom) {
+    return expoRandom(length);
   }
-  return bytes;
+  throw new Error("Secure random generator is unavailable");
 };
 
 // Pure-JS FIPS 180-4 SHA-256 (Hermes / React Native compatible without extra native modules).
@@ -121,10 +144,12 @@ export const sha256Base64Url = (input: string): string => {
   return bytesToBase64Url(digest);
 };
 
-export const createPkceMaterial = () => {
-  const codeVerifier = bytesToBase64Url(randomBytes(32));
+export const createPkceMaterial = (
+  randomProvider?: Parameters<typeof generateSecureRandomBytes>[1],
+) => {
+  const codeVerifier = bytesToBase64Url(generateSecureRandomBytes(32, randomProvider));
   const codeChallenge = sha256Base64Url(codeVerifier);
-  const state = bytesToBase64Url(randomBytes(24));
+  const state = bytesToBase64Url(generateSecureRandomBytes(24, randomProvider));
   return { codeVerifier, codeChallenge, state };
 };
 

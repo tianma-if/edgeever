@@ -511,8 +511,15 @@ actor APIClient {
 
     /// Build an `APIError` from an `{ "error": { code, message, details? } }` body.
     static func decodeAPIError(status: Int, data: Data, retryAfter: String? = nil) -> APIError {
-        let message = parseErrorMessage(data: data) ?? HTTPURLResponse.localizedString(forStatusCode: status)
+        let rawMessage = parseErrorMessage(data: data) ?? HTTPURLResponse.localizedString(forStatusCode: status)
         let code = parseErrorCode(data: data)
+        // App Store 3.1.1 compliance: never render external billing/renewal URLs inside the iOS app.
+        let message: String
+        if status == 402 || code == "tenant_suspended" {
+            message = "This workspace is currently paused. Please check your account status."
+        } else {
+            message = rawMessage
+        }
         var challenge: MfaChallenge?
         if code == "mfa_required" {
             struct Envelope: Decodable {
@@ -578,8 +585,20 @@ struct APIError: Error, LocalizedError, Equatable, Sendable {
 
     var errorDescription: String? { message }
     var isUnauthorized: Bool { status == 401 }
+    var isTenantSuspended: Bool { status == 402 || code == "tenant_suspended" }
+    var isTenantDeleted: Bool { status == 410 || code == "tenant_deleted" }
+    var isInstanceReadOnly: Bool { code == "instance_read_only" || code == "maintenance_read_only" }
+    var isStorageQuotaExceeded: Bool { status == 413 || code == "storage_quota_exceeded" || code == "upload_too_large" }
     var isMfaRebindRequired: Bool { status == 403 && code == "mfa_rebind_required" }
     var isRevisionConflict: Bool { code == "revision_conflict" || status == 409 }
+    /// Non-retryable SaaS/auth/quota/read-only 4xx errors must halt automatic outbox retries.
+    var isRetryableSyncFailure: Bool {
+        if status == 408 || status == 429 || status >= 500 {
+            return true
+        }
+        let nonRetryable: Set<Int> = [400, 401, 402, 403, 405, 410, 413, 415, 422]
+        return !nonRetryable.contains(status)
+    }
     /// Server has no **memo** row for this id (update / edit-session).
     /// Tight match only — never treat notebook/resource/workspace "not found" as memo 404.
     var isMemoNotFound: Bool {

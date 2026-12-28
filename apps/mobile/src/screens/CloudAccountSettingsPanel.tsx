@@ -342,8 +342,64 @@ export const CloudAccountSettingsPanel = ({
     return <GitHubLogoIcon color={iconColor} size={17} />;
   };
 
+  const quotaBytes = session?.storageQuotaBytes ?? null;
+  const usedBytes = session?.storageUsedBytes ?? null;
+  const formatStorageBytes = (bytes: number): string => {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let value = bytes;
+    let idx = 0;
+    while (value >= 1024 && idx < units.length - 1) {
+      value /= 1024;
+      idx += 1;
+    }
+    const decimals = idx >= 3 ? 2 : idx >= 2 ? 1 : 0;
+    return `${value.toFixed(decimals)} ${units[idx]}`;
+  };
+
   return (
     <View style={styles.root}>
+      {/* Optional Storage Quota Usage (App Store 3.1.1 safe: informational only, no upgrade links) */}
+      {quotaBytes && quotaBytes > 0 ? (() => {
+        const used = Math.max(0, usedBytes ?? 0);
+        const pct = Math.min(100, Math.round((used / quotaBytes) * 100));
+        return (
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionEyebrow}>{catalog.accountInfo.storageUsage}</Text>
+            <View style={styles.groupedCard}>
+              <View style={styles.storageContainer}>
+                <View style={styles.storageHeaderRow}>
+                  <Text style={styles.rowTitle}>
+                    {formatStorageBytes(used)} / {formatStorageBytes(quotaBytes)}
+                  </Text>
+                  <Text style={styles.rowSubtitle}>{pct}%</Text>
+                </View>
+                <View style={styles.storageTrack}>
+                  <View
+                    style={[
+                      styles.storageFill,
+                      pct >= 100 ? styles.storageFillDanger : null,
+                      { width: `${pct}%` },
+                    ]}
+                  />
+                </View>
+                {session?.readOnly ? (
+                  <Text style={styles.rowSubtitle}>{catalog.accountInfo.instanceReadOnlyNotice}</Text>
+                ) : null}
+              </View>
+            </View>
+          </View>
+        );
+      })() : session?.readOnly ? (
+        <View style={styles.sectionBlock}>
+          <View style={styles.groupedCard}>
+            <View style={styles.storageContainer}>
+              <Text style={styles.rowSubtitle}>{catalog.accountInfo.instanceReadOnlyNotice}</Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
       {/* Section 1: Linked Sign-In Methods */}
       <View style={styles.sectionBlock}>
         <Text style={styles.sectionEyebrow}>{extra.sectionIdentities}</Text>
@@ -741,6 +797,11 @@ const baseCloudAccountStyles = StyleSheet.create({
   modalDeleteText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
   disabled: { opacity: 0.42 },
   pressed: { opacity: 0.72 },
+  storageContainer: { gap: 8, paddingHorizontal: 16, paddingVertical: 14 },
+  storageHeaderRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
+  storageTrack: { backgroundColor: "#e2e8f0", borderRadius: 999, height: 6, overflow: "hidden", width: "100%" },
+  storageFill: { backgroundColor: "#2a3037", borderRadius: 999, height: "100%" },
+  storageFillDanger: { backgroundColor: "#dc2626" },
 });
 
 let styles = baseCloudAccountStyles;

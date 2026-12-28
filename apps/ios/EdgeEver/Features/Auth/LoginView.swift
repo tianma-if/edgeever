@@ -3,11 +3,13 @@ import Pow
 
 struct LoginView: View {
     @Environment(AppEnvironment.self) private var env
+    @State private var showSelfHostedForm = false
     @State private var baseUrl = ""
     @State private var username = ""
     @State private var password = ""
     @State private var error: String?
     @State private var submitting = false
+    @State private var oauthBusyProvider: CloudOAuthProvider?
     @State private var showHTTPWarning = false
     @State private var pendingHTTPLogin = false
     @State private var loginShake = 0
@@ -18,6 +20,9 @@ struct LoginView: View {
     @State private var mfaUseRecovery = false
     @State private var mfaError: String?
     @State private var mfaSubmitting = false
+
+    private static let charcoalAction = Color(light: 0x2A3037, dark: 0xE8EAED)
+    private static let charcoalActionForeground = Color(light: 0xFFFFFF, dark: 0x141619)
 
     private var canSubmit: Bool {
         !baseUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -63,7 +68,9 @@ struct LoginView: View {
                             Text("EdgeEver")
                                 .font(.system(size: 22, weight: .heavy))
                                 .foregroundStyle(AppTheme.title)
-                            Text(env.preferences.t("连接你的自托管笔记空间", en: "Connect your self-hosted notes", ja: "セルフホストのノート空間に接続", pl: "Połącz się ze swoimi samodzielnie hostowanymi notatkami"))
+                            Text(showSelfHostedForm
+                                ? env.preferences.t("连接你的自托管笔记空间", en: "Connect your self-hosted notes", ja: "セルフホストのノート空間に接続", pl: "Połącz się ze swoimi samodzielnie hostowanymi notatkami")
+                                : env.preferences.t("AI 原生开源笔记与个人知识库", en: "AI-native open-source notes & knowledge base", ja: "AI ネイティブのオープンソースノート", pl: "Otwarte notatki i baza wiedzy z AI"))
                                 .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(AppTheme.secondary)
                         }
@@ -72,6 +79,8 @@ struct LoginView: View {
 
                     if let pendingMfa {
                         mfaStep(pendingMfa)
+                    } else if !showSelfHostedForm {
+                        cloudOAuthStep
                     } else {
                         passwordStep
                     }
@@ -98,7 +107,122 @@ struct LoginView: View {
     }
 
     @ViewBuilder
+    private var cloudOAuthStep: some View {
+        VStack(spacing: 12) {
+            if let error {
+                Text(error)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AppTheme.danger)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 4)
+                    .transition(Motion.softFade)
+                    .edgeEverErrorShake(on: error)
+            }
+
+            ForEach(CloudOAuthProvider.allCases) { provider in
+                let busy = oauthBusyProvider == provider
+                Button {
+                    Task { await runCloudOAuth(provider) }
+                } label: {
+                    HStack(spacing: 10) {
+                        if busy {
+                            ProgressView()
+                                .frame(width: 20, height: 20)
+                        } else {
+                            Image(systemName: Self.oauthProviderSymbol(provider))
+                                .font(.system(size: 16, weight: .semibold))
+                                .frame(width: 20, height: 20)
+                        }
+                        Text(oauthButtonTitle(for: provider))
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                    .foregroundStyle(AppTheme.title)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+                    .background(AppTheme.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(AppTheme.border, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(oauthBusyProvider != nil || submitting)
+                .opacity(oauthBusyProvider != nil && !busy ? 0.5 : 1)
+            }
+
+            Text(env.preferences.t(
+                "以上方式使用同一邮箱时，账号与数据自动互通",
+                en: "Accounts using the same email share one workspace automatically.",
+                ja: "同じメールアドレスを使うログイン方法は自動で連携されます。",
+                pl: "Konta z tym samym adresem e-mail automatycznie współdzielą jedną przestrzeń."
+            ))
+            .font(.system(size: 12))
+            .foregroundStyle(AppTheme.muted)
+            .multilineTextAlignment(.center)
+            .padding(.top, 4)
+
+            HStack(spacing: 12) {
+                Rectangle().fill(AppTheme.border).frame(height: 1)
+                Text(env.preferences.t("或", en: "or", ja: "または", pl: "lub"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(AppTheme.muted)
+                Rectangle().fill(AppTheme.border).frame(height: 1)
+            }
+            .padding(.vertical, 8)
+
+            Button {
+                error = nil
+                withAnimation(Motion.chip) {
+                    showSelfHostedForm = true
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "server.rack")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text(env.preferences.t("连接自托管实例", en: "Connect self-hosted instance", ja: "セルフホストに接続", pl: "Połącz z własną instancją"))
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(AppTheme.meta)
+                .frame(maxWidth: .infinity)
+                .frame(height: 44)
+                .background(AppTheme.searchFill)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(AppTheme.border, lineWidth: 1)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(oauthBusyProvider != nil || submitting)
+        }
+    }
+
+    @ViewBuilder
     private var passwordStep: some View {
+                    HStack {
+                        Button {
+                            error = nil
+                            withAnimation(Motion.chip) {
+                                showSelfHostedForm = false
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 12, weight: .semibold))
+                                Text(env.preferences.t("返回快捷登录", en: "Back to quick sign-in", ja: "クイックログインに戻る", pl: "Wróć do szybkiego logowania"))
+                                    .font(.system(size: 13, weight: .medium))
+                            }
+                            .foregroundStyle(AppTheme.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                        Text(env.preferences.t("自托管实例", en: "Self-hosted", ja: "セルフホスト", pl: "Własny serwer"))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(AppTheme.muted)
+                    }
+                    .padding(.bottom, 16)
+
                     field(
                         env.preferences.t("实例地址", en: "Instance URL", ja: "インスタンス URL", pl: "Adres URL instancji"),
                         placeholder: EdgeEverPublicDemo.instanceURLString,
@@ -149,8 +273,8 @@ struct LoginView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .foregroundStyle(.white)
-                        .background(canSubmit ? AppTheme.signInAction : AppTheme.disabledFill)
+                        .foregroundStyle(canSubmit ? Self.charcoalActionForeground : AppTheme.disabledText)
+                        .background(canSubmit ? Self.charcoalAction : AppTheme.disabledFill)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .buttonStyle(.plain)
@@ -388,6 +512,50 @@ struct LoginView: View {
                 self.error = error.localizedDescription
             }
             loginShake += 1
+        }
+    }
+
+    private func runCloudOAuth(_ provider: CloudOAuthProvider) async {
+        guard oauthBusyProvider == nil, !submitting else { return }
+        error = nil
+        oauthBusyProvider = provider
+        defer { oauthBusyProvider = nil }
+        do {
+            let result = try await CloudOAuthService.runAuthSession(
+                provider: provider,
+                locale: env.preferences.apiLocale
+            )
+            try await env.session.signInWithCloudToken(
+                baseUrl: result.instanceUrl,
+                sessionToken: result.sessionToken
+            )
+            await env.runSyncCycle()
+        } catch CloudOAuthError.cancelled {
+            return
+        } catch {
+            withAnimation(Motion.chip) {
+                self.error = error.localizedDescription
+            }
+            loginShake += 1
+        }
+    }
+
+    private func oauthButtonTitle(for provider: CloudOAuthProvider) -> String {
+        switch provider {
+        case .google:
+            return env.preferences.t("使用 Google 账号继续", en: "Continue with Google", ja: "Google で続行", pl: "Kontynuuj przez Google")
+        case .apple:
+            return env.preferences.t("使用 Apple ID 继续", en: "Continue with Apple", ja: "Apple で続行", pl: "Kontynuuj przez Apple")
+        case .github:
+            return env.preferences.t("使用 GitHub 账号继续", en: "Continue with GitHub", ja: "GitHub で続行", pl: "Kontynuuj przez GitHub")
+        }
+    }
+
+    private static func oauthProviderSymbol(_ provider: CloudOAuthProvider) -> String {
+        switch provider {
+        case .google: return "globe"
+        case .apple: return "apple.logo"
+        case .github: return "chevron.left.forwardslash.chevron.right"
         }
     }
 }

@@ -5,6 +5,8 @@ import {
   getMemoSyncBaseConflictDetails,
   getSyncRetryAt,
   isMemoSyncBaseCurrent,
+  isRetryableSyncStatus,
+  isSyncQueueItemAutoRetryable,
   summarizeSyncQueue,
   type MemoDetail,
   type MemoTemplate,
@@ -429,7 +431,7 @@ const runQueuedChanges = async (options: {
   await repairQueuedNotebookReferences(options.scope);
   await repairMappedMemoQueue(options.scope);
   const candidates = (await localDb.syncQueue.where("status").anyOf("pending", "error", "syncing").toArray())
-    .filter((item) => canClaimQueueItem(item) && (!item.nextAttemptAt || new Date(item.nextAttemptAt) <= now))
+    .filter((item) => canClaimQueueItem(item) && isSyncQueueItemAutoRetryable(item) && (!item.nextAttemptAt || new Date(item.nextAttemptAt) <= now))
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
   const items: SyncQueueItem[] = [];
   for (const candidate of candidates) {
@@ -508,6 +510,9 @@ const runQueuedChanges = async (options: {
       }
       const conflictInfo = getMemoSaveConflictInfo(error);
       const status = conflictInfo ? "conflict" : "error";
+      const retryable = status === "error"
+        && (!(error instanceof ApiRequestError) || isRetryableSyncStatus(error.status));
+      const retryAfterSeconds = error instanceof ApiRequestError ? error.retryAfterSeconds : undefined;
       const attemptCount = item.attemptCount + 1;
       const errorDetails = parseMemoSaveConflictDetails(
         error instanceof ApiRequestError ? error.details : null,
@@ -519,7 +524,8 @@ const runQueuedChanges = async (options: {
         lastError: getErrorMessage(error),
         lastErrorCode: error instanceof ApiRequestError ? error.code ?? null : null,
         lastErrorDetails: errorDetails ? { ...errorDetails } : null,
-        nextAttemptAt: status === "error" ? getSyncRetryAt(attemptCount) : null,
+        retryable,
+        nextAttemptAt: retryable ? getSyncRetryAt(attemptCount, Date.now(), retryAfterSeconds) : null,
         ...(status === "conflict" ? { tableAttempt: undefined } : {}),
         claimId: null,
         updatedAt: new Date().toISOString(),

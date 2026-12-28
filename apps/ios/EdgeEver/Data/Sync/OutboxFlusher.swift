@@ -55,6 +55,7 @@ actor OutboxFlusher {
                 let apiError = error as? APIError
                 let isConflict = apiError?.isRevisionConflict == true
                 let status: OutboxStatus = isConflict ? .conflict : .error
+                let isRetryable = !isConflict && (apiError?.isRetryableSyncFailure ?? true)
                 let attempts = item.attemptCount + 1
                 try outbox.updateStatus(
                     scope: scope,
@@ -63,7 +64,13 @@ actor OutboxFlusher {
                     status: status,
                     attemptCount: attempts,
                     lastError: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription,
-                    nextAttemptAt: isConflict ? nil : SyncRetry.nextAttemptAt(attemptCount: attempts)
+                    retryable: isRetryable,
+                    nextAttemptAt: isRetryable
+                        ? SyncRetry.nextAttemptAt(
+                            attemptCount: attempts,
+                            retryAfterSeconds: apiError?.retryAfterSeconds
+                        )
+                        : nil
                 )
                 if isConflict {
                     result.conflicted += 1
