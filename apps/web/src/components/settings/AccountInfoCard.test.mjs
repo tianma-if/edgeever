@@ -127,6 +127,49 @@ test("managed cloud sessions show EdgeEver Cloud tier badges, billing link, and 
     expect(trialLink?.getAttribute("target")).toBeNull();
     expect(trialLink?.textContent).toContain(enUS.accountInfo.cloudUpgrade);
     expect(trialLink?.getAttribute("class")).toContain("bg-primary");
+    expect(trialDoc.querySelector('[data-cloud-promo-badge="true"]')).toBeNull();
+
+    // Active public promotion is highlighted in charcoal alongside the billing CTA
+    const promoHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+      createElement(AccountInfoCard, {
+        user: { id: "user-1", username: "alice", displayName: "Alice", role: "owner" },
+        cloud: {
+          ...trialCloud,
+          promo: {
+            campaign: "new_year_early_bird",
+            discountPercent: 25,
+            endsAt: "2099-01-15T15:59:59.000Z",
+          },
+        },
+        isLoggingOut: false,
+        onLogout() {},
+      }),
+    ));
+    const promoDoc = parseHTML(promoHtml).document;
+    const promoBadge = promoDoc.querySelector('[data-cloud-promo-badge="true"]');
+    expect(promoBadge?.textContent).toContain("New Year Early-Bird");
+    expect(promoBadge?.textContent).toContain("25% off");
+    expect(promoBadge?.getAttribute("class")).toContain("bg-[#2a3037]");
+    expect(promoBadge?.getAttribute("class")).not.toContain("emerald");
+    expect(promoBadge?.getAttribute("class")).not.toContain("green");
+
+    // Expired public promotion is omitted automatically
+    const expiredPromoHtml = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+      createElement(AccountInfoCard, {
+        user: { id: "user-1", username: "alice", displayName: "Alice", role: "owner" },
+        cloud: {
+          ...trialCloud,
+          promo: {
+            campaign: "new_year_early_bird",
+            discountPercent: 25,
+            endsAt: "2020-01-01T00:00:00.000Z",
+          },
+        },
+        isLoggingOut: false,
+        onLogout() {},
+      }),
+    ));
+    expect(parseHTML(expiredPromoHtml).document.querySelector('[data-cloud-promo-badge="true"]')).toBeNull();
 
     // Paid Ultra user on Desktop sees Ultra flagship badge + "Plan & billing" CTA in external browser
     globalThis.window = {

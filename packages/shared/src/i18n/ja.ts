@@ -2282,6 +2282,15 @@ export const ja = {
     cloudTrial: "トライアル中",
     cloudTrialDaysLeft: "試用残り{{days}}日",
     cloudTrialBuy: "購入",
+    cloudPromo: {
+      campaigns: {
+        new_year_early_bird: "新年アーリーバード",
+        early_bird: "アーリーバード特典",
+        seasonal: "期間限定セール",
+      },
+      discountBadge: "{{percent}}% OFF",
+      until: "{{date}}まで",
+    },
     cloudTierBadge: {
       trial: "試用",
       free: "Free",

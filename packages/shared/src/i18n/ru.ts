@@ -2293,6 +2293,15 @@ export const ru = {
     cloudTrial: "Пробный период",
     cloudTrialDaysLeft: "Пробный: {{days}} дн.",
     cloudTrialBuy: "Купить",
+    cloudPromo: {
+      campaigns: {
+        new_year_early_bird: "Новогодняя акция",
+        early_bird: "Акция Early-Bird",
+        seasonal: "Спецпредложение",
+      },
+      discountBadge: "-{{percent}}%",
+      until: "До {{date}}",
+    },
     cloudTierBadge: {
       trial: "Пробный",
       free: "Free",

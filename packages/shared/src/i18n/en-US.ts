@@ -2268,6 +2268,15 @@ export const enUS = {
     cloudTrial: "Trial",
     cloudTrialDaysLeft: "Trial {{days}}d left",
     cloudTrialBuy: "Buy",
+    cloudPromo: {
+      campaigns: {
+        new_year_early_bird: "New Year Early-Bird",
+        early_bird: "Early-Bird Offer",
+        seasonal: "Limited-Time Offer",
+      },
+      discountBadge: "{{percent}}% off",
+      until: "Through {{date}}",
+    },
     cloudTierBadge: {
       trial: "Trial",
       free: "Free",

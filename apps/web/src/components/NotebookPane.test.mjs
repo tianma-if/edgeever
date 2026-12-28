@@ -292,6 +292,9 @@ describe("Cloud trial sidebar entry", () => {
     );
 
     expect(source).toContain('data-cloud-trial-entry="true"');
+    expect(source).toContain('data-cloud-promo-active={activeCloudPromo ? "true" : undefined}');
+    expect(source).toContain('data-cloud-promo-badge="true"');
+    expect(source).toContain("resolveActiveCloudPromo(cloud?.promo)");
     expect(source).toContain('t("accountInfo.cloudTrialDaysLeft"');
     expect(source).toContain('t("accountInfo.cloudTrialBuy")');
     expect(source).toContain("text-slate-900 underline decoration-slate-900/45 underline-offset-[3px]");
@@ -305,6 +308,8 @@ describe("Cloud trial sidebar entry", () => {
     for (const catalog of catalogs) {
       expect(catalog).toContain("cloudTrialDaysLeft");
       expect(catalog).toContain("cloudTrialBuy");
+      expect(catalog).toContain("cloudPromo");
+      expect(catalog).toContain("new_year_early_bird");
     }
   });
 });

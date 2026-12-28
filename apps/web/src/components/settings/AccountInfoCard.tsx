@@ -9,8 +9,10 @@ import { resolveAvatarInitials, resolveSafeAvatarUrl } from "@/lib/avatar";
 import { handleCloudBillingLinkClick } from "@/lib/cloud-billing-handoff";
 import {
   computeTrialDaysRemaining,
+  formatCloudPromoEndDate,
   getCloudTierBadgeClassName,
   isMobileAppShell,
+  resolveActiveCloudPromo,
   resolveBillingLink,
   resolveCloudTierKind,
 } from "@/lib/cloud-tier";
@@ -52,7 +54,7 @@ export const AccountInfoCard = ({
   isLoggingOut: boolean;
   onLogout: () => void;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const avatarUrl = resolveSafeAvatarUrl(user?.avatarUrl);
   const avatarInitials = resolveAvatarInitials(user);
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -82,6 +84,21 @@ export const AccountInfoCard = ({
     : t("accountInfo.cloudBilling");
   const isUpgradeCta = cloudTier === "trial" || cloudTier === "free";
   const trialDaysRemaining = cloudTier === "trial" ? computeTrialDaysRemaining(cloud?.trialEndsAt) : null;
+  const activeCloudPromo = billingLink ? resolveActiveCloudPromo(cloud?.promo) : null;
+  const promoCampaignLabel = activeCloudPromo
+    ? t(`accountInfo.cloudPromo.campaigns.${activeCloudPromo.campaign}`)
+    : null;
+  const promoDiscountLabel = activeCloudPromo
+    ? t("accountInfo.cloudPromo.discountBadge", { percent: activeCloudPromo.discountPercent })
+    : null;
+  const promoEndDateLabel = activeCloudPromo
+    ? formatCloudPromoEndDate(activeCloudPromo.endsAt, i18n.language)
+    : null;
+  const promoTooltip = activeCloudPromo && promoCampaignLabel && promoDiscountLabel
+    ? promoEndDateLabel
+      ? `${promoCampaignLabel} · ${promoDiscountLabel} · ${t("accountInfo.cloudPromo.until", { date: promoEndDateLabel })}`
+      : `${promoCampaignLabel} · ${promoDiscountLabel}`
+    : undefined;
   const showInstanceUrl = Boolean(instanceUrl && !cloud);
   const accountHandle = user?.username.includes("@") ? user.username : `@${user?.username ?? ""}`;
 
@@ -168,6 +185,18 @@ export const AccountInfoCard = ({
               {trialDaysRemaining !== null ? (
                 <span className="text-xs text-slate-500">
                   {t("accountInfo.cloudTrialDaysLeft", { days: trialDaysRemaining })}
+                </span>
+              ) : null}
+              {activeCloudPromo && promoCampaignLabel && promoDiscountLabel ? (
+                <span
+                  data-cloud-promo-badge="true"
+                  title={promoTooltip}
+                  className={cn(
+                    SETTINGS_STATUS_BADGE_CLASSNAME,
+                    "border border-[#2a3037] bg-[#2a3037] text-white dark:border-slate-100 dark:bg-slate-100 dark:text-[#181a1d]",
+                  )}
+                >
+                  {promoCampaignLabel} · {promoDiscountLabel}
                 </span>
               ) : null}
             </div>

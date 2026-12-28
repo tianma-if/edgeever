@@ -1,6 +1,58 @@
-import type { CloudInstanceInfo } from "@edgeever/shared";
+import type { CloudInstanceInfo, CloudPromoCampaign, CloudPromoInfo } from "@edgeever/shared";
 
 export type CloudTierKind = "trial" | "free" | "pro" | "ultra" | "cloud";
+
+export type ResolvedCloudPromo = {
+  campaign: CloudPromoCampaign;
+  discountPercent: number;
+  endsAt: string | null;
+};
+
+export const resolveActiveCloudPromo = (
+  promo: CloudPromoInfo | null | undefined,
+  nowMs: number = Date.now(),
+): ResolvedCloudPromo | null => {
+  if (!promo) return null;
+  const discountPercent = Math.trunc(promo.discountPercent);
+  if (!Number.isFinite(discountPercent) || discountPercent < 1 || discountPercent > 90) {
+    return null;
+  }
+  const rawEndsAt = promo.endsAt?.trim() || null;
+  if (rawEndsAt) {
+    const endsMs = Date.parse(rawEndsAt);
+    if (!Number.isFinite(endsMs) || nowMs > endsMs) {
+      return null;
+    }
+  }
+  const rawCampaign = promo.campaign?.trim().toLowerCase();
+  const campaign: CloudPromoCampaign =
+    rawCampaign === "new_year_early_bird" || rawCampaign === "early_bird" || rawCampaign === "seasonal"
+      ? rawCampaign
+      : "seasonal";
+  return {
+    campaign,
+    discountPercent,
+    endsAt: rawEndsAt,
+  };
+};
+
+export const formatCloudPromoEndDate = (
+  endsAt: string | null | undefined,
+  locale?: string,
+): string | null => {
+  const trimmed = endsAt?.trim();
+  if (!trimmed) return null;
+  const parsed = Date.parse(trimmed);
+  if (!Number.isFinite(parsed)) return null;
+  try {
+    return new Intl.DateTimeFormat(locale || undefined, {
+      month: "short",
+      day: "numeric",
+    }).format(new Date(parsed));
+  } catch {
+    return new Date(parsed).toISOString().slice(5, 10);
+  }
+};
 
 export const resolveCloudTierKind = (
   cloud: CloudInstanceInfo | null | undefined,

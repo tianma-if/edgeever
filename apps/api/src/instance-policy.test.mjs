@@ -68,6 +68,9 @@ describe("instance policy hooks (P0/P1)", () => {
       EDGE_EVER_CLOUD_TRIAL: "true",
       EDGE_EVER_CLOUD_TRIAL_ENDS_AT: "2027-01-21T00:00:00.000Z",
       EDGE_EVER_CLOUD_BILLING_URL: "https://app.edgeever.app/_cloud/billing",
+      EDGE_EVER_CLOUD_PROMO_DISCOUNT_PERCENT: "25",
+      EDGE_EVER_CLOUD_PROMO_CAMPAIGN: "new_year_early_bird",
+      EDGE_EVER_CLOUD_PROMO_ENDS_AT: "2099-01-15T15:59:59.000Z",
     });
     try {
       const healthRes = await fetchEdgeEverApp(new Request("https://app.edgeever.app/api/health"), env, ctx);
@@ -110,7 +113,24 @@ describe("instance policy hooks (P0/P1)", () => {
         isTrial: true,
         trialEndsAt: "2027-01-21T00:00:00.000Z",
         billingUrl: "https://app.edgeever.app/_cloud/billing",
+        promo: {
+          campaign: "new_year_early_bird",
+          discountPercent: 25,
+          endsAt: "2099-01-15T15:59:59.000Z",
+        },
       });
+
+      // Expired promos are omitted from session.cloud
+      env.EDGE_EVER_CLOUD_PROMO_ENDS_AT = "2020-01-01T00:00:00.000Z";
+      const expiredPromoRes = await fetchEdgeEverApp(
+        new Request("https://app.edgeever.app/api/v1/auth/session", {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        }),
+        env,
+        ctx,
+      );
+      expect(expiredPromoRes.status).toBe(200);
+      expect((await expiredPromoRes.json()).cloud.promo).toBeUndefined();
     } finally {
       cleanup();
     }

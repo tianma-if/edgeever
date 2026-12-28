@@ -2282,6 +2282,15 @@ export const pl = {
     cloudTrial: "Okres próbny",
     cloudTrialDaysLeft: "Test: jeszcze {{days}} d.",
     cloudTrialBuy: "Kup",
+    cloudPromo: {
+      campaigns: {
+        new_year_early_bird: "Oferta Noworoczna",
+        early_bird: "Oferta Early-Bird",
+        seasonal: "Oferta czasowa",
+      },
+      discountBadge: "-{{percent}}%",
+      until: "Do {{date}}",
+    },
     cloudTierBadge: {
       trial: "Test",
       free: "Free",

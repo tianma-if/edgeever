@@ -72,6 +72,12 @@ export type Bindings = {
   EDGE_EVER_CLOUD_TRIAL_ENDS_AT?: string;
   /** Optional billing management URL (HTTPS URL or same-origin path like "/_cloud/billing"). */
   EDGE_EVER_CLOUD_BILLING_URL?: string;
+  /** Optional active public promotion discount percentage (1-90) for managed cloud workspaces. */
+  EDGE_EVER_CLOUD_PROMO_DISCOUNT_PERCENT?: string;
+  /** Optional active public promotion campaign key (e.g. "new_year_early_bird", "early_bird", "seasonal"). */
+  EDGE_EVER_CLOUD_PROMO_CAMPAIGN?: string;
+  /** Optional ISO-8601 timestamp when the active public promotion ends. */
+  EDGE_EVER_CLOUD_PROMO_ENDS_AT?: string;
 };
 
 export type WorkerBindings = Omit<

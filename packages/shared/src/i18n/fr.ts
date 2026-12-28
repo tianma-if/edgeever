@@ -2442,6 +2442,15 @@ export const fr = {
     cloudTrial: "Essai",
     cloudTrialDaysLeft: "Essai : {{days}} j",
     cloudTrialBuy: "Acheter",
+    cloudPromo: {
+      campaigns: {
+        new_year_early_bird: "Offre Nouvel An",
+        early_bird: "Offre Early-Bird",
+        seasonal: "Offre limitée",
+      },
+      discountBadge: "-{{percent}} %",
+      until: "Jusqu’au {{date}}",
+    },
     cloudTierBadge: {
       trial: "Essai",
       free: "Free",

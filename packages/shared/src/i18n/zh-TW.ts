@@ -2293,6 +2293,15 @@ export const zhTW = {
     cloudTrial: "試用中",
     cloudTrialDaysLeft: "試用剩餘 {{days}} 天",
     cloudTrialBuy: "購買",
+    cloudPromo: {
+      campaigns: {
+        new_year_early_bird: "新年早鳥特惠",
+        early_bird: "首發早鳥特惠",
+        seasonal: "限時特惠",
+      },
+      discountBadge: "立省 {{percent}}%",
+      until: "截止 {{date}}",
+    },
     cloudTierBadge: {
       trial: "試用",
       free: "Free",

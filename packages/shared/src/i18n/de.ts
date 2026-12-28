@@ -2442,6 +2442,15 @@ export const de = {
     "cloudTrial": "Testphase",
     "cloudTrialDaysLeft": "Test: noch {{days}} T.",
     "cloudTrialBuy": "Kaufen",
+    "cloudPromo": {
+      "campaigns": {
+        "new_year_early_bird": "Neujahrs-Early-Bird",
+        "early_bird": "Early-Bird-Angebot",
+        "seasonal": "Zeitlich begrenztes Angebot"
+      },
+      "discountBadge": "-{{percent}} %",
+      "until": "Bis {{date}}"
+    },
     "cloudTierBadge": {
       "trial": "Test",
       "free": "Free"

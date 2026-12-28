@@ -1,4 +1,4 @@
-import type { CloudInstanceInfo } from "@edgeever/shared";
+import type { CloudInstanceInfo, CloudPromoInfo } from "@edgeever/shared";
 import type { Bindings } from "./api-context";
 import { AppError } from "./app-error";
 import type { DatabaseAdapter } from "./storage-contract";
@@ -157,6 +157,38 @@ export const normalizeIsoTimestamp = (value: string | null | undefined): string 
   return new Date(ms).toISOString();
 };
 
+export const normalizeCloudPromo = (
+  env: Pick<
+    Bindings,
+    | "EDGE_EVER_CLOUD_PROMO_DISCOUNT_PERCENT"
+    | "EDGE_EVER_CLOUD_PROMO_CAMPAIGN"
+    | "EDGE_EVER_CLOUD_PROMO_ENDS_AT"
+  >,
+  nowMs: number = Date.now(),
+): CloudPromoInfo | null => {
+  const rawPct = env.EDGE_EVER_CLOUD_PROMO_DISCOUNT_PERCENT?.trim();
+  if (!rawPct) return null;
+  const parsedPct = Number.parseInt(rawPct, 10);
+  if (!Number.isFinite(parsedPct) || parsedPct < 1 || parsedPct > 90) return null;
+
+  const rawEndsAt = env.EDGE_EVER_CLOUD_PROMO_ENDS_AT?.trim() || null;
+  let endsAt: string | null = null;
+  if (rawEndsAt) {
+    endsAt = normalizeIsoTimestamp(rawEndsAt);
+    if (!endsAt) return null;
+    if (nowMs > Date.parse(endsAt)) return null;
+  }
+
+  const rawCampaign = env.EDGE_EVER_CLOUD_PROMO_CAMPAIGN?.trim().toLowerCase() || null;
+  const campaign = rawCampaign && /^[a-z0-9_-]{1,40}$/.test(rawCampaign) ? rawCampaign : "seasonal";
+
+  return {
+    campaign,
+    discountPercent: parsedPct,
+    ...(endsAt ? { endsAt } : {}),
+  };
+};
+
 export const getCloudInstanceInfo = (
   env: Pick<
     Bindings,
@@ -166,6 +198,9 @@ export const getCloudInstanceInfo = (
     | "EDGE_EVER_CLOUD_TRIAL"
     | "EDGE_EVER_CLOUD_TRIAL_ENDS_AT"
     | "EDGE_EVER_CLOUD_BILLING_URL"
+    | "EDGE_EVER_CLOUD_PROMO_DISCOUNT_PERCENT"
+    | "EDGE_EVER_CLOUD_PROMO_CAMPAIGN"
+    | "EDGE_EVER_CLOUD_PROMO_ENDS_AT"
   >,
 ): CloudInstanceInfo | null => {
   const name = getCloudDisplayName(env);
@@ -174,11 +209,13 @@ export const getCloudInstanceInfo = (
   const isTrial = isTrueFlag(env.EDGE_EVER_CLOUD_TRIAL);
   const trialEndsAt = isTrial ? normalizeIsoTimestamp(env.EDGE_EVER_CLOUD_TRIAL_ENDS_AT) : null;
   const billingUrl = normalizeBillingUrl(env.EDGE_EVER_CLOUD_BILLING_URL);
+  const promo = normalizeCloudPromo(env);
   return {
     name,
     ...(planCode ? { planCode } : {}),
     ...(isTrial ? { isTrial: true } : {}),
     ...(trialEndsAt ? { trialEndsAt } : {}),
     ...(billingUrl ? { billingUrl } : {}),
+    ...(promo ? { promo } : {}),
   };
 };
