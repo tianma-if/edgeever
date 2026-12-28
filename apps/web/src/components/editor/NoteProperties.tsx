@@ -64,8 +64,10 @@ export const NoteProperties = ({ editor, node, getPos }: NodeViewProps) => {
     const refresh = () => setEditable(editor.isEditable);
     refresh();
     editor.on("update", refresh);
+    editor.on("transaction", refresh);
     return () => {
       editor.off("update", refresh);
+      editor.off("transaction", refresh);
     };
   }, [editor]);
   const replace = (next: string) => {

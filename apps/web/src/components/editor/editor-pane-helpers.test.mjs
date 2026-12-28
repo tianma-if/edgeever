@@ -228,3 +228,58 @@ test('document reset keeps reused image sources, releases removed media and clea
   view?.destroy();for(const [key,descriptor] of originals){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}
  }
 });
+
+test('toggling editable without emitUpdate and disabling trailingNode avoids appending empty paragraphs or dirtying notes', async () => {
+ const { Editor } = await import('@tiptap/core');
+ const { undoDepth } = await import('@tiptap/pm/history');
+ const { createEdgeEverDocumentExtensions } = await import('@edgeever/shared');
+ const { createEdgeEverMarkdownMathematics } = await import('../../../../../packages/shared/src/mathematics-markdown.ts');
+ const initialDoc = {
+  type: 'doc',
+  content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Section Title' }] }],
+ };
+ const editor = new Editor({
+  extensions: createEdgeEverDocumentExtensions({
+   mathematics: createEdgeEverMarkdownMathematics(),
+   starterKit: { codeBlock: false, link: false, trailingNode: false },
+  }),
+  content: initialDoc,
+ });
+ try {
+  let updates = 0;
+  let transactions = 0;
+  editor.on('update', () => { updates += 1; });
+  editor.on('transaction', () => { transactions += 1; });
+
+  for (const doc of [
+   { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Heading end' }] }] },
+   { type: 'doc', content: [{ type: 'codeBlock', attrs: { language: 'plaintext', title: null }, content: [{ type: 'text', text: 'const x = 1;' }] }] },
+   { type: 'doc', content: [{ type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Quote end' }] }] }] },
+   { type: 'doc', content: [{ type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'List end' }] }] }] }] },
+   { type: 'doc', content: [{ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableHeader', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Col' }] }] }] }] }] },
+  ]) {
+   editor.commands.setContent(doc, { emitUpdate: false });
+   editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false).setMeta('preventUpdate', true));
+   expect(editor.state.doc.lastChild?.type.name).toBe(doc.content[0].type);
+   expect(editor.state.doc.childCount).toBe(1);
+
+   updates = 0;
+   transactions = 0;
+   editor.setEditable(false, false);
+   editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false).setMeta('preventUpdate', true));
+   expect(editor.isEditable).toBe(false);
+   expect(updates).toBe(0);
+   expect(transactions).toBe(1);
+
+   editor.setEditable(true, false);
+   editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false).setMeta('preventUpdate', true));
+   expect(editor.isEditable).toBe(true);
+   expect(updates).toBe(0);
+   expect(transactions).toBe(2);
+   expect(editor.state.doc.childCount).toBe(1);
+   expect(undoDepth(editor.state)).toBe(0);
+  }
+ } finally {
+  editor.destroy();
+ }
+});
