@@ -1,7 +1,7 @@
 import type { TotpReauthInput, TotpSetupResponse } from "@edgeever/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, ChevronRight, RefreshCw, RotateCcw, ShieldCheck, X } from "../components/icons";
 import { Pressable, Text } from "../components/LocalizedText";
 import {
@@ -168,9 +168,9 @@ export const TotpSettingsPanel = ({ active }: { active: boolean }) => {
   const busy = identityMutation.isPending || verifyMutation.isPending || confirmMutation.isPending;
   const secondFactorReady = useRecovery ? isPlausibleRecoveryCode(recoveryCode) : isCompleteTotpCode(code);
   const identityReady = Boolean(password) && (flow?.kind === "enable" || secondFactorReady);
-  const iconColor = resolvedTheme === "dark" ? "#e2e8f0" : "#334155";
+  const iconColor = resolvedTheme === "dark" ? "#dddddf" : "#363c44";
   const dangerColor = resolvedTheme === "dark" ? "#fca5a5" : "#dc2626";
-  const statusDotColor = resolvedTheme === "dark" ? "#e2e8f0" : "#334155";
+  const statusDotColor = resolvedTheme === "dark" ? "#dddddf" : "#363c44";
   const chevronColor = "#94a3b8";
 
   if (!status) {
@@ -183,6 +183,7 @@ export const TotpSettingsPanel = ({ active }: { active: boolean }) => {
               <Text style={styles.error}>{t[getTotpErrorKey(statusQuery.error)]}</Text>
               <Pressable
                 accessibilityRole="button"
+                hitSlop={8}
                 onPress={() => void statusQuery.refetch()}
                 style={({ pressed }) => [styles.retryPill, pressed && styles.pressed]}
               >
@@ -265,7 +266,7 @@ export const TotpSettingsPanel = ({ active }: { active: boolean }) => {
         visible
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior="padding"
           style={styles.modalBackdrop}
         >
           <View style={styles.modalCard}>
@@ -275,7 +276,7 @@ export const TotpSettingsPanel = ({ active }: { active: boolean }) => {
                 accessibilityLabel={t.cancel}
                 accessibilityRole="button"
                 disabled={busy}
-                hitSlop={8}
+                hitSlop={10}
                 onPress={() => resetFlow(null)}
                 style={({ pressed }) => [
                   styles.modalCloseButton,
@@ -469,12 +470,11 @@ const baseTotpSettingsStyles = StyleSheet.create({
     borderColor: "#e2e8f0",
     borderRadius: 16,
     borderWidth: 1,
-    elevation: 1,
     overflow: "hidden",
-    shadowColor: "#0f172a",
+    shadowColor: "#2a3037",
     shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
   },
   stateRow: {
     alignItems: "center",
@@ -539,7 +539,7 @@ const baseTotpSettingsStyles = StyleSheet.create({
     justifyContent: "center",
     width: 32,
   },
-  rowTitle: { color: "#0f172a", fontSize: 14, fontWeight: "600" },
+  rowTitle: { color: "#2a3037", fontSize: 14, fontWeight: "600" },
   dangerRowTitle: { color: "#dc2626", fontSize: 14, fontWeight: "600" },
   statusPill: {
     alignItems: "center",
@@ -547,7 +547,7 @@ const baseTotpSettingsStyles = StyleSheet.create({
     gap: 5,
   },
   statusDot: { borderRadius: 999, height: 6, width: 6 },
-  statusPillText: { color: "#334155", fontSize: 12, fontWeight: "600" },
+  statusPillText: { color: "#363c44", fontSize: 12, fontWeight: "600" },
   statusOffText: { color: "#94a3b8", fontSize: 12, fontWeight: "500" },
   sectionFootnote: {
     color: "#94a3b8",
@@ -556,7 +556,7 @@ const baseTotpSettingsStyles = StyleSheet.create({
     marginTop: 8,
     paddingHorizontal: 6,
   },
-  feedbackInlineOk: { color: "#334155", fontWeight: "600" },
+  feedbackInlineOk: { color: "#363c44", fontWeight: "600" },
   stack: { gap: 12 },
   error: { color: "#dc2626", fontSize: 13, lineHeight: 19 },
   modalBackdrop: {
@@ -583,7 +583,7 @@ const baseTotpSettingsStyles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 14,
   },
-  modalTitle: { color: "#0f172a", flex: 1, fontSize: 16, fontWeight: "700" },
+  modalTitle: { color: "#2a3037", flex: 1, fontSize: 16, fontWeight: "700" },
   modalCloseButton: {
     alignItems: "center",
     borderRadius: 999,

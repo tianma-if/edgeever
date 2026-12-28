@@ -38,7 +38,8 @@ struct SelectionMoreSheet: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(AppTheme.title)
-                        .frame(width: 34, height: 34)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(env.preferences.t("关闭", en: "Close", pl: "Zamknij"))
@@ -58,7 +59,7 @@ struct SelectionMoreSheet: View {
             }
 
             selectionAction(
-                icon: "sparkles",
+                icon: store.nextSelectionPinValue ? "pin" : "pin.slash",
                 label: store.nextSelectionPinValue
                     ? env.preferences.t("置顶", en: "Pin", pl: "Przypnij")
                     : env.preferences.t("取消置顶", en: "Unpin", pl: "Odepnij"),
@@ -101,6 +102,7 @@ struct SelectionMoreSheet: View {
             Spacer(minLength: 0)
         }
         .background(AppTheme.card)
+        .preferredColorScheme(env.preferences.colorScheme)
     }
 
     private func selectionAction(
@@ -190,6 +192,7 @@ struct MoveNotebookSheet: View {
             }
         }
         .background(AppTheme.card)
+        .preferredColorScheme(env.preferences.colorScheme)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.hidden)
     }

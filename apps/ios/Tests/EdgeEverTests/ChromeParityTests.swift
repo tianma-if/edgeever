@@ -193,7 +193,10 @@ final class ChromeParityTests: XCTestCase {
         XCTAssertTrue(src.contains(".overlay(alignment: .bottomTrailing)"), "FAB overlay above WebView")
         // UIKit FAB file wires green + a11y id
         let fabSrc = try readShippedSource("DesignSystem/EditFabButton.swift")
-        XCTAssertTrue(fabSrc.contains("0x10") || fabSrc.contains("B9") || fabSrc.contains("10B981") || fabSrc.contains("0x10 / 255"), fabSrc)
+        XCTAssertTrue(
+            fabSrc.contains("0x36") || fabSrc.contains("12C578") || fabSrc.contains("newNoteAction") || fabSrc.contains("16A06E") || fabSrc.contains("0x10") || fabSrc.contains("10B981"),
+            fabSrc
+        )
         XCTAssertTrue(fabSrc.contains("DetailMemoChrome.editFab") || fabSrc.contains("detailEditFab"), "FAB a11y id")
     }
 
@@ -256,10 +259,10 @@ final class ChromeParityTests: XCTestCase {
         XCTAssertTrue(src.contains("ZStack(alignment: .bottom)"), "overlay bottom chrome")
         XCTAssertTrue(src.contains("ignoresSafeArea(.container, edges: .bottom)"), "shell owns home indicator")
         XCTAssertTrue(src.contains("accessibilityIdentifier(\"bottomNav\")"), "a11y id for bottom nav")
-        // Home-indicator is an explicit white slab under the 52pt band — one continuous surface.
+        // Home-indicator is an explicit themed card slab under the 52pt band — one continuous surface.
         XCTAssertTrue(
-            src.contains("Color.white") && src.contains("bottomInset"),
-            "home-indicator slab must be white continuous with nav band"
+            (src.contains("AppTheme.card") || src.contains("Color.white")) && src.contains("bottomInset"),
+            "home-indicator slab must be continuous with nav band"
         )
         // Create sits in the HStack *below* the top separator (no mid-line overlap).
         XCTAssertTrue(src.contains("bottomCreateButton"), "create a11y id")

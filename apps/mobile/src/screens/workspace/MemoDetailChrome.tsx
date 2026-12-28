@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { MemoDetail } from "@edgeever/shared/mobile-native";
 import { Modal, ScrollView, Text as RNText, View, type StyleProp, type TextStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ActivityIndicator,
   ChevronDown,
@@ -304,7 +305,7 @@ export const MemoDetailMetaSection = ({
           onPress={() => moveSearchMatch(-1)}
           style={[styles.noteSearchIconButton, searchMatchCount === 0 && styles.buttonDisabled]}
         >
-          <ChevronUp color={searchMatchCount === 0 ? "#cbd5e1" : "#0f172a"} size={18} />
+          <ChevronUp color={searchMatchCount === 0 ? "#cbd5e1" : "#2a3037"} size={18} />
         </Pressable>
         <Pressable
           accessibilityLabel="下一个搜索结果"
@@ -314,7 +315,7 @@ export const MemoDetailMetaSection = ({
           onPress={() => moveSearchMatch(1)}
           style={[styles.noteSearchIconButton, searchMatchCount === 0 && styles.buttonDisabled]}
         >
-          <ChevronDown color={searchMatchCount === 0 ? "#cbd5e1" : "#0f172a"} size={18} />
+          <ChevronDown color={searchMatchCount === 0 ? "#cbd5e1" : "#2a3037"} size={18} />
         </Pressable>
         <Pressable
           accessibilityLabel="关闭搜索"
@@ -323,7 +324,7 @@ export const MemoDetailMetaSection = ({
           onPress={closeNoteSearch}
           style={styles.noteSearchIconButton}
         >
-          <X color="#0f172a" size={16} />
+          <X color="#2a3037" size={16} />
         </Pressable>
       </View>
     ) : null}
@@ -377,75 +378,88 @@ export const MemoDetailActionsModal = ({
   resolvedLocale: MobileLocale;
   viewerReady: boolean;
   visible: boolean;
-}) => (
-  <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
-    <Pressable onPress={onClose} style={styles.actionSheetBackdrop}>
-      <Pressable style={styles.actionSheet}>
-        <View style={styles.actionSheetHandle} />
-        <Text style={styles.actionSheetTitle}>{getMobileCatalog(resolvedLocale).mobile.memoDetail.noteActions}</Text>
-        {!memo.isDeleted ? (
-          <>
+}) => {
+  const safeAreaInsets = useSafeAreaInsets();
+  return (
+    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+      <Pressable onPress={onClose} style={styles.actionSheetBackdrop}>
+        <Pressable
+          onPress={(event) => event.stopPropagation()}
+          style={[styles.actionSheet, { paddingBottom: Math.max(16, safeAreaInsets.bottom) }]}
+        >
+          <View style={styles.actionSheetHandle} />
+          <View style={styles.actionSheetHeaderRow}>
+            <Text style={styles.actionSheetTitle}>{getMobileCatalog(resolvedLocale).mobile.memoDetail.noteActions}</Text>
+            <Pressable accessibilityLabel="关闭" accessibilityRole="button" hitSlop={6} onPress={onClose} style={styles.sheetCloseButton}>
+              <X color="#2a3037" size={18} />
+            </Pressable>
+          </View>
+          {!memo.isDeleted ? (
+            <>
+              <DetailActionSheetItem
+                disabled={isSharing}
+                icon={isSharing ? <ActivityIndicator color="#525b66" size="small" /> : <Share2 color="#2a3037" size={18} />}
+                label={getMobileCatalog(resolvedLocale).mobile.memoDetail.shareNote}
+                onPress={() => closeActionsAndRun(() => onShare(memo))}
+              />
+              <DetailActionSheetItem
+                icon={<History color="#2a3037" size={18} />}
+                label={getMobileCatalog(resolvedLocale).editor.versionHistory}
+                onPress={() => closeActionsAndRun(() => onOpenRevisions(memo))}
+              />
+            </>
+          ) : null}
+          {!memo.isDeleted && !locksRichTextEdit ? (
             <DetailActionSheetItem
-              disabled={isSharing}
-              icon={isSharing ? <ActivityIndicator color="#16A06E" size="small" /> : <Share2 color="#0f172a" size={18} />}
-              label={getMobileCatalog(resolvedLocale).mobile.memoDetail.shareNote}
-              onPress={() => closeActionsAndRun(() => onShare(memo))}
+              icon={<Sparkles color="#2a3037" size={18} />}
+              label={getMobileCatalog(resolvedLocale).aiAssistant.title}
+              onPress={() => closeActionsAndRun(onOpenAiAssistant)}
             />
-            <DetailActionSheetItem
-              icon={<History color="#0f172a" size={18} />}
-              label={getMobileCatalog(resolvedLocale).editor.versionHistory}
-              onPress={() => closeActionsAndRun(() => onOpenRevisions(memo))}
-            />
-          </>
-        ) : null}
-        {!memo.isDeleted && !locksRichTextEdit ? (
+          ) : null}
           <DetailActionSheetItem
-            icon={<Sparkles color="#16A06E" size={18} />}
-            label={getMobileCatalog(resolvedLocale).aiAssistant.title}
-            onPress={() => closeActionsAndRun(onOpenAiAssistant)}
+            disabled={!canCopyMemoId}
+            icon={<Copy color="#2a3037" size={18} />}
+            label={canCopyMemoId
+              ? getMobileCatalog(resolvedLocale).editor.copyNoteId
+              : getMobileCatalog(resolvedLocale).editor.copyNoteIdAfterSync}
+            onPress={() => closeActionsAndRun(() => void copyMemoId())}
           />
-        ) : null}
-        <DetailActionSheetItem
-          disabled={!canCopyMemoId}
-          icon={<Copy color="#0f172a" size={18} />}
-          label={canCopyMemoId
-            ? getMobileCatalog(resolvedLocale).editor.copyNoteId
-            : getMobileCatalog(resolvedLocale).editor.copyNoteIdAfterSync}
-          onPress={() => closeActionsAndRun(() => void copyMemoId())}
-        />
-        <DetailActionSheetItem
-          disabled={isExportingImage || !viewerReady || !imageSharePreferencesReady}
-          icon={isExportingImage ? <ActivityIndicator color="#16A06E" size="small" /> : <Share2 color="#0f172a" size={18} />}
-          label={isExportingImage
-            ? getMobileCatalog(resolvedLocale).mobile.imageShare.generating
-            : getMobileCatalog(resolvedLocale).editor.imageShare.title}
-          onPress={() => closeActionsAndRun(onOpenImageShareOptions)}
-        />
-        <DetailActionSheetItem
-          disabled={isExportingImage || !viewerReady || !imageSharePreferencesReady}
-          icon={<Download color="#0f172a" size={18} />}
-          label={getMobileCatalog(resolvedLocale).mobile.imageShare.advancedPng}
-          onPress={() => closeActionsAndRun(() => exportMemoImage("png"))}
-        />
-        <DetailActionSheetItem
-          disabled={isExportingImage || !viewerReady || !imageSharePreferencesReady}
-          icon={<Download color="#0f172a" size={18} />}
-          label={getMobileCatalog(resolvedLocale).mobile.imageShare.advancedJpeg}
-          onPress={() => closeActionsAndRun(() => exportMemoImage("jpeg"))}
-        />
-        {memo.isDeleted ? (
-          <>
-            <DetailActionSheetItem icon={<Search color="#0f172a" size={18} />} label="搜索当前笔记" onPress={() => closeActionsAndRun(onOpenSearch)} />
-            <DetailActionSheetItem icon={<History color="#0f172a" size={18} />} label="版本历史" onPress={() => closeActionsAndRun(() => onOpenRevisions(memo))} />
-            <DetailActionSheetItem disabled={isRestoring} icon={<RotateCcw color="#0f172a" size={18} />} label={isRestoring ? "恢复中" : "恢复笔记"} onPress={() => closeActionsAndRun(() => onRestore(memo))} />
-            <View style={styles.listActionDivider} />
-            <DetailActionSheetItem danger disabled={isDeleting} icon={<Trash2 color="#b91c1c" size={18} />} label={isDeleting ? "删除中" : "彻底删除"} onPress={() => closeActionsAndRun(() => onDelete(memo))} />
-          </>
-        ) : null}
+          <View style={styles.listActionDivider} />
+          <DetailActionSheetItem
+            disabled={isExportingImage || !viewerReady || !imageSharePreferencesReady}
+            icon={isExportingImage ? <ActivityIndicator color="#525b66" size="small" /> : <Share2 color="#2a3037" size={18} />}
+            label={isExportingImage
+              ? getMobileCatalog(resolvedLocale).mobile.imageShare.generating
+              : getMobileCatalog(resolvedLocale).editor.imageShare.title}
+            onPress={() => closeActionsAndRun(onOpenImageShareOptions)}
+          />
+          <DetailActionSheetItem
+            disabled={isExportingImage || !viewerReady || !imageSharePreferencesReady}
+            icon={<Download color="#2a3037" size={18} />}
+            label={getMobileCatalog(resolvedLocale).mobile.imageShare.advancedPng}
+            onPress={() => closeActionsAndRun(() => exportMemoImage("png"))}
+          />
+          <DetailActionSheetItem
+            disabled={isExportingImage || !viewerReady || !imageSharePreferencesReady}
+            icon={<Download color="#2a3037" size={18} />}
+            label={getMobileCatalog(resolvedLocale).mobile.imageShare.advancedJpeg}
+            onPress={() => closeActionsAndRun(() => exportMemoImage("jpeg"))}
+          />
+          {memo.isDeleted ? (
+            <>
+              <View style={styles.listActionDivider} />
+              <DetailActionSheetItem icon={<Search color="#2a3037" size={18} />} label="搜索当前笔记" onPress={() => closeActionsAndRun(onOpenSearch)} />
+              <DetailActionSheetItem icon={<History color="#2a3037" size={18} />} label="版本历史" onPress={() => closeActionsAndRun(() => onOpenRevisions(memo))} />
+              <DetailActionSheetItem disabled={isRestoring} icon={<RotateCcw color="#2a3037" size={18} />} label={isRestoring ? "恢复中" : "恢复笔记"} onPress={() => closeActionsAndRun(() => onRestore(memo))} />
+              <View style={styles.listActionDivider} />
+              <DetailActionSheetItem danger disabled={isDeleting} icon={<Trash2 color="#b91c1c" size={18} />} label={isDeleting ? "删除中" : "彻底删除"} onPress={() => closeActionsAndRun(() => onDelete(memo))} />
+            </>
+          ) : null}
+        </Pressable>
       </Pressable>
-    </Pressable>
-  </Modal>
-);
+    </Modal>
+  );
+};
 
 export const MemoDetailOutlineModal = ({
   activeOutlinePos,
@@ -471,49 +485,59 @@ export const MemoDetailOutlineModal = ({
   toggleOutlineItem: (pos: number) => void;
   visible: boolean;
   visibleOutlineRows: MobileOutlineFlatRow[];
-}) => (
-  <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
-    <Pressable onPress={onClose} style={styles.actionSheetBackdrop}>
-      <Pressable style={styles.actionSheet}>
-        <View style={styles.actionSheetHandle} />
-        <View style={styles.outlineSheetHeader}>
-          <Text style={styles.actionSheetTitle}>{getMobileCatalog(resolvedLocale).editor.outline}</Text>
-          {outlineParentPositions.length > 0 ? (
+}) => {
+  const safeAreaInsets = useSafeAreaInsets();
+  return (
+    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+      <Pressable onPress={onClose} style={styles.actionSheetBackdrop}>
+        <Pressable
+          onPress={(event) => event.stopPropagation()}
+          style={[styles.actionSheet, { paddingBottom: Math.max(16, safeAreaInsets.bottom) }]}
+        >
+          <View style={styles.actionSheetHandle} />
+          <View style={styles.actionSheetHeaderRow}>
+            <Text style={styles.actionSheetTitle}>{getMobileCatalog(resolvedLocale).editor.outline}</Text>
             <View style={styles.outlineSheetControls}>
-              <Pressable
-                accessibilityLabel={getMobileCatalog(resolvedLocale).editor.collapseAllOutline}
-                accessibilityRole="button"
-                disabled={outlineParentPositions.every((pos) => collapsedOutlinePositions.has(pos))}
-                hitSlop={4}
-                onPress={onCollapseAll}
-                style={[
-                  styles.outlineSheetControlButton,
-                  outlineParentPositions.every((pos) => collapsedOutlinePositions.has(pos)) && styles.buttonDisabled,
-                ]}
-              >
-                <ChevronsDownUp color="#475569" size={18} />
-              </Pressable>
-              <Pressable
-                accessibilityLabel={getMobileCatalog(resolvedLocale).editor.expandAllOutline}
-                accessibilityRole="button"
-                disabled={collapsedOutlinePositions.size === 0}
-                hitSlop={4}
-                onPress={onExpandAll}
-                style={[
-                  styles.outlineSheetControlButton,
-                  collapsedOutlinePositions.size === 0 && styles.buttonDisabled,
-                ]}
-              >
-                <ChevronsUpDown color="#475569" size={18} />
+              {outlineParentPositions.length > 0 ? (
+                <>
+                  <Pressable
+                    accessibilityLabel={getMobileCatalog(resolvedLocale).editor.collapseAllOutline}
+                    accessibilityRole="button"
+                    disabled={outlineParentPositions.every((pos) => collapsedOutlinePositions.has(pos))}
+                    hitSlop={4}
+                    onPress={onCollapseAll}
+                    style={[
+                      styles.outlineSheetControlButton,
+                      outlineParentPositions.every((pos) => collapsedOutlinePositions.has(pos)) && styles.buttonDisabled,
+                    ]}
+                  >
+                    <ChevronsDownUp color="#525b66" size={18} />
+                  </Pressable>
+                  <Pressable
+                    accessibilityLabel={getMobileCatalog(resolvedLocale).editor.expandAllOutline}
+                    accessibilityRole="button"
+                    disabled={collapsedOutlinePositions.size === 0}
+                    hitSlop={4}
+                    onPress={onExpandAll}
+                    style={[
+                      styles.outlineSheetControlButton,
+                      collapsedOutlinePositions.size === 0 && styles.buttonDisabled,
+                    ]}
+                  >
+                    <ChevronsUpDown color="#525b66" size={18} />
+                  </Pressable>
+                </>
+              ) : null}
+              <Pressable accessibilityLabel="关闭" accessibilityRole="button" hitSlop={6} onPress={onClose} style={styles.sheetCloseButton}>
+                <X color="#2a3037" size={18} />
               </Pressable>
             </View>
-          ) : null}
-        </View>
-        <ScrollView
-          contentContainerStyle={styles.outlineSheetList}
-          showsVerticalScrollIndicator
-          style={styles.outlineSheetScroll}
-        >
+          </View>
+          <ScrollView
+            contentContainerStyle={styles.outlineSheetList}
+            showsVerticalScrollIndicator={false}
+            style={styles.outlineSheetScroll}
+          >
           {visibleOutlineRows.map((row) => {
             const isActive = activeOutlinePos === row.item.pos;
             const displayText = stripMobileOutlineLeadingEmoji(row.item.text);
@@ -568,8 +592,9 @@ export const MemoDetailOutlineModal = ({
               </View>
             );
           })}
-        </ScrollView>
+          </ScrollView>
+        </Pressable>
       </Pressable>
-    </Pressable>
-  </Modal>
-);
+    </Modal>
+  );
+};

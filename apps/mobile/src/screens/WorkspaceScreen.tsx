@@ -107,7 +107,14 @@ export const WorkspaceScreen = ({
   const syncQueueScope = session?.baseUrl ?? "";
   const dataScope = createMobileDataScope(session?.baseUrl ?? "", session?.user?.id);
   const [activeView, setActiveView] = useState<MobileView>("notes");
+  const [inSettingsSubpage, setInSettingsSubpage] = useState(false);
   const [activeNotebookId, setActiveNotebookId] = useState<string>(ALL_NOTES_ID);
+
+  useEffect(() => {
+    if (activeView !== "settings") {
+      setInSettingsSubpage(false);
+    }
+  }, [activeView]);
   const [memoView, setMemoView] = useState<MemoView>("notebook");
   const [memoFilterMode, setMemoFilterMode] = useState<MemoFilterMode>("all");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -785,6 +792,7 @@ export const WorkspaceScreen = ({
             currentUser={session?.user ?? null}
             onClipboardUrlDetectionChange={preferences.handleClipboardUrlDetectionChange}
             onClose={nav.closeSettings}
+            onSubpageChange={setInSettingsSubpage}
             localePreference={localePreference}
             onLocalePreferenceChange={setLocalePreference}
             imageCompressionEnabled={preferences.imageCompressionEnabled}
@@ -917,7 +925,7 @@ export const WorkspaceScreen = ({
           visibleMemos={visibleMemos}
         />
 
-        {!selectionMode ? (
+        {!selectionMode && !(activeView === "settings" && inSettingsSubpage) ? (
           <WorkspaceBottomNav
             activeView={activeView}
             canCreateMemo={canCreateMemo}

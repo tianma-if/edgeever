@@ -102,6 +102,9 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   const aiPromptsJson = props.mode === "viewer" ? "[]" : (props.aiPromptsJson ?? "[]");
   const startedAtRef = useRef(performance.now());
   const changeTimerRef = useRef<number | null>(null);
+  const initialNativeDocRef = useRef<EditorDoc>(props.content);
+  const baselineSnapshotRef = useRef<string | null>(null);
+  const hasLocalMutationRef = useRef(false);
   const imageUploadInFlightRef = useRef(false);
   const pendingImageSelectionRef = useRef<{ from: number; to: number } | null>(null);
   const onChangeRef = useRef(props.mode === "viewer" ? undefined : props.onChange);
@@ -260,6 +263,19 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       if (transaction.getMeta(TRANSIENT_IMAGE_UPLOAD_META)) {
         return;
       }
+      if (!transaction.docChanged) {
+        return;
+      }
+      const nextPersistable = getPersistableEditorDoc(activeEditor.getJSON() as EditorDoc, props.baseUrl);
+      const nextSnapshot = JSON.stringify(nextPersistable);
+      if (
+        !hasLocalMutationRef.current
+        && baselineSnapshotRef.current !== null
+        && nextSnapshot === baselineSnapshotRef.current
+      ) {
+        return;
+      }
+      hasLocalMutationRef.current = true;
       if (changeTimerRef.current !== null) {
         window.clearTimeout(changeTimerRef.current);
       }
@@ -332,8 +348,11 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     exportImage,
   } = useLocalTiptapCommands({
     baseUrl: props.baseUrl,
+    baselineSnapshotRef,
     changeTimerRef,
     editor,
+    hasLocalMutationRef,
+    initialNativeDocRef,
     isViewer,
     isViewerRef,
     locale: props.locale,
@@ -379,7 +398,11 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     }
     editor.setEditable(!isViewer);
     editor.view.dom.classList.toggle("edgeever-viewer-content", isViewer);
-  }, [editor, isViewer]);
+    baselineSnapshotRef.current = JSON.stringify(
+      getPersistableEditorDoc(editor.getJSON() as EditorDoc, props.baseUrl),
+    );
+    hasLocalMutationRef.current = false;
+  }, [editor, isViewer, props.baseUrl]);
 
   useEffect(() => {
     if (!editor) {
@@ -477,6 +500,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     if (!editor || editor.isDestroyed || !isViewer) {
       return;
     }
+    initialNativeDocRef.current = props.content;
     const next = prepareNativeEditorContent(
       resolveImageSources(resolveMobileAttachmentContent(props.content), props.baseUrl),
       props.locale,
@@ -487,6 +511,10 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       editor.commands.setContent(next, { emitUpdate: false });
       clearMobileEditorUndoHistory(editor);
     }
+    baselineSnapshotRef.current = JSON.stringify(
+      getPersistableEditorDoc(editor.getJSON() as EditorDoc, props.baseUrl),
+    );
+    hasLocalMutationRef.current = false;
   }, [editor, isViewer, props.baseUrl, props.content, props.locale]);
 
   const toolbarState = useEditorState({
@@ -724,9 +752,9 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     overflow-wrap: anywhere;
     line-height: 1.35;
     font-weight: 600;
-    color: ${theme === "dark" ? "#f8fafc" : "#27272a"};
+    color: ${theme === "dark" ? "#f2f2f2" : "#2a3037"};
   }
-  .edgeever-editor-content h1 { margin: 0.75em 0 0.5em; font-size: 1.875rem; font-weight: 650; line-height: 1.26; color: ${theme === "dark" ? "#f8fafc" : "#1a1d21"}; }
+  .edgeever-editor-content h1 { margin: 0.75em 0 0.5em; font-size: 1.875rem; font-weight: 650; line-height: 1.26; color: ${theme === "dark" ? "#f2f2f2" : "#2a3037"}; }
   .edgeever-editor-content h2 { margin: 1.15em 0 0.45em; font-size: 1.5rem; line-height: 1.3; }
   .edgeever-editor-content h3 { margin: 1em 0 0.4em; font-size: 1.25rem; line-height: 1.35; }
   .edgeever-editor-content h4 { margin: 0.9em 0 0.35em; font-size: 1.125rem; line-height: 1.38; }
@@ -735,28 +763,26 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
   .edgeever-editor-content ul[data-type="taskList"] { margin: 0 0 var(--editor-paragraph-spacing); padding-left: 0; list-style: none; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] { display: flex; align-items: flex-start; gap: 9px; margin: 4px 0; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] > label { display: inline-flex; flex: 0 0 auto; align-items: center; margin-top: 3px; user-select: none; }
-  .edgeever-editor-content ul[data-type="taskList"] li[data-checked] > label input { width: 18px; height: 18px; margin: 0; border-radius: 3px; accent-color: #1a1d21; }
+  .edgeever-editor-content ul[data-type="taskList"] li[data-checked] > label input { width: 18px; height: 18px; margin: 0; border-radius: 3px; accent-color: ${theme === "dark" ? "#b6b6b8" : "#2a3037"}; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] > div { min-width: 0; flex: 1 1 auto; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] > div > p { margin-bottom: 0; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked="true"] > div > p { color: #94a3b8; text-decoration: line-through; }
   .edgeever-editor-content ul[data-type="taskList"] ul[data-type="taskList"] { margin: 4px 0 0; padding-left: 24px; }
-  .edgeever-editor-content blockquote { margin: 0 0 1rem; max-width: 100%; border: 0; border-radius: 8px; padding: 0.75rem 1rem; background: ${theme === "dark" ? "rgba(255, 255, 255, 0.05)" : "#f3f5f7"}; color: ${theme === "dark" ? "#f8fafc" : "#3d4450"}; }
+  .edgeever-editor-content blockquote { margin: 0 0 1rem; max-width: 100%; border: 0; border-radius: 8px; padding: 0.75rem 1rem; background: ${theme === "dark" ? "rgba(255, 255, 255, 0.05)" : "#f3f5f7"}; color: ${theme === "dark" ? "#dddddf" : "#363c44"}; }
   .edgeever-editor-content blockquote > :last-child { margin-bottom: 0; }
   .edgeever-editor-content [data-leeef-excerpt-timestamp] { font-size: 0.875em; opacity: 0.75; }
   .edgeever-editor-scroll:has(.edgeever-x6-document) { display: flex; flex-direction: column; overflow: hidden; }
-  .edgeever-x6-document, .edgeever-diagram-reader-host { display: flex; flex-direction: column; height: 100%; min-height: 100%; padding: 8px 12px 12px; background: ${theme === "dark" ? "#0f172a" : "#fff"}; }
+  .edgeever-x6-document, .edgeever-diagram-reader-host { display: flex; flex-direction: column; height: 100%; min-height: 100%; padding: 8px 12px 12px; background: ${theme === "dark" ? "#121315" : "#fff"}; }
   .edgeever-diagram-reader-controls { flex: 0 0 auto; }
-  .edgeever-x6-diagram { flex: 1 1 auto; width: 100%; height: auto; min-height: 240px; overflow: hidden; border: 1px solid ${theme === "dark" ? "#26382f" : "#e3ece7"}; border-radius: 14px; background: ${theme === "dark" ? DIAGRAM_CANVAS_DARK : DIAGRAM_CANVAS_LIGHT}; touch-action: none; }
+  .edgeever-x6-diagram { flex: 1 1 auto; width: 100%; height: auto; min-height: 240px; overflow: hidden; border: 1px solid ${theme === "dark" ? "#383a3d" : "#e2e8f0"}; border-radius: 14px; background: ${theme === "dark" ? DIAGRAM_CANVAS_DARK : DIAGRAM_CANVAS_LIGHT}; touch-action: none; }
   .edgeever-x6-diagram .x6-graph-svg { overflow: hidden; }
   .edgeever-x6-diagram .x6-node { cursor: pointer; }
   /* Shared by preview + edit (same LocalTiptapEditor styles).
      Let 1-3 columns size naturally by content with a readable floor; once a
-     table reaches 4+ columns, expand to a comfortable per-column budget and
-     scroll inside .tableWrapper — never crush cells to a single word or widen
-     the page via 100vw / desktop col widths. */
+     table reaches 4+ columns, expand to comfortable readable widths and
+     scroll horizontally inside .tableWrapper — never crush cells into tall
+     single-character columns. */
   .edgeever-editor-content .tableWrapper {
-    --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
-    container-type: inline-size;
     display: block;
     width: 100%;
     max-width: 100%;
@@ -764,51 +790,60 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     overflow-x: auto;
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
-    margin-top: 20px;
-    margin-right: 0;
-    margin-bottom: 20px;
-    margin-left: 0;
-    border: 1px solid ${theme === "dark" ? "#334155" : "#e2e8f0"};
-    border-radius: 6px;
-    background: ${theme === "dark" ? "#0f172a" : "#fff"};
-    box-shadow: 0 1px 3px ${theme === "dark" ? "rgba(0, 0, 0, 0.2)" : "rgba(15, 23, 42, 0.03)"};
+    margin: 18px 0;
+    border: 1px solid ${theme === "dark" ? "#383a3d" : "#e2e8f0"};
+    border-radius: 8px;
+    background: ${theme === "dark" ? "#121315" : "#fff"};
+    box-shadow: 0 1px 3px ${theme === "dark" ? "rgba(0, 0, 0, 0.2)" : "rgba(42, 48, 55, 0.03)"};
     overscroll-behavior-inline: contain;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+    scrollbar-width: none;
   }
-  .edgeever-editor-content .tableWrapper::-webkit-scrollbar { height: 6px; }
-  .edgeever-editor-content .tableWrapper::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(100, 116, 139, 0.4); }
-  .edgeever-editor-content table { width: 100%; max-width: none; min-width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  .edgeever-editor-content .tableWrapper::-webkit-scrollbar { display: none; }
+  .edgeever-editor-content table { width: 100%; max-width: none; min-width: 100%; border-collapse: separate; border-spacing: 0; table-layout: auto; }
   .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(-n+3)) { --mobile-table-column-width: initial; table-layout: auto; width: 100%; min-width: 100%; }
   .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(2)) { --mobile-table-min-column-width: 5.5rem; }
   .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(3)) { --mobile-table-min-column-width: 6.5rem; }
   .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(-n+3)) col { width: auto !important; min-width: 0 !important; }
-  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(n+4)) { width: max-content; --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem); --mobile-table-min-column-width: var(--mobile-table-column-width); }
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(n+4)),
+  .edgeever-editor-content table:has(tr > :nth-child(4)) {
+    width: max-content;
+    --mobile-table-column-width: clamp(7.5rem, 38vw, 12rem);
+    --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
+    --mobile-table-min-column-width: var(--mobile-table-column-width);
+  }
   .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(n+4)) col { width: var(--mobile-table-column-width) !important; min-width: var(--mobile-table-column-width) !important; }
-  .edgeever-editor-content table:not(:has(colgroup)) { --mobile-table-column-width: initial; --mobile-table-min-column-width: clamp(7rem, 34cqi, 11rem); table-layout: auto; width: 100%; min-width: 100%; }
+  .edgeever-editor-content table:not(:has(colgroup)) {
+    --mobile-table-column-width: initial;
+    --mobile-table-min-column-width: clamp(7rem, 34vw, 11rem);
+    --mobile-table-min-column-width: clamp(7rem, 34cqi, 11rem);
+    table-layout: auto;
+    width: 100%;
+    min-width: 100%;
+  }
   .edgeever-editor-content th, .edgeever-editor-content td {
     position: relative;
     width: var(--mobile-table-column-width, auto);
-    min-width: var(--mobile-table-min-column-width, var(--mobile-table-column-width, 0));
+    min-width: 6.5rem;
+    min-width: var(--mobile-table-min-column-width, var(--mobile-table-column-width, 6.5rem));
     max-width: var(--mobile-table-column-width, none);
     border: 0;
-    border-right: 1px solid ${theme === "dark" ? "#334155" : "#e2e8f0"};
-    border-bottom: 1px solid ${theme === "dark" ? "#334155" : "#e2e8f0"};
-    padding: 6px 8px;
+    border-right: 1px solid ${theme === "dark" ? "#383a3d" : "#e2e8f0"};
+    border-bottom: 1px solid ${theme === "dark" ? "#383a3d" : "#e2e8f0"};
+    padding: 8px 10px;
     text-align: left;
     vertical-align: top;
     white-space: normal;
     overflow-wrap: break-word;
     word-break: normal;
-    line-height: 1.4;
+    line-height: 1.45;
     transition: background-color 120ms ease;
   }
-  .edgeever-editor-content th { background: ${theme === "dark" ? "#1e293b" : "#f8fafc"}; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; font-size: 1em; font-weight: 600; word-break: keep-all; }
+  .edgeever-editor-content th { background: ${theme === "dark" ? "#1d1e20" : "#f7f8fa"}; color: ${theme === "dark" ? "#f2f2f2" : "#2a3037"}; font-size: 1em; font-weight: 600; word-break: keep-all; }
   .edgeever-editor-content table:not(:has([rowspan])) th:last-child, .edgeever-editor-content table:not(:has([rowspan])) td:last-child { border-right: 0; }
   .edgeever-editor-content table:not(:has([rowspan])) tr:last-child th, .edgeever-editor-content table:not(:has([rowspan])) tr:last-child td { border-bottom: 0; }
   .edgeever-editor-content table:has([rowspan]) { margin-bottom: -1px; }
-  .edgeever-editor-content tbody tr:nth-child(even) td { background: ${theme === "dark" ? "rgba(15, 23, 42, 0.6)" : "#fafafa"}; }
-  .edgeever-editor-content tbody tr:hover td { background: ${theme === "dark" ? "#1e293b" : "#f1f5f9"}; }
+  .edgeever-editor-content tbody tr:nth-child(even) td { background: ${theme === "dark" ? "rgba(255, 255, 255, 0.025)" : "#fafafa"}; }
+  .edgeever-editor-content tbody tr:hover td { background: ${theme === "dark" ? "#1d1e20" : "#f3f5f8"}; }
   .edgeever-editor-content th p, .edgeever-editor-content td p { margin: 0; }
   ${PHONE_IMAGE_FILL_CSS}
 `;

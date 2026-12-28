@@ -1,6 +1,6 @@
 import { useCallback, type MutableRefObject } from "react";
-import { Alert } from "react-native";
 import type { createMobileEdgeEverClient } from "@edgeever/client/mobile";
+import { Alert } from "../components/LocalizedText";
 import type { LocalTiptapEditorRef } from "../components/local-tiptap/types";
 import {
   openMobileResource,

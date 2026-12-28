@@ -5,12 +5,12 @@ import Constants from "expo-constants";
 import type { InstanceHealth } from "@edgeever/client/mobile";
 import { buildGitHubFeedbackUrl, formatClientDisplaySize, isClientAheadOfInstance, toDevicePixelScreenSize, type AuthUser } from "@edgeever/shared/mobile-native";
 import { useQuery } from "@tanstack/react-query";
-import { BackHandler, Dimensions, Image, KeyboardAvoidingView, Linking, PixelRatio, Platform, ScrollView, View } from "react-native";
-import { Activity, ActivityIndicator, ChevronDown, ChevronLeft, ChevronRight, Cloud, Copy, ExternalLink, Info, MessageSquare, MonitorSmartphone, Moon, RefreshCw, ShieldCheck, SlidersHorizontal, Sun, UserRound } from "../components/icons";
+import { BackHandler, Dimensions, Image, KeyboardAvoidingView, Linking, PixelRatio, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Activity, ActivityIndicator, Check, ChevronLeft, ChevronRight, Cloud, Copy, ExternalLink, Info, MessageSquare, MonitorSmartphone, Moon, RefreshCw, ShieldCheck, SlidersHorizontal, Sun, UserRound } from "../components/icons";
 import { Pressable, Text } from "../components/LocalizedText";
 import { MobileLegalNoticeCard } from "../components/MobileLegalNoticeCard";
 import { useMobileLocale, getMobileCatalog, type MobileLocale } from "../lib/mobile-locale";
-import { useMobileTheme } from "../lib/mobile-theme";
+import { resolveMobileThemeStyles, useMobileTheme, type MobileResolvedTheme } from "../lib/mobile-theme";
 import { useMobileUpdate } from "../lib/mobile-update";
 import type { MobileLocalePreference } from "../lib/preferences";
 import { useSession } from "../lib/session";
@@ -99,6 +99,7 @@ export const SettingsView = ({
   onLocalePreferenceChange,
   onShowDescendantNotesChange,
   onSignOut,
+  onSubpageChange,
   onTapBodyToEditChange,
   showDescendantNotes,
   showDescendantNotesSaveFailed,
@@ -115,6 +116,7 @@ export const SettingsView = ({
   onLocalePreferenceChange: (locale: MobileLocaleMode) => void;
   onShowDescendantNotesChange: (enabled: boolean) => void;
   onSignOut: () => void;
+  onSubpageChange?: (inSubpage: boolean) => void;
   onTapBodyToEditChange: (enabled: boolean) => void;
   showDescendantNotes: boolean;
   showDescendantNotesSaveFailed: boolean;
@@ -128,19 +130,30 @@ export const SettingsView = ({
   tapBodyToEditEnabled: boolean;
 }) => {
   const { resolvedTheme, toggleTheme } = useMobileTheme();
+  refreshSettingsLocalStyles(resolvedTheme);
   const { translate } = useMobileLocale();
   const { hasUpdate } = useMobileUpdate();
   const { client, session } = useSession();
   const [activeTab, setActiveTab] = useState<SettingsTab | null>(null);
   const settingsRootRef = useRef<View>(null);
+  const onSubpageChangeRef = useRef(onSubpageChange);
+  onSubpageChangeRef.current = onSubpageChange;
   const [keyboardOffset, setKeyboardOffset] = useState(0);
   const [cloudAccountEmail, setCloudAccountEmail] = useState<string | null>(null);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const isCloudSession = isCloudMobileSession(session);
   const avatarUrl = resolveSafeMobileAvatarUrl(currentUser?.avatarUrl);
   const avatarInitials = resolveMobileAvatarInitials(currentUser, cloudAccountEmail);
-  const settingsIconColor = resolvedTheme === "dark" ? "#e2e8f0" : "#334155";
+  const settingsIconColor = resolvedTheme === "dark" ? "#dddddf" : "#363c44";
   const syncQueueScope = session?.baseUrl ?? "";
+
+  useEffect(() => {
+    onSubpageChange?.(activeTab !== null);
+  }, [activeTab, onSubpageChange]);
+
+  useEffect(() => () => {
+    onSubpageChangeRef.current?.(false);
+  }, []);
 
   useEffect(() => {
     setAvatarLoadFailed(false);
@@ -213,13 +226,18 @@ export const SettingsView = ({
     return () => subscription.remove();
   }, [activeTab, onClose]);
 
+  const cloudEmailDisplay = cloudAccountEmail || (currentUser?.username?.includes("@") ? currentUser.username : null);
+  const accountTitleName = currentUser?.displayName || cloudEmailDisplay || currentUser?.username || "—";
+  const accountSubtitle = isCloudSession
+    ? (cloudEmailDisplay || currentUser?.username || "")
+    : `@${currentUser?.username ?? "—"} · ${currentUser?.role === "owner" ? translate("实例管理员") : translate("成员")}`;
+
   const renderContent = () => {
     if (activeTab === "system") {
       return (
         <View style={styles.settingsDetailList}>
           <SystemInfoCard
             connectionState={instanceDiagnosticsQuery.data ? "connected" : instanceDiagnosticsQuery.isError ? "failed" : "checking"}
-            defaultExpanded
             instance={instanceDiagnosticsQuery.data}
             instanceUrl={session?.baseUrl}
             sync={syncDiagnosticsQuery.data}
@@ -247,16 +265,11 @@ export const SettingsView = ({
         />
       );
     }
-    const cloudEmailDisplay = cloudAccountEmail || (currentUser?.username?.includes("@") ? currentUser.username : null);
-    const accountTitleName = currentUser?.displayName || cloudEmailDisplay || currentUser?.username || "—";
-    const accountSubtitle = isCloudSession
-      ? (cloudEmailDisplay || currentUser?.username || "")
-      : `@${currentUser?.username ?? "—"} · ${currentUser?.role === "owner" ? translate("实例管理员") : translate("成员")}`;
 
     return (
       <View style={styles.settingsDetailList}>
         <View style={styles.accountSummaryCard}>
-          <View style={styles.accountSummaryIcon}>
+          <View style={localStyles.accountAvatarCircle}>
             {avatarUrl && !avatarLoadFailed ? (
               <Image
                 accessibilityIgnoresInvertColors
@@ -265,9 +278,9 @@ export const SettingsView = ({
                 style={styles.accountSummaryAvatar}
               />
             ) : avatarInitials ? (
-              <Text style={styles.accountSummaryInitials}>{avatarInitials}</Text>
+              <Text style={localStyles.accountAvatarInitials}>{avatarInitials}</Text>
             ) : (
-              <UserRound color={settingsIconColor} size={20} />
+              <UserRound color="#ffffff" size={20} />
             )}
           </View>
           <View style={styles.accountSummaryContent}>
@@ -305,22 +318,29 @@ export const SettingsView = ({
       style={styles.settingsScreen}
     >
       <View style={styles.settingsHeader}>
-        <Pressable accessibilityLabel="返回" onPress={() => activeTab ? setActiveTab(null) : onClose()} style={styles.settingsBackButton}>
-          <ChevronLeft color="#64748b" size={21} />
-        </Pressable>
-        <View style={styles.settingsHeaderTitle}>
-          {activeTab ? activeTabItem?.icon : <UserRound color={settingsIconColor} size={17} />}
-          <Text numberOfLines={1} style={styles.settingsTitle}>{title}</Text>
+        {activeTab !== null ? (
+          <Pressable
+            accessibilityLabel="返回"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setActiveTab(null)}
+            style={({ pressed }) => [localStyles.headerBackButton, pressed && localStyles.pressed]}
+          >
+            <ChevronLeft color="#525b66" size={21} />
+          </Pressable>
+        ) : null}
+        <View style={[styles.settingsHeaderTitle, activeTab === null && localStyles.rootHeaderTitle]}>
+          {activeTab ? activeTabItem?.icon : null}
+          <Text numberOfLines={1} style={[styles.settingsTitle, activeTab === null && localStyles.rootHeaderTitleText]}>{title}</Text>
         </View>
         {activeTab === null ? (
           <Pressable
             accessibilityLabel={resolvedTheme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
             accessibilityRole="button"
             onPress={toggleTheme}
-            style={styles.settingsThemeButton}
+            style={({ pressed }) => [localStyles.themeIconButton, pressed && localStyles.pressed]}
           >
-            {resolvedTheme === "dark" ? <Sun color="#64748b" size={19} /> : <Moon color="#64748b" size={19} />}
-            <Text numberOfLines={1} style={styles.settingsThemeText}>{resolvedTheme === "dark" ? "切换到浅色模式" : "切换到深色模式"}</Text>
+            {resolvedTheme === "dark" ? <Sun color="#525b66" size={19} /> : <Moon color="#525b66" size={19} />}
           </Pressable>
         ) : null}
       </View>
@@ -332,18 +352,58 @@ export const SettingsView = ({
           avoiding view only knows its position inside this screen) plus a
           small clearance so the focused field does not touch the keyboard. */}
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={keyboardOffset + KEYBOARD_CLEARANCE} style={styles.viewBody}>
-      <ScrollView contentContainerStyle={styles.settingsScrollContent} keyboardShouldPersistTaps="handled" style={styles.viewBody}>
+      <ScrollView
+        contentContainerStyle={styles.settingsScrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        style={styles.viewBody}
+      >
         {activeTab === null ? (
           <View style={styles.settingsDetailList}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setActiveTab("account")}
+              style={({ pressed }) => [localStyles.hubAccountCard, pressed && localStyles.pressed]}
+            >
+              <View style={localStyles.accountAvatarCircle}>
+                {avatarUrl && !avatarLoadFailed ? (
+                  <Image
+                    accessibilityIgnoresInvertColors
+                    onError={() => setAvatarLoadFailed(true)}
+                    source={{ uri: avatarUrl }}
+                    style={styles.accountSummaryAvatar}
+                  />
+                ) : avatarInitials ? (
+                  <Text style={localStyles.accountAvatarInitials}>{avatarInitials}</Text>
+                ) : (
+                  <UserRound color="#ffffff" size={20} />
+                )}
+              </View>
+              <View style={styles.accountSummaryContent}>
+                <Text numberOfLines={1} style={localStyles.hubAccountName}>{accountTitleName}</Text>
+                {accountSubtitle ? (
+                  <Text numberOfLines={1} style={localStyles.hubAccountSub}>{accountSubtitle}</Text>
+                ) : null}
+              </View>
+              <ChevronRight color="#94a3b8" size={17} />
+            </Pressable>
+
             <View style={styles.settingsMenu}>
               {tabs.map((tab, index) => (
-                <Pressable key={tab.key} onPress={() => setActiveTab(tab.key)} style={[styles.settingsMenuRow, index > 0 && styles.settingsMenuRowBorder]}>
-                  <View style={styles.settingsMenuLabel}>
-                    <View style={styles.settingsMenuIcon}>{tab.icon}</View>
-                    <Text style={styles.settingsMenuText}>{tab.label}</Text>
-                  </View>
-                  <ChevronRight color="#94a3b8" size={17} />
-                </Pressable>
+                <View key={tab.key}>
+                  {index > 0 ? <View style={localStyles.menuDivider} /> : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setActiveTab(tab.key)}
+                    style={({ pressed }) => [localStyles.hubMenuRow, pressed && localStyles.pressed]}
+                  >
+                    <View style={styles.settingsMenuLabel}>
+                      <View style={styles.settingsMenuIcon}>{tab.icon}</View>
+                      <Text style={localStyles.hubMenuText}>{tab.label}</Text>
+                    </View>
+                    <ChevronRight color="#94a3b8" size={17} />
+                  </Pressable>
+                </View>
               ))}
             </View>
             <View style={styles.settingsMenu}>
@@ -352,28 +412,33 @@ export const SettingsView = ({
                 accessibilityLabel={hasUpdate ? `${systemInfoCopy.title}，${systemInfoCopy.updateAvailableTitle}` : systemInfoCopy.title}
                 accessibilityRole="button"
                 onPress={() => setActiveTab("system")}
-                style={styles.settingsMenuRow}
+                style={({ pressed }) => [localStyles.hubMenuRow, pressed && localStyles.pressed]}
               >
                 <View style={styles.settingsMenuLabel}>
                   <View style={styles.settingsMenuIcon}><Info color={settingsIconColor} size={17} /></View>
                   <View style={styles.settingsFeedbackCopy}>
                     <View style={styles.settingsMenuTitleRow}>
-                      <Text style={styles.settingsMenuText}>{systemInfoCopy.title}</Text>
-                      {hasUpdate ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.updateDot} /> : null}
+                      <Text style={localStyles.hubMenuText}>{systemInfoCopy.title}</Text>
+                      {hasUpdate ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={localStyles.neutralUpdateDot} /> : null}
                     </View>
-                    <Text style={[styles.settingsFeedbackDescription, hasUpdate && styles.settingsUpdateDescription]}>
+                    <Text style={[styles.settingsFeedbackDescription, hasUpdate && localStyles.neutralUpdateDescription]}>
                       {systemInfoDescription}
                     </Text>
                   </View>
                 </View>
                 <ChevronRight color="#94a3b8" size={17} />
               </Pressable>
-              <Pressable accessibilityRole="link" onPress={() => void openFeedback()} style={[styles.settingsMenuRow, styles.settingsMenuRowBorder]}>
+              <View style={localStyles.menuDivider} />
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => void openFeedback()}
+                style={({ pressed }) => [localStyles.hubMenuRow, pressed && localStyles.pressed]}
+              >
                 <View style={styles.settingsMenuLabel}>
-                  <View style={[styles.settingsMenuIcon, styles.settingsFeedbackIcon]}><MessageSquare color="#64748b" size={17} /></View>
-                  <Text style={styles.settingsMenuText}>提个 Issue</Text>
+                  <View style={[styles.settingsMenuIcon, styles.settingsFeedbackIcon]}><MessageSquare color={settingsIconColor} size={17} /></View>
+                  <Text style={localStyles.hubMenuText}>提个 Issue</Text>
                 </View>
-                <ExternalLink color="#94a3b8" size={17} />
+                <ExternalLink color="#94a3b8" size={16} />
               </Pressable>
             </View>
           </View>
@@ -384,44 +449,23 @@ export const SettingsView = ({
   );
 };
 
-const SettingsActionButton = ({
-  children,
-  disabled = false,
-  label,
-  onPress,
-}: {
-  children: ReactNode;
-  disabled?: boolean;
-  label: string;
-  onPress: () => void;
-}) => (
-  <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.actionButton, disabled && styles.buttonDisabled]}>
-    {children}
-    <Text style={styles.actionButtonText}>{label}</Text>
-  </Pressable>
-);
-
 const SystemInfoCard = ({
   connectionState,
-  defaultExpanded = false,
   instance,
   instanceUrl,
   sync,
 }: {
   connectionState: "checking" | "connected" | "failed";
-  defaultExpanded?: boolean;
   instance?: MobileInstanceDiagnostics;
   instanceUrl?: string;
   sync?: MobileSyncDiagnostics;
 }) => {
   const [copied, setCopied] = useState(false);
-  const [expanded, setExpanded] = useState(defaultExpanded);
   const { checkForUpdate, hasUpdate, openUpdate, status, updateKind } = useMobileUpdate();
   const localePreference = useMobileLocalePreference();
   const locale = getResolvedMobileLocale(localePreference);
   const copy = getMobileSystemInfoText(localePreference);
   const infoGroups = getMobileSystemInfoGroups(localePreference, { connectionState, instance, instanceUrl, sync });
-  const description = hasUpdate ? copy.updateAvailableDescription : copy.description;
   const checking = status === "checking";
   const downloading = status === "downloading";
   const checkLabel = checking
@@ -446,81 +490,94 @@ const SystemInfoCard = ({
   };
 
   return (
-    <View style={styles.settingsGroup}>
-      <Pressable accessibilityState={{ expanded }} onPress={() => setExpanded((value) => !value)} style={styles.settingsAccordionHeader}>
-        <View style={styles.settingsLinkCopy}>
-          <View style={styles.settingsGroupHeader}>
-            <Info color="#047857" size={16} />
-            <Text style={styles.settingsGroupTitle}>{copy.title}</Text>
-            {hasUpdate ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.updateDot} /> : null}
-          </View>
-          <Text style={[styles.settingsLinkDescription, hasUpdate && styles.settingsUpdateDescription]}>{description}</Text>
-        </View>
-        {expanded ? <ChevronDown color="#94a3b8" size={17} /> : <ChevronRight color="#94a3b8" size={17} />}
-      </Pressable>
-      {expanded ? (
-        <View style={styles.settingsAccordionContent}>
-          <SettingsActionButton label={copied ? getMobileCatalog(locale).common.copied : getMobileCatalog(locale).systemInfo.copy} onPress={copySystemInfo}>
-            {copied ? <ShieldCheck color="#047857" size={16} /> : <Copy color="#0f172a" size={16} />}
-          </SettingsActionButton>
-          {hasUpdate ? (
-            <SettingsActionButton
-              disabled={downloading}
-              label={openUpdateLabel}
-              onPress={() => void openUpdate()}
-            >
-              {downloading
-                ? <ActivityIndicator color="#047857" size="small" />
-                : updateKind === "install"
-                  ? <ExternalLink color="#047857" size={16} />
-                  : <RefreshCw color="#047857" size={16} />}
-            </SettingsActionButton>
-          ) : null}
-          <SettingsActionButton
-            disabled={checking || downloading}
-            label={checkLabel}
-            onPress={() => void checkForUpdate()}
-          >
-            {checking ? <ActivityIndicator color="#047857" size="small" /> : <RefreshCw color="#047857" size={16} />}
-          </SettingsActionButton>
-          {infoGroups.map((group) => <MobileSystemInfoSection group={group} key={group.id} />)}
-        </View>
+    <View style={localStyles.systemInfoContainer}>
+      {hasUpdate ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={downloading}
+          onPress={() => void openUpdate()}
+          style={({ pressed }) => [
+            localStyles.systemPrimaryPill,
+            downloading && localStyles.disabled,
+            pressed && localStyles.pressed,
+          ]}
+        >
+          {downloading
+            ? <ActivityIndicator color="#ffffff" size="small" />
+            : updateKind === "install"
+              ? <ExternalLink color="#ffffff" size={16} />
+              : <RefreshCw color="#ffffff" size={16} />}
+          <Text style={localStyles.systemPrimaryPillText}>{openUpdateLabel}</Text>
+        </Pressable>
       ) : null}
+      <View style={localStyles.systemActionRow}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void copySystemInfo()}
+          style={({ pressed }) => [localStyles.systemActionPill, pressed && localStyles.pressed]}
+        >
+          {copied ? <Check color="#2a3037" size={15} /> : <Copy color="#363c44" size={15} />}
+          <Text numberOfLines={1} style={localStyles.systemActionPillText}>
+            {copied ? getMobileCatalog(locale).common.copied : getMobileCatalog(locale).systemInfo.copy}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          disabled={checking || downloading}
+          onPress={() => void checkForUpdate()}
+          style={({ pressed }) => [
+            localStyles.systemActionPill,
+            (checking || downloading) && localStyles.disabled,
+            pressed && localStyles.pressed,
+          ]}
+        >
+          {checking ? <ActivityIndicator color="#363c44" size="small" /> : <RefreshCw color="#363c44" size={15} />}
+          <Text numberOfLines={1} style={localStyles.systemActionPillText}>{checkLabel}</Text>
+        </Pressable>
+      </View>
+      {infoGroups.map((group) => <MobileSystemInfoSection group={group} key={group.id} />)}
     </View>
   );
 };
 
 const MobileSystemInfoSection = ({ group }: { group: MobileSystemInfoGroup }) => {
   return (
-    <View style={styles.systemInfoSection}>
-      <View style={styles.systemInfoSectionHeader}>
+    <View style={localStyles.sysSectionBlock}>
+      <View style={localStyles.sysSectionEyebrowRow}>
         {group.id === "cloud"
-          ? <Cloud color="#047857" size={16} />
+          ? <Cloud color="#525b66" size={14} />
           : group.id === "client"
-            ? <MonitorSmartphone color="#047857" size={16} />
-            : <Activity color="#047857" size={16} />}
-        <View style={styles.systemInfoSectionCopy}>
-          <Text style={styles.systemInfoSectionTitle}>{group.title}</Text>
-          <Text style={styles.systemInfoSectionDescription}>{group.description}</Text>
-        </View>
+            ? <MonitorSmartphone color="#525b66" size={14} />
+            : <Activity color="#525b66" size={14} />}
+        <Text style={localStyles.sysSectionEyebrow}>{group.title}</Text>
       </View>
-      {group.notice ? (
-        <View accessibilityLiveRegion="polite" style={styles.systemInfoNotice}>
-          <Info color="#94a3b8" size={14} />
-          <Text style={styles.systemInfoNoticeText}>{group.notice}</Text>
-        </View>
-      ) : null}
-      <View style={styles.systemInfoRows}>
-        {layoutMobileSystemInfoRows(group.items, group.columns).map((rowItems, rowIndex) => (
-          <View key={`${group.id}-row-${rowIndex}`} style={styles.systemInfoRow}>
-            {rowItems.map((item) => (
-              <View key={item.label} style={[styles.systemInfoCell, item.wide && group.columns === 3 && styles.systemInfoWideCell]}>
-                <Text style={styles.systemInfoItemLabel}>{item.label}</Text>
-                <Text selectable style={[styles.systemInfoListValue, item.mono && styles.systemInfoMonoValue]}>{item.value}</Text>
-              </View>
-            ))}
+      <View style={localStyles.sysSectionCard}>
+        {group.notice ? (
+          <View accessibilityLiveRegion="polite" style={localStyles.sysNoticeBanner}>
+            <Info color="#525b66" size={14} />
+            <Text style={localStyles.sysNoticeText}>{group.notice}</Text>
           </View>
-        ))}
+        ) : null}
+        {group.items.map((item, index) => {
+          const stacked = Boolean(item.fullWidth || item.value.length > 28);
+          return (
+            <View key={item.label}>
+              {index > 0 ? <View style={localStyles.sysRowDivider} /> : null}
+              <View style={stacked ? localStyles.sysKvRowStacked : localStyles.sysKvRow}>
+                <Text style={localStyles.sysKvLabel}>{item.label}</Text>
+                <Text
+                  selectable
+                  style={[
+                    stacked ? localStyles.sysKvValueStacked : localStyles.sysKvValue,
+                    item.mono && localStyles.sysKvMono,
+                  ]}
+                >
+                  {item.value}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -612,52 +669,6 @@ const getMobileObjectStorage = (health: InstanceHealth | undefined, locale: Mobi
     case "s3": return getMobileCatalog(locale).systemInfo.objectStorageBackends.builtin_s3;
     default: return unknown;
   }
-};
-
-const layoutMobileSystemInfoRows = (items: MobileSystemInfoItem[], columns: number) => {
-  const rows: MobileSystemInfoItem[][] = [];
-  let buffer: MobileSystemInfoItem[] = [];
-  const pushBufferedRows = () => {
-    if (buffer.length === 0) return;
-    if (columns === 3 && buffer.some((item) => item.wide)) {
-      let row: MobileSystemInfoItem[] = [];
-      let occupiedColumns = 0;
-      for (const item of buffer) {
-        const itemColumns = item.wide ? 2 : 1;
-        if (occupiedColumns + itemColumns > columns) {
-          rows.push(row);
-          row = [];
-          occupiedColumns = 0;
-        }
-        row.push(item);
-        occupiedColumns += itemColumns;
-      }
-      if (row.length > 0) rows.push(row);
-      buffer = [];
-      return;
-    }
-    const rowCount = Math.ceil(buffer.length / columns);
-    const baseRowSize = Math.floor(buffer.length / rowCount);
-    const extraItems = buffer.length % rowCount;
-    let offset = 0;
-    for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
-      const rowSize = baseRowSize + (rowIndex < extraItems ? 1 : 0);
-      rows.push(buffer.slice(offset, offset + rowSize));
-      offset += rowSize;
-    }
-    buffer = [];
-  };
-
-  for (const item of items) {
-    if (item.fullWidth) {
-      pushBufferedRows();
-      rows.push([item]);
-      continue;
-    }
-    buffer.push(item);
-  }
-  pushBufferedRows();
-  return rows;
 };
 
 const getMobileSystemInfoGroups = (
@@ -804,4 +815,234 @@ const buildMobileFeedbackUrl = (
     titlePrefix: english ? "[Feedback] " : "[反馈] ",
     client: Platform.OS === "ios" ? "iOS" : "Android",
   });
+};
+
+const baseSettingsLocalStyles = StyleSheet.create({
+  headerBackButton: {
+    alignItems: "center",
+    borderRadius: 10,
+    height: 40,
+    justifyContent: "center",
+    marginRight: 4,
+    width: 40,
+  },
+  rootHeaderTitle: {
+    paddingLeft: 6,
+  },
+  rootHeaderTitleText: {
+    color: "#2a3037",
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  themeIconButton: {
+    alignItems: "center",
+    backgroundColor: "#f3f5f8",
+    borderColor: "#e4e7ec",
+    borderRadius: 22,
+    borderWidth: 1,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  hubAccountCard: {
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    borderColor: "#e2e8f0",
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  accountAvatarCircle: {
+    alignItems: "center",
+    backgroundColor: "#2a3037",
+    borderRadius: 999,
+    height: 48,
+    justifyContent: "center",
+    overflow: "hidden",
+    width: 48,
+  },
+  accountAvatarInitials: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  hubAccountName: {
+    color: "#2a3037",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  hubAccountSub: {
+    color: "#525b66",
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 2,
+  },
+  hubMenuRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    minHeight: 58,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  hubMenuText: {
+    color: "#2a3037",
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  menuDivider: {
+    backgroundColor: "#f1f5f9",
+    height: 1,
+    marginLeft: 60,
+  },
+  neutralUpdateDot: {
+    backgroundColor: "#2a3037",
+    borderColor: "#ffffff",
+    borderRadius: 5,
+    borderWidth: 1,
+    height: 8,
+    marginLeft: 2,
+    width: 8,
+  },
+  neutralUpdateDescription: {
+    color: "#2a3037",
+    fontWeight: "600",
+  },
+  systemInfoContainer: {
+    gap: 16,
+  },
+  systemActionRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  systemActionPill: {
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    borderColor: "#e2e8f0",
+    borderRadius: 12,
+    borderWidth: 1,
+    flex: 1,
+    flexDirection: "row",
+    gap: 7,
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  systemActionPillText: {
+    color: "#2a3037",
+    fontSize: 13.5,
+    fontWeight: "600",
+  },
+  systemPrimaryPill: {
+    alignItems: "center",
+    backgroundColor: "#2a3037",
+    borderRadius: 12,
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    minHeight: 46,
+    paddingHorizontal: 16,
+  },
+  systemPrimaryPillText: {
+    color: "#ffffff",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  sysSectionBlock: {
+    gap: 8,
+  },
+  sysSectionEyebrowRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6,
+    paddingHorizontal: 6,
+  },
+  sysSectionEyebrow: {
+    color: "#525b66",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  sysSectionCard: {
+    backgroundColor: "#ffffff",
+    borderColor: "#e2e8f0",
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  sysNoticeBanner: {
+    alignItems: "flex-start",
+    backgroundColor: "#f3f5f8",
+    borderBottomColor: "#e2e8f0",
+    borderBottomWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  sysNoticeText: {
+    color: "#525b66",
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  sysRowDivider: {
+    backgroundColor: "#f1f5f9",
+    height: 1,
+    marginLeft: 16,
+  },
+  sysKvRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between",
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+  },
+  sysKvRowStacked: {
+    gap: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+  },
+  sysKvLabel: {
+    color: "#525b66",
+    flexShrink: 0,
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  sysKvValue: {
+    color: "#2a3037",
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: "600",
+    textAlign: "right",
+  },
+  sysKvValueStacked: {
+    color: "#2a3037",
+    fontSize: 13.5,
+    fontWeight: "600",
+    lineHeight: 19,
+  },
+  sysKvMono: {
+    fontVariant: ["tabular-nums"],
+  },
+  disabled: {
+    opacity: 0.45,
+  },
+  pressed: {
+    opacity: 0.72,
+  },
+});
+
+let localStyles = baseSettingsLocalStyles;
+let settingsLocalStylesTheme: MobileResolvedTheme = "light";
+
+const refreshSettingsLocalStyles = (theme: MobileResolvedTheme) => {
+  if (settingsLocalStylesTheme !== theme) {
+    localStyles = resolveMobileThemeStyles(baseSettingsLocalStyles, theme);
+    settingsLocalStylesTheme = theme;
+  }
 };

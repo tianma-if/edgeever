@@ -10,6 +10,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  FileText,
   Folder,
   Plus,
   Search,
@@ -414,23 +415,12 @@ export const NotebookDirectoryDrawer = ({
             />
           ) : null}
 
-          {onUpdateAppearance ? (
-            <Pressable
-              accessibilityLabel={`编辑外观 ${notebook.name}`}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: editingNotebookId === notebook.id }}
-              onPress={() => openAppearanceEditor(notebook)}
-              style={styles.notebookAppearanceButton}
-            >
-              <Sliders color={presentation.rowBackgroundColor ? "#ffffff" : "#64748b"} size={15} />
-            </Pressable>
-          ) : null}
-
           {hasChildren ? (
             options?.isSearchMatch ? (
               <Pressable
                 accessibilityLabel={`${translate("打开子目录")} ${notebook.name}`}
                 accessibilityRole="button"
+                hitSlop={4}
                 onPress={() => {
                   setSearchText("");
                   enterFolder(notebook.id);
@@ -443,6 +433,7 @@ export const NotebookDirectoryDrawer = ({
               <Pressable
                 accessibilityLabel={`${translate("打开子目录")} ${notebook.name}`}
                 accessibilityRole="button"
+                hitSlop={4}
                 onPress={() => enterFolder(notebook.id)}
                 style={{ alignItems: "center", flexDirection: "row", gap: 4 }}
               >
@@ -453,7 +444,20 @@ export const NotebookDirectoryDrawer = ({
               </Pressable>
             )
           ) : isSelected ? (
-            <Check color={presentation.rowBackgroundColor ? "#ffffff" : "#059669"} size={18} />
+            <Check color={presentation.rowBackgroundColor ? "#ffffff" : "#2a3037"} size={18} />
+          ) : null}
+
+          {onUpdateAppearance ? (
+            <Pressable
+              accessibilityLabel={`编辑外观 ${notebook.name}`}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: editingNotebookId === notebook.id }}
+              hitSlop={4}
+              onPress={() => openAppearanceEditor(notebook)}
+              style={styles.notebookAppearanceButton}
+            >
+              <Sliders color={presentation.rowBackgroundColor ? "#ffffff" : "#64748b"} size={15} />
+            </Pressable>
           ) : null}
         </View>
         {renderAppearanceEditor(notebook.id)}
@@ -496,7 +500,7 @@ export const NotebookDirectoryDrawer = ({
                 onPress={navigateUp}
                 style={styles.notebookDrawerBackButton}
               >
-                <ChevronLeft color="#059669" size={20} />
+                <ChevronLeft color="#2a3037" size={20} />
                 <Text numberOfLines={1} style={styles.notebookDrawerBackText}>
                   返回上一级
                 </Text>
@@ -512,10 +516,11 @@ export const NotebookDirectoryDrawer = ({
             <Pressable
               accessibilityLabel="关闭"
               accessibilityRole="button"
+              hitSlop={6}
               onPress={onClose}
               style={styles.notebookPickerCloseButton}
             >
-              <X color="#0f172a" size={20} />
+              <X color="#2a3037" size={20} />
             </Pressable>
           </View>
 
@@ -566,7 +571,7 @@ export const NotebookDirectoryDrawer = ({
                 }}
                 style={styles.notebookCreateToggle}
               >
-                <Plus color="#059669" size={18} />
+                <Plus color="#2a3037" size={18} />
                 <Text style={styles.notebookCreateToggleText}>新建笔记本</Text>
               </Pressable>
               {creating ? (
@@ -628,6 +633,7 @@ export const NotebookDirectoryDrawer = ({
             contentContainerStyle={styles.notebookPickerContent}
             keyboardShouldPersistTaps="handled"
             ref={scrollRef}
+            showsVerticalScrollIndicator={false}
             style={styles.notebookDrawerScroll}
           >
             <View style={styles.notebookPickerSearchBox}>
@@ -643,7 +649,7 @@ export const NotebookDirectoryDrawer = ({
                 value={searchText}
               />
               {searchText ? (
-                <Pressable accessibilityLabel="清空搜索" accessibilityRole="button" onPress={() => setSearchText("")}>
+                <Pressable accessibilityLabel="清空搜索" accessibilityRole="button" hitSlop={6} onPress={() => setSearchText("")}>
                   <X color="#64748b" size={18} />
                 </Pressable>
               ) : null}
@@ -652,7 +658,7 @@ export const NotebookDirectoryDrawer = ({
             {searchQuery ? (
               <>
                 <View style={styles.notebookPickerSectionHeader}>
-                  <Text style={styles.label}>匹配的笔记本</Text>
+                  <Text style={styles.notebookDrawerSectionLabel}>匹配的笔记本</Text>
                 </View>
                 {searchResults.map(({ notebook }) =>
                   renderNotebookRow(notebook, {
@@ -682,27 +688,28 @@ export const NotebookDirectoryDrawer = ({
                     onPress={() => onSelect(currentFolder.id)}
                     style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: 10 }}
                   >
-                    <BookOpen color="#047857" size={17} />
+                    <BookOpen color="#363c44" size={17} />
                     <Text numberOfLines={1} style={styles.notebookDrawerFolderBannerTitle}>
                       {translate(`查看「${currentFolder.name}」笔记`)}
                     </Text>
-                    {activeNotebookId === currentFolder.id ? <Check color="#047857" size={18} /> : null}
+                    {activeNotebookId === currentFolder.id ? <Check color="#2a3037" size={18} /> : null}
                   </Pressable>
                   {onUpdateAppearance ? (
                     <Pressable
                       accessibilityLabel={`编辑外观 ${currentFolder.name}`}
                       accessibilityRole="button"
+                      hitSlop={4}
                       onPress={() => openAppearanceEditor(currentFolder)}
                       style={styles.notebookAppearanceButton}
                     >
-                      <Sliders color="#047857" size={15} />
+                      <Sliders color="#363c44" size={15} />
                     </Pressable>
                   ) : null}
                 </View>
                 {renderAppearanceEditor(currentFolder.id)}
 
                 <View style={styles.notebookPickerSectionHeader}>
-                  <Text style={styles.label}>子笔记本</Text>
+                  <Text style={styles.notebookDrawerSectionLabel}>子笔记本</Text>
                 </View>
                 {directChildren.map((notebook) => renderNotebookRow(notebook))}
                 {directChildren.length === 0 ? (
@@ -726,17 +733,18 @@ export const NotebookDirectoryDrawer = ({
                       activeNotebookId === ALL_NOTES_DIRECTORY_ID && styles.notebookPickerRowActive,
                     ]}
                   >
-                    <View style={styles.moveNotebookText}>
+                    <View style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: 8, minWidth: 0 }}>
+                      <FileText color="#525b66" size={17} />
                       <Text numberOfLines={1} style={styles.panelValue}>
                         全部笔记
                       </Text>
                     </View>
-                    {activeNotebookId === ALL_NOTES_DIRECTORY_ID ? <Check color="#059669" size={18} /> : null}
+                    {activeNotebookId === ALL_NOTES_DIRECTORY_ID ? <Check color="#2a3037" size={18} /> : null}
                   </Pressable>
                 ) : null}
 
                 <View style={styles.notebookPickerSectionHeader}>
-                  <Text style={styles.label}>笔记本</Text>
+                  <Text style={styles.notebookDrawerSectionLabel}>笔记本</Text>
                 </View>
                 {directChildren.map((notebook) => renderNotebookRow(notebook))}
                 {directChildren.length === 0 ? (

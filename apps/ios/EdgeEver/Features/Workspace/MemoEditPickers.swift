@@ -146,6 +146,7 @@ struct MemoTagPickerSheet: View {
             }
             .task { loadTags() }
         }
+        .preferredColorScheme(env.preferences.colorScheme)
     }
 
     private func loadTags() {
@@ -186,6 +187,15 @@ struct EditNotebookPickerSheet: View {
     let notebooks: [Notebook]
     let selectedId: String
     var onSelect: (String) -> Void
+    @State private var query = ""
+
+    private var visibleItems: [NotebookTreeItem] {
+        let tree = NotebookHierarchy.treeItems(from: notebooks)
+        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !search.isEmpty else { return tree }
+        let visibleIds = NotebookHierarchy.searchVisibleIds(notebooks: notebooks, searchText: search)
+        return tree.filter { visibleIds.contains($0.id) }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -197,34 +207,93 @@ struct EditNotebookPickerSheet: View {
                 Button(env.preferences.t("关闭", en: "Close", pl: "Zamknij")) { dismiss() }
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(AppTheme.slate)
+                    .frame(minHeight: 44)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, 6)
             .background(AppTheme.card)
             .overlay(alignment: .bottom) {
                 Rectangle().fill(AppTheme.border).frame(height: 1)
             }
 
-            List {
-                ForEach(notebooks, id: \.id) { nb in
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(AppTheme.secondary)
+                TextField(env.preferences.t("搜索笔记本", en: "Search notebooks", pl: "Szukaj notatników"), text: $query)
+                    .font(.system(size: 14))
+                    .foregroundStyle(AppTheme.title)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if !query.isEmpty {
                     Button {
-                        onSelect(nb.id)
-                        dismiss()
+                        query = ""
                     } label: {
-                        HStack {
-                            Text(nb.name)
-                                .foregroundStyle(AppTheme.title)
-                            Spacer()
-                            if nb.id == selectedId {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(AppTheme.accent)
-                            }
-                        }
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(AppTheme.secondary)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, -12)
                 }
             }
-            .listStyle(.plain)
+            .padding(.horizontal, 12)
+            .frame(height: 38)
+            .background(AppTheme.searchFill)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(visibleItems) { item in
+                        let selected = item.id == selectedId
+                        Button {
+                            onSelect(item.id)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text(item.name)
+                                    .font(.system(size: 15, weight: selected ? .bold : .medium))
+                                    .foregroundStyle(AppTheme.title)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                if selected {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(AppTheme.accent)
+                                }
+                            }
+                            .padding(.leading, CGFloat(min(item.depth * 18, 54)))
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 48)
+                            .background(selected ? AppTheme.searchFill : Color.clear)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 8)
+                    }
+
+                    if visibleItems.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "folder")
+                                .font(.system(size: 28))
+                                .foregroundStyle(AppTheme.muted)
+                            Text(env.preferences.t("没有匹配的笔记本", en: "No matching notebooks", pl: "Brak pasujących notatników"))
+                                .font(.system(size: 13))
+                                .foregroundStyle(AppTheme.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 28)
+                    }
+                }
+                .padding(.bottom, 12)
+            }
         }
         .background(AppTheme.card)
+        .preferredColorScheme(env.preferences.colorScheme)
     }
 }

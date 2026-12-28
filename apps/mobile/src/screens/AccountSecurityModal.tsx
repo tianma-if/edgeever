@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   StyleSheet,
   View,
 } from "react-native";
@@ -102,7 +101,8 @@ export const AccountSecurityPanel = ({
     return error instanceof Error ? error.message : copy.changeFailed;
   };
 
-  const iconColor = resolvedTheme === "dark" ? "#e2e8f0" : "#334155";
+  const iconColor = resolvedTheme === "dark" ? "#dddddf" : "#363c44";
+  const inputSelectionColor = resolvedTheme === "dark" ? "#f2f2f2" : "#2a3037";
   const canSubmit = Boolean(currentPassword && newPassword && confirmPassword) && !passwordMutation.isPending;
 
   return (
@@ -121,7 +121,7 @@ export const AccountSecurityPanel = ({
               </View>
               <View style={styles.flex}>
                 <Text style={styles.rowTitle}>{copy.title}</Text>
-                <Text numberOfLines={1} style={styles.rowSubtitle}>{copy.description}</Text>
+                <Text style={styles.rowSubtitle}>{copy.description}</Text>
               </View>
             </View>
             <ChevronRight color="#94a3b8" size={17} />
@@ -144,7 +144,7 @@ export const AccountSecurityPanel = ({
         visible={modalOpen}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior="padding"
           style={styles.modalBackdrop}
         >
           <View style={styles.modalCard}>
@@ -154,7 +154,7 @@ export const AccountSecurityPanel = ({
                 accessibilityLabel={cancelLabel}
                 accessibilityRole="button"
                 disabled={passwordMutation.isPending}
-                hitSlop={8}
+                hitSlop={10}
                 onPress={closeModal}
                 style={({ pressed }) => [
                   styles.modalCloseButton,
@@ -188,6 +188,7 @@ export const AccountSecurityPanel = ({
                   placeholderTextColor="#94a3b8"
                   returnKeyType="next"
                   secureTextEntry
+                  selectionColor={inputSelectionColor}
                   style={styles.modalInput}
                   textContentType="password"
                   value={currentPassword}
@@ -213,6 +214,7 @@ export const AccountSecurityPanel = ({
                   ref={newPasswordRef}
                   returnKeyType="next"
                   secureTextEntry
+                  selectionColor={inputSelectionColor}
                   style={styles.modalInput}
                   textContentType="newPassword"
                   value={newPassword}
@@ -239,6 +241,7 @@ export const AccountSecurityPanel = ({
                   ref={confirmPasswordRef}
                   returnKeyType="done"
                   secureTextEntry
+                  selectionColor={inputSelectionColor}
                   style={styles.modalInput}
                   textContentType="newPassword"
                   value={confirmPassword}
@@ -306,12 +309,11 @@ const baseAccountSecurityStyles = StyleSheet.create({
     borderColor: "#e2e8f0",
     borderRadius: 16,
     borderWidth: 1,
-    elevation: 1,
     overflow: "hidden",
-    shadowColor: "#0f172a",
+    shadowColor: "#2a3037",
     shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
   },
   listRow: {
     alignItems: "center",
@@ -332,10 +334,10 @@ const baseAccountSecurityStyles = StyleSheet.create({
     justifyContent: "center",
     width: 32,
   },
-  rowTitle: { color: "#0f172a", fontSize: 14, fontWeight: "600" },
-  rowSubtitle: { color: "#64748b", fontSize: 12, marginTop: 2 },
+  rowTitle: { color: "#2a3037", fontSize: 14, fontWeight: "600" },
+  rowSubtitle: { color: "#64748b", fontSize: 12, lineHeight: 17, marginTop: 2 },
   sectionFeedback: {
-    color: "#334155",
+    color: "#363c44",
     fontSize: 12,
     fontWeight: "600",
     lineHeight: 17,
@@ -365,7 +367,7 @@ const baseAccountSecurityStyles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  modalTitle: { color: "#0f172a", fontSize: 16, fontWeight: "700" },
+  modalTitle: { color: "#2a3037", fontSize: 16, fontWeight: "700" },
   modalCloseButton: {
     alignItems: "center",
     borderRadius: 999,
@@ -376,13 +378,13 @@ const baseAccountSecurityStyles = StyleSheet.create({
   modalDescription: { color: "#64748b", fontSize: 13, lineHeight: 19, marginTop: -6 },
   fieldGroup: { gap: 12 },
   field: { gap: 6 },
-  label: { color: "#334155", fontSize: 13, fontWeight: "600" },
+  label: { color: "#363c44", fontSize: 13, fontWeight: "600" },
   modalInput: {
     backgroundColor: "#f8fafc",
     borderColor: "#cbd5e1",
     borderRadius: 12,
     borderWidth: 1,
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 14,
     minHeight: 44,
     paddingHorizontal: 14,
@@ -402,10 +404,10 @@ const baseAccountSecurityStyles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 14,
   },
-  modalCancelText: { color: "#334155", fontSize: 14, fontWeight: "600" },
+  modalCancelText: { color: "#363c44", fontSize: 14, fontWeight: "600" },
   modalConfirmButton: {
     alignItems: "center",
-    backgroundColor: "#334155",
+    backgroundColor: "#2a3037",
     borderRadius: 12,
     flex: 1,
     flexDirection: "row",

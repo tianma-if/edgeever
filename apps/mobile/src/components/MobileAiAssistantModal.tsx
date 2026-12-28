@@ -28,8 +28,8 @@ import {
   type AiDraftCompletion,
 } from "@edgeever/shared/ai-generation";
 import * as Clipboard from "expo-clipboard";
-import { Modal, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronDown, Copy, RefreshCw, Sparkles, Square, X } from "./icons";
 import { Alert, Pressable, Text, TextInput } from "./LocalizedText";
 import { useMobileLocale, getMobileCatalog } from "../lib/mobile-locale";
@@ -60,6 +60,7 @@ export const MobileAiAssistantModal = ({
   const { client } = useSession();
   const { resolvedLocale } = useMobileLocale();
   const { resolvedTheme } = useMobileTheme();
+  const insets = useSafeAreaInsets();
   const dark = resolvedTheme === "dark";
   const [action, setAction] = useState<AssistantAction>("summarize");
   const [selectedPromptId, setSelectedPromptId] = useState<string | null>(null);
@@ -250,17 +251,22 @@ export const MobileAiAssistantModal = ({
     }
   };
 
-  const surface = dark ? "#111c18" : "#ffffff";
-  const mutedSurface = dark ? "#17251f" : "#f8fafc";
-  const border = dark ? "#33453d" : "#dbe4df";
-  const foreground = dark ? "#e2e8f0" : "#0f172a";
-  const muted = dark ? "#94a3b8" : "#64748b";
+  const surface = dark ? "#121315" : "#ffffff";
+  const cardSurface = dark ? "#1d1e20" : "#ffffff";
+  const mutedSurface = dark ? "#1d1e20" : "#f7f8fa";
+  const elevatedSurface = dark ? "#27282a" : "#f3f5f8";
+  const border = dark ? "#383a3d" : "#e4e7ec";
+  const foreground = dark ? "#f2f2f2" : "#2a3037";
+  const muted = dark ? "#949598" : "#525b66";
+  const primaryBg = dark ? "#3a3e45" : "#2a3037";
+  const errorColor = dark ? "#fda4af" : "#be123c";
+  const warningColor = dark ? "#fbbf24" : "#b45309";
   const actionDisabled = applying || (!selectedPrompt && action === "custom" && !customInstruction.trim());
 
   const selectField = (label: string, value: string, onPress: () => void) => (
     <View style={styles.field}>
       <Text style={[styles.fieldLabel, { color: foreground }]}>{label}</Text>
-      <Pressable accessibilityRole="button" onPress={onPress} style={[styles.select, { borderColor: border, backgroundColor: surface }]}>
+      <Pressable accessibilityRole="button" onPress={onPress} style={[styles.select, { borderColor: border, backgroundColor: cardSurface }]}>
         <Text style={[styles.selectText, { color: foreground }]}>{value}</Text>
         <ChevronDown color={muted} size={18} />
       </Pressable>
@@ -309,130 +315,160 @@ export const MobileAiAssistantModal = ({
   return (
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible={visible}>
       <SafeAreaView style={[styles.safeArea, { backgroundColor: surface }]}>
-        <View style={[styles.header, { borderBottomColor: border }]}>
-          <View style={styles.titleRow}>
-            <Sparkles color="#16A06E" size={20} />
-            <Text style={[styles.title, { color: foreground }]}>{getMobileCatalog(resolvedLocale).aiAssistant.title}</Text>
-          </View>
-          <Pressable accessibilityLabel={getMobileCatalog(resolvedLocale).common.close} accessibilityRole="button" onPress={onClose} style={styles.iconButton}>
-            <X color={muted} size={22} />
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.description, { color: muted }]}>
-            {getMobileCatalog(resolvedLocale).mobile.ai.intro}
-          </Text>
-          {selectField(getMobileCatalog(resolvedLocale).aiAssistant.actionLabel, selectedPrompt?.name ?? labels[action], () => setPicker("action"))}
-          {promptNeedsTargetLanguage(parameterKind) ? selectField(getMobileCatalog(resolvedLocale).aiAssistant.targetLanguage, languageLabels[targetLanguage], () => setPicker("language")) : null}
-          {promptNeedsTone(parameterKind) ? selectField(getMobileCatalog(resolvedLocale).aiAssistant.tone, toneLabels[tone], () => setPicker("tone")) : null}
-          {!selectedPrompt && action === "custom" ? (
-            <View style={styles.field}>
-              <Text style={[styles.fieldLabel, { color: foreground }]}>{getMobileCatalog(resolvedLocale).aiAssistant.customInstruction}</Text>
-              <TextInput
-                maxLength={2000}
-                multiline
-                onChangeText={setCustomInstruction}
-                placeholder={getMobileCatalog(resolvedLocale).mobile.ai.instructionPlaceholder}
-                placeholderTextColor={muted}
-                style={[styles.instructionInput, { borderColor: border, color: foreground, backgroundColor: surface }]}
-                value={customInstruction}
-              />
+        <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
+          <View style={[styles.header, { borderBottomColor: border }]}>
+            <View style={styles.titleRow}>
+              <Sparkles color="#2a3037" size={20} />
+              <Text style={[styles.title, { color: foreground }]}>{getMobileCatalog(resolvedLocale).aiAssistant.title}</Text>
             </View>
-          ) : null}
-          <View style={styles.resultHeader}>
-            <Text style={[styles.fieldLabel, { color: foreground }]}>{getMobileCatalog(resolvedLocale).mobile.ai.draft}</Text>
-            {generating ? <Text style={styles.streaming}>{getMobileCatalog(resolvedLocale).mobile.ai.generating}</Text> : null}
+            <Pressable
+              accessibilityLabel={getMobileCatalog(resolvedLocale).common.close}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={onClose}
+              style={styles.iconButton}
+            >
+              <X color={muted} size={22} />
+            </Pressable>
           </View>
-          <View style={[styles.result, { borderColor: border, backgroundColor: mutedSurface }]}>
-            <Text selectable style={[styles.resultText, { color: output ? foreground : muted }]}>
-              {output || getMobileCatalog(resolvedLocale).mobile.ai.draftPlaceholder}
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <Text style={[styles.description, { color: muted }]}>
+              {getMobileCatalog(resolvedLocale).mobile.ai.intro}
             </Text>
-          </View>
-          {output && !generating ? (
-            <View style={styles.field}>
-              <Text style={[styles.fieldLabel, { color: foreground }]}>{getMobileCatalog(resolvedLocale).mobile.ai.refineResult}</Text>
-              <View style={styles.refineRow}>
+            {selectField(getMobileCatalog(resolvedLocale).aiAssistant.actionLabel, selectedPrompt?.name ?? labels[action], () => setPicker("action"))}
+            {promptNeedsTargetLanguage(parameterKind) ? selectField(getMobileCatalog(resolvedLocale).aiAssistant.targetLanguage, languageLabels[targetLanguage], () => setPicker("language")) : null}
+            {promptNeedsTone(parameterKind) ? selectField(getMobileCatalog(resolvedLocale).aiAssistant.tone, toneLabels[tone], () => setPicker("tone")) : null}
+            {!selectedPrompt && action === "custom" ? (
+              <View style={styles.field}>
+                <Text style={[styles.fieldLabel, { color: foreground }]}>{getMobileCatalog(resolvedLocale).aiAssistant.customInstruction}</Text>
                 <TextInput
                   maxLength={2000}
-                  onChangeText={setRefineInstruction}
-                  onSubmitEditing={refine}
-                  placeholder={getMobileCatalog(resolvedLocale).mobile.ai.refinePlaceholder}
+                  multiline
+                  onChangeText={setCustomInstruction}
+                  placeholder={getMobileCatalog(resolvedLocale).mobile.ai.instructionPlaceholder}
                   placeholderTextColor={muted}
-                  returnKeyType="send"
-                  style={[styles.refineInput, { borderColor: border, color: foreground, backgroundColor: surface }]}
-                  value={refineInstruction}
+                  selectionColor={foreground}
+                  style={[styles.instructionInput, { borderColor: border, color: foreground, backgroundColor: cardSurface }]}
+                  value={customInstruction}
                 />
-                <Pressable disabled={!refineInstruction.trim()} onPress={refine} style={[styles.refineButton, !refineInstruction.trim() && styles.disabled]}>
-                  <Text style={styles.refineButtonText}>{getMobileCatalog(resolvedLocale).aiAssistant.refineAction}</Text>
-                </Pressable>
               </View>
+            ) : null}
+            <View style={styles.resultHeader}>
+              <Text style={[styles.fieldLabel, { color: foreground }]}>{getMobileCatalog(resolvedLocale).mobile.ai.draft}</Text>
+              {generating ? <Text style={[styles.streaming, { color: muted }]}>{getMobileCatalog(resolvedLocale).mobile.ai.generating}</Text> : null}
             </View>
-          ) : null}
-          {generating && progress ? (
-            <Text accessibilityLiveRegion="polite" style={[styles.fieldLabel, { color: muted }]}>
-              {getMobileCatalog(resolvedLocale).mobile.ai.progressPart
-                .replace("{{part}}", String(progress.part))
-                .replace("{{parts}}", String(progress.parts))}
-            </Text>
-          ) : null}
-          {incomplete && output && !generating ? (
-            <Text accessibilityRole="alert" style={styles.warning}>
-              {incomplete === "truncated" && completion.incompleteParts.length
-                ? getMobileCatalog(resolvedLocale).mobile.ai.incompleteParts
-                  .replace("{{parts}}", formatAiPartList(completion.incompleteParts, resolvedLocale))
-                : incomplete === "truncated"
-                ? getMobileCatalog(resolvedLocale).mobile.ai.incompleteTruncated
-                : incomplete === "stopped"
-                  ? getMobileCatalog(resolvedLocale).mobile.ai.incompleteStopped
-                  : getMobileCatalog(resolvedLocale).mobile.ai.incompleteInterrupted}
-            </Text>
-          ) : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-        </ScrollView>
-        <View style={[styles.footer, { borderTopColor: border, backgroundColor: surface }]}>
-          <View style={styles.footerRow}>
-            <Pressable disabled={!output || generating} onPress={() => void Clipboard.setStringAsync(output)} style={[styles.secondaryButton, { borderColor: border }, (!output || generating) && styles.disabled]}>
-              <Copy color={foreground} size={16} />
-              <Text style={[styles.secondaryText, { color: foreground }]}>{getMobileCatalog(resolvedLocale).mobile.ai.copy}</Text>
-            </Pressable>
-            {promptAllowsAppend(resultMode) ? (
-              <Pressable disabled={!output || generating || applying} onPress={() => void apply("append")} style={[styles.secondaryButton, { borderColor: border }, (!output || generating || applying) && styles.disabled]}>
-                <Text style={[styles.secondaryText, { color: foreground }]}>{getMobileCatalog(resolvedLocale).mobile.ai.append}</Text>
-              </Pressable>
+            <View style={[styles.result, { borderColor: border, backgroundColor: mutedSurface }]}>
+              <Text selectable style={[styles.resultText, { color: output ? foreground : muted }]}>
+                {output || getMobileCatalog(resolvedLocale).mobile.ai.draftPlaceholder}
+              </Text>
+            </View>
+            {output && !generating ? (
+              <View style={styles.field}>
+                <Text style={[styles.fieldLabel, { color: foreground }]}>{getMobileCatalog(resolvedLocale).mobile.ai.refineResult}</Text>
+                <View style={styles.refineRow}>
+                  <TextInput
+                    maxLength={2000}
+                    onChangeText={setRefineInstruction}
+                    onSubmitEditing={refine}
+                    placeholder={getMobileCatalog(resolvedLocale).mobile.ai.refinePlaceholder}
+                    placeholderTextColor={muted}
+                    returnKeyType="send"
+                    selectionColor={foreground}
+                    style={[styles.refineInput, { borderColor: border, color: foreground, backgroundColor: cardSurface }]}
+                    value={refineInstruction}
+                  />
+                  <Pressable
+                    disabled={!refineInstruction.trim()}
+                    onPress={refine}
+                    style={[styles.refineButton, { backgroundColor: primaryBg }, !refineInstruction.trim() && styles.disabled]}
+                  >
+                    <Text style={styles.refineButtonText}>{getMobileCatalog(resolvedLocale).aiAssistant.refineAction}</Text>
+                  </Pressable>
+                </View>
+              </View>
             ) : null}
-            {promptAllowsReplace(resultMode) ? (
-              <Pressable disabled={!output || generating || applying || Boolean(incomplete)} onPress={() => void apply("replace")} style={[styles.secondaryButton, { borderColor: border }, (!output || generating || applying || Boolean(incomplete)) && styles.disabled]}>
-                <Text style={[styles.secondaryText, { color: foreground }]}>{getMobileCatalog(resolvedLocale).mobile.ai.replace}</Text>
-              </Pressable>
+            {generating && progress ? (
+              <Text accessibilityLiveRegion="polite" style={[styles.fieldLabel, { color: muted }]}>
+                {getMobileCatalog(resolvedLocale).mobile.ai.progressPart
+                  .replace("{{part}}", String(progress.part))
+                  .replace("{{parts}}", String(progress.parts))}
+              </Text>
             ) : null}
+            {incomplete && output && !generating ? (
+              <Text accessibilityRole="alert" style={[styles.warning, { color: warningColor }]}>
+                {incomplete === "truncated" && completion.incompleteParts.length
+                  ? getMobileCatalog(resolvedLocale).mobile.ai.incompleteParts
+                    .replace("{{parts}}", formatAiPartList(completion.incompleteParts, resolvedLocale))
+                  : incomplete === "truncated"
+                  ? getMobileCatalog(resolvedLocale).mobile.ai.incompleteTruncated
+                  : incomplete === "stopped"
+                    ? getMobileCatalog(resolvedLocale).mobile.ai.incompleteStopped
+                    : getMobileCatalog(resolvedLocale).mobile.ai.incompleteInterrupted}
+              </Text>
+            ) : null}
+            {error ? <Text style={[styles.error, { color: errorColor }]}>{error}</Text> : null}
+          </ScrollView>
+          <View style={[styles.footer, { borderTopColor: border, backgroundColor: surface }]}>
+            <View style={styles.footerRow}>
+              <Pressable disabled={!output || generating} onPress={() => void Clipboard.setStringAsync(output)} style={[styles.secondaryButton, { borderColor: border }, (!output || generating) && styles.disabled]}>
+                <Copy color={foreground} size={16} />
+                <Text style={[styles.secondaryText, { color: foreground }]}>{getMobileCatalog(resolvedLocale).mobile.ai.copy}</Text>
+              </Pressable>
+              {promptAllowsAppend(resultMode) ? (
+                <Pressable disabled={!output || generating || applying} onPress={() => void apply("append")} style={[styles.secondaryButton, { borderColor: border }, (!output || generating || applying) && styles.disabled]}>
+                  <Text style={[styles.secondaryText, { color: foreground }]}>{getMobileCatalog(resolvedLocale).mobile.ai.append}</Text>
+                </Pressable>
+              ) : null}
+              {promptAllowsReplace(resultMode) ? (
+                <Pressable disabled={!output || generating || applying || Boolean(incomplete)} onPress={() => void apply("replace")} style={[styles.secondaryButton, { borderColor: border }, (!output || generating || applying || Boolean(incomplete)) && styles.disabled]}>
+                  <Text style={[styles.secondaryText, { color: foreground }]}>{getMobileCatalog(resolvedLocale).mobile.ai.replace}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            {generating ? (
+              <Pressable onPress={() => controllerRef.current?.abort()} style={[styles.primaryButton, { backgroundColor: primaryBg }]}>
+                <Square color="#ffffff" size={14} />
+                <Text style={styles.primaryText}>{getMobileCatalog(resolvedLocale).aiAssistant.stop}</Text>
+              </Pressable>
+            ) : (
+              <Pressable disabled={actionDisabled} onPress={() => void generate()} style={[styles.primaryButton, { backgroundColor: primaryBg }, actionDisabled && styles.disabled]}>
+                {output ? <RefreshCw color="#ffffff" size={16} /> : null}
+                <Text style={styles.primaryText}>{output ? getMobileCatalog(resolvedLocale).mobile.ai.regenerate : getMobileCatalog(resolvedLocale).aiAssistant.generate}</Text>
+              </Pressable>
+            )}
           </View>
-          {generating ? (
-            <Pressable onPress={() => controllerRef.current?.abort()} style={styles.primaryButton}>
-              <Square color="#ffffff" size={14} />
-              <Text style={styles.primaryText}>{getMobileCatalog(resolvedLocale).aiAssistant.stop}</Text>
-            </Pressable>
-          ) : (
-            <Pressable disabled={actionDisabled} onPress={() => void generate()} style={[styles.primaryButton, actionDisabled && styles.disabled]}>
-              {output ? <RefreshCw color="#ffffff" size={16} /> : null}
-              <Text style={styles.primaryText}>{output ? getMobileCatalog(resolvedLocale).mobile.ai.regenerate : getMobileCatalog(resolvedLocale).aiAssistant.generate}</Text>
-            </Pressable>
-          )}
-        </View>
+        </KeyboardAvoidingView>
         <Modal animationType="fade" onRequestClose={() => setPicker(null)} transparent visible={picker !== null}>
           <Pressable onPress={() => setPicker(null)} style={styles.pickerBackdrop}>
-            <View style={[styles.pickerSheet, { backgroundColor: surface }]}>
+            <Pressable
+              onPress={(event) => event.stopPropagation()}
+              style={[
+                styles.pickerSheet,
+                { backgroundColor: cardSurface, paddingBottom: Math.max(24, insets.bottom + 12) },
+              ]}
+            >
               <Text style={[styles.pickerTitle, { color: foreground }]}>
                 {picker === "action" ? getMobileCatalog(resolvedLocale).mobile.ai.chooseAction : picker === "language" ? getMobileCatalog(resolvedLocale).mobile.ai.chooseTargetLanguage : getMobileCatalog(resolvedLocale).mobile.ai.chooseTone}
               </Text>
-              <ScrollView style={styles.pickerScroll}>
+              <ScrollView showsVerticalScrollIndicator={false} style={styles.pickerScroll}>
                 {pickerOptions.map((option) => (
-                  <Pressable key={option.value} onPress={() => choosePickerOption(option.value)} style={[styles.pickerOption, { borderBottomColor: border }]}>
-                    <Text style={[styles.pickerOptionText, { color: option.active ? "#16A06E" : foreground }]}>{option.label}</Text>
-                    {option.active ? <Check color="#16A06E" size={18} /> : null}
+                  <Pressable
+                    key={option.value}
+                    onPress={() => choosePickerOption(option.value)}
+                    style={[
+                      styles.pickerOption,
+                      { borderBottomColor: border },
+                      option.active && { backgroundColor: elevatedSurface },
+                    ]}
+                  >
+                    <Text style={[styles.pickerOptionText, { color: foreground, fontWeight: option.active ? "700" : "500" }]}>
+                      {option.label}
+                    </Text>
+                    {option.active ? <Check color="#2a3037" size={18} /> : null}
                   </Pressable>
                 ))}
               </ScrollView>
-            </View>
+            </Pressable>
           </Pressable>
         </Modal>
       </SafeAreaView>
@@ -442,6 +478,7 @@ export const MobileAiAssistantModal = ({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
+  keyboard: { flex: 1 },
   header: { minHeight: 54, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: StyleSheet.hairlineWidth },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   title: { fontSize: 17, fontWeight: "700" },
@@ -454,12 +491,12 @@ const styles = StyleSheet.create({
   selectText: { fontSize: 15, fontWeight: "600" },
   instructionInput: { minHeight: 88, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, textAlignVertical: "top" },
   resultHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  streaming: { color: "#087a51", fontSize: 12, fontWeight: "600" },
+  streaming: { color: "#525b66", fontSize: 12, fontWeight: "600" },
   result: { minHeight: 220, borderWidth: 1, borderRadius: 10, padding: 14 },
   resultText: { fontSize: 15, lineHeight: 23 },
   refineRow: { flexDirection: "row", gap: 8, alignItems: "center" },
   refineInput: { flex: 1, height: 44, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, fontSize: 14 },
-  refineButton: { height: 44, paddingHorizontal: 14, borderRadius: 9, backgroundColor: "#16A06E", alignItems: "center", justifyContent: "center" },
+  refineButton: { height: 44, paddingHorizontal: 14, borderRadius: 9, backgroundColor: "#2a3037", alignItems: "center", justifyContent: "center" },
   refineButtonText: { color: "#ffffff", fontSize: 14, fontWeight: "700" },
   error: { color: "#be123c", fontSize: 13, lineHeight: 19 },
   warning: { color: "#b45309", fontSize: 13, lineHeight: 19 },
@@ -467,13 +504,13 @@ const styles = StyleSheet.create({
   footerRow: { flexDirection: "row", gap: 8 },
   secondaryButton: { minHeight: 40, flex: 1, flexDirection: "row", gap: 6, borderWidth: 1, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   secondaryText: { fontSize: 13, fontWeight: "600" },
-  primaryButton: { height: 44, borderRadius: 9, backgroundColor: "#16A06E", flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center" },
+  primaryButton: { height: 44, borderRadius: 9, backgroundColor: "#2a3037", flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center" },
   primaryText: { color: "#ffffff", fontSize: 15, fontWeight: "700" },
   disabled: { opacity: 0.45 },
   pickerBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.38)" },
   pickerSheet: { maxHeight: "72%", borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24 },
   pickerTitle: { fontSize: 17, fontWeight: "700", paddingBottom: 12 },
   pickerScroll: { flexGrow: 0 },
-  pickerOption: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: StyleSheet.hairlineWidth },
+  pickerOption: { minHeight: 48, borderRadius: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   pickerOptionText: { fontSize: 15, fontWeight: "600" },
 });

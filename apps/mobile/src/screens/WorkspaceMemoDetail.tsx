@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getTableViews, parseDiagramDocument, parseTableDocument, type TiptapDoc } from "@edgeever/shared/mobile-native";
 import * as Clipboard from "expo-clipboard";
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from "react-native";
+import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityIndicator, MoreHorizontal, Pencil, X } from "../components/icons";
 import { Alert, Pressable, Text } from "../components/LocalizedText";
@@ -472,6 +473,7 @@ export const MemoDetailModal = ({
               headerTitleStyle={detailLayoutStyles.headerTitle}
               isEditing={isEditing}
               isSaving={isSaving}
+              isStructuredTable={isStructuredTable}
               isVisualDiagram={isVisualDiagram}
               locksRichTextEdit={locksRichTextEdit}
               memo={memo}
@@ -505,7 +507,7 @@ export const MemoDetailModal = ({
 
             {isLoading ? (
               <View style={styles.centerState}>
-                <ActivityIndicator color="#0f172a" />
+                <ActivityIndicator color="#525b66" />
               </View>
             ) : memo ? (
               <View style={detailLayoutStyles.body}>
@@ -621,8 +623,14 @@ export const MemoDetailModal = ({
                   </View>
                 )}
                 {!viewerReady && !(isStructuredTable && !isEditing && parseTableDocument(memo.contentMarkdown)) ? (
-                  <View pointerEvents="none" style={detailLayoutStyles.viewerLoading}>
-                    <ActivityIndicator color="#0f172a" />
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      detailLayoutStyles.viewerLoading,
+                      resolvedTheme === "dark" && detailLayoutStyles.viewerLoadingDark,
+                    ]}
+                  >
+                    <ActivityIndicator color="#525b66" />
                   </View>
                 ) : null}
               </View>
@@ -641,6 +649,17 @@ export const MemoDetailModal = ({
                 }}
                 style={[styles.detailEditFab, { bottom: editFabBottom }]}
               >
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 24, overflow: "hidden" }]}>
+                  <Svg height="100%" viewBox="0 0 48 48" width="100%">
+                    <Defs>
+                      <LinearGradient id="detailEditFabGrad" x1="0%" x2="100%" y1="0%" y2="100%">
+                        <Stop offset="0%" stopColor="#36d98e" />
+                        <Stop offset="100%" stopColor="#12c578" />
+                      </LinearGradient>
+                    </Defs>
+                    <Circle cx="24" cy="24" fill="url(#detailEditFabGrad)" r="24" />
+                  </Svg>
+                </View>
                 <Pencil color="#ffffff" size={20} />
               </Pressable>
             ) : null}
@@ -906,7 +925,7 @@ const baseDetailLayoutStyles = StyleSheet.create({
     minWidth: 0,
   },
   headerTitle: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 14,
     fontWeight: "600",
   },
@@ -916,7 +935,7 @@ const baseDetailLayoutStyles = StyleSheet.create({
     minHeight: 0,
   },
   viewerDark: {
-    backgroundColor: "#0f172a",
+    backgroundColor: "#121315",
   },
   viewerLoading: {
     ...StyleSheet.absoluteFill,
@@ -924,5 +943,8 @@ const baseDetailLayoutStyles = StyleSheet.create({
     backgroundColor: "rgba(248,250,252,0.72)",
     justifyContent: "center",
     top: 120,
+  },
+  viewerLoadingDark: {
+    backgroundColor: "rgba(18,19,21,0.72)",
   },
 });

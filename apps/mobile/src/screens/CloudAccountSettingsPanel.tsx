@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetch as expoFetch } from "expo/fetch";
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Modal, StyleSheet, View } from "react-native";
 import { ActivityIndicator, ChevronRight, MonitorSmartphone, RefreshCw, Trash2 } from "../components/icons";
 import { Alert, Pressable, Text, TextInput } from "../components/LocalizedText";
 import { AppleLogoIcon, GitHubLogoIcon, GoogleLogoIcon } from "../components/OAuthProviderIcons";
@@ -450,9 +450,10 @@ export const CloudAccountSettingsPanel = ({
   const identities = statusQuery.data?.account.identities ?? [];
   const linkedByProvider = new Map(identities.map((item) => [item.provider, item]));
   const canUnlink = identities.length > 1;
-  const iconColor = resolvedTheme === "dark" ? "#e2e8f0" : "#334155";
+  const iconColor = resolvedTheme === "dark" ? "#dddddf" : "#363c44";
   const dangerColor = resolvedTheme === "dark" ? "#fca5a5" : "#dc2626";
   const chevronColor = "#94a3b8";
+  const inputSelectionColor = resolvedTheme === "dark" ? "#f2f2f2" : "#2a3037";
   const emailMatches = Boolean(
     resolvedEmail && confirmEmail.trim().toLowerCase() === resolvedEmail.toLowerCase(),
   );
@@ -635,6 +636,7 @@ export const CloudAccountSettingsPanel = ({
               <Text style={styles.errorText}>{copy.loadFailed}</Text>
               <Pressable
                 accessibilityRole="button"
+                hitSlop={8}
                 onPress={() => void statusQuery.refetch()}
                 style={({ pressed }) => [styles.retryPill, pressed && styles.pressed]}
               >
@@ -646,6 +648,7 @@ export const CloudAccountSettingsPanel = ({
             CLOUD_PROVIDERS.map((provider, index) => {
               const linked = linkedByProvider.get(provider.key);
               const unlinkingThis = unlinkMutation.isPending && unlinkMutation.variables === provider.key;
+              const identitySubtitle = linked?.email || (linked && canUnlink ? extra.linked : null);
               return (
                 <View key={provider.key}>
                   {index > 0 ? <View style={styles.insetDivider} /> : null}
@@ -654,9 +657,11 @@ export const CloudAccountSettingsPanel = ({
                       <View style={styles.iconTile}>{renderProviderIcon(provider.key)}</View>
                       <View style={styles.flex}>
                         <Text style={styles.rowTitle}>{provider.label}</Text>
-                        <Text numberOfLines={1} style={styles.rowSubtitle}>
-                          {linked?.email || (linked ? extra.linked : extra.unlinked)}
-                        </Text>
+                        {identitySubtitle ? (
+                          <Text numberOfLines={1} style={styles.rowSubtitle}>
+                            {identitySubtitle}
+                          </Text>
+                        ) : null}
                       </View>
                     </View>
                     {linked ? (
@@ -664,6 +669,7 @@ export const CloudAccountSettingsPanel = ({
                         <Pressable
                           accessibilityRole="button"
                           disabled={unlinkMutation.isPending}
+                          hitSlop={8}
                           onPress={() => confirmUnlink(provider.key, provider.label)}
                           style={({ pressed }) => [
                             styles.unlinkPill,
@@ -720,7 +726,7 @@ export const CloudAccountSettingsPanel = ({
               </View>
               <View style={styles.flex}>
                 <Text style={styles.rowTitle}>{copy.revokeAllTitle}</Text>
-                <Text numberOfLines={1} style={styles.rowSubtitle}>{copy.revokeAllDescription}</Text>
+                <Text style={styles.rowSubtitle}>{copy.revokeAllDescription}</Text>
               </View>
             </View>
             {revokeAllMutation.isPending ? (
@@ -752,7 +758,7 @@ export const CloudAccountSettingsPanel = ({
               </View>
               <View style={styles.flex}>
                 <Text style={styles.dangerRowTitle}>{copy.deleteTitle}</Text>
-                <Text numberOfLines={1} style={styles.rowSubtitle}>{copy.deleteDescription}</Text>
+                <Text style={styles.rowSubtitle}>{copy.deleteDescription}</Text>
               </View>
             </View>
             <ChevronRight color={chevronColor} size={17} />
@@ -772,7 +778,7 @@ export const CloudAccountSettingsPanel = ({
         visible={deleteModalOpen}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior="padding"
           style={styles.modalBackdrop}
         >
           <View style={styles.modalCard}>
@@ -797,6 +803,7 @@ export const CloudAccountSettingsPanel = ({
                 }}
                 placeholder={resolvedEmail}
                 placeholderTextColor="#94a3b8"
+                selectionColor={inputSelectionColor}
                 style={styles.modalInput}
                 value={confirmEmail}
               />
@@ -862,12 +869,11 @@ const baseCloudAccountStyles = StyleSheet.create({
     borderColor: "#e2e8f0",
     borderRadius: 16,
     borderWidth: 1,
-    elevation: 1,
     overflow: "hidden",
-    shadowColor: "#0f172a",
+    shadowColor: "#2a3037",
     shadowOffset: { height: 1, width: 0 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
   },
   sectionFootnote: {
     color: "#94a3b8",
@@ -943,20 +949,20 @@ const baseCloudAccountStyles = StyleSheet.create({
     justifyContent: "center",
     width: 32,
   },
-  rowTitle: { color: "#0f172a", fontSize: 14, fontWeight: "600" },
+  rowTitle: { color: "#2a3037", fontSize: 14, fontWeight: "600" },
   dangerRowTitle: { color: "#dc2626", fontSize: 14, fontWeight: "600" },
-  rowSubtitle: { color: "#64748b", fontSize: 12, marginTop: 2 },
+  rowSubtitle: { color: "#64748b", fontSize: 12, lineHeight: 17, marginTop: 2 },
   unlinkPill: {
     alignItems: "center",
     backgroundColor: "#f1f5f9",
     borderRadius: 999,
-    height: 30,
+    height: 32,
     justifyContent: "center",
     paddingHorizontal: 12,
   },
-  unlinkPillText: { color: "#334155", fontSize: 12, fontWeight: "600" },
+  unlinkPillText: { color: "#363c44", fontSize: 12, fontWeight: "600" },
   linkedStatus: { alignItems: "center", flexDirection: "row", gap: 6 },
-  linkedDot: { backgroundColor: "#334155", borderRadius: 999, height: 6, width: 6 },
+  linkedDot: { backgroundColor: "#363c44", borderRadius: 999, height: 6, width: 6 },
   linkedStatusText: { color: "#64748b", fontSize: 12, fontWeight: "500" },
   unlinkedLabel: { color: "#94a3b8", fontSize: 12, fontWeight: "500" },
   modalBackdrop: {
@@ -977,14 +983,14 @@ const baseCloudAccountStyles = StyleSheet.create({
     width: "100%",
   },
   modalHeader: { gap: 6 },
-  modalTitle: { color: "#0f172a", fontSize: 16, fontWeight: "700" },
+  modalTitle: { color: "#2a3037", fontSize: 16, fontWeight: "700" },
   modalDescription: { color: "#64748b", fontSize: 13, lineHeight: 20 },
   modalInput: {
     backgroundColor: "#f8fafc",
     borderColor: "#cbd5e1",
     borderRadius: 12,
     borderWidth: 1,
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 14,
     minHeight: 44,
     paddingHorizontal: 14,
@@ -1044,7 +1050,7 @@ const baseCloudAccountStyles = StyleSheet.create({
   storageContainer: { gap: 8, paddingHorizontal: 16, paddingVertical: 14 },
   storageHeaderRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
   storageLabel: { color: "#64748b", fontSize: 13, fontWeight: "500" },
-  storageValue: { color: "#0f172a", fontSize: 12, fontWeight: "600" },
+  storageValue: { color: "#2a3037", fontSize: 12, fontVariant: ["tabular-nums"], fontWeight: "600" },
   storageValueDanger: { color: "#dc2626" },
   storageTrack: { backgroundColor: "#e2e8f0", borderRadius: 999, height: 6, overflow: "hidden", width: "100%" },
   storageFill: { backgroundColor: "#2a3037", borderRadius: 999, height: "100%" },

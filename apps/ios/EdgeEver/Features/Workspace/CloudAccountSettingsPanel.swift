@@ -335,7 +335,7 @@ struct CloudAccountSettingsPanel: View {
                                     .fill(AppTheme.searchFill)
                                     .frame(height: 6)
                                 Capsule()
-                                    .fill(pct >= 100 ? AppTheme.danger : Color(light: 0x2A3037, dark: 0xCBD5E1))
+                                    .fill(pct >= 100 ? AppTheme.danger : AppTheme.charcoalAction)
                                     .frame(width: max(0, geo.size.width * CGFloat(pct) / 100.0), height: 6)
                             }
                         }
@@ -429,9 +429,7 @@ struct CloudAccountSettingsPanel: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(AppTheme.searchFill)
                     .frame(width: 32, height: 32)
-                Image(systemName: Self.providerSymbol(provider))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AppTheme.meta)
+                OAuthProviderIcon(provider: provider, size: 16)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.displayName)
@@ -616,7 +614,7 @@ struct CloudAccountSettingsPanel: View {
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(emailMatches && !deleting ? .white : AppTheme.disabledText)
                     .background(emailMatches && !deleting ? AppTheme.dangerAction : AppTheme.disabledFill)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
@@ -639,6 +637,7 @@ struct CloudAccountSettingsPanel: View {
             }
         }
         .presentationDetents([.medium])
+        .preferredColorScheme(env.preferences.colorScheme)
     }
 
     // MARK: - Actions
@@ -743,14 +742,6 @@ struct CloudAccountSettingsPanel: View {
             .foregroundStyle(AppTheme.secondary)
             .padding(.horizontal, 6)
             .padding(.bottom, 8)
-    }
-
-    private static func providerSymbol(_ provider: CloudOAuthProvider) -> String {
-        switch provider {
-        case .google: return "globe"
-        case .apple: return "apple.logo"
-        case .github: return "chevron.left.forwardslash.chevron.right"
-        }
     }
 
     private static func formatBytes(_ bytes: Int) -> String {

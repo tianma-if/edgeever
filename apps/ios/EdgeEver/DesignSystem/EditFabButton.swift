@@ -1,6 +1,32 @@
 import SwiftUI
 import UIKit
 
+private final class GradientFabUIButton: UIButton {
+    private let gradientLayer = CAGradientLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        gradientLayer.colors = [
+            UIColor(red: 0x36 / 255.0, green: 0xD9 / 255.0, blue: 0x8E / 255.0, alpha: 1).cgColor,
+            UIColor(red: 0x12 / 255.0, green: 0xC5 / 255.0, blue: 0x78 / 255.0, alpha: 1).cgColor,
+        ]
+        gradientLayer.startPoint = CGPoint(x: 0, y: 0)
+        gradientLayer.endPoint = CGPoint(x: 1, y: 1)
+        layer.insertSublayer(gradientLayer, at: 0)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        gradientLayer.frame = bounds
+        gradientLayer.cornerRadius = min(bounds.width, bounds.height) / 2
+    }
+}
+
 /// UIKit pencil FAB — WKWebView routinely steals hits from SwiftUI buttons in overlays.
 struct EditFabButton: UIViewRepresentable {
     var accessibilityLabel: String
@@ -11,20 +37,14 @@ struct EditFabButton: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> UIButton {
-        let button = UIButton(type: .system)
-        var config = UIButton.Configuration.filled()
+        let button = GradientFabUIButton(type: .system)
+        var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: "pencil", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold))
         config.baseForegroundColor = .white
-        config.baseBackgroundColor = UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 0x04 / 255, green: 0x78 / 255, blue: 0x57 / 255, alpha: 1)
-                : UIColor(red: 0x10 / 255, green: 0xB9 / 255, blue: 0x81 / 255, alpha: 1)
-        }
-        config.cornerStyle = .capsule
         config.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)
         button.configuration = config
-        button.layer.shadowColor = UIColor.black.cgColor
-        button.layer.shadowOpacity = 0.2
+        button.layer.shadowColor = UIColor(AppTheme.newNoteFabShadow).resolvedColor(with: button.traitCollection).cgColor
+        button.layer.shadowOpacity = 1.0
         button.layer.shadowRadius = 8
         button.layer.shadowOffset = CGSize(width: 0, height: 4)
         button.accessibilityLabel = accessibilityLabel
@@ -38,6 +58,7 @@ struct EditFabButton: UIViewRepresentable {
     func updateUIView(_ button: UIButton, context: Context) {
         context.coordinator.action = action
         button.accessibilityLabel = accessibilityLabel
+        button.layer.shadowColor = UIColor(AppTheme.newNoteFabShadow).resolvedColor(with: button.traitCollection).cgColor
     }
 
     final class Coordinator: NSObject {

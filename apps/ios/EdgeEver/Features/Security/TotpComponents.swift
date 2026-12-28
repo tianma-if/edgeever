@@ -284,7 +284,7 @@ struct TotpActionButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if busy {
-                    ProgressView().tint(role == .secondary ? AppTheme.title : .white)
+                    ProgressView().tint(role == .secondary ? AppTheme.title : (role == .danger ? .white : AppTheme.primaryActionText))
                 }
                 Text(title)
                     .font(.system(size: loginStyle ? 16 : 15, weight: .semibold))
@@ -527,7 +527,7 @@ struct TotpRecoveryCodesView: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(AppTheme.title)
             }
-            .tint(TotpUI.primary)
+            .tint(AppTheme.switchTint)
         }
     }
 

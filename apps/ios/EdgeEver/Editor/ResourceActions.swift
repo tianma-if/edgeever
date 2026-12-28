@@ -270,6 +270,7 @@ struct ResourceActionSheet: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 28)
         .background(AppTheme.card)
+        .preferredColorScheme(env.preferences.colorScheme)
         .onAppear { filename = target.filename }
         .confirmationDialog(deleteTitle, isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button(env.preferences.t("删除", en: "Delete", pl: "Usuń"), role: .destructive) {
@@ -458,11 +459,11 @@ struct ResourceActionSheet: View {
                 } label: {
                     Group {
                         if pending {
-                            ProgressView().tint(.white)
+                            ProgressView().tint(AppTheme.primaryActionText)
                         } else {
                             Text(env.preferences.t("保存", en: "Save", pl: "Zapisz"))
                                 .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppTheme.primaryActionText)
                         }
                     }
                     .frame(minWidth: 84, minHeight: 42)

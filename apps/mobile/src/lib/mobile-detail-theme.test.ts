@@ -39,7 +39,7 @@ describe("note detail and image share theme", () => {
     test(`${theme}: labels remain readable on settings, choices and preview surfaces`, () => {
       const s = resolveMobileThemeStyles(share, theme);
       const d = resolveMobileThemeStyles(detail, theme);
-      const surface = theme === "dark" ? "#0f172a" : "#ffffff";
+      const surface = theme === "dark" ? "#1d1e20" : "#ffffff";
       for (const [foreground, background] of [
         [s.optionLabel.color, surface],
         [s.choiceText.color, surface],
@@ -49,11 +49,12 @@ describe("note detail and image share theme", () => {
         [s.previewTitle.color, s.previewHeader.backgroundColor],
         [s.previewSecondaryButtonText.color, s.previewActions.backgroundColor],
         [s.previewWarning.color, s.previewWarning.backgroundColor],
+        [s.shareButtonText.color, s.shareButton.backgroundColor],
+        [s.previewPrimaryButtonText.color, s.previewPrimaryButton.backgroundColor],
         [d.headerTitle.color, surface],
       ]) {
         expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
       }
-      expect(s.shareButton.backgroundColor).toBe(share.shareButton.backgroundColor);
       expect(s.shareButtonText.color).toBe("#ffffff");
     });
   }

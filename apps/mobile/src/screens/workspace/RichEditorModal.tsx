@@ -504,8 +504,8 @@ export const RichEditorModal = ({
         style={styles.richEditorKeyboardAvoiding}
       >
         <View style={styles.createMemoHeader}>
-          <Pressable accessibilityLabel="返回" accessibilityRole="button" disabled={uploading} onPress={() => void requestClose()} style={styles.createMemoBackButton}>
-            <ChevronLeft color={uploading ? "#cbd5e1" : "#0f172a"} size={30} />
+          <Pressable accessibilityLabel="返回" accessibilityRole="button" disabled={uploading} hitSlop={6} onPress={() => void requestClose()} style={styles.createMemoBackButton}>
+            <ChevronLeft color={uploading ? "#cbd5e1" : "#2a3037"} size={30} />
           </Pressable>
           <View style={styles.createMemoHeaderActions}>
             <Text numberOfLines={1} style={[styles.createMemoStatus, styles.richEditorHeaderStatus, saveChrome.emphasized && styles.createMemoStatusActive, error && styles.richEditorStatusError]}>{saveChrome.label}</Text>
@@ -513,6 +513,7 @@ export const RichEditorModal = ({
               accessibilityLabel="完成编辑"
               accessibilityRole="button"
               disabled={uploading || !ready}
+              hitSlop={4}
               onPress={() => void requestClose()}
               style={[styles.createMemoDoneButton, (uploading || !ready) && styles.createMemoDoneButtonDisabled]}
             >
@@ -525,22 +526,28 @@ export const RichEditorModal = ({
           <View style={styles.richEditorContainer}>
             <TextInput
               autoFocus={initialFocus === "title"}
+              blurOnSubmit
+              multiline
               onChangeText={(value) => {
-                setTitle(value);
+                const normalized = value.replace(/[\r\n]+/g, " ");
+                if (normalized === title) return;
+                setTitle(normalized);
                 markAutosaveDirty();
               }}
               placeholder={DEFAULT_MEMO_TITLE}
               placeholderTextColor="#94a3b8"
+              returnKeyType="done"
+              scrollEnabled={false}
               selectTextOnFocus={initialFocus === "title"}
               style={styles.createMemoTitleInput}
               value={title}
             />
             <View style={[styles.createMemoMetaRow, styles.richStandaloneMetaRow]}>
-              <Pressable accessibilityLabel="所在笔记本" accessibilityRole="button" onPress={() => setNotebookPickerOpen(true)} style={styles.createMemoNotebookButton}>
+              <Pressable accessibilityLabel="所在笔记本" accessibilityRole="button" hitSlop={6} onPress={() => setNotebookPickerOpen(true)} style={styles.createMemoNotebookButton}>
                 <Text numberOfLines={1} style={styles.createMemoNotebookText}>{notebookLabel}</Text>
                 <ChevronDown color="#64748b" size={14} />
               </Pressable>
-              <Pressable accessibilityLabel="选择笔记标签" accessibilityRole="button" onPress={() => setTagPickerOpen(true)} style={[styles.createMemoTagsButton, styles.richStandaloneTagsInput]}>
+              <Pressable accessibilityLabel="选择笔记标签" accessibilityRole="button" hitSlop={6} onPress={() => setTagPickerOpen(true)} style={[styles.createMemoTagsButton, styles.richStandaloneTagsInput]}>
                 <Text numberOfLines={1} style={[styles.createMemoTagsInput, !tagsText && styles.createMemoTagsPlaceholder]}>
                   {tagsText || "添加标签"}
                 </Text>

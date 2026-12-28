@@ -285,6 +285,10 @@ final class PreferencesStore {
         didSet { defaults.set(listDensity.rawValue, forKey: Keys.density) }
     }
 
+    var lastSelfHostedServerUrl: String {
+        didSet { defaults.set(lastSelfHostedServerUrl, forKey: Keys.lastSelfHostedServerUrl) }
+    }
+
     var aiAssistantLastActionStore: AiAssistantLastActionStore {
         didSet { persistAiAssistantLastAction() }
     }
@@ -310,6 +314,7 @@ final class PreferencesStore {
         self.showDescendantNotes = defaults.object(forKey: Keys.showDescendantNotes) as? Bool ?? true
         self.tapBodyToEdit = defaults.object(forKey: Keys.tapBodyToEdit) as? Bool ?? false
         self.theme = defaults.string(forKey: Keys.theme) ?? "system"
+        self.lastSelfHostedServerUrl = defaults.string(forKey: Keys.lastSelfHostedServerUrl) ?? ""
         let densityRaw = defaults.string(forKey: Keys.density) ?? ListDensity.preview.rawValue
         // Migrate legacy "comfortable" → preview
         if densityRaw == "comfortable" {
@@ -404,6 +409,7 @@ final class PreferencesStore {
         static let tapBodyToEdit = "edgeever.ios.tapBodyToEdit"
         static let theme = "edgeever.ios.theme"
         static let density = "edgeever.ios.listDensity"
+        static let lastSelfHostedServerUrl = "edgeever.ios.lastSelfHostedServerUrl"
         static let aiAssistantLastAction = "edgeever.aiAssistant.lastAction"
     }
 }

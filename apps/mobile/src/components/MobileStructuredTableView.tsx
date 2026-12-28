@@ -229,6 +229,7 @@ export function MobileStructuredTableView({
       >
         <Pressable
           disabled={views.length <= 1}
+          hitSlop={8}
           onPress={() => setViewPickerOpen(true)}
           style={[
             styles.viewTrigger,
@@ -248,7 +249,7 @@ export function MobileStructuredTableView({
         <View style={styles.topActions}>
           <Pressable
             onPress={cycleDisplayMode}
-            hitSlop={6}
+            hitSlop={8}
             style={[styles.iconActionBtn, { backgroundColor: theme.controlBg }]}
           >
             {displayMode === "grid" ? (
@@ -273,7 +274,7 @@ export function MobileStructuredTableView({
                 return !prev;
               });
             }}
-            hitSlop={6}
+            hitSlop={8}
             style={[
               styles.iconActionBtn,
               {
@@ -304,6 +305,7 @@ export function MobileStructuredTableView({
               autoFocus={searchOpen && !searchQuery}
               placeholder={copy.searchPlaceholder}
               placeholderTextColor={theme.mutedColor}
+              selectionColor={theme.textColor}
               style={[styles.searchInput, { color: theme.textColor }]}
             />
             {searchQuery ? (

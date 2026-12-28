@@ -149,7 +149,7 @@ struct MemoOutlineSheet: View {
                         Image(systemName: "arrow.down.right.and.arrow.up.left")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(allCollapsed ? AppTheme.muted : AppTheme.slate)
-                            .frame(width: 32, height: 32)
+                            .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -162,7 +162,7 @@ struct MemoOutlineSheet: View {
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(collapsedPositions.isEmpty ? AppTheme.muted : AppTheme.slate)
-                            .frame(width: 32, height: 32)
+                            .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -176,15 +176,16 @@ struct MemoOutlineSheet: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(AppTheme.secondary)
-                        .frame(width: 32, height: 32)
+                        .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(env.preferences.t("关闭", en: "Close", ja: "閉じる", pl: "Zamknij"))
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 10)
+            .padding(.leading, 16)
+            .padding(.trailing, 6)
+            .padding(.top, 8)
+            .padding(.bottom, 4)
 
             Rectangle()
                 .fill(AppTheme.border)
@@ -209,6 +210,7 @@ struct MemoOutlineSheet: View {
             }
         }
         .background(AppTheme.card)
+        .preferredColorScheme(env.preferences.colorScheme)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -228,7 +230,7 @@ struct MemoOutlineSheet: View {
                     Image(systemName: row.isCollapsed ? "chevron.right" : "chevron.down")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(AppTheme.secondary)
-                        .frame(width: 28, height: 36)
+                        .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -239,7 +241,7 @@ struct MemoOutlineSheet: View {
                 )
             } else {
                 Color.clear
-                    .frame(width: 28, height: 36)
+                    .frame(width: 44, height: 44)
             }
 
             Button {
@@ -254,7 +256,7 @@ struct MemoOutlineSheet: View {
                     .foregroundStyle(isActive ? AppTheme.title : AppTheme.meta)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
             }

@@ -153,6 +153,40 @@ extension MemoDetailView {
         }
     }
 
+    func updateMemoTags(_ memo: MemoDetail, tags: [String]) async {
+        guard !memo.isDeleted else { return }
+        guard tags != memo.tags else { return }
+        guard let scope = env.session.dataScope else { return }
+        let revision = memo.revision
+        let contentHash = memo.contentHash
+        var updated = memo
+        updated.tags = tags
+        updated.updatedAt = EdgeEverDate.nowString()
+        do {
+            try env.mirror.upsertMemo(scope: scope, memo: updated)
+            self.memo = updated
+            try env.outbox.enqueueUpdate(
+                scope: scope,
+                payload: MemoUpdatePayload(
+                    memoId: updated.id,
+                    expectedRevision: revision,
+                    expectedContentHash: contentHash,
+                    title: updated.title ?? "",
+                    contentMarkdown: updated.contentMarkdown,
+                    contentJson: try? updated.contentJson.jsonString(),
+                    notebookId: updated.notebookId,
+                    tags: tags
+                )
+            )
+            await env.runSyncCycle()
+            load()
+            refreshSyncStatus()
+        } catch {
+            self.error = error.localizedDescription
+            load()
+        }
+    }
+
     func togglePin(_ memo: MemoDetail) async {
         guard let scope = env.session.dataScope else { return }
         do {

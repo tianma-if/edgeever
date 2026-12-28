@@ -395,10 +395,10 @@ struct NotesListView: View {
                 Button(action: onCreateNotebook) {
                     Label(env.preferences.t("新建笔记本", en: "New notebook", ja: "新しいノートブック", pl: "Nowy notatnik"), systemImage: "plus")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(AppTheme.primaryActionText)
                         .padding(.horizontal, 14)
                         .frame(height: 38)
-                        .background(AppTheme.accent)
+                        .background(AppTheme.charcoalAction)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
                 .buttonStyle(.plain)
@@ -414,10 +414,10 @@ struct NotesListView: View {
                                 Text(env.preferences.t("新建笔记", en: "New note", pl: "Nowa notatka"))
                                     .font(.system(size: 13, weight: .heavy))
                             }
-                            .foregroundStyle(AppTheme.primaryActionText)
+                            .foregroundStyle(.white)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 38)
-                            .background(AppTheme.title)
+                            .background(AppTheme.newNoteGradient)
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                         .buttonStyle(.plain)
@@ -521,7 +521,7 @@ struct NotesListView: View {
                     if selected {
                         Image(systemName: "checkmark")
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(AppTheme.primaryActionText)
                     }
                 }
                 .frame(width: 44)
@@ -538,7 +538,8 @@ struct NotesListView: View {
                 language: env.preferences.uiLanguage,
                 sort: store.sort
             )
-            .padding(density.cardPadding)
+            .padding(.vertical, density.cardPadding)
+            .padding(.trailing, density.cardPadding)
             .padding(.leading, store.selectionMode ? 12 : density.cardPadding)
         }
         .frame(maxWidth: .infinity, minHeight: density.cardMinHeight, alignment: .leading)
@@ -653,16 +654,14 @@ struct MemoCardContent: View {
                                     .lineLimit(1)
                             }
                         }
-                        .frame(minHeight: 40, alignment: .topLeading)
-                        .padding(.top, 8)
+                        .padding(.top, 6)
                     } else {
                         Text(memoType.fallbackPreviewText)
                             .font(AppTheme.memoExcerptFont)
                             .foregroundStyle(AppTheme.body)
                             .lineLimit(2)
                             .lineSpacing(2)
-                            .frame(minHeight: 40, alignment: .topLeading)
-                            .padding(.top, 8)
+                            .padding(.top, 6)
                     }
                 } else {
                     Text(memo.excerpt.isEmpty ? emptyNoteLabel : memo.excerpt)
@@ -670,14 +669,13 @@ struct MemoCardContent: View {
                         .foregroundStyle(AppTheme.body)
                         .lineLimit(2)
                         .lineSpacing(2)
-                        .frame(minHeight: 40, alignment: .topLeading)
-                        .padding(.top, 8)
+                        .padding(.top, 6)
                 }
             }
 
             HStack(alignment: .center, spacing: 8) {
                 Text(formattedTimestampText())
-                    .font(AppTheme.memoDateFont)
+                    .font(AppTheme.memoDateFont.monospacedDigit())
                     .foregroundStyle(AppTheme.muted)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)

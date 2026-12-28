@@ -3,7 +3,8 @@ import type { MemoSortMode } from "@edgeever/client/mobile";
 import type { useSession } from "../../lib/session";
 import type { MemoDetail, MemoSummary, Notebook } from "@edgeever/shared/mobile-native";
 import { MOBILE_UI_METRICS } from "@edgeever/shared/mobile-ui";
-import { Modal, Vibration, View } from "react-native";
+import { Modal, StyleSheet, Vibration, View } from "react-native";
+import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import { ActivityIndicator, Home, Plus, UserRound } from "../../components/icons";
 import { Pressable, Text } from "../../components/LocalizedText";
 import { MobileCreateChoiceModal, MobileTemplatePickerModal } from "../../components/MobileTemplatePicker";
@@ -95,6 +96,19 @@ export const WorkspaceBottomNav = ({
       onPress={onOpenCreateMemo}
       style={[styles.bottomCreateButton, !canCreateMemo && styles.bottomCreateButtonDisabled]}
     >
+      {canCreateMemo ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: MOBILE_UI_METRICS.floatingCreateButtonSize / 2, overflow: "hidden" }]}>
+          <Svg height="100%" viewBox="0 0 44 44" width="100%">
+            <Defs>
+              <LinearGradient id="createMemoFabGrad" x1="0%" x2="100%" y1="0%" y2="100%">
+                <Stop offset="0%" stopColor="#36d98e" />
+                <Stop offset="100%" stopColor="#12c578" />
+              </LinearGradient>
+            </Defs>
+            <Circle cx="22" cy="22" fill="url(#createMemoFabGrad)" r="22" />
+          </Svg>
+        </View>
+      ) : null}
       <Plus color={canCreateMemo ? "#ffffff" : "#e2e8f0"} size={28} />
     </Pressable>
     <BottomNavItem
@@ -276,7 +290,7 @@ export const WorkspaceModalsAndSheets = ({
     <Modal animationType="fade" statusBarTranslucent transparent visible={shareImportKind !== null}>
       <View style={styles.shareImportBackdrop}>
         <View style={styles.shareImportCard}>
-          <ActivityIndicator color="#059669" size="large" />
+          <ActivityIndicator color="#525b66" size="large" />
           <Text style={styles.shareImportTitle}>
             {shareImportKind === "wechat" ? "正在导入微信聊天记录" : "正在剪藏文章"}
           </Text>

@@ -44,10 +44,10 @@ enum ListDensity: String, CaseIterable, Sendable {
     case compact
 
     var showsExcerpt: Bool { self == .preview }
-    var cardMinHeight: CGFloat { self == .compact ? 84 : 132 }
-    var cardPadding: CGFloat { self == .compact ? 13 : 16 }
+    var cardMinHeight: CGFloat { 0 }
+    var cardPadding: CGFloat { self == .compact ? 12 : 14 }
     var cardBottomMargin: CGFloat { self == .compact ? 10 : 12 }
-    var metaTop: CGFloat { self == .compact ? 8 : 20 }
+    var metaTop: CGFloat { self == .compact ? 8 : 10 }
 }
 
 enum MobileUI {

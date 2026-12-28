@@ -256,10 +256,15 @@ struct MemoImageShareOptionsSheet: View {
                 }
                 Section(preferences.t("显示内容", en: "Content elements", pl: "Elementy treści")) {
                     Toggle(preferences.t("笔记标题", en: "Note title", pl: "Tytuł notatki"), isOn: $preferences.noteImageShare.showTitle)
+                        .tint(AppTheme.switchTint)
                     Toggle(preferences.t("笔记本", en: "Notebook", pl: "Notatnik"), isOn: $preferences.noteImageShare.showNotebook)
+                        .tint(AppTheme.switchTint)
                     Toggle(preferences.t("标签", en: "Tags", pl: "Tagi"), isOn: $preferences.noteImageShare.showTags)
+                        .tint(AppTheme.switchTint)
                     Toggle(preferences.t("更新时间", en: "Updated time", pl: "Czas aktualizacji"), isOn: $preferences.noteImageShare.showUpdatedAt)
+                        .tint(AppTheme.switchTint)
                     Toggle(preferences.t("EdgeEver 品牌标识", en: "EdgeEver branding", pl: "Oznaczenie EdgeEver"), isOn: $preferences.noteImageShare.showBranding)
+                        .tint(AppTheme.switchTint)
                 }
                 Section(preferences.t("图片格式", en: "Image format", pl: "Format obrazu")) {
                     Picker(preferences.t("图片格式", en: "Image format", pl: "Format obrazu"), selection: $preferences.noteImageShare.format) {
@@ -281,6 +286,7 @@ struct MemoImageShareOptionsSheet: View {
                 }
             }
         }
+        .preferredColorScheme(preferences.colorScheme)
     }
 
     private func templateLabel(for id: String) -> String {
@@ -362,15 +368,16 @@ struct MemoImageExportPreviewView: View {
                     previewButton(preferences.t("保存图片", en: "Save", pl: "Zapisz"), systemImage: "square.and.arrow.down", action: onSave)
                     Button(action: onShare) {
                         Label(preferences.t("系统分享", en: "Share", pl: "Udostępnij"), systemImage: "square.and.arrow.up")
+                            .foregroundStyle(AppTheme.primaryActionText)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Color(red: 22 / 255, green: 160 / 255, blue: 110 / 255))
+                    .tint(AppTheme.charcoalAction)
                 }
                 .font(.system(size: 13, weight: .semibold))
                 .padding(12)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(AppTheme.background)
             .navigationTitle(preferences.t("图片预览", en: "Image Preview", pl: "Podgląd obrazu"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -379,15 +386,16 @@ struct MemoImageExportPreviewView: View {
                 }
             }
         }
+        .preferredColorScheme(preferences.colorScheme)
     }
 
     private func warning(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 13))
-            .foregroundStyle(Color.orange)
+            .foregroundStyle(AppTheme.warningText)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
-            .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+            .background(AppTheme.warningSurface, in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func previewButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {

@@ -100,6 +100,7 @@ struct RevisionsView: View {
                 )
             }
         }
+        .preferredColorScheme(env.preferences.colorScheme)
     }
 
     // MARK: Summary + restore (Android revisionSummaryRow)

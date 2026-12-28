@@ -556,6 +556,7 @@ private struct SystemInfoLegalFooter: View {
                 }
             }
             .presentationDetents([.medium])
+            .preferredColorScheme(env.preferences.colorScheme)
         }
     }
 }

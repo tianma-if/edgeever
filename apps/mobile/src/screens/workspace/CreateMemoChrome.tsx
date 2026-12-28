@@ -51,8 +51,8 @@ export const CreateMemoHeader = ({
   translate: (text: string) => string;
 }) => (
   <View style={styles.createMemoHeader}>
-    <Pressable accessibilityLabel="返回" accessibilityRole="button" disabled={submitStarted || createPending || imageOperation !== "idle"} onPress={onBack} style={styles.createMemoBackButton}>
-      <ChevronLeft color={submitStarted || createPending || imageOperation !== "idle" ? "#cbd5e1" : "#0f172a"} size={30} />
+    <Pressable accessibilityLabel="返回" accessibilityRole="button" disabled={submitStarted || createPending || imageOperation !== "idle"} hitSlop={6} onPress={onBack} style={styles.createMemoBackButton}>
+      <ChevronLeft color={submitStarted || createPending || imageOperation !== "idle" ? "#cbd5e1" : "#2a3037"} size={30} />
     </Pressable>
     <View style={styles.createMemoHeaderActions}>
       <Text style={[styles.createMemoStatus, (submitStarted || createPending || savingMaterialized) && styles.createMemoStatusActive]}>
@@ -174,22 +174,28 @@ export const CreateMemoBodyAndOverlays = ({
       <TextInput
         autoCorrect
         accessibilityLabel="笔记标题"
+        blurOnSubmit
+        multiline
         onChangeText={(value) => {
-          onChangeTitle(value);
+          const normalized = value.replace(/[\r\n]+/g, " ");
+          if (normalized === title) return;
+          onChangeTitle(normalized);
           markDirty();
         }}
         placeholder={DEFAULT_MEMO_TITLE}
         placeholderTextColor="#94a3b8"
+        returnKeyType="done"
+        scrollEnabled={false}
         style={styles.createMemoTitleInput}
         value={title}
       />
 
       <View style={styles.createMemoMetaRow}>
-        <Pressable accessibilityLabel="所在笔记本" accessibilityRole="button" onPress={() => setNotebookPickerOpen(true)} style={styles.createMemoNotebookButton}>
+        <Pressable accessibilityLabel="所在笔记本" accessibilityRole="button" hitSlop={6} onPress={() => setNotebookPickerOpen(true)} style={styles.createMemoNotebookButton}>
           <Text numberOfLines={1} style={styles.createMemoNotebookText}>{selectedNotebookName}</Text>
           <ChevronDown color="#64748b" size={14} />
         </Pressable>
-        <Pressable accessibilityLabel="选择笔记标签" accessibilityRole="button" onPress={() => setTagPickerOpen(true)} style={styles.createMemoTagsButton}>
+        <Pressable accessibilityLabel="选择笔记标签" accessibilityRole="button" hitSlop={6} onPress={() => setTagPickerOpen(true)} style={styles.createMemoTagsButton}>
           <Text numberOfLines={1} style={[styles.createMemoTagsInput, !tagsText && styles.createMemoTagsPlaceholder]}>
             {tagsText || "添加标签"}
           </Text>

@@ -31,6 +31,10 @@ struct NotebookPickerSheet: View {
         return env.preferences.t("全部笔记", en: "All notes", pl: "Wszystkie notatki")
     }
 
+    private var canCreateNotebook: Bool {
+        !isSaving && !newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var visibleItems: [NotebookTreeItem] {
         let tree = NotebookHierarchy.treeItems(from: store.notebooks)
         let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -67,7 +71,8 @@ struct NotebookPickerSheet: View {
                     Image(systemName: "plus")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(AppTheme.accent)
-                        .frame(width: 36, height: 36)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(env.preferences.t("新建笔记本", en: "New notebook", ja: "新しいノートブック", pl: "Nowy notatnik"))
@@ -77,11 +82,13 @@ struct NotebookPickerSheet: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(AppTheme.title)
-                        .frame(width: 32, height: 32)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 16)
+            .padding(.leading, 16)
+            .padding(.trailing, 6)
             .frame(minHeight: 56)
             .overlay(alignment: .bottom) {
                 Rectangle().fill(AppTheme.border).frame(height: 1)
@@ -105,7 +112,7 @@ struct NotebookPickerSheet: View {
                     if let createError {
                         Text(createError)
                             .font(.system(size: 12))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.danger)
                             .accessibilityAddTraits(.updatesFrequently)
                     }
                     Button {
@@ -113,20 +120,20 @@ struct NotebookPickerSheet: View {
                     } label: {
                         Group {
                             if isSaving {
-                                ProgressView().tint(.white)
+                                ProgressView().tint(AppTheme.primaryActionText)
                             } else {
                                 Text(env.preferences.t("创建笔记本", en: "Create notebook", ja: "ノートブックを作成", pl: "Utwórz notatnik"))
                             }
                         }
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(canCreateNotebook ? AppTheme.primaryActionText : AppTheme.disabledText)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background(AppTheme.accent)
+                        .frame(height: 44)
+                        .background(canCreateNotebook ? AppTheme.charcoalAction : AppTheme.disabledFill)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.plain)
-                    .disabled(isSaving || newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(!canCreateNotebook)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -151,8 +158,11 @@ struct NotebookPickerSheet: View {
                                 Image(systemName: "xmark")
                                     .font(.system(size: 12, weight: .bold))
                                     .foregroundStyle(AppTheme.secondary)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .padding(.trailing, -12)
                         }
                     }
                     .padding(.horizontal, 12)
@@ -255,6 +265,7 @@ struct NotebookPickerSheet: View {
             }
         }
         .background(AppTheme.card)
+        .preferredColorScheme(env.preferences.colorScheme)
         .presentationDetents(isCreating ? [.large] : [.medium, .large])
         .presentationDragIndicator(.hidden)
         .onAppear {
@@ -331,13 +342,14 @@ struct NotebookPickerSheet: View {
         onToggle: (() -> Void)?,
         onSelect: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             if hasChildren, let onToggle {
                 Button(action: onToggle) {
                     Image(systemName: collapsed ? "chevron.right" : "chevron.down")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(AppTheme.secondary)
-                        .frame(width: 28, height: 28)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             } else {

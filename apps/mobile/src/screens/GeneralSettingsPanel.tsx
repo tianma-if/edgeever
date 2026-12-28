@@ -1,6 +1,7 @@
 import { STARTUP_NOTEBOOK_MODES, type Notebook, type StartupNotebookPreference } from "@edgeever/shared/mobile-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Modal, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityIndicator, Check, ChevronRight } from "../components/icons";
 import { Alert, Pressable, Text } from "../components/LocalizedText";
 import {
@@ -84,13 +85,13 @@ export const GeneralSettingsPanel = ({
   const fixedNotebook = startupNotebookOptions.find(({ id }) => id === startupPreference?.notebookId);
   const activeThemeLabel = MOBILE_THEME_OPTIONS.find((option) => option.value === themePreference)?.label ?? "跟随系统";
   const activeLocaleLabel = MOBILE_LOCALE_OPTIONS.find((option) => option.value === localePreference)?.label ?? "跟随系统";
-  const checkIconColor = resolvedTheme === "dark" ? "#e2e8f0" : "#334155";
+  const checkIconColor = resolvedTheme === "dark" ? "#f2f2f2" : "#2a3037";
   const chevronColor = "#94a3b8";
   const switchTrackColor = resolvedTheme === "dark"
-    ? { false: "#334155", true: "#64748b" }
-    : { false: "#cbd5e1", true: "#334155" };
-  const switchThumbColor = resolvedTheme === "dark" ? "#f8fafc" : "#ffffff";
-  const switchIosBg = resolvedTheme === "dark" ? "#334155" : "#cbd5e1";
+    ? { false: "#383a3d", true: "#64748b" }
+    : { false: "#cbd5e1", true: "#363c44" };
+  const switchThumbColor = resolvedTheme === "dark" ? "#f2f2f2" : "#ffffff";
+  const switchIosBg = resolvedTheme === "dark" ? "#383a3d" : "#cbd5e1";
 
   useEffect(() => {
     if (!active) return;
@@ -218,6 +219,7 @@ export const GeneralSettingsPanel = ({
             accessibilityLabel={translate("清理附件缓存")}
             accessibilityRole="button"
             disabled={clearingAttachmentCache || attachmentCacheBytes === 0}
+            hitSlop={6}
             onPress={() => void handleClearAttachmentCache()}
             style={({ pressed }) => [
               styles.inlineActionButton,
@@ -369,20 +371,22 @@ const SwitchRow = ({
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
       onPress={() => onValueChange(!value)}
-      style={({ pressed }) => [styles.rowCopy, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.rowCopyPressable, pressed && styles.pressed]}
     >
       <Text style={styles.rowTitle}>{title}</Text>
       {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       {errorText ? <Text accessibilityRole="alert" style={styles.errorText}>{errorText}</Text> : null}
     </Pressable>
-    <Switch
-      accessibilityLabel={accessibilityLabel}
-      ios_backgroundColor={iosBg}
-      onValueChange={onValueChange}
-      thumbColor={thumbColor}
-      trackColor={trackColor}
-      value={value}
-    />
+    <View style={styles.switchWrap}>
+      <Switch
+        accessibilityLabel={accessibilityLabel}
+        ios_backgroundColor={iosBg}
+        onValueChange={onValueChange}
+        thumbColor={thumbColor}
+        trackColor={trackColor}
+        value={value}
+      />
+    </View>
   </View>
 );
 
@@ -405,6 +409,7 @@ const OptionPickerSheet = <T extends string>({
   title: string;
   visible: boolean;
 }) => {
+  const insets = useSafeAreaInsets();
   const list = options.map((option) => {
     const active = option.value === selectedValue;
     return (
@@ -428,7 +433,10 @@ const OptionPickerSheet = <T extends string>({
   return (
     <Modal animationType="fade" onRequestClose={onClose} statusBarTranslucent transparent visible={visible}>
       <Pressable onPress={onClose} style={styles.sheetBackdrop}>
-        <Pressable style={styles.sheetCard}>
+        <Pressable
+          onPress={(event) => event.stopPropagation()}
+          style={[styles.sheetCard, { paddingBottom: Math.max(24, insets.bottom + 12) }]}
+        >
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle}>{title}</Text>
           {scrollable ? (
@@ -461,7 +469,7 @@ const baseGeneralSettingsStyles = StyleSheet.create({
     borderWidth: 1,
     elevation: 1,
     overflow: "hidden",
-    shadowColor: "#0f172a",
+    shadowColor: "#2a3037",
     shadowOffset: { height: 1, width: 0 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
@@ -473,6 +481,7 @@ const baseGeneralSettingsStyles = StyleSheet.create({
   },
   selectRow: {
     alignItems: "center",
+    borderRadius: 8,
     flexDirection: "row",
     gap: 12,
     justifyContent: "space-between",
@@ -494,8 +503,18 @@ const baseGeneralSettingsStyles = StyleSheet.create({
     gap: 3,
     minWidth: 0,
   },
+  rowCopyPressable: {
+    borderRadius: 8,
+    flex: 1,
+    gap: 3,
+    minWidth: 0,
+  },
+  switchWrap: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
   rowTitle: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 14,
     fontWeight: "600",
   },
@@ -527,15 +546,15 @@ const baseGeneralSettingsStyles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#f1f5f9",
     borderColor: "#e2e8f0",
-    borderRadius: 8,
+    borderRadius: 9,
     borderWidth: 1,
     justifyContent: "center",
-    minHeight: 32,
-    minWidth: 56,
+    minHeight: 36,
+    minWidth: 58,
     paddingHorizontal: 12,
   },
   inlineActionButtonText: {
-    color: "#334155",
+    color: "#363c44",
     fontSize: 13,
     fontWeight: "600",
   },
@@ -548,7 +567,7 @@ const baseGeneralSettingsStyles = StyleSheet.create({
     backgroundColor: "#ffffff",
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    paddingBottom: 28,
+    paddingBottom: 24,
     paddingHorizontal: 16,
     paddingTop: 10,
   },
@@ -561,7 +580,7 @@ const baseGeneralSettingsStyles = StyleSheet.create({
     width: 36,
   },
   sheetTitle: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 15,
     fontWeight: "700",
     marginBottom: 8,
@@ -585,12 +604,12 @@ const baseGeneralSettingsStyles = StyleSheet.create({
     backgroundColor: "#f1f5f9",
   },
   sheetOptionText: {
-    color: "#334155",
+    color: "#363c44",
     flex: 1,
     fontSize: 15,
   },
   sheetOptionTextActive: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontWeight: "600",
   },
   disabled: { opacity: 0.42 },

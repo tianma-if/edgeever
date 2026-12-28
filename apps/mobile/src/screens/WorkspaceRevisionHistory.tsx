@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_MEMO_TITLE, type MemoDetail, type MemoRevision } from "@edgeever/shared/mobile-native";
-import { History, RotateCcw, X } from "../components/icons";
+import { ActivityIndicator, History, RotateCcw, X } from "../components/icons";
 import { Modal, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Alert, Pressable, Text } from "../components/LocalizedText";
@@ -126,17 +126,17 @@ export const RevisionHistoryModal = ({
         <View style={styles.managementHeader}>
           <View style={styles.managementHeaderText}>
             <View style={styles.managementTitleRow}>
-              <History color="#059669" size={19} />
+              <History color="#363c44" size={19} />
               <Text style={styles.managementTitle}>版本历史</Text>
             </View>
             <Text numberOfLines={1} style={styles.managementSubtitle}>{memo?.title?.trim() || DEFAULT_MEMO_TITLE}</Text>
           </View>
           <IconButton accessibilityLabel="关闭" onPress={onClose}>
-            <X color="#0f172a" size={20} />
+            <X color="#2a3037" size={20} />
           </IconButton>
         </View>
 
-        <ScrollView contentContainerStyle={styles.revisionHistoryContent}>
+        <ScrollView contentContainerStyle={styles.revisionHistoryContent} showsVerticalScrollIndicator={false}>
           <View style={styles.revisionSummaryRow}>
             <View style={styles.revisionSummaryText}>
               <Text style={styles.settingsRowTitle}>{selectedRevision ? `版本 ${selectedRevision.revision}` : "未选择历史版本"}</Text>
@@ -144,7 +144,7 @@ export const RevisionHistoryModal = ({
             </View>
             {selectedRevision ? (
               <ActionButton disabled={restoreRevisionMutation.isPending || Boolean(memo?.isDeleted)} label={restoreRevisionMutation.isPending ? "恢复中" : "恢复该版本"} onPress={() => requestRestoreRevision(selectedRevision)}>
-                <RotateCcw color="#0f172a" size={16} />
+                <RotateCcw color="#2a3037" size={16} />
               </ActionButton>
             ) : null}
           </View>
@@ -152,6 +152,7 @@ export const RevisionHistoryModal = ({
           <Text style={styles.revisionTimelineLabel}>历史记录</Text>
           {revisionsQuery.isLoading ? (
             <View style={styles.revisionTimelineState}>
+              <ActivityIndicator color="#525b66" size="small" />
               <Text style={styles.mutedText}>加载中</Text>
             </View>
           ) : revisionsQuery.isError ? (
@@ -161,7 +162,7 @@ export const RevisionHistoryModal = ({
                 {revisionsQuery.error instanceof Error ? revisionsQuery.error.message : "请稍后重试"}
               </Text>
               <ActionButton label="重试" onPress={() => void revisionsQuery.refetch()}>
-                <RotateCcw color="#0f172a" size={16} />
+                <RotateCcw color="#2a3037" size={16} />
               </ActionButton>
             </View>
           ) : revisions.length === 0 ? (

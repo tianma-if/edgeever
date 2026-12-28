@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Modal, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { KeyboardAvoidingView, Modal, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityIndicator, Download, ExternalLink, FileText, MoreHorizontal, Pencil, PlayCircle, Share2, Trash2, X } from "./icons";
 import { Alert, Pressable, Text, TextInput } from "./LocalizedText";
 import {
@@ -15,7 +16,7 @@ import {
 } from "../lib/mobile-attachments";
 import { isVideoMobileResourceTarget } from "../lib/mobile-video";
 import { useMobileLocale, getMobileCatalog } from "../lib/mobile-locale";
-import { useMobileTheme } from "../lib/mobile-theme";
+import { resolveMobileThemeStyles, useMobileTheme } from "../lib/mobile-theme";
 
 type MobileResourceActionsProps = {
   canMutate: boolean;
@@ -311,13 +312,13 @@ export const MobileAttachmentCard = ({
   target: MobileAttachmentTarget;
 }) => {
   const { resolvedTheme } = useMobileTheme();
+  const styles = useMemo(() => resolveMobileThemeStyles(baseStyles, resolvedTheme), [resolvedTheme]);
   const { resolvedLocale } = useMobileLocale();
   const extension = target.filename.includes(".") ? target.filename.split(".").pop()?.toUpperCase() : "FILE";
-  const dark = resolvedTheme === "dark";
   const longPressAtRef = useRef(0);
 
   return (
-    <View style={[styles.card, dark && styles.cardDark]}>
+    <View style={styles.card}>
       <Pressable
         accessibilityHint={getMobileCatalog(resolvedLocale).mobile.resources.shareAttachmentHint}
         accessibilityLabel={target.filename}
@@ -333,12 +334,12 @@ export const MobileAttachmentCard = ({
         }}
         style={styles.cardMain}
       >
-        <View style={[styles.fileIcon, dark && styles.fileIconDark]}>
-          {busy ? <ActivityIndicator color="#059669" size="small" /> : <FileText color={dark ? "#a7f3d0" : "#047857"} size={20} />}
+        <View style={styles.fileIcon}>
+          {busy ? <ActivityIndicator color="#363c44" size="small" /> : <FileText color="#363c44" size={20} />}
         </View>
         <View style={styles.cardText}>
-          <Text numberOfLines={2} style={[styles.filename, dark && styles.filenameDark]}>{target.filename}</Text>
-          <Text style={[styles.fileType, dark && styles.fileTypeDark]}>{extension || "FILE"}</Text>
+          <Text numberOfLines={2} style={styles.filename}>{target.filename}</Text>
+          <Text style={styles.fileType}>{extension || "FILE"}</Text>
         </View>
       </Pressable>
       <Pressable
@@ -348,7 +349,7 @@ export const MobileAttachmentCard = ({
         onPress={onActions}
         style={styles.moreButton}
       >
-        <MoreHorizontal color={dark ? "#94a3b8" : "#64748b"} size={21} />
+        <MoreHorizontal color="#525b66" size={21} />
       </Pressable>
     </View>
   );
@@ -365,8 +366,12 @@ export const MobileResourceActions = ({
   onSaveAs,
   target,
 }: MobileResourceActionsProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(() => resolveMobileThemeStyles(baseStyles, resolvedTheme), [resolvedTheme]);
   const { resolvedLocale } = useMobileLocale();
   const labels = copy[resolvedLocale];
+  const selectionColor = resolvedTheme === "dark" ? "#f2f2f2" : "#2a3037";
   const [mode, setMode] = useState<"actions" | "rename" | "downloading">("actions");
   const [filename, setFilename] = useState("");
   const [pending, setPending] = useState(false);
@@ -509,119 +514,130 @@ export const MobileResourceActions = ({
       transparent
       visible
     >
-      <Pressable disabled={pending} onPress={onClose} style={styles.backdrop}>
-        <Pressable style={styles.sheet}>
-          <View style={styles.handle} />
-          <View style={styles.sheetHeader}>
-            <View style={styles.sheetHeaderText}>
-              <Text style={styles.sheetTitle}>{sheetTitle}</Text>
-              <Text numberOfLines={1} style={styles.sheetSubtitle}>{target.filename}</Text>
+      <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
+        <Pressable disabled={pending} onPress={onClose} style={styles.backdrop}>
+          <Pressable
+            onPress={(event) => event.stopPropagation()}
+            style={[styles.sheet, { paddingBottom: Math.max(24, insets.bottom + 12) }]}
+          >
+            <View style={styles.handle} />
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderText}>
+                <Text style={styles.sheetTitle}>{sheetTitle}</Text>
+                <Text numberOfLines={1} style={styles.sheetSubtitle}>{target.filename}</Text>
+              </View>
+              <Pressable
+                accessibilityLabel={labels.cancel}
+                accessibilityRole="button"
+                disabled={pending && mode !== "downloading"}
+                hitSlop={8}
+                onPress={mode === "downloading" ? cancelActiveDownload : onClose}
+                style={styles.closeButton}
+              >
+                <X color="#525b66" size={19} />
+              </Pressable>
             </View>
-            <Pressable
-              accessibilityLabel={labels.cancel}
-              accessibilityRole="button"
-              disabled={pending && mode !== "downloading"}
-              onPress={mode === "downloading" ? cancelActiveDownload : onClose}
-              style={styles.closeButton}
-            >
-              <X color="#475569" size={19} />
-            </Pressable>
-          </View>
 
-          {mode === "actions" ? (
-            <View style={styles.actions}>
-              {onPlay && isVideoMobileResourceTarget(target) ? (
+            {mode === "actions" ? (
+              <View style={styles.actions}>
+                {onPlay && isVideoMobileResourceTarget(target) ? (
+                  <ResourceActionRow
+                    icon={<PlayCircle color="#2a3037" size={19} />}
+                    label={labels.play}
+                    onPress={() => {
+                      const current = target;
+                      onClose();
+                      onPlay(current);
+                    }}
+                    pending={pending}
+                    styles={styles}
+                  />
+                ) : null}
                 <ResourceActionRow
-                  icon={<PlayCircle color="#0f172a" size={19} />}
-                  label={labels.play}
-                  onPress={() => {
-                    const current = target;
-                    onClose();
-                    onPlay(current);
-                  }}
+                  icon={<ExternalLink color="#2a3037" size={19} />}
+                  label={labels.openWith}
+                  onPress={() => void runSystemUiAction(
+                    (current, hooks) => onOpenWith(current, hooks),
+                    labels.openWithFailed,
+                    labels.openWithFailedMessage,
+                  )}
                   pending={pending}
+                  styles={styles}
                 />
-              ) : null}
-              <ResourceActionRow
-                icon={<ExternalLink color="#0f172a" size={19} />}
-                label={labels.openWith}
-                onPress={() => void runSystemUiAction(
-                  (current, hooks) => onOpenWith(current, hooks),
-                  labels.openWithFailed,
-                  labels.openWithFailedMessage,
-                )}
-                pending={pending}
-              />
-              <ResourceActionRow
-                icon={<Share2 color="#0f172a" size={19} />}
-                label={labels.share}
-                onPress={() => void runSystemUiAction((current, hooks) => onDownload(current, hooks), labels.failed)}
-                pending={pending}
-              />
-              <ResourceActionRow
-                icon={<Download color="#0f172a" size={19} />}
-                label={labels.download}
-                onPress={() => void runSystemUiAction((current, hooks) => onSaveAs(current, hooks), labels.downloadFailed)}
-                pending={pending}
-              />
-              {onRename && onDelete ? (
-                <>
-                  <ResourceActionRow disabled={!canMutate} icon={<Pencil color={canMutate ? "#0f172a" : "#94a3b8"} size={19} />} label={labels.rename} onPress={() => setMode("rename")} pending={pending} />
-                  <View style={styles.divider} />
-                  <ResourceActionRow danger disabled={!canMutate} icon={<Trash2 color={canMutate ? "#be123c" : "#94a3b8"} size={19} />} label={labels.delete} onPress={confirmDelete} pending={pending} />
-                  {!canMutate ? <Text style={styles.hint}>{labels.syncedOnly}</Text> : null}
-                </>
-              ) : null}
-            </View>
-          ) : mode === "downloading" ? (
-            <View style={styles.downloadPanel}>
-              <View style={styles.progressTrack}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    { width: progressPercent !== null ? `${Math.max(4, progressPercent)}%` : "35%" },
-                  ]}
+                <ResourceActionRow
+                  icon={<Share2 color="#2a3037" size={19} />}
+                  label={labels.share}
+                  onPress={() => void runSystemUiAction((current, hooks) => onDownload(current, hooks), labels.failed)}
+                  pending={pending}
+                  styles={styles}
                 />
+                <ResourceActionRow
+                  icon={<Download color="#2a3037" size={19} />}
+                  label={labels.download}
+                  onPress={() => void runSystemUiAction((current, hooks) => onSaveAs(current, hooks), labels.downloadFailed)}
+                  pending={pending}
+                  styles={styles}
+                />
+                {onRename && onDelete ? (
+                  <>
+                    <ResourceActionRow disabled={!canMutate} icon={<Pencil color={canMutate ? "#2a3037" : "#94a3b8"} size={19} />} label={labels.rename} onPress={() => setMode("rename")} pending={pending} styles={styles} />
+                    <View style={styles.divider} />
+                    <ResourceActionRow danger disabled={!canMutate} icon={<Trash2 color={canMutate ? "#be123c" : "#94a3b8"} size={19} />} label={labels.delete} onPress={confirmDelete} pending={pending} styles={styles} />
+                    {!canMutate ? <Text style={styles.hint}>{labels.syncedOnly}</Text> : null}
+                  </>
+                ) : null}
               </View>
-              <View style={styles.downloadMetaRow}>
-                <ActivityIndicator color="#059669" size="small" />
-                <Text style={styles.downloadMetaText}>{progressText}</Text>
+            ) : mode === "downloading" ? (
+              <View style={styles.downloadPanel}>
+                <View style={styles.progressTrack}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      { width: progressPercent !== null ? `${Math.max(4, progressPercent)}%` : "35%" },
+                    ]}
+                  />
+                </View>
+                <View style={styles.downloadMetaRow}>
+                  <ActivityIndicator color="#363c44" size="small" />
+                  <Text style={styles.downloadMetaText}>{progressText}</Text>
+                </View>
+                <View style={styles.formButtons}>
+                  <Pressable accessibilityRole="button" onPress={cancelActiveDownload} style={styles.secondaryButton}>
+                    <Text style={styles.secondaryButtonText}>{labels.cancel}</Text>
+                  </Pressable>
+                </View>
               </View>
-              <View style={styles.formButtons}>
-                <Pressable accessibilityRole="button" onPress={cancelActiveDownload} style={styles.secondaryButton}>
-                  <Text style={styles.secondaryButtonText}>{labels.cancel}</Text>
-                </Pressable>
+            ) : onRename ? (
+              <View style={styles.renameForm}>
+                <Text style={styles.inputLabel}>{labels.filename}</Text>
+                <TextInput
+                  autoFocus
+                  editable={!pending}
+                  maxLength={160}
+                  onChangeText={setFilename}
+                  selectionColor={selectionColor}
+                  selectTextOnFocus
+                  style={styles.input}
+                  value={filename}
+                />
+                <View style={styles.formButtons}>
+                  <Pressable disabled={pending} onPress={() => setMode("actions")} style={styles.secondaryButton}>
+                    <Text style={styles.secondaryButtonText}>{labels.cancel}</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={pending || !filename.trim()}
+                    onPress={() => void run(() => onRename(target, filename.trim()))}
+                    style={[styles.primaryButton, (pending || !filename.trim()) && styles.disabled]}
+                  >
+                    {pending ? <ActivityIndicator color="#ffffff" size="small" /> : <Text style={styles.primaryButtonText}>{labels.save}</Text>}
+                  </Pressable>
+                </View>
               </View>
-            </View>
-          ) : onRename ? (
-            <View style={styles.renameForm}>
-              <Text style={styles.inputLabel}>{labels.filename}</Text>
-              <TextInput
-                autoFocus
-                editable={!pending}
-                maxLength={160}
-                onChangeText={setFilename}
-                selectTextOnFocus
-                style={styles.input}
-                value={filename}
-              />
-              <View style={styles.formButtons}>
-                <Pressable disabled={pending} onPress={() => setMode("actions")} style={styles.secondaryButton}>
-                  <Text style={styles.secondaryButtonText}>{labels.cancel}</Text>
-                </Pressable>
-                <Pressable
-                  disabled={pending || !filename.trim()}
-                  onPress={() => void run(() => onRename(target, filename.trim()))}
-                  style={[styles.primaryButton, (pending || !filename.trim()) && styles.disabled]}
-                >
-                  {pending ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryButtonText}>{labels.save}</Text>}
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
-          {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
+            ) : null}
+            {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -633,6 +649,7 @@ const ResourceActionRow = ({
   label,
   onPress,
   pending,
+  styles,
 }: {
   danger?: boolean;
   disabled?: boolean;
@@ -640,6 +657,7 @@ const ResourceActionRow = ({
   label: string;
   onPress: () => void;
   pending: boolean;
+  styles: typeof baseStyles;
 }) => (
   <Pressable
     accessibilityRole="button"
@@ -652,45 +670,42 @@ const ResourceActionRow = ({
   </Pressable>
 );
 
-const styles = StyleSheet.create({
-  actionLabel: { color: "#0f172a", fontSize: 16, fontWeight: "600" },
+const baseStyles = StyleSheet.create({
+  actionLabel: { color: "#2a3037", fontSize: 16, fontWeight: "600" },
   actionRow: { alignItems: "center", flexDirection: "row", gap: 14, minHeight: 52, paddingHorizontal: 6 },
   actions: { gap: 2, paddingTop: 8 },
   backdrop: { backgroundColor: "rgba(15,23,42,0.34)", flex: 1, justifyContent: "flex-end" },
-  card: { alignItems: "center", backgroundColor: "#f8fafc", borderColor: "#cbd5e1", borderRadius: 12, borderWidth: 1, flexDirection: "row", marginVertical: 6, minHeight: 64 },
-  cardDark: { backgroundColor: "#172033", borderColor: "#334155" },
+  card: { alignItems: "center", backgroundColor: "#f7f8fa", borderColor: "#e4e7ec", borderRadius: 12, borderWidth: 1, flexDirection: "row", marginVertical: 6, minHeight: 64 },
   cardMain: { alignItems: "center", flex: 1, flexDirection: "row", gap: 12, minHeight: 62, paddingHorizontal: 12, paddingVertical: 9 },
   cardText: { flex: 1, gap: 3 },
-  closeButton: { alignItems: "center", height: 40, justifyContent: "center", width: 40 },
+  closeButton: { alignItems: "center", borderRadius: 8, height: 40, justifyContent: "center", width: 40 },
   dangerText: { color: "#be123c" },
   disabled: { opacity: 0.45 },
-  divider: { backgroundColor: "#e2e8f0", height: 1, marginVertical: 4 },
+  divider: { backgroundColor: "#e4e7ec", height: 1, marginVertical: 4 },
   downloadMetaRow: { alignItems: "center", flexDirection: "row", gap: 8 },
-  downloadMetaText: { color: "#475569", flex: 1, fontSize: 13, fontWeight: "600" },
+  downloadMetaText: { color: "#525b66", flex: 1, fontSize: 13, fontWeight: "600" },
   downloadPanel: { gap: 12, paddingTop: 18 },
   error: { color: "#be123c", fontSize: 13, marginTop: 10 },
-  fileIcon: { alignItems: "center", backgroundColor: "#ecfdf5", borderRadius: 10, height: 42, justifyContent: "center", width: 42 },
-  fileIconDark: { backgroundColor: "#134e4a" },
-  filename: { color: "#1e293b", fontSize: 15, fontWeight: "700" },
-  filenameDark: { color: "#f1f5f9" },
-  fileType: { color: "#64748b", fontSize: 11, fontWeight: "700", letterSpacing: 0.6 },
-  fileTypeDark: { color: "#94a3b8" },
+  fileIcon: { alignItems: "center", backgroundColor: "#f1f5f9", borderRadius: 10, height: 42, justifyContent: "center", width: 42 },
+  filename: { color: "#2a3037", fontSize: 15, fontWeight: "700" },
+  fileType: { color: "#7b8490", fontSize: 11, fontWeight: "700", letterSpacing: 0.6 },
   formButtons: { flexDirection: "row", gap: 10, justifyContent: "flex-end", marginTop: 14 },
   handle: { alignSelf: "center", backgroundColor: "#cbd5e1", borderRadius: 999, height: 4, marginBottom: 14, width: 42 },
-  hint: { color: "#64748b", fontSize: 12, lineHeight: 18, marginTop: 4 },
-  input: { borderColor: "#cbd5e1", borderRadius: 9, borderWidth: 1, color: "#0f172a", fontSize: 16, minHeight: 46, paddingHorizontal: 12 },
-  inputLabel: { color: "#475569", fontSize: 13, fontWeight: "600" },
+  hint: { color: "#7b8490", fontSize: 12, lineHeight: 18, marginTop: 4 },
+  input: { backgroundColor: "#f7f8fa", borderColor: "#cbd5e1", borderRadius: 9, borderWidth: 1, color: "#2a3037", fontSize: 16, minHeight: 46, paddingHorizontal: 12 },
+  inputLabel: { color: "#525b66", fontSize: 13, fontWeight: "600" },
+  keyboard: { flex: 1 },
   moreButton: { alignItems: "center", alignSelf: "stretch", justifyContent: "center", minWidth: 48 },
-  primaryButton: { alignItems: "center", backgroundColor: "#059669", borderRadius: 9, justifyContent: "center", minHeight: 42, minWidth: 84, paddingHorizontal: 16 },
-  primaryButtonText: { color: "#fff", fontSize: 14, fontWeight: "700" },
-  progressFill: { backgroundColor: "#059669", borderRadius: 999, height: "100%" },
-  progressTrack: { backgroundColor: "#e2e8f0", borderRadius: 999, height: 8, overflow: "hidden", width: "100%" },
+  primaryButton: { alignItems: "center", backgroundColor: "#2a3037", borderRadius: 9, justifyContent: "center", minHeight: 42, minWidth: 84, paddingHorizontal: 16 },
+  primaryButtonText: { color: "#ffffff", fontSize: 14, fontWeight: "700" },
+  progressFill: { backgroundColor: "#2a3037", borderRadius: 999, height: "100%" },
+  progressTrack: { backgroundColor: "#e4e7ec", borderRadius: 999, height: 8, overflow: "hidden", width: "100%" },
   renameForm: { gap: 8, paddingTop: 14 },
   secondaryButton: { alignItems: "center", borderColor: "#cbd5e1", borderRadius: 9, borderWidth: 1, justifyContent: "center", minHeight: 42, minWidth: 84, paddingHorizontal: 16 },
-  secondaryButtonText: { color: "#475569", fontSize: 14, fontWeight: "700" },
-  sheet: { backgroundColor: "#fff", borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 28, paddingHorizontal: 20, paddingTop: 10 },
+  secondaryButtonText: { color: "#525b66", fontSize: 14, fontWeight: "700" },
+  sheet: { backgroundColor: "#ffffff", borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 24, paddingHorizontal: 20, paddingTop: 10 },
   sheetHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
   sheetHeaderText: { flex: 1, gap: 3 },
-  sheetSubtitle: { color: "#64748b", fontSize: 13 },
-  sheetTitle: { color: "#0f172a", fontSize: 19, fontWeight: "800" },
+  sheetSubtitle: { color: "#7b8490", fontSize: 13 },
+  sheetTitle: { color: "#2a3037", fontSize: 19, fontWeight: "800" },
 });

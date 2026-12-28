@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { MemoSortMode } from "@edgeever/client/mobile";
 import { Modal, ScrollView, View } from "react-native";
-import { Check, CheckSquare, Clipboard, FileText, Folder, Image, List, MoreVertical, Share2, Sparkles, Tag, Trash2, X } from "../components/icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Check, CheckSquare, Clipboard, FileText, Folder, Image, List, MoreVertical, Share2, Star, Tag, Trash2, X } from "../components/icons";
 import { Pressable, Text } from "../components/LocalizedText";
 import type { MobileMemoListDensity } from "../lib/preferences";
 import { styles } from "./workspace-styles";
@@ -70,7 +71,7 @@ const SheetOptionRow = ({
 );
 
 export const NotesActionsModal = ({
-  bottomOffset,
+  bottomOffset: _bottomOffset,
   canClipFromClipboard = false,
   canEnterSelection,
   listDescription,
@@ -86,7 +87,7 @@ export const NotesActionsModal = ({
   selectionMode,
   visible,
 }: {
-  bottomOffset: number;
+  bottomOffset?: number;
   canClipFromClipboard?: boolean;
   canEnterSelection: boolean;
   listDescription: string;
@@ -101,74 +102,84 @@ export const NotesActionsModal = ({
   onSortModeChange: (sortMode: MemoSortMode) => void;
   selectionMode: boolean;
   visible: boolean;
-}) => (
-  <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
-    <Pressable onPress={onClose} style={[styles.actionSheetBackdrop, { paddingBottom: bottomOffset }]}>
-      <Pressable style={styles.listActionSheet}>
-        <View style={styles.actionSheetHandle} />
-        <View style={styles.listActionSheetHeader}>
-          <View style={styles.listActionSheetHeaderText}>
-            <Text numberOfLines={1} style={styles.actionSheetTitle}>列表选项</Text>
-            <Text numberOfLines={1} style={styles.actionSheetSubtitle}>{listTitle} · {listDescription}</Text>
+}) => {
+  const safeAreaInsets = useSafeAreaInsets();
+  return (
+    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+      <Pressable onPress={onClose} style={styles.actionSheetBackdrop}>
+        <Pressable
+          onPress={(event) => event.stopPropagation()}
+          style={[styles.listActionSheet, { paddingBottom: Math.max(12, safeAreaInsets.bottom) }]}
+        >
+          <View style={styles.actionSheetHandle} />
+          <View style={styles.listActionSheetHeader}>
+            <View style={styles.listActionSheetHeaderText}>
+              <Text numberOfLines={1} style={styles.actionSheetTitle}>列表选项</Text>
+              <Text numberOfLines={1} style={styles.actionSheetSubtitle}>{listTitle} · {listDescription}</Text>
+            </View>
+            <Pressable accessibilityLabel="关闭" accessibilityRole="button" hitSlop={6} onPress={onClose} style={styles.sheetCloseButton}>
+              <X color="#2a3037" size={18} />
+            </Pressable>
           </View>
-          <Pressable accessibilityLabel="关闭" accessibilityRole="button" onPress={onClose} style={styles.sheetCloseButton}>
-            <X color="#0f172a" size={18} />
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={styles.listActionSheetContent} style={styles.listActionSheetScroll}>
-          {!selectionMode ? (
-            <>
-              {onClipFromClipboard ? (
+          <ScrollView
+            contentContainerStyle={styles.listActionSheetContent}
+            showsVerticalScrollIndicator={false}
+            style={styles.listActionSheetScroll}
+          >
+            {!selectionMode ? (
+              <>
+                {onClipFromClipboard ? (
+                  <ActionSheetItem
+                    compact
+                    disabled={!canClipFromClipboard}
+                    icon={<Clipboard color={canClipFromClipboard ? "#2a3037" : "#cbd5e1"} size={18} />}
+                    label="从剪贴板剪藏"
+                    onPress={onClipFromClipboard}
+                  />
+                ) : null}
                 <ActionSheetItem
                   compact
-                  disabled={!canClipFromClipboard}
-                  icon={<Clipboard color={canClipFromClipboard ? "#0f172a" : "#cbd5e1"} size={18} />}
-                  label="从剪贴板剪藏"
-                  onPress={onClipFromClipboard}
+                  disabled={!canEnterSelection}
+                  icon={<CheckSquare color="#2a3037" size={18} />}
+                  label="选择笔记"
+                  onPress={onEnterSelection}
                 />
-              ) : null}
-              <ActionSheetItem
-                compact
-                disabled={!canEnterSelection}
-                icon={<CheckSquare color="#0f172a" size={18} />}
-                label="选择笔记"
-                onPress={onEnterSelection}
-              />
-              <ActionSheetItem
-                compact
-                icon={<Tag color="#0f172a" size={18} />}
-                label="按标签筛选"
-                onPress={onOpenTagFilter}
-              />
-              <View style={styles.listActionDivider} />
-            </>
-          ) : null}
-          <Text style={styles.actionSheetSectionTitle}>显示方式</Text>
-          <SheetOptionRow
-            active={memoListDensity === "preview"}
-            icon={<FileText color={memoListDensity === "preview" ? "#10b981" : "#64748b"} size={18} />}
-            label="摘要卡片"
-            onPress={() => onMemoListDensityChange("preview")}
-          />
-          <SheetOptionRow
-            active={memoListDensity === "compact"}
-            icon={<List color={memoListDensity === "compact" ? "#10b981" : "#64748b"} size={18} />}
-            label="紧凑列表"
-            onPress={() => onMemoListDensityChange("compact")}
-          />
-          <View style={styles.listActionDivider} />
-          <Text style={styles.actionSheetSectionTitle}>排序方式</Text>
-          <SheetOptionRow active={memoSortMode === "updated-desc"} label="最近更新" onPress={() => onSortModeChange("updated-desc")} />
-          <SheetOptionRow active={memoSortMode === "updated-asc"} label="最早更新" onPress={() => onSortModeChange("updated-asc")} />
-          <SheetOptionRow active={memoSortMode === "created-desc"} label="创建时间" onPress={() => onSortModeChange("created-desc")} />
-          <SheetOptionRow active={memoSortMode === "created-asc"} label="最早创建" onPress={() => onSortModeChange("created-asc")} />
-          <SheetOptionRow active={memoSortMode === "title-asc"} label="标题 A-Z" onPress={() => onSortModeChange("title-asc")} />
-          <SheetOptionRow active={memoSortMode === "title-desc"} label="标题 Z-A" onPress={() => onSortModeChange("title-desc")} />
-        </ScrollView>
+                <ActionSheetItem
+                  compact
+                  icon={<Tag color="#2a3037" size={18} />}
+                  label="按标签筛选"
+                  onPress={onOpenTagFilter}
+                />
+                <View style={styles.listActionDivider} />
+              </>
+            ) : null}
+            <Text style={styles.actionSheetSectionTitle}>显示方式</Text>
+            <SheetOptionRow
+              active={memoListDensity === "preview"}
+              icon={<FileText color={memoListDensity === "preview" ? "#2a3037" : "#64748b"} size={18} />}
+              label="摘要卡片"
+              onPress={() => onMemoListDensityChange("preview")}
+            />
+            <SheetOptionRow
+              active={memoListDensity === "compact"}
+              icon={<List color={memoListDensity === "compact" ? "#2a3037" : "#64748b"} size={18} />}
+              label="紧凑列表"
+              onPress={() => onMemoListDensityChange("compact")}
+            />
+            <View style={styles.listActionDivider} />
+            <Text style={styles.actionSheetSectionTitle}>排序方式</Text>
+            <SheetOptionRow active={memoSortMode === "updated-desc"} label="最近更新" onPress={() => onSortModeChange("updated-desc")} />
+            <SheetOptionRow active={memoSortMode === "updated-asc"} label="最早更新" onPress={() => onSortModeChange("updated-asc")} />
+            <SheetOptionRow active={memoSortMode === "created-desc"} label="创建时间" onPress={() => onSortModeChange("created-desc")} />
+            <SheetOptionRow active={memoSortMode === "created-asc"} label="最早创建" onPress={() => onSortModeChange("created-asc")} />
+            <SheetOptionRow active={memoSortMode === "title-asc"} label="标题 A-Z" onPress={() => onSortModeChange("title-asc")} />
+            <SheetOptionRow active={memoSortMode === "title-desc"} label="标题 Z-A" onPress={() => onSortModeChange("title-desc")} />
+          </ScrollView>
+        </Pressable>
       </Pressable>
-    </Pressable>
-  </Modal>
-);
+    </Modal>
+  );
+};
 
 const SelectionAction = ({
   danger = false,
@@ -212,7 +223,7 @@ export const SelectionActionBar = ({
     <View style={styles.selectionActions}>
       <SelectionAction
         disabled={isBusy || !canMove}
-        icon={<Folder color={canMove ? "#0f172a" : "#cbd5e1"} size={20} />}
+        icon={<Folder color={canMove ? "#2a3037" : "#cbd5e1"} size={20} />}
         label="移动"
         onPress={onMove}
       />
@@ -225,7 +236,7 @@ export const SelectionActionBar = ({
       />
       <SelectionAction
         disabled={isBusy}
-        icon={<MoreVertical color="#0f172a" size={20} />}
+        icon={<MoreVertical color="#2a3037" size={20} />}
         label="更多"
         onPress={onMore}
       />
@@ -234,7 +245,7 @@ export const SelectionActionBar = ({
 );
 
 export const SelectionMoreModal = ({
-  bottomOffset,
+  bottomOffset: _bottomOffset,
   canPin,
   canShare,
   canToggleVisibleSelection,
@@ -249,7 +260,7 @@ export const SelectionMoreModal = ({
   selectionToggleLabel,
   visible,
 }: {
-  bottomOffset: number;
+  bottomOffset?: number;
   canPin: boolean;
   canShare: boolean;
   canToggleVisibleSelection: boolean;
@@ -263,46 +274,52 @@ export const SelectionMoreModal = ({
   selectedCount: number;
   selectionToggleLabel: string;
   visible: boolean;
-}) => (
-  <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
-    <Pressable onPress={onClose} style={[styles.actionSheetBackdrop, { paddingBottom: bottomOffset }]}>
-      <Pressable style={styles.selectionMoreSheet}>
-        <View style={styles.actionSheetHandle} />
-        <View style={styles.listActionSheetHeader}>
-          <View style={styles.listActionSheetHeaderText}>
-            <Text style={styles.actionSheetTitle}>批量操作</Text>
-            <Text style={styles.actionSheetSubtitle}>{selectedCount > 0 ? `已选择 ${selectedCount} 条` : "选择笔记"}</Text>
+}) => {
+  const safeAreaInsets = useSafeAreaInsets();
+  return (
+    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+      <Pressable onPress={onClose} style={styles.actionSheetBackdrop}>
+        <Pressable
+          onPress={(event) => event.stopPropagation()}
+          style={[styles.selectionMoreSheet, { paddingBottom: Math.max(12, safeAreaInsets.bottom) }]}
+        >
+          <View style={styles.actionSheetHandle} />
+          <View style={styles.listActionSheetHeader}>
+            <View style={styles.listActionSheetHeaderText}>
+              <Text style={styles.actionSheetTitle}>批量操作</Text>
+              <Text style={styles.actionSheetSubtitle}>{selectedCount > 0 ? `已选择 ${selectedCount} 条` : "选择笔记"}</Text>
+            </View>
+            <Pressable accessibilityLabel="关闭" accessibilityRole="button" hitSlop={6} onPress={onClose} style={styles.sheetCloseButton}>
+              <X color="#2a3037" size={18} />
+            </Pressable>
           </View>
-          <Pressable accessibilityLabel="关闭" accessibilityRole="button" onPress={onClose} style={styles.sheetCloseButton}>
-            <X color="#0f172a" size={18} />
-          </Pressable>
-        </View>
-        <ActionSheetItem
-          disabled={!canToggleVisibleSelection}
-          icon={<CheckSquare color={canToggleVisibleSelection ? "#0f172a" : "#cbd5e1"} size={18} />}
-          label={selectionToggleLabel}
-          onPress={onToggleVisibleSelection}
-        />
-        <ActionSheetItem
-          disabled={!canPin}
-          icon={<Sparkles color={canPin ? "#0f172a" : "#cbd5e1"} size={18} />}
-          label={pinLabel}
-          onPress={onPin}
-        />
-        <ActionSheetItem
-          disabled={!canShare}
-          icon={<Share2 color={canShare ? "#0f172a" : "#cbd5e1"} size={18} />}
-          label="分享笔记"
-          onPress={onShare}
-        />
-        <ActionSheetItem
-          disabled={!canShare}
-          icon={<Image color={canShare ? "#0f172a" : "#cbd5e1"} size={18} />}
-          label="分享为图片"
-          onPress={onShareImage}
-        />
-        <ActionSheetItem icon={<X color="#0f172a" size={18} />} label="取消选择" onPress={onClear} />
+          <ActionSheetItem
+            disabled={!canToggleVisibleSelection}
+            icon={<CheckSquare color={canToggleVisibleSelection ? "#2a3037" : "#cbd5e1"} size={18} />}
+            label={selectionToggleLabel}
+            onPress={onToggleVisibleSelection}
+          />
+          <ActionSheetItem
+            disabled={!canPin}
+            icon={<Star color={canPin ? "#2a3037" : "#cbd5e1"} size={18} />}
+            label={pinLabel}
+            onPress={onPin}
+          />
+          <ActionSheetItem
+            disabled={!canShare}
+            icon={<Share2 color={canShare ? "#2a3037" : "#cbd5e1"} size={18} />}
+            label="分享笔记"
+            onPress={onShare}
+          />
+          <ActionSheetItem
+            disabled={!canShare}
+            icon={<Image color={canShare ? "#2a3037" : "#cbd5e1"} size={18} />}
+            label="分享为图片"
+            onPress={onShareImage}
+          />
+          <ActionSheetItem icon={<X color="#2a3037" size={18} />} label="取消选择" onPress={onClear} />
+        </Pressable>
       </Pressable>
-    </Pressable>
-  </Modal>
-);
+    </Modal>
+  );
+};

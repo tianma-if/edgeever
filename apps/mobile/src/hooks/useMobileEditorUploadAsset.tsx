@@ -130,14 +130,14 @@ const MobileEditorUploadSourcePicker = ({
               <Text accessibilityRole="header" style={styles.title}>添加图片或附件</Text>
               <Text style={styles.subtitle}>选择拍照、相册或设备文件</Text>
             </View>
-            <Pressable accessibilityLabel="关闭" accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
+            <Pressable accessibilityLabel="关闭" accessibilityRole="button" hitSlop={8} onPress={onClose} style={styles.closeButton}>
               <X color="#64748b" size={19} />
             </Pressable>
           </View>
           <View style={styles.content}>
-            <SourceRow icon={<Camera color="#0f172a" size={20} />} label="拍照" onPress={() => onSelect("camera")} />
-            <SourceRow icon={<ImageIcon color="#0f172a" size={20} />} label="从相册选择" onPress={() => onSelect("library")} />
-            <SourceRow icon={<FileText color="#0f172a" size={20} />} label="选择文件" onPress={() => onSelect("file")} />
+            <SourceRow icon={<Camera color="#2a3037" size={20} />} label="拍照" onPress={() => onSelect("camera")} />
+            <SourceRow icon={<ImageIcon color="#2a3037" size={20} />} label="从相册选择" onPress={() => onSelect("library")} />
+            <SourceRow icon={<FileText color="#2a3037" size={20} />} label="选择文件" onPress={() => onSelect("file")} />
           </View>
         </Pressable>
       </Pressable>
@@ -228,7 +228,7 @@ const baseStyles = StyleSheet.create({
     paddingVertical: 16,
   },
   title: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 17,
     fontWeight: "700",
     lineHeight: 23,
@@ -264,14 +264,14 @@ const baseStyles = StyleSheet.create({
   },
   sourceIcon: {
     alignItems: "center",
-    backgroundColor: "#ecfdf5",
+    backgroundColor: "#f1f5f9",
     borderRadius: 8,
     height: 34,
     justifyContent: "center",
     width: 34,
   },
   sourceLabel: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 15,
     fontWeight: "600",
   },

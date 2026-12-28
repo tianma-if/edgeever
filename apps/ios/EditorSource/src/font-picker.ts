@@ -31,16 +31,16 @@ if (config && list) {
   style.textContent = `
     :root { color-scheme: ${config.dark ? "dark" : "light"}; font: -apple-system-body; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; background: ${config.dark ? "#111c18" : "#ffffff"}; color: ${config.dark ? "#f8fafc" : "#0f172a"}; }
+    html, body { margin: 0; background: ${config.dark ? "#121315" : "#ffffff"}; color: ${config.dark ? "#f2f2f2" : "#2a3037"}; }
     #font-list { padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
-    .font-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 88px; padding: 14px 12px; border: 0; border-bottom: 1px solid ${config.dark ? "#26382f" : "#e2e8f0"}; background: transparent; color: inherit; text-align: left; font: inherit; }
-    .font-option[aria-checked="true"] { background: ${config.dark ? "#0b3328" : "#ecfdf5"}; }
-    .font-option:focus-visible { outline: 2px solid #16a06e; outline-offset: -2px; }
+    .font-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 88px; padding: 14px 12px; border: 0; border-bottom: 1px solid ${config.dark ? "#383a3d" : "#e2e8f0"}; background: transparent; color: inherit; text-align: left; font: inherit; }
+    .font-option[aria-checked="true"] { background: ${config.dark ? "#27282a" : "#f1f5f9"}; }
+    .font-option:focus-visible { outline: 2px solid ${config.dark ? "#e8eaed" : "#2a3037"}; outline-offset: -2px; }
     .font-copy { min-width: 0; }
     .font-name { display: block; font: -apple-system-subheadline; font-weight: 600; }
     .font-sample { display: block; margin-top: 6px; font-size: 1.2rem; line-height: 1.5; overflow-wrap: anywhere; }
     .font-status { display: block; margin-top: 6px; color: ${config.dark ? "#94a3b8" : "#64748b"}; font: -apple-system-footnote; }
-    .font-check { flex: 0 0 24px; color: ${config.dark ? "#6ee7b7" : "#16a06e"}; font-size: 24px; font-weight: 700; }
+    .font-check { flex: 0 0 24px; color: ${config.dark ? "#e8eaed" : "#2a3037"}; font-size: 24px; font-weight: 700; }
   `;
   document.head.append(style);
   list.setAttribute("aria-label", config.title);

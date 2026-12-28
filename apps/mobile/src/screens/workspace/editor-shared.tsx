@@ -155,7 +155,7 @@ export const MobileEditorStartupOverlay = ({
   const { translate } = useMobileLocale();
   return (
     <View accessibilityLiveRegion="polite" style={styles.richEditorLoading}>
-      {!timedOut ? <ActivityIndicator color="#16a06e" size="large" /> : null}
+      {!timedOut ? <ActivityIndicator color="#525b66" size="large" /> : null}
       <Text style={styles.richEditorLoadingTitle}>
         {translate(timedOut ? "编辑器启动时间过长" : "正在启动编辑器")}
       </Text>
@@ -171,7 +171,7 @@ export const MobileEditorStartupOverlay = ({
           onPress={onRetry}
           style={styles.actionButton}
         >
-          <RotateCcw color="#0f172a" size={16} />
+          <RotateCcw color="#2a3037" size={16} />
           <Text style={styles.actionButtonText}>{translate("重试")}</Text>
         </Pressable>
       ) : null}

@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Linking,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +21,7 @@ import {
   type TableRecord,
 } from "@edgeever/shared/mobile-native";
 import { ChevronLeft, ChevronRight, Copy, ExternalLink, Trash2, X } from "./icons";
+import { Alert } from "./LocalizedText";
 import { resolveMobileTableTheme, TABLE_BADGE_COLORS } from "../lib/mobile-structured-table";
 
 const todayYmd = () => {
@@ -235,6 +234,9 @@ export function MobileTableRecordModal({
           <Switch
             value={draft[field.id] === true}
             disabled={readOnly}
+            ios_backgroundColor={isDark ? "#475569" : "#cbd5e1"}
+            thumbColor={isDark ? "#f2f2f2" : "#ffffff"}
+            trackColor={isDark ? { false: "#475569", true: "#64748b" } : { false: "#cbd5e1", true: "#334155" }}
             onValueChange={(next) => updateDraftField(field.id, next)}
           />
         </View>
@@ -326,6 +328,7 @@ export function MobileTableRecordModal({
             editable={!readOnly}
             placeholder={field.type === "date" ? "YYYY-MM-DD" : "YYYY-MM-DDTHH:mm:ssZ"}
             placeholderTextColor={theme.mutedColor}
+            selectionColor={theme.textColor}
             onChangeText={(text) => updateDraftField(field.id, text)}
             style={[
               styles.input,
@@ -359,6 +362,7 @@ export function MobileTableRecordModal({
             keyboardType="url"
             placeholder="https://"
             placeholderTextColor={theme.mutedColor}
+            selectionColor={theme.textColor}
             onChangeText={(text) => updateDraftField(field.id, text)}
             style={[
               styles.input,
@@ -386,6 +390,7 @@ export function MobileTableRecordModal({
         multiline={field.type === "text"}
         keyboardType={field.type === "number" ? "decimal-pad" : "default"}
         placeholderTextColor={theme.mutedColor}
+        selectionColor={theme.textColor}
         onChangeText={(text) => updateDraftField(field.id, text)}
         style={[
           styles.input,
@@ -399,7 +404,7 @@ export function MobileTableRecordModal({
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
         style={[styles.container, { backgroundColor: theme.surfaceBg }]}
       >
         <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>

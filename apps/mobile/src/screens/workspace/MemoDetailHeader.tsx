@@ -65,6 +65,7 @@ export const MemoDetailHeaderBar = ({
   headerTitleStyle,
   isEditing,
   isSaving,
+  isStructuredTable = false,
   isVisualDiagram,
   locksRichTextEdit,
   memo,
@@ -94,6 +95,7 @@ export const MemoDetailHeaderBar = ({
   headerTitleStyle: object;
   isEditing: boolean;
   isSaving: boolean;
+  isStructuredTable?: boolean;
   isVisualDiagram: boolean;
   locksRichTextEdit: boolean;
   memo: MemoDetail | null;
@@ -115,8 +117,8 @@ export const MemoDetailHeaderBar = ({
   if (isEditing) {
     return (
       <View style={styles.createMemoHeader}>
-        <Pressable accessibilityLabel="返回" accessibilityRole="button" disabled={editorUploading} onPress={() => void editorRequestClose()} style={styles.createMemoBackButton}>
-          <ChevronLeft color={editorUploading ? "#cbd5e1" : "#0f172a"} size={30} />
+        <Pressable accessibilityLabel="返回" accessibilityRole="button" disabled={editorUploading} hitSlop={6} onPress={() => void editorRequestClose()} style={styles.createMemoBackButton}>
+          <ChevronLeft color={editorUploading ? "#cbd5e1" : "#2a3037"} size={30} />
         </Pressable>
         <View style={styles.createMemoHeaderActions}>
           <Text numberOfLines={1} style={[styles.createMemoStatus, styles.richEditorHeaderStatus, editorSaveEmphasized && styles.createMemoStatusActive, editorError && styles.richEditorStatusError]}>{editorSaveLabel}</Text>
@@ -124,6 +126,7 @@ export const MemoDetailHeaderBar = ({
             accessibilityLabel="完成编辑"
             accessibilityRole="button"
             disabled={editorUploading || !editorReady}
+            hitSlop={4}
             onPress={() => void editorRequestClose()}
             style={[styles.createMemoDoneButton, (editorUploading || !editorReady) && styles.createMemoDoneButtonDisabled]}
           >
@@ -134,10 +137,17 @@ export const MemoDetailHeaderBar = ({
     );
   }
 
+  const showSyncStatusPill = isSaving
+    || syncStatus === "syncing"
+    || syncStatus === "conflict"
+    || syncStatus === "error"
+    || syncStatus === "pending"
+    || Boolean(memo && (memo.id.startsWith("local:") || memo.id.startsWith("local_")));
+
   return (
     <View style={styles.detailHeader}>
-      <Pressable accessibilityLabel="返回列表" accessibilityRole="button" onPress={onClose} style={styles.detailHeaderButton}>
-        <ChevronLeft color="#475569" size={21} />
+      <Pressable accessibilityLabel="返回列表" accessibilityRole="button" hitSlop={6} onPress={onClose} style={styles.detailHeaderButton}>
+        <ChevronLeft color="#525b66" size={21} />
       </Pressable>
       <View style={headerTitleSlotStyle}>
         {titleCollapsed && !searchOpen && memo ? (
@@ -159,31 +169,33 @@ export const MemoDetailHeaderBar = ({
         ) : null}
       </View>
       <View style={styles.detailHeaderActions}>
-        <Pressable
-          accessibilityHint={
-            syncStatus === "conflict"
-              ? "查看并处理同步冲突"
-              : syncStatusInteractive
-                ? "查看同步状态并立即重试"
-                : undefined
-          }
-          accessibilityLabel={syncStatusLabel}
-          accessibilityRole={syncStatusInteractive ? "button" : "text"}
-          disabled={!syncStatusInteractive || !memo}
-          onPress={handleSyncStatusPress}
-        >
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.detailSyncStatus,
-              syncStatus === "conflict" && styles.detailSyncStatusConflict,
-              syncStatus === "error" && styles.detailSyncStatusError,
-              syncStatus === "pending" && styles.detailSyncStatusPending,
-            ]}
+        {showSyncStatusPill ? (
+          <Pressable
+            accessibilityHint={
+              syncStatus === "conflict"
+                ? "查看并处理同步冲突"
+                : syncStatusInteractive
+                  ? "查看同步状态并立即重试"
+                  : undefined
+            }
+            accessibilityLabel={syncStatusLabel}
+            accessibilityRole={syncStatusInteractive ? "button" : "text"}
+            disabled={!syncStatusInteractive || !memo}
+            onPress={handleSyncStatusPress}
           >
-            {syncStatusLabel}
-          </Text>
-        </Pressable>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.detailSyncStatus,
+                syncStatus === "conflict" && styles.detailSyncStatusConflict,
+                syncStatus === "error" && styles.detailSyncStatusError,
+                syncStatus === "pending" && styles.detailSyncStatusPending,
+              ]}
+            >
+              {syncStatusLabel}
+            </Text>
+          </Pressable>
+        ) : null}
         {memo && !memo.isDeleted ? (
           <Pressable
             accessibilityLabel="选择笔记标签"
@@ -194,7 +206,7 @@ export const MemoDetailHeaderBar = ({
             onPress={openViewerTags}
             style={styles.detailHeaderIconButton}
           >
-            <Tag color={memo.tags.length > 0 ? "#16A06E" : "#475569"} size={20} />
+            <Tag color={memo.tags.length > 0 ? "#2a3037" : "#525b66"} size={20} />
           </Pressable>
         ) : null}
         {memo && !memo.isDeleted && !isVisualDiagram && outlineCount > 0 ? (
@@ -205,22 +217,23 @@ export const MemoDetailHeaderBar = ({
             onPress={onOpenOutline}
             style={styles.detailHeaderIconButton}
           >
-            <ListTree color="#475569" size={20} />
+            <ListTree color="#525b66" size={20} />
           </Pressable>
         ) : null}
-        {memo && !memo.isDeleted ? (
+        {memo && !memo.isDeleted && !isStructuredTable ? (
           <Pressable
             accessibilityLabel="搜索当前笔记"
             accessibilityRole="button"
+            hitSlop={6}
             onPress={onOpenSearch}
             style={styles.detailHeaderIconButton}
           >
-            <Search color="#475569" size={20} />
+            <Search color="#525b66" size={20} />
           </Pressable>
         ) : null}
         {memo ? (
-          <Pressable accessibilityLabel="笔记操作" accessibilityRole="button" onPress={onOpenActions} style={styles.detailHeaderIconButton}>
-            <MoreHorizontal color="#475569" size={21} />
+          <Pressable accessibilityLabel="笔记操作" accessibilityRole="button" hitSlop={6} onPress={onOpenActions} style={styles.detailHeaderIconButton}>
+            <MoreHorizontal color="#525b66" size={21} />
           </Pressable>
         ) : null}
       </View>
@@ -264,22 +277,28 @@ export const MemoDetailEditingMetaForm = ({
   <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
     <TextInput
       autoFocus={autoFocusTitle}
+      blurOnSubmit
+      multiline
       onChangeText={(value) => {
-        setTitle(value);
+        const normalized = value.replace(/[\r\n]+/g, " ");
+        if (normalized === title) return;
+        setTitle(normalized);
         markDirty();
       }}
       placeholder={DEFAULT_MEMO_TITLE}
       placeholderTextColor="#94a3b8"
+      returnKeyType="done"
+      scrollEnabled={false}
       selectTextOnFocus={autoFocusTitle}
       style={styles.createMemoTitleInput}
       value={title}
     />
     <View style={[styles.createMemoMetaRow, styles.richStandaloneMetaRow]}>
-      <Pressable accessibilityLabel="所在笔记本" accessibilityRole="button" onPress={() => setNotebookPickerOpen(true)} style={styles.createMemoNotebookButton}>
+      <Pressable accessibilityLabel="所在笔记本" accessibilityRole="button" hitSlop={6} onPress={() => setNotebookPickerOpen(true)} style={styles.createMemoNotebookButton}>
         <Text numberOfLines={1} style={styles.createMemoNotebookText}>{notebookLabel}</Text>
         <ChevronDown color="#64748b" size={14} />
       </Pressable>
-      <Pressable accessibilityLabel="选择笔记标签" accessibilityRole="button" onPress={() => setTagPickerOpen(true)} style={[styles.createMemoTagsButton, styles.richStandaloneTagsInput]}>
+      <Pressable accessibilityLabel="选择笔记标签" accessibilityRole="button" hitSlop={6} onPress={() => setTagPickerOpen(true)} style={[styles.createMemoTagsButton, styles.richStandaloneTagsInput]}>
         <Text numberOfLines={1} style={[styles.createMemoTagsInput, !tagsText && styles.createMemoTagsPlaceholder]}>
           {tagsText || "添加标签"}
         </Text>

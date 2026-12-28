@@ -102,7 +102,7 @@ export const MemoDetailImageShareModal = ({
           <View style={imageShareStyles.previewHeader}>
             <Text style={imageShareStyles.previewTitle}>{getMobileCatalog(resolvedLocale).mobile.imageShare.preview}</Text>
             <Pressable accessibilityLabel={getMobileCatalog(resolvedLocale).mobile.imageShare.closePreview} accessibilityRole="button" onPress={closeImagePreview} style={imageShareStyles.previewCloseButton}>
-              <X color="#0f172a" size={22} />
+              <X color="#2a3037" size={22} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={imageShareStyles.previewScrollContent} style={imageShareStyles.previewScroll}>
@@ -144,7 +144,7 @@ export const MemoDetailImageShareModal = ({
           </ScrollView>
           <View style={imageShareStyles.previewActions}>
             <Pressable accessibilityRole="button" onPress={() => void savePreparedNoteImage(preparedNoteImage)} style={imageShareStyles.previewSecondaryButton}>
-              <Download color="#0f172a" size={18} />
+              <Download color="#2a3037" size={18} />
               <Text style={imageShareStyles.previewSecondaryButtonText}>{getMobileCatalog(resolvedLocale).mobile.imageShare.save}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => void sharePreparedNoteImage(preparedNoteImage)} style={imageShareStyles.previewPrimaryButton}>
@@ -169,13 +169,13 @@ export const MemoDetailImageShareModal = ({
             { paddingBottom: Math.max(safeAreaBottom, Platform.OS === "android" ? ANDROID_SYSTEM_NAVIGATION_FALLBACK : 0) },
           ]}
         >
-          <Pressable style={[styles.actionSheet, imageShareStyles.sheetContainer]}>
+          <Pressable onPress={(event) => event.stopPropagation()} style={[styles.actionSheet, imageShareStyles.sheetContainer]}>
             <View style={styles.actionSheetHandle} />
             {imageShareFontPickerOpen ? (
               <View style={imageShareStyles.fontPicker}>
                 <View style={imageShareStyles.fontPickerHeader}>
                   <Pressable accessibilityRole="button" accessibilityLabel={getMobileCatalog(resolvedLocale).mobile.imageShare.backToSettings} onPress={() => setImageShareFontPickerOpen(false)} style={imageShareStyles.previewCloseButton}>
-                    <ChevronLeft color="#0f172a" size={22} />
+                    <ChevronLeft color="#2a3037" size={22} />
                   </Pressable>
                   <Text style={imageShareStyles.previewTitle}>{getMobileCatalog(resolvedLocale).editor.imageShare.fontStyle}</Text>
                 </View>
@@ -380,7 +380,7 @@ const baseImageShareStyles = StyleSheet.create({
     borderColor: "#e2e8f0",
   },
   themeCardActive: {
-    borderColor: "#16A06E",
+    borderColor: "#2a3037",
     borderWidth: 2,
   },
   themeLabel: {
@@ -403,7 +403,7 @@ const baseImageShareStyles = StyleSheet.create({
     backgroundColor: "#f8fafc",
   },
   choiceActive: {
-    borderColor: "#16A06E",
+    borderColor: "#2a3037",
     borderWidth: 2,
     backgroundColor: "#ffffff",
   },
@@ -452,7 +452,7 @@ const baseImageShareStyles = StyleSheet.create({
     fontWeight: "600",
   },
   choiceTextActive: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontWeight: "700",
   },
   formatChoice: {
@@ -467,13 +467,13 @@ const baseImageShareStyles = StyleSheet.create({
     backgroundColor: "#f8fafc",
   },
   optionCheck: {
-    color: "#16A06E",
+    color: "#2a3037",
     fontSize: 18,
     fontWeight: "800",
     width: 24,
   },
   optionLabel: {
-    color: "#0f172a",
+    color: "#2a3037",
     flex: 1,
     fontSize: 14,
     fontWeight: "600",
@@ -486,7 +486,7 @@ const baseImageShareStyles = StyleSheet.create({
   },
   shareButton: {
     alignItems: "center",
-    backgroundColor: "#16A06E",
+    backgroundColor: "#2a3037",
     borderRadius: 10,
     flexDirection: "row",
     gap: 8,
@@ -513,7 +513,7 @@ const baseImageShareStyles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   previewTitle: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 17,
     fontWeight: "800",
   },
@@ -565,13 +565,13 @@ const baseImageShareStyles = StyleSheet.create({
     minHeight: 44,
   },
   previewSecondaryButtonText: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 13,
     fontWeight: "700",
   },
   previewPrimaryButton: {
     alignItems: "center",
-    backgroundColor: "#16A06E",
+    backgroundColor: "#2a3037",
     borderRadius: 9,
     flex: 1,
     flexDirection: "row",
@@ -592,7 +592,7 @@ const baseImageShareStyles = StyleSheet.create({
     right: 16,
   },
   savedImageTip: {
-    backgroundColor: "#0f172a",
+    backgroundColor: "#2a3037",
     borderRadius: 12,
     maxWidth: 520,
     paddingHorizontal: 16,
