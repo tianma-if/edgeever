@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { resolveAvatarInitials, resolveSafeAvatarUrl } from "@/lib/avatar";
-import { markCloudBillingReturnPending } from "@/lib/cloud-entitlement-sync";
+import { handleCloudBillingLinkClick } from "@/lib/cloud-billing-handoff";
 import {
   computeTrialDaysRemaining,
   getCloudTierBadgeClassName,
@@ -176,7 +176,7 @@ export const AccountInfoCard = ({
                 href={billingLink.href}
                 target={billingLink.openInNewTab ? "_blank" : undefined}
                 rel={billingLink.openInNewTab ? "noopener noreferrer" : undefined}
-                onClick={() => markCloudBillingReturnPending()}
+                onClick={(event) => handleCloudBillingLinkClick(event, billingLink)}
                 className={cn(
                   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:ring-offset-2",
                   isUpgradeCta

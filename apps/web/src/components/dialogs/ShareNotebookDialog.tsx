@@ -20,7 +20,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { NotebookSiteSettings } from "../NotebookSiteSettings";
 import type { AuthSession } from "@edgeever/shared";
 import { api, getConfiguredDesktopApiBaseUrl, getWorkspaceSession } from "@/lib/api";
-import { markCloudBillingReturnPending } from "@/lib/cloud-entitlement-sync";
+import { handleCloudBillingLinkClick } from "@/lib/cloud-billing-handoff";
 import { isMobileAppShell, resolveBillingLink } from "@/lib/cloud-tier";
 import { copyTextToClipboard } from "@/lib/clipboard";
 
@@ -197,7 +197,7 @@ export const ShareNotebookDialog = ({
                 href={billingLink.href}
                 target={billingLink.openInNewTab ? "_blank" : undefined}
                 rel={billingLink.openInNewTab ? "noopener noreferrer" : undefined}
-                onClick={() => markCloudBillingReturnPending()}
+                onClick={(event) => handleCloudBillingLinkClick(event, billingLink)}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2a3037] px-3 text-xs font-medium text-white transition-colors hover:bg-[#363c44] dark:bg-[#e8eaed] dark:text-[#141619] dark:hover:bg-white"
               >
                 <span>{t("accountInfo.cloudUpgrade")}</span>

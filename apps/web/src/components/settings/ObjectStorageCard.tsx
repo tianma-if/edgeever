@@ -16,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ApiRequestError, api } from "@/lib/api";
-import { markCloudBillingReturnPending } from "@/lib/cloud-entitlement-sync";
+import { handleCloudBillingLinkClick } from "@/lib/cloud-billing-handoff";
 import { getCloudTierBadgeClassName, isMobileAppShell, resolveBillingLink } from "@/lib/cloud-tier";
 import { cn } from "@/lib/utils";
 
@@ -188,7 +188,7 @@ export const ObjectStorageCard = ({
                     href={billingLink.href}
                     target={billingLink.openInNewTab ? "_blank" : undefined}
                     rel={billingLink.openInNewTab ? "noopener noreferrer" : undefined}
-                    onClick={() => markCloudBillingReturnPending()}
+                    onClick={(event) => handleCloudBillingLinkClick(event, billingLink)}
                     className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-slate-300 bg-card px-3 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
                   >
                     <span>{t("objectStorage.externalUpgradeCta")}</span>
