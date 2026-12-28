@@ -289,3 +289,72 @@ describe("memo list search debouncing and IME handling", () => {
     expect(result.stdout).toContain("MemoListPane search debounce and IME scenarios passed");
   }, 30_000);
 });
+
+describe("compact memo card hover actions", () => {
+  test("centers desktop hover actions against the card rather than a zero-height wrapper when descriptions are shown", async () => {
+    const { window } = parseHTML("<html><body><div id='root'></div></body></html>");
+    window.matchMedia = (query) => ({ matches: query === "(min-width: 1024px)", media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} });
+    globalThis.window = window;
+    globalThis.document = window.document;
+    globalThis.navigator = window.navigator;
+    globalThis.HTMLElement = window.HTMLElement;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+    const i18n = createInstance();
+    await i18n.init({ lng: "zh-CN", resources: { "zh-CN": { translation: zhCN } } });
+
+    mountedRoot = createRoot(window.document.getElementById("root"));
+    await act(async () => {
+      mountedRoot.render(
+        createElement(
+          I18nextProvider,
+          { i18n },
+          createElement(
+            TooltipProvider,
+            null,
+            createElement(MemoCard, {
+              memo: {
+                id: "memo-compact-1",
+                notebookId: "nb-1",
+                title: "流程图笔记",
+                excerpt: "第二行描述",
+                createdAt: "2026-12-28T00:00:00.000Z",
+                updatedAt: "2026-12-28T00:00:00.000Z",
+                isPinned: false,
+                isDeleted: false,
+                tags: ["tag1"],
+              },
+              selected: false,
+              checked: false,
+              dragMemoIds: ["memo-compact-1"],
+              isTrashView: false,
+              selectionMode: false,
+              listDensity: "compact",
+              showCompactDescription: true,
+              sortMode: "updated-desc",
+              multiSelectKeyDown: false,
+              onOpen: () => {},
+              onRestore: () => {},
+              onDelete: () => {},
+              onOpenContextMenu: () => {},
+              onOpenSelectionContextMenu: () => {},
+              onOpenSelectionKeyboardContextMenu: () => {},
+              onOpenKeyboardContextMenu: () => {},
+              onToggle: () => {},
+            }),
+          ),
+        ),
+      );
+    });
+
+    const desktopActionsTrigger = window.document.querySelector('[data-memo-id="memo-compact-1"] [data-memo-actions-trigger]');
+    const desktopActionsBar = desktopActionsTrigger?.parentElement;
+    const actionsWrapper = desktopActionsBar?.parentElement;
+    expect(desktopActionsBar).not.toBeNull();
+    expect(actionsWrapper).not.toBeNull();
+    expect(actionsWrapper?.className).toContain("lg:static");
+    expect(desktopActionsBar?.className).toContain("top-1/2");
+    expect(desktopActionsBar?.className).toContain("-translate-y-1/2");
+    expect(desktopActionsBar?.className).not.toContain("top-1.5");
+  });
+});

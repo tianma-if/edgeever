@@ -591,7 +591,7 @@ export const MemoCard = ({
           <div
             className={cn(
               "relative z-10 flex shrink-0 items-center gap-0.5",
-              compact ? "flex-row pr-1.5" : "flex-col self-start pr-2 pt-3.5",
+              compact ? "flex-row pr-1.5 lg:static lg:pr-0" : "flex-col self-start pr-2 pt-3.5",
             )}
           >
             {compact && (
@@ -604,9 +604,8 @@ export const MemoCard = ({
               className={cn(
                 "hidden items-center gap-0.5 opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100 lg:flex",
                 compact
-                  ? "absolute right-1.5 top-1.5 flex-row rounded-md bg-card p-0.5 shadow-sm ring-1 ring-slate-200/70"
+                  ? "absolute right-1.5 top-1/2 -translate-y-1/2 flex-row rounded-md bg-card p-0.5 shadow-sm ring-1 ring-slate-200/70 [&_button:focus-visible]:ring-offset-0"
                   : "flex-col",
-                compact && !showCompactDescription && "top-1/2 -translate-y-1/2 [&_button:focus-visible]:ring-offset-0",
               )}
             >
               <Tooltip><TooltipTrigger asChild><button
