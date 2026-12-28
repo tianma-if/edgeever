@@ -53,6 +53,7 @@ describe("mobile cloud PKCE OAuth helper", () => {
 
     let capturedChallenge = "";
     let exchangedBody: Record<string, string> | null = null;
+    const events: string[] = [];
     const okRes = await runMobileCloudOAuth({
       provider: "github",
       locale: "en-US",
@@ -61,12 +62,17 @@ describe("mobile cloud PKCE OAuth helper", () => {
         const parsed = new URL(authUrl);
         capturedChallenge = parsed.searchParams.get("code_challenge")!;
         const state = parsed.searchParams.get("state")!;
+        events.push("browser");
         return {
           type: "success",
           url: `edgeever://auth/callback?code=mob_code_xyz&state=${encodeURIComponent(state)}`,
         };
       },
+      onCallbackReceived: () => {
+        events.push("callback");
+      },
       fetchImpl: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+        events.push("exchange");
         exchangedBody = JSON.parse(String(init?.body)) as Record<string, string>;
         return new Response(
           JSON.stringify({
@@ -78,6 +84,8 @@ describe("mobile cloud PKCE OAuth helper", () => {
         );
       }) as typeof fetch,
     });
+
+    expect(events).toEqual(["browser", "callback", "exchange"]);
 
     expect(okRes).toEqual({
       ok: true,

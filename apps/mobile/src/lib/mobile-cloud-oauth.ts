@@ -258,6 +258,7 @@ export const runMobileCloudOAuth = async (input: {
   provider: MobileCloudOAuthProvider;
   locale?: string;
   openAuthSessionAsync: (url: string, redirectUrl: string) => Promise<{ type: string; url?: string }>;
+  onCallbackReceived?: () => void;
   fetchImpl?: typeof fetch;
   cloudOrigin?: string;
 }): Promise<
@@ -283,6 +284,8 @@ export const runMobileCloudOAuth = async (input: {
 
   const parsed = parseMobileOAuthCallbackUrl(browserResult.url, state);
   if (!parsed.ok) return parsed;
+
+  input.onCallbackReceived?.();
 
   return exchangeMobileCloudOAuthCode({
     code: parsed.code,

@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { getMfaChallenge } from "@edgeever/client/mobile";
 import { PUBLIC_DEMO_INSTANCE_URL, type MfaChallenge } from "@edgeever/shared/mobile-native";
-import { fetch as expoFetch } from "expo/fetch";
 import * as WebBrowser from "expo-web-browser";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
@@ -25,7 +24,6 @@ import {
 import { formatMobileLoginError } from "../lib/login-error";
 import {
   MOBILE_CLOUD_ORIGIN,
-  runMobileCloudOAuth,
   type MobileCloudOAuthProvider,
 } from "../lib/mobile-cloud-oauth";
 import { formatMobileCopy, useMobileLocale } from "../lib/mobile-locale";
@@ -71,7 +69,14 @@ export const LoginScreen = () => {
   const { resolvedLocale } = useMobileLocale();
   refreshLoginThemeStyles(resolvedTheme);
   const { t: twoFactor } = useTwoFactorCopy();
-  const { completeMfaSignIn, signIn, signInWithCloudToken } = useSession();
+  const {
+    clearCloudOAuthError,
+    cloudOAuthError,
+    cloudOAuthProgress,
+    completeMfaSignIn,
+    signIn,
+    signInWithCloudOAuth,
+  } = useSession();
 
   const [showSelfHostedForm, setShowSelfHostedForm] = useState(false);
   const [baseUrl, setBaseUrl] = useState("");
@@ -80,7 +85,6 @@ export const LoginScreen = () => {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [oauthBusyProvider, setOauthBusyProvider] = useState<MobileCloudOAuthProvider | null>(null);
   const [oauthLabelWidth, setOauthLabelWidth] = useState<number>(0);
   const measuredWidthsRef = useRef<Partial<Record<MobileCloudOAuthProvider, number>>>({});
 
@@ -113,33 +117,22 @@ export const LoginScreen = () => {
     ? mfa.method === "totp" ? isCompleteTotpCode(mfaCode) : isPlausibleRecoveryCode(recoveryCode)
     : false;
 
+  const oauthBusyProvider = cloudOAuthProgress?.provider ?? null;
+  const isCompletingOAuth = cloudOAuthProgress?.stage === "completing";
+  const displayedOAuthError = error ?? cloudOAuthError;
+
   const handleCloudOAuth = async (provider: MobileCloudOAuthProvider) => {
     if (oauthBusyProvider || submitting) return;
-    setOauthBusyProvider(provider);
     setError(null);
-    try {
-      const result = await runMobileCloudOAuth({
-        provider,
-        locale: resolvedLocale,
-        openAuthSessionAsync: (authUrl, redirectUrl) =>
-          WebBrowser.openAuthSessionAsync(authUrl, redirectUrl),
-        fetchImpl: expoFetch as typeof fetch,
-      });
-      if (!result.ok) {
-        if (result.code !== "oauth_cancelled") {
-          setError("登录未完成，请稍后重试。");
-        }
-        return;
-      }
-      await signInWithCloudToken({
-        baseUrl: result.instanceUrl,
-        sessionToken: result.sessionToken,
-      });
-    } catch (oauthError) {
-      setError(formatMobileLoginError(oauthError, resolvedLocale));
-    } finally {
-      setOauthBusyProvider(null);
-    }
+    await signInWithCloudOAuth({
+      provider,
+      locale: resolvedLocale,
+      openAuthSessionAsync: (authUrl, redirectUrl) =>
+        WebBrowser.openAuthSessionAsync(authUrl, redirectUrl),
+      onCompleting: () => {
+        void import("./WorkspaceScreen");
+      },
+    });
   };
 
   const handleLabelLayout = (provider: MobileCloudOAuthProvider, width: number) => {
@@ -318,72 +311,116 @@ export const LoginScreen = () => {
                 </View>
               </>
             ) : isOAuthView ? (
-              <View style={styles.oauthStack}>
-                {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
-
-                {(
-                  [
-                    { id: "google" as const, label: "使用 Google 账号继续", icon: <GoogleLogoIcon /> },
-                    { id: "apple" as const, label: "使用 Apple ID 继续", icon: <AppleLogoIcon color={providerIconColor} /> },
-                    { id: "github" as const, label: "使用 GitHub 账号继续", icon: <GitHubLogoIcon color={providerIconColor} /> },
-                  ]
-                ).map((item) => {
-                  const busy = oauthBusyProvider === item.id;
-                  return (
-                    <Pressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      disabled={Boolean(oauthBusyProvider)}
-                      onPress={() => void handleCloudOAuth(item.id)}
-                      style={({ pressed }) => [
-                        styles.oauthButton,
-                        pressed && !oauthBusyProvider ? styles.oauthButtonPressed : null,
-                        Boolean(oauthBusyProvider) && !busy ? styles.oauthButtonMuted : null,
-                      ]}
-                    >
-                      <View style={styles.oauthRow}>
-                        <View style={styles.oauthIconWrap}>
-                          {busy ? <ActivityIndicator color={providerIconColor} size="small" /> : item.icon}
-                        </View>
-                        <Text
-                          numberOfLines={1}
-                          onLayout={(event) => handleLabelLayout(item.id, event.nativeEvent.layout.width)}
-                          style={[
-                            styles.oauthLabel,
-                            oauthLabelWidth > 0 ? { minWidth: oauthLabelWidth } : null,
-                          ]}
-                        >
-                          {item.label}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-
-                <Text style={styles.sameEmailHint}>以上方式使用同一邮箱时，账号与数据自动互通</Text>
-
-                <View style={styles.dividerRow}>
-                  <View style={styles.dividerLine} />
-                  <Text style={styles.dividerText}>或</Text>
-                  <View style={styles.dividerLine} />
-                </View>
-
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={Boolean(oauthBusyProvider)}
-                  onPress={() => {
-                    setError(null);
-                    setShowSelfHostedForm(true);
-                  }}
-                  style={({ pressed }) => [
-                    styles.secondaryButton,
-                    pressed ? styles.oauthButtonPressed : null,
+              isCompletingOAuth && cloudOAuthProgress ? (
+                <View
+                  accessibilityLiveRegion="polite"
+                  style={[
+                    styles.oauthCompletingCard,
+                    resolvedTheme === "dark" ? styles.oauthCompletingCardDark : null,
                   ]}
                 >
-                  <Server color="#525b66" size={16} />
-                  <Text style={styles.secondaryButtonText}>连接自托管实例</Text>
-                </Pressable>
-              </View>
+                  <View
+                    style={[
+                      styles.oauthCompletingSpinner,
+                      resolvedTheme === "dark" ? styles.oauthCompletingSpinnerDark : null,
+                    ]}
+                  >
+                    <ActivityIndicator color={providerIconColor} size="small" />
+                  </View>
+                  <Text
+                    style={[
+                      styles.oauthCompletingTitle,
+                      resolvedTheme === "dark" ? styles.oauthCompletingTitleDark : null,
+                    ]}
+                  >
+                    正在完成登录…
+                  </Text>
+                  <Text
+                    style={[
+                      styles.oauthCompletingDescription,
+                      resolvedTheme === "dark" ? styles.oauthCompletingDescriptionDark : null,
+                    ]}
+                  >
+                    {cloudOAuthProgress.provider === "google"
+                      ? "已完成 Google 授权，正在连接你的笔记空间"
+                      : cloudOAuthProgress.provider === "apple"
+                        ? "已完成 Apple 授权，正在连接你的笔记空间"
+                        : "已完成 GitHub 授权，正在连接你的笔记空间"}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.oauthStack}>
+                  {displayedOAuthError ? (
+                    <Text accessibilityLiveRegion="polite" style={styles.error}>
+                      {displayedOAuthError}
+                    </Text>
+                  ) : null}
+
+                  {(
+                    [
+                      { id: "google" as const, label: "使用 Google 账号继续", icon: <GoogleLogoIcon /> },
+                      { id: "apple" as const, label: "使用 Apple ID 继续", icon: <AppleLogoIcon color={providerIconColor} /> },
+                      { id: "github" as const, label: "使用 GitHub 账号继续", icon: <GitHubLogoIcon color={providerIconColor} /> },
+                    ]
+                  ).map((item) => {
+                    const busy = oauthBusyProvider === item.id;
+                    return (
+                      <Pressable
+                        key={item.id}
+                        accessibilityRole="button"
+                        disabled={Boolean(oauthBusyProvider)}
+                        onPress={() => void handleCloudOAuth(item.id)}
+                        style={({ pressed }) => [
+                          styles.oauthButton,
+                          pressed && !oauthBusyProvider ? styles.oauthButtonPressed : null,
+                          Boolean(oauthBusyProvider) && !busy ? styles.oauthButtonMuted : null,
+                        ]}
+                      >
+                        <View style={styles.oauthRow}>
+                          <View style={styles.oauthIconWrap}>
+                            {busy ? <ActivityIndicator color={providerIconColor} size="small" /> : item.icon}
+                          </View>
+                          <Text
+                            numberOfLines={1}
+                            onLayout={(event) => handleLabelLayout(item.id, event.nativeEvent.layout.width)}
+                            style={[
+                              styles.oauthLabel,
+                              oauthLabelWidth > 0 ? { minWidth: oauthLabelWidth } : null,
+                            ]}
+                          >
+                            {item.label}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+
+                  <Text style={styles.sameEmailHint}>以上方式使用同一邮箱时，账号与数据自动互通</Text>
+
+                  <View style={styles.dividerRow}>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>或</Text>
+                    <View style={styles.dividerLine} />
+                  </View>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={Boolean(oauthBusyProvider)}
+                    onPress={() => {
+                      setError(null);
+                      clearCloudOAuthError();
+                      setShowSelfHostedForm(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.secondaryButton,
+                      pressed ? styles.oauthButtonPressed : null,
+                    ]}
+                  >
+                    <Server color="#525b66" size={16} />
+                    <Text style={styles.secondaryButtonText}>连接自托管实例</Text>
+                  </Pressable>
+                </View>
+              )
             ) : (
               <>
                 <View style={styles.selfHostedTopBar}>
@@ -520,6 +557,54 @@ const baseLoginStyles = StyleSheet.create({
   },
   oauthStack: {
     gap: 10,
+  },
+  oauthCompletingCard: {
+    alignItems: "center",
+    backgroundColor: "#f7f8fa",
+    borderColor: "#e4e7ec",
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 28,
+  },
+  oauthCompletingCardDark: {
+    backgroundColor: "#161d29",
+    borderColor: "#263142",
+  },
+  oauthCompletingSpinner: {
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    borderColor: "#e4e7ec",
+    borderRadius: 999,
+    borderWidth: 1,
+    height: 40,
+    justifyContent: "center",
+    marginBottom: 2,
+    width: 40,
+  },
+  oauthCompletingSpinnerDark: {
+    backgroundColor: "#0f172a",
+    borderColor: "#334155",
+  },
+  oauthCompletingTitle: {
+    color: "#2a3037",
+    fontSize: 15,
+    fontWeight: "700",
+    includeFontPadding: false,
+  },
+  oauthCompletingTitleDark: {
+    color: "#eceff3",
+  },
+  oauthCompletingDescription: {
+    color: "#525b66",
+    fontSize: 13,
+    includeFontPadding: false,
+    lineHeight: 19,
+    textAlign: "center",
+  },
+  oauthCompletingDescriptionDark: {
+    color: "#94a3b8",
   },
   oauthButton: {
     alignItems: "center",

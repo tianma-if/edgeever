@@ -5,7 +5,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetch as expoFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MISSING_MOBILE_SESSION_MESSAGE } from "./login-error";
+import { formatMobileLoginError, MISSING_MOBILE_SESSION_MESSAGE } from "./login-error";
+import { runMobileCloudOAuth, type MobileCloudOAuthProvider } from "./mobile-cloud-oauth";
+import type { MobileLocale } from "./mobile-locale";
 import { writeMobileLastInstanceUrl } from "./preferences";
 import { reportMobileTelemetry } from "./telemetry";
 
@@ -44,14 +46,29 @@ export type MfaSignInInput = {
   locale?: string;
 };
 
+export type MobileCloudOAuthProgress = {
+  provider: MobileCloudOAuthProvider;
+  stage: "authorizing" | "completing";
+};
+
 type SessionContextValue = {
   isLoading: boolean;
   session: MobileSession | null;
   client: MobileEdgeEverClient | null;
+  cloudOAuthProgress: MobileCloudOAuthProgress | null;
+  cloudOAuthError: string | null;
+  clearCloudOAuthError: () => void;
   /** Throws the login error; `getMfaChallenge(error)` tells when a second step is needed. */
   signIn: (input: { baseUrl: string; username: string; password: string; locale?: string }) => Promise<void>;
   /** Completes sign-in using a PKCE-exchanged bearer token. */
   signInWithCloudToken: (input: { baseUrl: string; sessionToken: string }) => Promise<void>;
+  /** Runs the full browser PKCE OAuth flow and persists progress across route transitions. */
+  signInWithCloudOAuth: (input: {
+    provider: MobileCloudOAuthProvider;
+    locale: MobileLocale;
+    openAuthSessionAsync: (url: string, redirectUrl: string) => Promise<{ type: string; url?: string }>;
+    onCompleting?: () => void;
+  }) => Promise<void>;
   /** Second login step. Uses a client without `onUnauthorized`, so a 401 never drops a session. */
   completeMfaSignIn: (input: MfaSignInInput) => Promise<void>;
   /** Replaces the restricted session with the rotated token returned by `confirmTotpSetup`. */
@@ -80,6 +97,9 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
   const queryClient = useQueryClient();
   const [isLoading, setIsLoading] = useState(true);
   const [session, setSession] = useState<MobileSession | null>(null);
+  const [cloudOAuthProgress, setCloudOAuthProgress] = useState<MobileCloudOAuthProgress | null>(null);
+  const [cloudOAuthError, setCloudOAuthError] = useState<string | null>(null);
+  const cloudOAuthInFlightRef = useRef(false);
 
   useEffect(() => {
     let mounted = true;
@@ -186,6 +206,49 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
     await acceptAuthSession(baseUrl, { ...authSession, sessionToken: token });
   }, [acceptAuthSession]);
 
+  const clearCloudOAuthError = useCallback(() => {
+    setCloudOAuthError(null);
+  }, []);
+
+  const signInWithCloudOAuth = useCallback(async (input: {
+    provider: MobileCloudOAuthProvider;
+    locale: MobileLocale;
+    openAuthSessionAsync: (url: string, redirectUrl: string) => Promise<{ type: string; url?: string }>;
+    onCompleting?: () => void;
+  }) => {
+    if (cloudOAuthInFlightRef.current) return;
+    cloudOAuthInFlightRef.current = true;
+    setCloudOAuthError(null);
+    setCloudOAuthProgress({ provider: input.provider, stage: "authorizing" });
+    try {
+      const result = await runMobileCloudOAuth({
+        provider: input.provider,
+        locale: input.locale,
+        openAuthSessionAsync: input.openAuthSessionAsync,
+        onCallbackReceived: () => {
+          setCloudOAuthProgress({ provider: input.provider, stage: "completing" });
+          input.onCompleting?.();
+        },
+        fetchImpl: expoFetch as typeof fetch,
+      });
+      if (!result.ok) {
+        if (result.code !== "oauth_cancelled") {
+          setCloudOAuthError("登录未完成，请稍后重试。");
+        }
+        return;
+      }
+      await signInWithCloudToken({
+        baseUrl: result.instanceUrl,
+        sessionToken: result.sessionToken,
+      });
+    } catch (oauthError) {
+      setCloudOAuthError(formatMobileLoginError(oauthError, input.locale));
+    } finally {
+      cloudOAuthInFlightRef.current = false;
+      setCloudOAuthProgress(null);
+    }
+  }, [signInWithCloudToken]);
+
   const completeMfaSignIn = useCallback(async (input: MfaSignInInput) => {
     const baseUrl = normalizeInstanceUrl(resolveInstanceUrlInput(input.baseUrl));
     // The challenge is bound to the device id sent with the password step.
@@ -236,13 +299,17 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       isLoading,
       session,
       client,
+      cloudOAuthProgress,
+      cloudOAuthError,
+      clearCloudOAuthError,
       signIn,
       signInWithCloudToken,
+      signInWithCloudOAuth,
       completeMfaSignIn,
       finishMfaRebind,
       signOut,
     }),
-    [client, completeMfaSignIn, finishMfaRebind, isLoading, session, signIn, signInWithCloudToken, signOut]
+    [clearCloudOAuthError, client, cloudOAuthError, cloudOAuthProgress, completeMfaSignIn, finishMfaRebind, isLoading, session, signIn, signInWithCloudOAuth, signInWithCloudToken, signOut]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
