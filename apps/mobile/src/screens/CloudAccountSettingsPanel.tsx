@@ -9,6 +9,7 @@ import {
   deleteMobileCloudAccount,
   fetchMobileCloudAccountStatus,
   MobileCloudAccountError,
+  resolveMobileCloudPlanSummary,
   revokeAllMobileCloudSessions,
   unlinkMobileCloudIdentity,
   type MobileCloudAccountStatus,
@@ -25,6 +26,22 @@ const CLOUD_PROVIDERS: Array<{ key: MobileCloudAuthProvider; label: string }> = 
 ];
 
 type MobileCloudExtraCopy = {
+  sectionWorkspace: string;
+  currentPlan: string;
+  badgeTrial: string;
+  badgeReadOnly: string;
+  badgeGrace: string;
+  badgePaused: string;
+  trialDetailWithDate: string;
+  trialDetailDateOnly: string;
+  trialDetailDaysOnly: string;
+  validUntil: string;
+  validUntilWithDays: string;
+  readOnlyUntil: string;
+  graceUntil: string;
+  pausedDetail: string;
+  planManagementFootnoteWithEmail: string;
+  planManagementFootnote: string;
   sectionIdentities: string;
   sectionSecurity: string;
   linked: string;
@@ -39,6 +56,22 @@ type MobileCloudExtraCopy = {
 
 const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
   "zh-CN": {
+    sectionWorkspace: "云端工作区",
+    currentPlan: "当前方案",
+    badgeTrial: "免费试用",
+    badgeReadOnly: "只读模式",
+    badgeGrace: "宽限期",
+    badgePaused: "已暂停",
+    trialDetailWithDate: "剩余 {{days}} 天 · 至 {{date}}",
+    trialDetailDateOnly: "试用期至 {{date}}",
+    trialDetailDaysOnly: "剩余 {{days}} 天",
+    validUntil: "有效期至 {{date}}",
+    validUntilWithDays: "有效期至 {{date}}（剩余 {{days}} 天）",
+    readOnlyUntil: "只读导出模式（至 {{date}}），暂不可编辑或上传。",
+    graceUntil: "宽限期至 {{date}}",
+    pausedDetail: "工作区在线同步已暂停，请查收注册邮箱通知。",
+    planManagementFootnoteWithEmail: "此应用暂不支持管理云端方案。工作区状态变更通知会发送至注册邮箱（{{email}}），请留意查收邮件。",
+    planManagementFootnote: "此应用暂不支持管理云端方案。工作区状态变更通知会发送至你的注册邮箱，请留意查收邮件。",
     sectionIdentities: "登录方式",
     sectionSecurity: "会话与账号",
     linked: "已关联",
@@ -51,6 +84,22 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "输入的邮箱与当前账号邮箱不一致。",
   },
   "zh-TW": {
+    sectionWorkspace: "雲端工作區",
+    currentPlan: "目前方案",
+    badgeTrial: "免費試用",
+    badgeReadOnly: "唯讀模式",
+    badgeGrace: "寬限期",
+    badgePaused: "已暫停",
+    trialDetailWithDate: "剩餘 {{days}} 天 · 至 {{date}}",
+    trialDetailDateOnly: "試用期至 {{date}}",
+    trialDetailDaysOnly: "剩餘 {{days}} 天",
+    validUntil: "有效期至 {{date}}",
+    validUntilWithDays: "有效期至 {{date}}（剩餘 {{days}} 天）",
+    readOnlyUntil: "唯讀匯出模式（至 {{date}}），暫不可編輯或上傳。",
+    graceUntil: "寬限期至 {{date}}",
+    pausedDetail: "工作區線上同步已暫停，請查收註冊電子郵件通知。",
+    planManagementFootnoteWithEmail: "此應用程式暫不支援管理雲端方案。工作區狀態變更通知會寄送至註冊電子郵件（{{email}}），請留意查收。",
+    planManagementFootnote: "此應用程式暫不支援管理雲端方案。工作區狀態變更通知會寄送至你的註冊電子郵件，請留意查收。",
     sectionIdentities: "登入方式",
     sectionSecurity: "工作階段與帳號",
     linked: "已連結",
@@ -63,6 +112,22 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "輸入的電子郵件與目前帳號不符。",
   },
   "en-US": {
+    sectionWorkspace: "Cloud workspace",
+    currentPlan: "Current plan",
+    badgeTrial: "Free trial",
+    badgeReadOnly: "Read-only",
+    badgeGrace: "Grace period",
+    badgePaused: "Paused",
+    trialDetailWithDate: "{{days}} days left · Ends {{date}}",
+    trialDetailDateOnly: "Trial ends {{date}}",
+    trialDetailDaysOnly: "{{days}} days left",
+    validUntil: "Valid until {{date}}",
+    validUntilWithDays: "Valid until {{date}} ({{days}} days left)",
+    readOnlyUntil: "Read-only export mode (until {{date}}). Editing and uploads are paused.",
+    graceUntil: "Grace period until {{date}}",
+    pausedDetail: "Online sync is paused. Check notifications sent to your registered email.",
+    planManagementFootnoteWithEmail: "Cloud plan management is not available in this app. Workspace status notices are sent to your registered email ({{email}}).",
+    planManagementFootnote: "Cloud plan management is not available in this app. Workspace status notices are sent to your registered email.",
     sectionIdentities: "Sign-in methods",
     sectionSecurity: "Sessions & Account",
     linked: "Linked",
@@ -75,6 +140,22 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "The email entered does not match your account email.",
   },
   ja: {
+    sectionWorkspace: "クラウドワークスペース",
+    currentPlan: "現在のプラン",
+    badgeTrial: "無料トライアル",
+    badgeReadOnly: "読み取り専用",
+    badgeGrace: "猶予期間",
+    badgePaused: "一時停止中",
+    trialDetailWithDate: "残り {{days}} 日・{{date}} まで",
+    trialDetailDateOnly: "トライアル期限：{{date}}",
+    trialDetailDaysOnly: "残り {{days}} 日",
+    validUntil: "有効期限：{{date}}",
+    validUntilWithDays: "有効期限：{{date}}（残り {{days}} 日）",
+    readOnlyUntil: "読み取り専用モード（{{date}} まで）。編集とアップロードは停止中です。",
+    graceUntil: "猶予期間：{{date}} まで",
+    pausedDetail: "オンライン同期は一時停止中です。登録メールアドレス宛の通知をご確認ください。",
+    planManagementFootnoteWithEmail: "このアプリではクラウドプランの管理に対応していません。ワークスペースの状態通知は登録メールアドレス（{{email}}）宛に送信されます。",
+    planManagementFootnote: "このアプリではクラウドプランの管理に対応していません。ワークスペースの状態通知は登録メールアドレス宛に送信されます。",
     sectionIdentities: "ログイン方法",
     sectionSecurity: "セッションとアカウント",
     linked: "連携済み",
@@ -87,6 +168,22 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "入力したメールアドレスがアカウントと一致しません。",
   },
   es: {
+    sectionWorkspace: "Espacio en la nube",
+    currentPlan: "Plan actual",
+    badgeTrial: "Prueba gratuita",
+    badgeReadOnly: "Solo lectura",
+    badgeGrace: "Período de gracia",
+    badgePaused: "En pausa",
+    trialDetailWithDate: "Quedan {{days}} días · Hasta {{date}}",
+    trialDetailDateOnly: "Prueba hasta {{date}}",
+    trialDetailDaysOnly: "Quedan {{days}} días",
+    validUntil: "Válido hasta {{date}}",
+    validUntilWithDays: "Válido hasta {{date}} (quedan {{days}} días)",
+    readOnlyUntil: "Modo de exportación de solo lectura (hasta {{date}}). La edición está pausada.",
+    graceUntil: "Período de gracia hasta {{date}}",
+    pausedDetail: "La sincronización está pausada. Revisa los avisos enviados a tu correo registrado.",
+    planManagementFootnoteWithEmail: "La gestión del plan en la nube no está disponible en esta app. Los avisos de estado se envían a tu correo registrado ({{email}}).",
+    planManagementFootnote: "La gestión del plan en la nube no está disponible en esta app. Los avisos de estado se envían a tu correo registrado.",
     sectionIdentities: "Métodos de acceso",
     sectionSecurity: "Sesiones y cuenta",
     linked: "Vinculado",
@@ -99,6 +196,22 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "El correo ingresado no coincide con el de tu cuenta.",
   },
   de: {
+    sectionWorkspace: "Cloud-Arbeitsbereich",
+    currentPlan: "Aktueller Tarif",
+    badgeTrial: "Testphase",
+    badgeReadOnly: "Schreibgeschützt",
+    badgeGrace: "Kulanzzeit",
+    badgePaused: "Pausiert",
+    trialDetailWithDate: "Noch {{days}} Tage · Bis {{date}}",
+    trialDetailDateOnly: "Testphase bis {{date}}",
+    trialDetailDaysOnly: "Noch {{days}} Tage",
+    validUntil: "Gültig bis {{date}}",
+    validUntilWithDays: "Gültig bis {{date}} (noch {{days}} Tage)",
+    readOnlyUntil: "Schreibgeschützter Exportmodus (bis {{date}}). Bearbeitung ist pausiert.",
+    graceUntil: "Kulanzzeit bis {{date}}",
+    pausedDetail: "Die Online-Synchronisierung ist pausiert. Prüfe die Hinweise in deiner registrierten E-Mail.",
+    planManagementFootnoteWithEmail: "Die Verwaltung des Cloud-Tarifs ist in dieser App nicht verfügbar. Statushinweise werden an deine registrierte E-Mail ({{email}}) gesendet.",
+    planManagementFootnote: "Die Verwaltung des Cloud-Tarifs ist in dieser App nicht verfügbar. Statushinweise werden an deine registrierte E-Mail gesendet.",
     sectionIdentities: "Anmeldemethoden",
     sectionSecurity: "Sitzungen & Konto",
     linked: "Verknüpft",
@@ -111,6 +224,22 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "Die eingegebene E-Mail stimmt nicht mit deinem Konto überein.",
   },
   fr: {
+    sectionWorkspace: "Espace cloud",
+    currentPlan: "Offre actuelle",
+    badgeTrial: "Essai gratuit",
+    badgeReadOnly: "Lecture seule",
+    badgeGrace: "Période de grâce",
+    badgePaused: "En pause",
+    trialDetailWithDate: "{{days}} jours restants · Fin le {{date}}",
+    trialDetailDateOnly: "Essai jusqu'au {{date}}",
+    trialDetailDaysOnly: "{{days}} jours restants",
+    validUntil: "Valable jusqu'au {{date}}",
+    validUntilWithDays: "Valable jusqu'au {{date}} ({{days}} jours restants)",
+    readOnlyUntil: "Mode exportation lecture seule (jusqu'au {{date}}). L'édition est en pause.",
+    graceUntil: "Période de grâce jusqu'au {{date}}",
+    pausedDetail: "La synchronisation est en pause. Consultez les notifications envoyées à votre e-mail.",
+    planManagementFootnoteWithEmail: "La gestion de l'offre cloud n'est pas disponible dans cette application. Les notifications de statut sont envoyées à votre adresse e-mail enregistrée ({{email}}).",
+    planManagementFootnote: "La gestion de l'offre cloud n'est pas disponible dans cette application. Les notifications de statut sont envoyées à votre adresse e-mail enregistrée.",
     sectionIdentities: "Méthodes de connexion",
     sectionSecurity: "Sessions et compte",
     linked: "Associé",
@@ -123,6 +252,22 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "L'adresse e-mail saisie ne correspond pas à celle de votre compte.",
   },
   pl: {
+    sectionWorkspace: "Przestrzeń w chmurze",
+    currentPlan: "Aktualny plan",
+    badgeTrial: "Okres próbny",
+    badgeReadOnly: "Tylko do odczytu",
+    badgeGrace: "Okres karencji",
+    badgePaused: "Wstrzymano",
+    trialDetailWithDate: "Pozostało {{days}} dni · Do {{date}}",
+    trialDetailDateOnly: "Okres próbny do {{date}}",
+    trialDetailDaysOnly: "Pozostało {{days}} dni",
+    validUntil: "Ważny do {{date}}",
+    validUntilWithDays: "Ważny do {{date}} (pozostało {{days}} dni)",
+    readOnlyUntil: "Tryb eksportu tylko do odczytu (do {{date}}). Edycja jest wstrzymana.",
+    graceUntil: "Okres karencji do {{date}}",
+    pausedDetail: "Synchronizacja online jest wstrzymana. Sprawdź powiadomienia e-mail.",
+    planManagementFootnoteWithEmail: "Zarządzanie planem w chmurze nie jest dostępne w tej aplikacji. Powiadomienia o statusie są wysyłane na adres {{email}}.",
+    planManagementFootnote: "Zarządzanie planem w chmurze nie jest dostępne w tej aplikacji. Powiadomienia o statusie są wysyłane na zarejestrowany adres e-mail.",
     sectionIdentities: "Metody logowania",
     sectionSecurity: "Sesje i konto",
     linked: "Połączono",
@@ -135,6 +280,22 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "Wpisany adres e-mail nie zgadza się z adresem konta.",
   },
   ru: {
+    sectionWorkspace: "Облачное пространство",
+    currentPlan: "Текущий тариф",
+    badgeTrial: "Пробный период",
+    badgeReadOnly: "Только чтение",
+    badgeGrace: "Льготный период",
+    badgePaused: "Приостановлено",
+    trialDetailWithDate: "Осталось {{days}} дн. · До {{date}}",
+    trialDetailDateOnly: "Пробный период до {{date}}",
+    trialDetailDaysOnly: "Осталось {{days}} дн.",
+    validUntil: "Действует до {{date}}",
+    validUntilWithDays: "Действует до {{date}} (осталось {{days}} дн.)",
+    readOnlyUntil: "Режим только чтения (до {{date}}). Редактирование приостановлено.",
+    graceUntil: "Льготный период до {{date}}",
+    pausedDetail: "Синхронизация приостановлена. Проверьте уведомления на вашей почте.",
+    planManagementFootnoteWithEmail: "Управление облачным тарифом недоступно в этом приложении. Уведомления о статусе отправляются на вашу почту ({{email}}).",
+    planManagementFootnote: "Управление облачным тарифом недоступно в этом приложении. Уведомления о статусе отправляются на вашу зарегистрированную почту.",
     sectionIdentities: "Способы входа",
     sectionSecurity: "Сеансы и аккаунт",
     linked: "Привязан",
@@ -342,8 +503,9 @@ export const CloudAccountSettingsPanel = ({
     return <GitHubLogoIcon color={iconColor} size={17} />;
   };
 
-  const quotaBytes = session?.storageQuotaBytes ?? null;
-  const usedBytes = session?.storageUsedBytes ?? null;
+  const planSummary = resolveMobileCloudPlanSummary(statusQuery.data, session);
+  const quotaBytes = planSummary.storageQuotaBytes;
+  const usedBytes = planSummary.storageUsedBytes;
   const formatStorageBytes = (bytes: number): string => {
     if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
     const units = ["B", "KB", "MB", "GB", "TB"];
@@ -357,48 +519,119 @@ export const CloudAccountSettingsPanel = ({
     return `${value.toFixed(decimals)} ${units[idx]}`;
   };
 
+  const planBadge = (() => {
+    switch (planSummary.kind) {
+      case "suspended":
+        return extra.badgePaused;
+      case "readonly":
+        return extra.badgeReadOnly;
+      case "grace":
+        return extra.badgeGrace;
+      case "trial":
+        return extra.badgeTrial;
+      case "ultra":
+        return "Ultra";
+      case "pro":
+        return "Pro";
+      default:
+        return "EdgeEver Cloud";
+    }
+  })();
+
+  const planDetail = (() => {
+    if (planSummary.kind === "suspended") return extra.pausedDetail;
+    if (planSummary.kind === "readonly") {
+      return planSummary.dateLabel
+        ? formatMobileCopy(extra.readOnlyUntil, { date: planSummary.dateLabel })
+        : catalog.accountInfo.instanceReadOnlyNotice;
+    }
+    if (planSummary.kind === "grace") {
+      return planSummary.dateLabel
+        ? formatMobileCopy(extra.graceUntil, { date: planSummary.dateLabel })
+        : null;
+    }
+    if (planSummary.kind === "trial") {
+      if (planSummary.daysRemaining !== null && planSummary.dateLabel) {
+        return formatMobileCopy(extra.trialDetailWithDate, {
+          days: planSummary.daysRemaining,
+          date: planSummary.dateLabel,
+        });
+      }
+      if (planSummary.dateLabel) {
+        return formatMobileCopy(extra.trialDetailDateOnly, { date: planSummary.dateLabel });
+      }
+      if (planSummary.daysRemaining !== null) {
+        return formatMobileCopy(extra.trialDetailDaysOnly, { days: planSummary.daysRemaining });
+      }
+      return null;
+    }
+    if (planSummary.dateLabel) {
+      if (planSummary.daysRemaining !== null && planSummary.daysRemaining <= 30) {
+        return formatMobileCopy(extra.validUntilWithDays, {
+          date: planSummary.dateLabel,
+          days: planSummary.daysRemaining,
+        });
+      }
+      return formatMobileCopy(extra.validUntil, { date: planSummary.dateLabel });
+    }
+    return null;
+  })();
+
+  const planManagementFootnote = resolvedEmail
+    ? formatMobileCopy(extra.planManagementFootnoteWithEmail, { email: resolvedEmail })
+    : extra.planManagementFootnote;
+
   return (
     <View style={styles.root}>
-      {/* Optional Storage Quota Usage (App Store 3.1.1 safe: informational only, no upgrade links) */}
-      {quotaBytes && quotaBytes > 0 ? (() => {
-        const used = Math.max(0, usedBytes ?? 0);
-        const pct = Math.min(100, Math.round((used / quotaBytes) * 100));
-        return (
-          <View style={styles.sectionBlock}>
-            <Text style={styles.sectionEyebrow}>{catalog.accountInfo.storageUsage}</Text>
-            <View style={styles.groupedCard}>
-              <View style={styles.storageContainer}>
-                <View style={styles.storageHeaderRow}>
-                  <Text style={styles.rowTitle}>
-                    {formatStorageBytes(used)} / {formatStorageBytes(quotaBytes)}
-                  </Text>
-                  <Text style={styles.rowSubtitle}>{pct}%</Text>
-                </View>
-                <View style={styles.storageTrack}>
-                  <View
-                    style={[
-                      styles.storageFill,
-                      pct >= 100 ? styles.storageFillDanger : null,
-                      { width: `${pct}%` },
-                    ]}
-                  />
-                </View>
-                {session?.readOnly ? (
-                  <Text style={styles.rowSubtitle}>{catalog.accountInfo.instanceReadOnlyNotice}</Text>
-                ) : null}
-              </View>
+      {/* Workspace Plan Status & Storage Quota (App Store 3.1.1 / Play Billing safe: informational only, no upgrade links) */}
+      <View style={styles.sectionBlock}>
+        <Text style={styles.sectionEyebrow}>{extra.sectionWorkspace}</Text>
+        <View style={styles.groupedCard}>
+          <View style={styles.planRow}>
+            <View style={styles.flex}>
+              <Text style={styles.rowTitle}>{extra.currentPlan}</Text>
+              {planDetail ? (
+                <Text style={planSummary.isAlert ? styles.planDetailAlert : styles.rowSubtitle}>
+                  {planDetail}
+                </Text>
+              ) : null}
+            </View>
+            <View style={[styles.planBadge, planSummary.isAlert ? styles.planBadgeAlert : null]}>
+              <Text style={[styles.planBadgeText, planSummary.isAlert ? styles.planBadgeTextAlert : null]}>
+                {planBadge}
+              </Text>
             </View>
           </View>
-        );
-      })() : session?.readOnly ? (
-        <View style={styles.sectionBlock}>
-          <View style={styles.groupedCard}>
-            <View style={styles.storageContainer}>
-              <Text style={styles.rowSubtitle}>{catalog.accountInfo.instanceReadOnlyNotice}</Text>
-            </View>
-          </View>
+
+          {quotaBytes && quotaBytes > 0 ? (() => {
+            const used = Math.max(0, usedBytes ?? 0);
+            const pct = Math.min(100, Math.round((used / quotaBytes) * 100));
+            return (
+              <>
+                <View style={styles.planDivider} />
+                <View style={styles.storageContainer}>
+                  <View style={styles.storageHeaderRow}>
+                    <Text style={styles.storageLabel}>{catalog.accountInfo.storageUsage}</Text>
+                    <Text style={[styles.storageValue, pct >= 100 ? styles.storageValueDanger : null]}>
+                      {formatStorageBytes(used)} / {formatStorageBytes(quotaBytes)} ({pct}%)
+                    </Text>
+                  </View>
+                  <View style={styles.storageTrack}>
+                    <View
+                      style={[
+                        styles.storageFill,
+                        pct >= 100 ? styles.storageFillDanger : null,
+                        { width: `${pct}%` },
+                      ]}
+                    />
+                  </View>
+                </View>
+              </>
+            );
+          })() : null}
         </View>
-      ) : null}
+        <Text style={styles.sectionFootnote}>{planManagementFootnote}</Text>
+      </View>
 
       {/* Section 1: Linked Sign-In Methods */}
       <View style={styles.sectionBlock}>
@@ -797,8 +1030,34 @@ const baseCloudAccountStyles = StyleSheet.create({
   modalDeleteText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
   disabled: { opacity: 0.42 },
   pressed: { opacity: 0.72 },
+  planRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  planDivider: {
+    backgroundColor: "#f1f5f9",
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 16,
+  },
+  planDetailAlert: { color: "#dc2626", fontSize: 12, marginTop: 2 },
+  planBadge: {
+    backgroundColor: "#f1f5f9",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  planBadgeAlert: { backgroundColor: "#fef2f2" },
+  planBadgeText: { color: "#334155", fontSize: 12, fontWeight: "600" },
+  planBadgeTextAlert: { color: "#dc2626" },
   storageContainer: { gap: 8, paddingHorizontal: 16, paddingVertical: 14 },
   storageHeaderRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
+  storageLabel: { color: "#64748b", fontSize: 13, fontWeight: "500" },
+  storageValue: { color: "#0f172a", fontSize: 12, fontWeight: "600" },
+  storageValueDanger: { color: "#dc2626" },
   storageTrack: { backgroundColor: "#e2e8f0", borderRadius: 999, height: 6, overflow: "hidden", width: "100%" },
   storageFill: { backgroundColor: "#2a3037", borderRadius: 999, height: "100%" },
   storageFillDanger: { backgroundColor: "#dc2626" },

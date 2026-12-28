@@ -6,6 +6,7 @@ import {
   isManagedCloudOrigin,
   MobileCloudAccountError,
   resolveMobileAvatarInitials,
+  resolveMobileCloudPlanSummary,
   resolveSafeMobileAvatarUrl,
   revokeAllMobileCloudSessions,
   unlinkMobileCloudIdentity,
@@ -134,5 +135,108 @@ describe("mobile-cloud-account helpers", () => {
         fetchImpl: failingFetch,
       }),
     ).rejects.toThrow(MobileCloudAccountError);
+  });
+
+  it("derives informational cloud plan summaries for trial, active pass, readonly, and suspended states", () => {
+    const nowMs = Date.parse("2026-12-28T00:00:00.000Z");
+
+    const trial = resolveMobileCloudPlanSummary(
+      {
+        ok: true,
+        account: { id: "acc_1", email: "user@example.com" },
+        tenant: {
+          status: "active",
+          effectiveStatus: "active",
+          planCode: "pro",
+          isTrialing: true,
+          trialEndsAt: "2027-01-02T00:00:00.000Z",
+          trialDaysRemaining: 5,
+          storageQuotaBytes: 1000,
+          storageUsedBytes: 250,
+          readOnly: false,
+        },
+        subscription: null,
+      },
+      null,
+      nowMs,
+    );
+    expect(trial).toMatchObject({
+      kind: "trial",
+      daysRemaining: 5,
+      dateLabel: "2027-01-02",
+      storageQuotaBytes: 1000,
+      storageUsedBytes: 250,
+      isAlert: true,
+    });
+
+    const pro = resolveMobileCloudPlanSummary(
+      {
+        ok: true,
+        account: { id: "acc_1", email: "user@example.com" },
+        tenant: {
+          status: "active",
+          effectiveStatus: "active",
+          planCode: "ultra",
+          isTrialing: false,
+          storageQuotaBytes: 5000,
+          storageUsedBytes: 1000,
+          readOnly: false,
+        },
+        subscription: {
+          status: "active",
+          currentPeriodEnd: "2027-12-28T00:00:00.000Z",
+          daysRemaining: 365,
+        },
+      },
+      null,
+      nowMs,
+    );
+    expect(pro).toMatchObject({
+      kind: "ultra",
+      dateLabel: "2027-12-28",
+      daysRemaining: 365,
+      isAlert: false,
+    });
+
+    const readonly = resolveMobileCloudPlanSummary(
+      {
+        ok: true,
+        account: { id: "acc_1", email: "user@example.com" },
+        tenant: {
+          status: "readonly_export",
+          effectiveStatus: "readonly_export",
+          readOnly: true,
+          readonlyEndsAt: "2027-01-27T00:00:00.000Z",
+        },
+      },
+      null,
+      nowMs,
+    );
+    expect(readonly).toMatchObject({
+      kind: "readonly",
+      dateLabel: "2027-01-27",
+      readOnly: true,
+      isAlert: true,
+    });
+
+    // Falls back cleanly to session fields while status query is still loading
+    const fallback = resolveMobileCloudPlanSummary(
+      undefined,
+      {
+        cloud: { name: "EdgeEver Cloud", planCode: "pro", isTrial: true, trialEndsAt: "2027-01-10T00:00:00.000Z" },
+        storageQuotaBytes: 2000,
+        storageUsedBytes: 500,
+        readOnly: false,
+      },
+      nowMs,
+    );
+    expect(fallback).toMatchObject({
+      kind: "trial",
+      dateLabel: "2027-01-10",
+      daysRemaining: 13,
+      storageQuotaBytes: 2000,
+      storageUsedBytes: 500,
+      isAlert: false,
+    });
   });
 });

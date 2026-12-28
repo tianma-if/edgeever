@@ -516,7 +516,7 @@ actor APIClient {
         // App Store 3.1.1 compliance: never render external billing/renewal URLs inside the iOS app.
         let message: String
         if status == 402 || code == "tenant_suspended" {
-            message = "This workspace is currently paused. Please check your account status."
+            message = "This workspace is currently paused. Please check the notifications sent to your registered email."
         } else {
             message = rawMessage
         }

@@ -51,6 +51,7 @@ final class CloudOAuthAndSyncTests: XCTestCase {
         XCTAssertFalse(suspended.isRetryableSyncFailure)
         XCTAssertFalse(suspended.message.contains("cloud.edgeever.org"))
         XCTAssertFalse(suspended.message.lowercased().contains("renew"))
+        XCTAssertTrue(suspended.message.lowercased().contains("email"))
 
         let readOnly = APIClient.decodeAPIError(
             status: 403,
@@ -115,5 +116,51 @@ final class CloudOAuthAndSyncTests: XCTestCase {
         // Explicit user force retry DOES re-arm halted errors.
         try outbox.armImmediateRetry(scope: scope, includeNonRetryable: true)
         XCTAssertEqual(try outbox.flushableItems(scope: scope).count, 1)
+    }
+
+    func testCloudAccountStatusDecodesPlanAndQuotaMetadata() throws {
+        let fullPayload = Data(
+            #"""
+            {
+              "ok": true,
+              "account": {
+                "id": "acc_1",
+                "email": "user@example.com",
+                "locale": "zh-CN",
+                "identities": [
+                  { "provider": "apple", "email": "user@example.com", "displayName": "User", "linkedAt": "2026-12-28T00:00:00Z" }
+                ]
+              },
+              "tenant": {
+                "id": "ten_1",
+                "handle": "user",
+                "status": "active",
+                "effectiveStatus": "active",
+                "planCode": "pro",
+                "storageQuotaBytes": 10737418240,
+                "storageUsedBytes": 536870912,
+                "readOnly": false,
+                "trialEndsAt": "2027-01-10T00:00:00Z",
+                "trialDaysRemaining": 13,
+                "isTrialing": true
+              },
+              "subscription": null
+            }
+            """#.utf8
+        )
+        let decoded = try JSONDecoder().decode(CloudAccountStatus.self, from: fullPayload)
+        XCTAssertEqual(decoded.account.email, "user@example.com")
+        XCTAssertEqual(decoded.tenant?.planCode, "pro")
+        XCTAssertEqual(decoded.tenant?.isTrialing, true)
+        XCTAssertEqual(decoded.tenant?.trialDaysRemaining, 13)
+        XCTAssertEqual(decoded.tenant?.storageQuotaBytes, 10_737_418_240)
+        XCTAssertNil(decoded.subscription)
+
+        // Backward compatibility with minimal payloads lacking tenant/subscription
+        let minimalPayload = Data(#"{"ok":true,"account":{"id":"acc_2","email":"min@example.com"}}"#.utf8)
+        let minimal = try JSONDecoder().decode(CloudAccountStatus.self, from: minimalPayload)
+        XCTAssertEqual(minimal.account.email, "min@example.com")
+        XCTAssertNil(minimal.tenant)
+        XCTAssertNil(minimal.subscription)
     }
 }

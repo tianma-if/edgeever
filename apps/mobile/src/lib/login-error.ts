@@ -181,7 +181,7 @@ export const formatMobileLoginError = (error: unknown, locale: MobileLoginLocale
     }
     if (error.status === 402 || error.code === "tenant_suspended") {
       return appendDiagnostics(
-        translateMobileText("当前工作区已暂停，请检查账号状态。", locale),
+        translateMobileText("当前工作区已暂停，请查收发送至注册邮箱的通知以了解账号状态。", locale),
         "tenant_suspended",
         diagnosticOptions,
       );

@@ -10,6 +10,31 @@ export interface MobileCloudLinkedIdentity {
   linkedAt: string;
 }
 
+export interface MobileCloudTenantStatus {
+  id?: string;
+  handle?: string;
+  status?: string;
+  effectiveStatus?: string;
+  planCode?: string;
+  storageQuotaBytes?: number;
+  storageUsedBytes?: number;
+  readOnly?: boolean;
+  trialEndsAt?: string | null;
+  trialDaysRemaining?: number | null;
+  isTrialing?: boolean;
+  gracePeriodEndsAt?: string | null;
+  readonlyEndsAt?: string | null;
+}
+
+export interface MobileCloudSubscriptionStatus {
+  id?: string;
+  provider?: string;
+  status?: string;
+  billingCycle?: string;
+  currentPeriodEnd?: string | null;
+  daysRemaining?: number | null;
+}
+
 export interface MobileCloudAccountStatus {
   ok: true;
   account: {
@@ -19,7 +44,136 @@ export interface MobileCloudAccountStatus {
     marketingConsent?: boolean;
     identities?: MobileCloudLinkedIdentity[];
   };
+  tenant?: MobileCloudTenantStatus;
+  subscription?: MobileCloudSubscriptionStatus | null;
 }
+
+export type MobileCloudPlanKind =
+  | "suspended"
+  | "readonly"
+  | "grace"
+  | "trial"
+  | "ultra"
+  | "pro"
+  | "cloud";
+
+export interface MobileCloudPlanSummary {
+  kind: MobileCloudPlanKind;
+  dateLabel: string | null;
+  daysRemaining: number | null;
+  storageUsedBytes: number | null;
+  storageQuotaBytes: number | null;
+  readOnly: boolean;
+  isAlert: boolean;
+}
+
+const formatIsoDatePrefix = (iso: string | null | undefined): string | null => {
+  const trimmed = iso?.trim();
+  if (!trimmed || trimmed.length < 10) return null;
+  return trimmed.slice(0, 10);
+};
+
+const computeDaysRemainingFromIso = (
+  iso: string | null | undefined,
+  nowMs: number = Date.now(),
+): number | null => {
+  const trimmed = iso?.trim();
+  if (!trimmed) return null;
+  const endMs = Date.parse(trimmed);
+  if (!Number.isFinite(endMs)) return null;
+  return Math.max(0, Math.ceil((endMs - nowMs) / (24 * 60 * 60 * 1000)));
+};
+
+export const resolveMobileCloudPlanSummary = (
+  status: MobileCloudAccountStatus | null | undefined,
+  session: {
+    cloud?: CloudInstanceInfo | null;
+    storageQuotaBytes?: number | null;
+    storageUsedBytes?: number | null;
+    readOnly?: boolean;
+  } | null | undefined,
+  nowMs: number = Date.now(),
+): MobileCloudPlanSummary => {
+  const tenant = status?.tenant;
+  const sub = status?.subscription;
+  const effective = (tenant?.effectiveStatus ?? tenant?.status)?.trim().toLowerCase() ?? "";
+  const readOnly = Boolean(tenant?.readOnly || session?.readOnly || effective === "readonly_export");
+  const storageQuotaBytes = tenant?.storageQuotaBytes ?? session?.storageQuotaBytes ?? null;
+  const storageUsedBytes = tenant?.storageUsedBytes ?? session?.storageUsedBytes ?? null;
+
+  if (effective === "suspended") {
+    return {
+      kind: "suspended",
+      dateLabel: null,
+      daysRemaining: null,
+      storageUsedBytes,
+      storageQuotaBytes,
+      readOnly: true,
+      isAlert: true,
+    };
+  }
+
+  if (readOnly) {
+    return {
+      kind: "readonly",
+      dateLabel: formatIsoDatePrefix(tenant?.readonlyEndsAt),
+      daysRemaining: null,
+      storageUsedBytes,
+      storageQuotaBytes,
+      readOnly: true,
+      isAlert: true,
+    };
+  }
+
+  if (effective === "grace_period") {
+    return {
+      kind: "grace",
+      dateLabel: formatIsoDatePrefix(tenant?.gracePeriodEndsAt),
+      daysRemaining: computeDaysRemainingFromIso(tenant?.gracePeriodEndsAt, nowMs),
+      storageUsedBytes,
+      storageQuotaBytes,
+      readOnly: false,
+      isAlert: true,
+    };
+  }
+
+  const isTrialing = tenant?.isTrialing ?? session?.cloud?.isTrial ?? false;
+  if (isTrialing) {
+    const trialEndsAt = tenant?.trialEndsAt ?? session?.cloud?.trialEndsAt;
+    const daysRemaining =
+      typeof tenant?.trialDaysRemaining === "number"
+        ? tenant.trialDaysRemaining
+        : computeDaysRemainingFromIso(trialEndsAt, nowMs);
+    return {
+      kind: "trial",
+      dateLabel: formatIsoDatePrefix(trialEndsAt),
+      daysRemaining,
+      storageUsedBytes,
+      storageQuotaBytes,
+      readOnly: false,
+      isAlert: daysRemaining !== null && daysRemaining <= 7,
+    };
+  }
+
+  const planCode = (tenant?.planCode ?? session?.cloud?.planCode)?.trim().toLowerCase();
+  const kind: MobileCloudPlanKind =
+    planCode === "ultra" ? "ultra" : planCode === "pro" ? "pro" : "cloud";
+  const periodEnd = sub?.currentPeriodEnd ?? null;
+  const daysRemaining =
+    typeof sub?.daysRemaining === "number"
+      ? sub.daysRemaining
+      : computeDaysRemainingFromIso(periodEnd, nowMs);
+
+  return {
+    kind,
+    dateLabel: formatIsoDatePrefix(periodEnd),
+    daysRemaining,
+    storageUsedBytes,
+    storageQuotaBytes,
+    readOnly: false,
+    isAlert: false,
+  };
+};
 
 export class MobileCloudAccountError extends Error {
   status: number;

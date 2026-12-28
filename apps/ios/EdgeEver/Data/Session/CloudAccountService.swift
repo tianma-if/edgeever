@@ -18,8 +18,35 @@ struct CloudAccountStatus: Codable, Equatable, Sendable {
         let identities: [CloudLinkedIdentity]?
     }
 
+    struct Tenant: Codable, Equatable, Sendable {
+        let id: String?
+        let handle: String?
+        let status: String?
+        let effectiveStatus: String?
+        let planCode: String?
+        let storageQuotaBytes: Int?
+        let storageUsedBytes: Int?
+        let readOnly: Bool?
+        let trialEndsAt: String?
+        let trialDaysRemaining: Int?
+        let isTrialing: Bool?
+        let gracePeriodEndsAt: String?
+        let readonlyEndsAt: String?
+    }
+
+    struct Subscription: Codable, Equatable, Sendable {
+        let id: String?
+        let provider: String?
+        let status: String?
+        let billingCycle: String?
+        let currentPeriodEnd: String?
+        let daysRemaining: Int?
+    }
+
     let ok: Bool
     let account: Account
+    let tenant: Tenant?
+    let subscription: Subscription?
 }
 
 struct CloudAccountError: Error, LocalizedError, Equatable, Sendable {

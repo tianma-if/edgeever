@@ -49,7 +49,7 @@ struct CloudAccountSettingsPanel: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            storageQuotaSection
+            workspaceStatusSection
             identitiesSection
             securitySection
         }
@@ -118,72 +118,251 @@ struct CloudAccountSettingsPanel: View {
         }
     }
 
-    // MARK: - Storage Quota & Read-Only Notice (Informational Only)
+    // MARK: - Workspace Plan Status & Storage Quota (App Store 3.1.1 Informational Only)
+
+    private static func formatISODatePrefix(_ iso: String?) -> String? {
+        guard let trimmed = iso?.trimmingCharacters(in: .whitespacesAndNewlines),
+              trimmed.count >= 10
+        else { return nil }
+        return String(trimmed.prefix(10))
+    }
+
+    private static func computeDaysRemaining(from iso: String?) -> Int? {
+        guard let trimmed = iso?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty
+        else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let date = formatter.date(from: trimmed) ?? ISO8601DateFormatter().date(from: trimmed)
+        guard let date else { return nil }
+        let seconds = date.timeIntervalSinceNow
+        return max(0, Int(ceil(seconds / 86_400.0)))
+    }
+
+    private var workspacePlanSummary: (badge: String, detail: String?, isAlert: Bool) {
+        let tenant = status?.tenant
+        let sub = status?.subscription
+        let session = env.session.session
+        let effective = (tenant?.effectiveStatus ?? tenant?.status)?.lowercased()
+        let isReadOnly = tenant?.readOnly == true || session?.readOnly == true || effective == "readonly_export"
+
+        if effective == "suspended" {
+            return (
+                badge: env.preferences.t("已暂停", en: "Paused", ja: "一時停止中", pl: "Wstrzymano"),
+                detail: env.preferences.t(
+                    "工作区在线同步已暂停，请查收注册邮箱通知。",
+                    en: "Online sync is paused. Check notifications sent to your registered email.",
+                    ja: "オンライン同期は一時停止中です。登録メールアドレス宛の通知をご確認ください。",
+                    pl: "Synchronizacja online jest wstrzymana. Sprawdź powiadomienia e-mail."
+                ),
+                isAlert: true
+            )
+        }
+
+        if isReadOnly {
+            let dateStr = Self.formatISODatePrefix(tenant?.readonlyEndsAt)
+            let detail: String
+            if let dateStr {
+                detail = env.preferences.t(
+                    "只读导出模式（至 \(dateStr)），暂不可编辑或上传。",
+                    en: "Read-only export mode (until \(dateStr)). Editing and uploads are paused.",
+                    ja: "読み取り専用モード（\(dateStr) まで）。編集とアップロードは停止中です。",
+                    pl: "Tryb tylko do odczytu (do \(dateStr)). Edycja i przesyłanie są wstrzymane."
+                )
+            } else {
+                detail = env.preferences.t(
+                    "当前工作区处于只读导出模式，暂不可编辑或上传。",
+                    en: "This workspace is in read-only export mode. Editing and uploads are paused.",
+                    ja: "このワークスペースは読み取り専用モードです。編集とアップロードは停止中です。",
+                    pl: "Ta przestrzeń robocza jest w trybie tylko do odczytu."
+                )
+            }
+            return (
+                badge: env.preferences.t("只读模式", en: "Read-only", ja: "読み取り専用", pl: "Tylko do odczytu"),
+                detail: detail,
+                isAlert: true
+            )
+        }
+
+        if effective == "grace_period" {
+            let dateStr = Self.formatISODatePrefix(tenant?.gracePeriodEndsAt)
+            let detail = dateStr.map {
+                env.preferences.t(
+                    "宽限期至 \($0)",
+                    en: "Grace period until \($0)",
+                    ja: "猶予期間：\($0) まで",
+                    pl: "Okres karencji do \($0)"
+                )
+            }
+            return (
+                badge: env.preferences.t("宽限期", en: "Grace period", ja: "猶予期間", pl: "Okres karencji"),
+                detail: detail,
+                isAlert: true
+            )
+        }
+
+        let isTrialing = tenant?.isTrialing ?? session?.cloud?.isTrial ?? false
+        if isTrialing {
+            let trialEndsAt = tenant?.trialEndsAt ?? session?.cloud?.trialEndsAt
+            let dateStr = Self.formatISODatePrefix(trialEndsAt)
+            let days = tenant?.trialDaysRemaining ?? Self.computeDaysRemaining(from: trialEndsAt)
+            let detail: String?
+            if let days, let dateStr {
+                detail = env.preferences.t(
+                    "剩余 \(days) 天 · 至 \(dateStr)",
+                    en: "\(days) days left · Ends \(dateStr)",
+                    ja: "残り \(days) 日・\(dateStr) まで",
+                    pl: "Pozostało \(days) dni · Do \(dateStr)"
+                )
+            } else if let dateStr {
+                detail = env.preferences.t(
+                    "试用期至 \(dateStr)",
+                    en: "Trial ends \(dateStr)",
+                    ja: "トライアル期限：\(dateStr)",
+                    pl: "Okres próbny do \(dateStr)"
+                )
+            } else if let days {
+                detail = env.preferences.t(
+                    "剩余 \(days) 天",
+                    en: "\(days) days left",
+                    ja: "残り \(days) 日",
+                    pl: "Pozostało \(days) dni"
+                )
+            } else {
+                detail = nil
+            }
+            return (
+                badge: env.preferences.t("免费试用", en: "Free trial", ja: "無料トライアル", pl: "Okres próbny"),
+                detail: detail,
+                isAlert: (days ?? 99) <= 7
+            )
+        }
+
+        let planCode = (tenant?.planCode ?? session?.cloud?.planCode)?.lowercased()
+        let badge: String
+        if planCode == "ultra" {
+            badge = "Ultra"
+        } else if planCode == "pro" {
+            badge = "Pro"
+        } else {
+            badge = "EdgeEver Cloud"
+        }
+
+        let periodDate = Self.formatISODatePrefix(sub?.currentPeriodEnd)
+        let daysLeft = sub?.daysRemaining
+        let detail: String?
+        if let periodDate {
+            if let daysLeft, daysLeft <= 30 {
+                detail = env.preferences.t(
+                    "有效期至 \(periodDate)（剩余 \(daysLeft) 天）",
+                    en: "Valid until \(periodDate) (\(daysLeft) days left)",
+                    ja: "有効期限：\(periodDate)（残り \(daysLeft) 日）",
+                    pl: "Ważny do \(periodDate) (pozostało \(daysLeft) dni)"
+                )
+            } else {
+                detail = env.preferences.t(
+                    "有效期至 \(periodDate)",
+                    en: "Valid until \(periodDate)",
+                    ja: "有効期限：\(periodDate)",
+                    pl: "Ważny do \(periodDate)"
+                )
+            }
+        } else {
+            detail = nil
+        }
+
+        return (badge: badge, detail: detail, isAlert: false)
+    }
+
+    private var planManagementFootnote: String {
+        if !resolvedEmail.isEmpty {
+            return env.preferences.t(
+                "此应用暂不支持管理云端方案。工作区状态变更通知会发送至注册邮箱（\(resolvedEmail)），请留意查收邮件。",
+                en: "Cloud plan management is not available in this app. Workspace status notices are sent to your registered email (\(resolvedEmail)).",
+                ja: "このアプリではクラウドプランの管理に対応していません。ワークスペースの状態通知は登録メールアドレス（\(resolvedEmail)）宛に送信されます。",
+                pl: "Zarządzanie planem w chmurze nie jest dostępne w tej aplikacji. Powiadomienia o statusie są wysyłane na adres \(resolvedEmail)."
+            )
+        }
+        return env.preferences.t(
+            "此应用暂不支持管理云端方案。工作区状态变更通知会发送至你的注册邮箱，请留意查收邮件。",
+            en: "Cloud plan management is not available in this app. Workspace status notices are sent to your registered email.",
+            ja: "このアプリではクラウドプランの管理に対応していません。ワークスペースの状態通知は登録メールアドレス宛に送信されます。",
+            pl: "Zarządzanie planem w chmurze nie jest dostępne w tej aplikacji. Powiadomienia o statusie są wysyłane na zarejestrowany adres e-mail."
+        )
+    }
 
     @ViewBuilder
-    private var storageQuotaSection: some View {
-        let quota = env.session.session?.storageQuotaBytes
-        let used = max(0, env.session.session?.storageUsedBytes ?? 0)
-        let isReadOnly = env.session.session?.readOnly == true
+    private var workspaceStatusSection: some View {
+        let quota = status?.tenant?.storageQuotaBytes ?? env.session.session?.storageQuotaBytes
+        let used = max(0, status?.tenant?.storageUsedBytes ?? env.session.session?.storageUsedBytes ?? 0)
+        let summary = workspacePlanSummary
 
-        if let quota, quota > 0 {
-            let pct = min(100, Int((Double(used) / Double(quota) * 100.0).rounded()))
-            VStack(alignment: .leading, spacing: 0) {
-                sectionEyebrow(env.preferences.t("云端存储空间", en: "Cloud storage", ja: "クラウドストレージ", pl: "Przestrzeń w chmurze"))
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("\(Self.formatBytes(used)) / \(Self.formatBytes(quota))")
+        VStack(alignment: .leading, spacing: 0) {
+            sectionEyebrow(env.preferences.t("云端工作区", en: "Cloud workspace", ja: "クラウドワークスペース", pl: "Przestrzeń w chmurze"))
+            VStack(spacing: 0) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(env.preferences.t("当前方案", en: "Current plan", ja: "現在のプラン", pl: "Aktualny plan"))
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(AppTheme.title)
-                        Spacer()
-                        Text("\(pct)%")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(AppTheme.secondary)
-                    }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(AppTheme.searchFill)
-                                .frame(height: 6)
-                            Capsule()
-                                .fill(pct >= 100 ? AppTheme.danger : Color(light: 0x2A3037, dark: 0xCBD5E1))
-                                .frame(width: max(0, geo.size.width * CGFloat(pct) / 100.0), height: 6)
+                        if let detail = summary.detail {
+                            Text(detail)
+                                .font(.system(size: 12))
+                                .foregroundStyle(summary.isAlert ? AppTheme.danger : AppTheme.secondary)
                         }
                     }
-                    .frame(height: 6)
-                    if isReadOnly {
-                        Text(env.preferences.t(
-                            "当前工作区处于只读导出模式，暂不可编辑或上传。",
-                            en: "This workspace is in read-only export mode. Editing and uploads are paused.",
-                            ja: "このワークスペースは読み取り専用モードです。編集とアップロードは停止中です。",
-                            pl: "Ta przestrzeń robocza jest w trybie tylko do odczytu."
-                        ))
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppTheme.secondary)
-                    }
+                    Spacer(minLength: 8)
+                    Text(summary.badge)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(summary.isAlert ? AppTheme.danger : AppTheme.meta)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(summary.isAlert ? AppTheme.danger.opacity(0.10) : AppTheme.searchFill)
+                        .clipShape(Capsule())
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
-                .background(AppTheme.card)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(AppTheme.border, lineWidth: 1))
-                .shadow(color: Color.black.opacity(0.04), radius: 3, x: 0, y: 1)
+
+                if let quota, quota > 0 {
+                    let pct = min(100, Int((Double(used) / Double(quota) * 100.0).rounded()))
+                    Divider()
+                        .padding(.leading, 16)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(env.preferences.t("云端存储空间", en: "Cloud storage", ja: "クラウドストレージ", pl: "Przestrzeń w chmurze"))
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(AppTheme.secondary)
+                            Spacer()
+                            Text("\(Self.formatBytes(used)) / \(Self.formatBytes(quota)) (\(pct)%)")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(pct >= 100 ? AppTheme.danger : AppTheme.title)
+                        }
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(AppTheme.searchFill)
+                                    .frame(height: 6)
+                                Capsule()
+                                    .fill(pct >= 100 ? AppTheme.danger : Color(light: 0x2A3037, dark: 0xCBD5E1))
+                                    .frame(width: max(0, geo.size.width * CGFloat(pct) / 100.0), height: 6)
+                            }
+                        }
+                        .frame(height: 6)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                }
             }
-        } else if isReadOnly {
-            Text(env.preferences.t(
-                "当前工作区处于只读导出模式，暂不可编辑或上传。",
-                en: "This workspace is in read-only export mode. Editing and uploads are paused.",
-                ja: "このワークスペースは読み取り専用モードです。編集とアップロードは停止中です。",
-                pl: "Ta przestrzeń robocza jest w trybie tylko do odczytu."
-            ))
-            .font(.system(size: 12))
-            .foregroundStyle(AppTheme.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
             .background(AppTheme.card)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(AppTheme.border, lineWidth: 1))
+            .shadow(color: Color.black.opacity(0.04), radius: 3, x: 0, y: 1)
+
+            Text(planManagementFootnote)
+                .font(.system(size: 12))
+                .foregroundStyle(AppTheme.muted)
+                .padding(.horizontal, 6)
+                .padding(.top, 8)
         }
     }
 
@@ -508,7 +687,9 @@ struct CloudAccountSettingsPanel: View {
                         locale: current.account.locale,
                         marketingConsent: current.account.marketingConsent,
                         identities: remaining
-                    )
+                    ),
+                    tenant: current.tenant,
+                    subscription: current.subscription
                 )
             }
             identityFeedback = (
