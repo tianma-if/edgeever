@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import type { MemoDetail } from "@edgeever/shared";
-import { filterLocalMemosByExactTag, memoHasExactTag, summarizeMobileTags } from "./mobile-tags";
+import {
+  filterLocalMemosByExactTag,
+  memoHasExactTag,
+  resolveMobileMemoListTags,
+  summarizeMobileTags,
+} from "./mobile-tags";
 
 const memo = (id: string, tags: string[], updatedAt: string, isDeleted = false) => ({
   id,
@@ -38,4 +43,34 @@ test("summarizes active memo tags for the offline picker", () => {
     { name: "shared", memoCount: 2, updatedAt: "2026-08-14T00:00:00.000Z" },
     { name: "work", memoCount: 1, updatedAt: "2026-08-13T00:00:00.000Z" },
   ]);
+});
+
+test("resolves note list tags by density, max count, and active tag filter", () => {
+  expect(resolveMobileMemoListTags(["Work", "Ideas", "Todo"], { listDensity: "compact" })).toEqual({
+    visibleTags: [],
+    overflowCount: 0,
+  });
+
+  expect(resolveMobileMemoListTags([" Work ", "", "work", "Ideas", "Todo", "Later"], {
+    listDensity: "preview",
+  })).toEqual({
+    visibleTags: ["Work", "Ideas"],
+    overflowCount: 2,
+  });
+
+  expect(resolveMobileMemoListTags(["Project", "Design", "Launch", "Q4"], {
+    listDensity: "preview",
+    selectedTag: " project ",
+  })).toEqual({
+    visibleTags: ["Design", "Launch"],
+    overflowCount: 1,
+  });
+
+  expect(resolveMobileMemoListTags(["Project"], {
+    listDensity: "preview",
+    selectedTag: "PROJECT",
+  })).toEqual({
+    visibleTags: [],
+    overflowCount: 0,
+  });
 });

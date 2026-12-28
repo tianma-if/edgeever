@@ -322,4 +322,42 @@ final class LocalMirrorTests: XCTestCase {
         XCTAssertEqual(tablePresentation?.countsText, "12 records · 4 fields")
         XCTAssertEqual(tablePresentation?.detailText, "任务 · 状态")
     }
+
+    func testMemoCardListTagsRespectDensityMaxVisibleAndSelectedTagFilter() {
+        let now = EdgeEverDate.nowString()
+        let memo = MemoDetail.localPlaceholder(
+            id: "m-tags",
+            notebookId: "nb",
+            title: "Tagged Note",
+            contentMarkdown: "Body",
+            tags: [" Work ", "", "work", "Ideas", "Todo", "Later"],
+            createdAt: now
+        ).asSummary()
+
+        XCTAssertEqual(
+            MemoCardContent(memo: memo, density: .compact).resolveListTags(),
+            MemoListTagPresentation(visible: [], overflowCount: 0)
+        )
+        XCTAssertEqual(
+            MemoCardContent(memo: memo, density: .preview).resolveListTags(),
+            MemoListTagPresentation(visible: ["Work", "Ideas"], overflowCount: 2)
+        )
+        XCTAssertEqual(
+            MemoCardContent(memo: memo, density: .preview, selectedTag: " work ").resolveListTags(),
+            MemoListTagPresentation(visible: ["Ideas", "Todo"], overflowCount: 1)
+        )
+
+        let singleTagMemo = MemoDetail.localPlaceholder(
+            id: "m-single-tag",
+            notebookId: "nb",
+            title: "Single Tag",
+            contentMarkdown: "Body",
+            tags: ["Project"],
+            createdAt: now
+        ).asSummary()
+        XCTAssertEqual(
+            MemoCardContent(memo: singleTagMemo, density: .preview, selectedTag: "PROJECT").resolveListTags(),
+            MemoListTagPresentation(visible: [], overflowCount: 0)
+        )
+    }
 }

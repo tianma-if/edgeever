@@ -1,9 +1,49 @@
 import type { MemoDetail, TagSummary } from "@edgeever/shared";
+import type { MobileMemoListDensity } from "./preferences";
+
+export type MobileMemoListTagPresentation = {
+  visibleTags: string[];
+  overflowCount: number;
+};
 
 export const memoHasExactTag = (tags: readonly string[] | null | undefined, tag: string) => {
   const normalized = tag.trim().toLocaleLowerCase();
   if (!normalized) return true;
   return (tags ?? []).some((value) => value.trim().toLocaleLowerCase() === normalized);
+};
+
+export const resolveMobileMemoListTags = (
+  tags: readonly string[] | null | undefined,
+  options: {
+    listDensity: MobileMemoListDensity;
+    selectedTag?: string | null;
+    maxVisible?: number;
+  }
+): MobileMemoListTagPresentation => {
+  const maxVisible = Math.max(0, options.maxVisible ?? 2);
+  if (options.listDensity !== "preview" || maxVisible === 0) {
+    return { visibleTags: [], overflowCount: 0 };
+  }
+
+  const excludedKey = options.selectedTag?.trim().toLocaleLowerCase() ?? "";
+  const seen = new Set<string>();
+  const filtered: string[] = [];
+
+  for (const raw of tags ?? []) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLocaleLowerCase();
+    if (excludedKey && key === excludedKey) continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    filtered.push(trimmed);
+  }
+
+  const visibleTags = filtered.slice(0, maxVisible);
+  return {
+    visibleTags,
+    overflowCount: Math.max(0, filtered.length - visibleTags.length),
+  };
 };
 
 export const filterLocalMemosByExactTag = <T extends { tags: string[] }>(
