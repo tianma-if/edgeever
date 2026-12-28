@@ -21,6 +21,7 @@ struct SettingsView: View {
     @State private var edgeSwipeOffset: CGFloat = 0
     @State private var isEdgeSwiping = false
     @State private var showLocalePicker = false
+    @State private var cloudAccountEmail: String?
     @State var copiedSystemInfo = false
     @State var instanceHealth: InstanceHealth?
     @State var instanceVersion: String?
@@ -80,6 +81,9 @@ struct SettingsView: View {
         .task(id: tab) {
             guard tab == .system else { return }
             await loadInstanceDiagnostics()
+        }
+        .onChange(of: env.session.session?.token) { _, _ in
+            cloudAccountEmail = nil
         }
     }
 
@@ -432,9 +436,47 @@ struct SettingsView: View {
         }
     }
 
+    private var isCloudSession: Bool {
+        env.session.session?.isCloudSession == true
+    }
+
+    private var cloudEmailDisplay: String? {
+        if let email = cloudAccountEmail?.trimmingCharacters(in: .whitespacesAndNewlines), !email.isEmpty {
+            return email
+        }
+        if let username = env.session.session?.user?.username.trimmingCharacters(in: .whitespacesAndNewlines),
+           username.contains("@") {
+            return username
+        }
+        return nil
+    }
+
+    private var accountTitleName: String {
+        if let displayName = env.session.session?.user?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !displayName.isEmpty {
+            return displayName
+        }
+        if isCloudSession, let email = cloudEmailDisplay {
+            return email
+        }
+        return env.session.session?.user?.username ?? "—"
+    }
+
+    private var accountSubtitle: String? {
+        if isCloudSession {
+            let value = cloudEmailDisplay ?? env.session.session?.user?.username.trimmingCharacters(in: .whitespacesAndNewlines)
+            return (value?.isEmpty == false) ? value : nil
+        }
+        let role = env.session.session?.user?.role == "owner"
+            ? env.preferences.t("实例管理员", en: "Owner", pl: "Właściciel")
+            : env.preferences.t("成员", en: "Member", pl: "Członek")
+        return "@\(env.session.session?.user?.username ?? "—") · \(role)"
+    }
+
     private var accountInitials: String? {
         let raw = (env.session.session?.user?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines))
             .flatMap { $0.isEmpty ? nil : $0 }
+            ?? (isCloudSession ? cloudEmailDisplay : nil)
             ?? env.session.session?.user?.username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let raw, !raw.isEmpty else { return nil }
         let parts = raw.split(whereSeparator: { $0.isWhitespace })
@@ -467,17 +509,16 @@ struct SettingsView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(env.session.session?.user?.displayName ?? env.session.session?.user?.username ?? "—")
+                    Text(accountTitleName)
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(AppTheme.title)
                         .lineLimit(1)
-                    let role = env.session.session?.user?.role == "owner"
-                        ? env.preferences.t("实例管理员", en: "Owner", pl: "Właściciel")
-                        : env.preferences.t("成员", en: "Member", pl: "Członek")
-                    Text("@\(env.session.session?.user?.username ?? "—") · \(role)")
-                        .font(.system(size: 13))
-                        .foregroundStyle(AppTheme.secondary)
-                        .lineLimit(1)
+                    if let subtitle = accountSubtitle {
+                        Text(subtitle)
+                            .font(.system(size: 13))
+                            .foregroundStyle(AppTheme.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -492,8 +533,8 @@ struct SettingsView: View {
             .shadow(color: Color.black.opacity(0.04), radius: 3, x: 0, y: 1)
 
             // Cloud account settings vs self-hosted password + TOTP
-            if env.session.session?.isCloudSession == true {
-                CloudAccountSettingsPanel(onAccountEmailResolved: nil) {
+            if isCloudSession {
+                CloudAccountSettingsPanel(onAccountEmailResolved: { cloudAccountEmail = $0 }) {
                     Task {
                         await env.session.signOut()
                         onClose()
