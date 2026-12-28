@@ -56,6 +56,7 @@ import {
   getDiagramScroller,
   isConnectableDiagram,
   resolveDiagramNodeImageHref,
+  setFlowConnectingPortsVisible,
   setFlowNodePortsActive,
   setOnlyFlowNodePortsActive,
   usesOrthogonalDiagramEdges,
@@ -228,6 +229,9 @@ export const useDiagramGraphLifecycle = ({
         },
         createEdge: (): Edge => {
           dismissFlowQuickCreate();
+          if (isConnectableDiagram(document.kind)) {
+            setFlowConnectingPortsVisible(graph, flowPointerDragRef.current?.sourceNodeId);
+          }
           const restoreHistory = graph.isHistoryEnabled();
           if (restoreHistory) graph.disableHistory();
           return graph.createEdge({
@@ -660,6 +664,12 @@ export const useDiagramGraphLifecycle = ({
       if (relationHover?.type === "node" && relationHover.id === node.id) relationHover = null;
       refreshRelationFocus();
     });
+    let edgeConnectHandledSeq = 0;
+    const restoreSelectedFlowPorts = () => {
+      if (!isConnectableDiagram(document.kind)) return;
+      const selectedNode = graph.getSelectedCells().find((cell): cell is Node => cell.isNode());
+      setOnlyFlowNodePortsActive(graph, selectedNode);
+    };
     const showFlowQuickCreate = (
       edge: Edge,
       sourceNodeId: string,
@@ -668,7 +678,13 @@ export const useDiagramGraphLifecycle = ({
       restoreHistory: boolean,
     ) => {
       if (!containerRef.current) return;
-      const overlayPoint = graph.localToGraph(point);
+      const containerRect = containerRef.current.getBoundingClientRect();
+      const overlayPoint = containerRect.width > 0 && containerRect.height > 0
+        ? (() => {
+          const client = graph.localToClient(point);
+          return { x: client.x - containerRect.left, y: client.y - containerRect.top };
+        })()
+        : graph.localToGraph(point);
       const nextQuickCreate: FlowQuickCreateState = {
         draftEdgeId: edge.id,
         restoreHistory,
@@ -710,6 +726,7 @@ export const useDiagramGraphLifecycle = ({
     openFlowQuickCreateRef.current = openFlowQuickCreate;
     graph.on("edge:connected", ({ edge, isNew, type, currentCell, currentPort, currentPoint }) => {
       if (!isConnectableDiagram(document.kind) || !isNew || type !== "target") return;
+      edgeConnectHandledSeq += 1;
       const sourceNodeId = edge.getSourceCellId();
       const source = edge.getSource();
       const draft = edge.getData<{ restoreHistory?: boolean }>();
@@ -719,6 +736,7 @@ export const useDiagramGraphLifecycle = ({
       };
       if (!sourceNodeId) {
         removeDraft();
+        restoreSelectedFlowPorts();
         return;
       }
       if (currentCell?.isNode()) {
@@ -736,8 +754,10 @@ export const useDiagramGraphLifecycle = ({
         });
         graph.stopBatch("connect");
         if (usesOrthogonalDiagramEdges(document.kind)) applyOrthogonalEdgePorts(graph, document.kind);
+        restoreSelectedFlowPorts();
         return;
       }
+      restoreSelectedFlowPorts();
       if (!currentPoint || !containerRef.current) {
         removeDraft();
         return;
@@ -768,17 +788,43 @@ export const useDiagramGraphLifecycle = ({
     const handleFlowPointerUp = (event: PointerEvent) => {
       const pointerDrag = flowPointerDragRef.current;
       flowPointerDragRef.current = null;
-      if (!pointerDrag || document.kind !== "flowchart" || readOnly) return;
-      if (Math.hypot(event.clientX - pointerDrag.startClientX, event.clientY - pointerDrag.startClientY) < 8) return;
+      if (!pointerDrag) {
+        if (isConnectableDiagram(document.kind) && !readOnly) {
+          window.setTimeout(() => {
+            if (graphRef.current === graph && !flowQuickCreateRef.current) restoreSelectedFlowPorts();
+          }, 0);
+        }
+        return;
+      }
+      if (document.kind !== "flowchart" || readOnly) return;
+      const seqAtPointerUp = edgeConnectHandledSeq;
+      if (Math.hypot(event.clientX - pointerDrag.startClientX, event.clientY - pointerDrag.startClientY) < 8) {
+        window.setTimeout(() => {
+          if (graphRef.current === graph) restoreSelectedFlowPorts();
+        }, 0);
+        return;
+      }
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest(".x6-port-body") || target?.closest(".x6-node")) return;
+      if (target?.closest(".x6-port-body") || target?.closest(".x6-node")) {
+        window.setTimeout(() => {
+          if (graphRef.current === graph && !flowQuickCreateRef.current) restoreSelectedFlowPorts();
+        }, 0);
+        return;
+      }
       const container = containerRef.current;
       if (!container) return;
       const bounds = container.getBoundingClientRect();
-      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) return;
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+        window.setTimeout(() => {
+          if (graphRef.current === graph && !flowQuickCreateRef.current) restoreSelectedFlowPorts();
+        }, 0);
+        return;
+      }
       const clientPoint = { x: event.clientX, y: event.clientY };
       window.setTimeout(() => {
-        if (graphRef.current !== graph || flowQuickCreateRef.current) return;
+        if (graphRef.current !== graph) return;
+        restoreSelectedFlowPorts();
+        if (edgeConnectHandledSeq !== seqAtPointerUp || flowQuickCreateRef.current) return;
         const point = graph.clientToLocal(clientPoint);
         const existingDraft = graph.getEdges().find((candidate) => candidate.getData<{ quickConnectDraft?: boolean }>()?.quickConnectDraft);
         const restoreHistory = existingDraft

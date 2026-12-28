@@ -86,6 +86,18 @@ export const setOnlyFlowNodePortsActive = (graph: Graph, activeNode?: Node) => {
   graph.getNodes().forEach((node) => setFlowNodePortsActive(graph, node, node.id === activeNode?.id));
 };
 
+export const setFlowConnectingPortsVisible = (graph: Graph, sourceNodeId?: string | null) => {
+  graph.getNodes().forEach((node) => {
+    if (sourceNodeId && node.id === sourceNodeId) return;
+    const view = graph.findViewByCell(node);
+    if (!view) return;
+    view.container.querySelectorAll<SVGElement>(".x6-port-body").forEach((port) => {
+      port.style.setProperty("opacity", "1", "important");
+      port.style.setProperty("pointer-events", "auto", "important");
+    });
+  });
+};
+
 export const diagramCanvasColor = (
   kind: DiagramDocument["kind"],
   theme: DiagramTheme,

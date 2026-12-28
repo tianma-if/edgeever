@@ -508,6 +508,13 @@ describe("diagram editor canvas surface", () => {
     expect(source).toContain("removeFlowDraftEdge");
     expect(source).toContain('addEventListener("pointerdown", handleFlowPointerDown, true)');
     expect(source).toContain('addEventListener("pointerup", handleFlowPointerUp, true)');
+    expect(source).toContain("edgeConnectHandledSeq += 1");
+    expect(source).toContain("edgeConnectHandledSeq !== seqAtPointerUp");
+    expect(source).toContain("setFlowConnectingPortsVisible(graph");
+    expect(source).toContain("restoreSelectedFlowPorts()");
+    expect(source).toContain("graph.localToClient(point)");
+    expect(overlaysSource).toContain("focus({ preventScroll: true })");
+    expect(overlaysSource).not.toContain("<Button autoFocus");
     expect(source).toContain("graph.clientToLocal(clientPoint)");
     expect(source).toContain('graph.startBatch("quick-create")');
   });

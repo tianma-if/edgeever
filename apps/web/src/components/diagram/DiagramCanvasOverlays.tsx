@@ -1,4 +1,4 @@
-import type { MutableRefObject } from "react";
+import { useEffect, useRef, type MutableRefObject } from "react";
 import type { Node } from "@antv/x6";
 import { Box, Circle, Diamond } from "lucide-react";
 import type { DiagramDocument, DiagramNodeShape } from "@edgeever/shared";
@@ -49,7 +49,14 @@ export const DiagramCanvasOverlays = ({
   onChangeNodeEditorValue,
   onFinishNodeEdit,
   t,
-}: DiagramCanvasOverlaysProps) => (
+}: DiagramCanvasOverlaysProps) => {
+  const firstQuickCreateButtonRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!flowQuickCreate?.draftEdgeId) return;
+    firstQuickCreateButtonRef.current?.focus({ preventScroll: true });
+  }, [flowQuickCreate?.draftEdgeId]);
+
+  return (
   <>
     {!readOnly && (
       <div
@@ -114,7 +121,7 @@ export const DiagramCanvasOverlays = ({
       >
         <div className="whitespace-nowrap px-1.5 pb-1.5 text-xs font-medium text-slate-500">{t("diagram.quickCreateTitle")}</div>
         <div className="grid grid-cols-3 gap-1">
-          <Button autoFocus className="relative h-16 min-w-0 flex-col gap-1 whitespace-nowrap px-2 text-xs" variant="ghost" aria-label={t("diagram.addStep")} onClick={() => onCreateConnectedFlowNode("process")}>
+          <Button ref={firstQuickCreateButtonRef} className="relative h-16 min-w-0 flex-col gap-1 whitespace-nowrap px-2 text-xs" variant="ghost" aria-label={t("diagram.addStep")} onClick={() => onCreateConnectedFlowNode("process")}>
             <kbd className="absolute right-1.5 top-1 text-xs font-normal text-slate-400">1</kbd>
             <Box className="h-6 w-6" />
             {t("diagram.addStep")}
@@ -183,4 +190,5 @@ export const DiagramCanvasOverlays = ({
       />
     ) : null}
   </>
-);
+  );
+};
