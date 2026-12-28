@@ -2,8 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import {
   applyMemoRemovalToCache,
+  applySavedMemoToWorkspaceCache,
   clearTrashMemoLists,
   evictIdleMemoDetails,
+  invalidateSavedMemoWorkspaceQueries,
+  moveNotebookMemoCount,
   restoreMemoRemovalCache,
   restoreTrashClearCache,
   snapshotMemoRemovalCache,
@@ -135,5 +138,92 @@ describe("idle memo detail eviction", () => {
 
     evictIdleMemoDetails(queryClient, "memo_open");
     expect(removed).toEqual([["memo", "memo_old", "notebook"]]);
+  });
+});
+
+describe("saved memo notebook count updates", () => {
+  test("shifts cached notebook counts and actively invalidates notebooks when a note moves notebooks", async () => {
+    const queryClient = new QueryClient();
+    const previousMemo = {
+      ...memo("memo-1", "nb-1"),
+      contentJson: { type: "doc", content: [] },
+      contentMarkdown: "",
+      contentText: "",
+      contentHash: "hash-1",
+    };
+    const movedMemo = { ...previousMemo, notebookId: "nb-2", revision: 2 };
+    queryClient.setQueryData(["notebooks"], {
+      notebooks: [
+        { id: "nb-1", memoCount: 2 },
+        { id: "nb-2", memoCount: 1 },
+      ],
+    });
+    queryClient.setQueryData(["memos", "notebook", null, "", "all", "updated-desc", [], null, "all-notes", [], false], {
+      pages: [{ memos: [memo("memo-1", "nb-1")], totalCount: 1, nextCursor: null }],
+      pageParams: [null],
+    });
+
+    const movedEvents = [];
+    const movedNotebook = applySavedMemoToWorkspaceCache({
+      queryClient,
+      memo: movedMemo,
+      previousMemo,
+      memoView: "notebook",
+      onNotebookMoved: (moved) => movedEvents.push(moved),
+    });
+
+    expect(movedNotebook).toBe(true);
+    expect(movedEvents).toEqual([{ id: "memo-1", notebookId: "nb-2" }]);
+    expect(queryClient.getQueryData(["notebooks"])).toEqual({
+      notebooks: [
+        { id: "nb-1", memoCount: 1 },
+        { id: "nb-2", memoCount: 2 },
+      ],
+    });
+
+    const invalidations = [];
+    const stubClient = {
+      invalidateQueries: async (options) => {
+        invalidations.push(options);
+      },
+    };
+    await invalidateSavedMemoWorkspaceQueries(stubClient, { movedNotebook: true });
+    expect(invalidations).toEqual([
+      { queryKey: ["memos"], refetchType: "inactive" },
+      { queryKey: ["notebooks"], refetchType: "active" },
+    ]);
+
+    invalidations.length = 0;
+    await invalidateSavedMemoWorkspaceQueries(stubClient, { movedNotebook: false });
+    expect(invalidations).toEqual([
+      { queryKey: ["memos"], refetchType: "inactive" },
+      { queryKey: ["notebooks"], refetchType: "inactive" },
+    ]);
+  });
+
+  test("ignores self-moves and clamps source notebook counts at zero", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["notebooks"], {
+      notebooks: [
+        { id: "nb-1", memoCount: 0 },
+        { id: "nb-2", memoCount: 3 },
+      ],
+    });
+
+    moveNotebookMemoCount(queryClient, "nb-1", "nb-1");
+    expect(queryClient.getQueryData(["notebooks"])).toEqual({
+      notebooks: [
+        { id: "nb-1", memoCount: 0 },
+        { id: "nb-2", memoCount: 3 },
+      ],
+    });
+
+    moveNotebookMemoCount(queryClient, "nb-1", "nb-2");
+    expect(queryClient.getQueryData(["notebooks"])).toEqual({
+      notebooks: [
+        { id: "nb-1", memoCount: 0 },
+        { id: "nb-2", memoCount: 4 },
+      ],
+    });
   });
 });
