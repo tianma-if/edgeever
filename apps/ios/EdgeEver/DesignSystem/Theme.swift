@@ -67,8 +67,8 @@ enum AppTheme {
     static let notebookTitleFont = Font.system(size: 17, weight: .bold)
     static let memoTitleFont = Font.system(size: 16, weight: .bold)
     static let memoExcerptFont = Font.system(size: 14)
-    static let memoDateFont = Font.system(size: 12, weight: .medium)
-    static let tagFont = Font.system(size: 12, weight: .regular)
+    static let memoDateFont = Font.system(size: 11, weight: .regular)
+    static let tagFont = Font.system(size: 11, weight: .regular)
     static let searchFont = Font.system(size: 14)
     static let bottomNavFont = Font.system(size: 11, weight: .bold)
 

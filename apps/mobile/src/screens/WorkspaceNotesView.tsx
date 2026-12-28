@@ -34,7 +34,7 @@ import type { MobileBootstrapProgress } from "../lib/local-mirror";
 import { useMobileLocale, getMobileCatalog } from "../lib/mobile-locale";
 import { useMobileTheme } from "../lib/mobile-theme";
 import type { MobileMemoListDensity } from "../lib/preferences";
-import { formatMemoPreviewDate } from "./workspace-utils";
+import { formatMemoListTimestampText } from "./workspace-utils";
 import { styles } from "./workspace-styles";
 
 type MemoView = "notebook" | "trash";
@@ -595,10 +595,11 @@ const MemoCard = memo(function MemoCard({
   const memoType = resolveMobileMemoTypePresentation(memo, resolvedLocale);
   const listTags = resolveMobileMemoListTags(memo.tags, { listDensity, selectedTag });
   const listTimestamp = getMemoListTimestamp(memo, sortMode);
-  const listTimestampLabel = formatMemoPreviewDate(listTimestamp.value, localePreference);
-  const listTimestampKind = listTimestamp.field === "createdAt"
-    ? getMobileCatalog(resolvedLocale).mobile.notes.created
-    : getMobileCatalog(resolvedLocale).mobile.notes.updated;
+  const listTimestampText = formatMemoListTimestampText(
+    listTimestamp,
+    localePreference,
+    getMobileCatalog(resolvedLocale).mobile.notes.created,
+  );
   const handledLongPressRef = useRef(false);
   const rightClickGesture = Gesture.Tap()
     .mouseButton(MouseButton.RIGHT)
@@ -687,7 +688,7 @@ const MemoCard = memo(function MemoCard({
             )
           ) : null}
           <View style={[styles.memoMeta, listDensity === "compact" && styles.memoMetaCompact]}>
-            <Text numberOfLines={1} style={styles.memoDate}>{listTimestampKind} {listTimestampLabel}</Text>
+            <Text numberOfLines={1} style={styles.memoDate}>{listTimestampText}</Text>
             {listTags.visibleTags.length > 0 ? (
               <View style={styles.memoTagRow}>
                 {listTags.visibleTags.map((tag) => (

@@ -154,6 +154,18 @@ export const formatMemoPreviewDate = (value: string, localePreference: MobileLoc
   return new Intl.DateTimeFormat(locale, { year: "numeric", month: "numeric", day: "numeric" }).format(date);
 };
 
+export const formatMemoListTimestampText = (
+  timestamp: { field: "createdAt" | "updatedAt"; value: string },
+  localePreference: MobileLocalePreference = "system",
+  createdLabel = "创建",
+) => {
+  const formatted = formatMemoPreviewDate(timestamp.value, localePreference);
+  if (!formatted) {
+    return "";
+  }
+  return timestamp.field === "createdAt" ? `${createdLabel} ${formatted}` : formatted;
+};
+
 export const formatMemoDetailDate = (value: string, locale: string) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {

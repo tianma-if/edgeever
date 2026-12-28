@@ -676,9 +676,9 @@ struct MemoCardContent: View {
             }
 
             HStack(alignment: .center, spacing: 8) {
-                Text("\(timestampLabel) \(MemoPreviewDate.format(timestampField.value(from: memo), locale: locale, isEnglish: isEnglish, language: language))")
+                Text(formattedTimestampText())
                     .font(AppTheme.memoDateFont)
-                    .foregroundStyle(AppTheme.meta)
+                    .foregroundStyle(AppTheme.muted)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 if !listTags.visible.isEmpty {
@@ -959,11 +959,23 @@ struct MemoCardContent: View {
         }
     }
 
+    func formattedTimestampText() -> String {
+        let formatted = MemoPreviewDate.format(
+            timestampField.value(from: memo),
+            locale: locale,
+            isEnglish: isEnglish,
+            language: language
+        )
+        guard !formatted.isEmpty else { return "" }
+        guard let prefix = timestampPrefix else { return formatted }
+        return "\(prefix) \(formatted)"
+    }
+
     private var timestampField: MemoListTimestampField {
         MemoListTimestampField.resolve(for: sort)
     }
 
-    private var timestampLabel: String {
+    private var timestampPrefix: String? {
         switch timestampField {
         case .createdAt:
             switch language {
@@ -978,17 +990,7 @@ struct MemoCardContent: View {
             case .french: return "Créée"
             }
         case .updatedAt:
-            switch language {
-            case .chinese: return "更新"
-            case .traditionalChinese: return "更新"
-            case .english: return "Updated"
-            case .japanese: return "更新"
-            case .polish: return "Zaktualizowano"
-            case .russian: return "Обновлено"
-            case .spanish: return "Actualizada"
-            case .german: return "Aktualisiert"
-            case .french: return "Modifiée"
-            }
+            return nil
         }
     }
 }

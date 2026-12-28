@@ -946,9 +946,9 @@ const baseWorkspaceStyles = StyleSheet.create({
     marginTop: 6,
   },
   memoDate: {
-    color: "#64748b",
+    color: "#94a3b8",
     flexShrink: 0,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "400",
   },
   memoTagRow: {
@@ -962,14 +962,14 @@ const baseWorkspaceStyles = StyleSheet.create({
   tag: {
     color: "#94a3b8",
     flexShrink: 1,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "400",
     maxWidth: 112,
   },
   memoTagOverflow: {
     color: "#94a3b8",
     flexShrink: 0,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "400",
   },
   centerState: {

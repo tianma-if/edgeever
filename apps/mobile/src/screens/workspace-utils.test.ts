@@ -3,6 +3,7 @@ import type { MemoSummary, Notebook } from "@edgeever/shared";
 import {
   filterCollapsedNotebookOptions,
   formatMemoDetailDate,
+  formatMemoListTimestampText,
   flattenNotebooks,
   getNotebookAncestorIds,
   getNotebookParentIdSet,
@@ -118,5 +119,25 @@ describe("mobile workspace utilities", () => {
 
     expect(sortMemoSummaries(memos, "title-asc").map((item) => item.id)).toEqual(["b", "a", "z"]);
     expect(sortMemoSummaries(memos, "title-desc").map((item) => item.id)).toEqual(["z", "b", "a"]);
+  });
+
+  test("omits updated prefix in memo list timestamps and keeps created prefix", () => {
+    const updatedText = formatMemoListTimestampText(
+      { field: "updatedAt", value: "2020-08-30T12:34:00.000Z" },
+      "zh-CN",
+      "创建",
+    );
+    expect(updatedText).toContain("2020");
+    expect(updatedText).not.toContain("更新");
+    expect(updatedText).not.toContain("创建");
+
+    const createdText = formatMemoListTimestampText(
+      { field: "createdAt", value: "2020-08-30T12:34:00.000Z" },
+      "zh-CN",
+      "创建",
+    );
+    expect(createdText.startsWith("创建 ")).toBe(true);
+    expect(createdText).toContain("2020");
+    expect(formatMemoListTimestampText({ field: "createdAt", value: "not-a-date" }, "zh-CN", "创建")).toBe("");
   });
 });

@@ -360,4 +360,45 @@ final class LocalMirrorTests: XCTestCase {
             MemoListTagPresentation(visible: [], overflowCount: 0)
         )
     }
+
+    func testMemoCardTimestampOmitsUpdatedPrefixAndKeepsCreatedPrefix() {
+        let memo = MemoDetail.localPlaceholder(
+            id: "m-time",
+            notebookId: "nb",
+            title: "Time Note",
+            contentMarkdown: "Body",
+            tags: [],
+            createdAt: "2020-08-30T12:34:00.000Z"
+        ).asSummary()
+
+        let updatedZh = MemoCardContent(
+            memo: memo,
+            locale: Locale(identifier: "zh_CN"),
+            isEnglish: false,
+            language: .chinese,
+            sort: .updatedDesc
+        ).formattedTimestampText()
+        XCTAssertTrue(updatedZh.contains("2020"))
+        XCTAssertFalse(updatedZh.contains("更新"))
+        XCTAssertFalse(updatedZh.contains("创建"))
+
+        let createdZh = MemoCardContent(
+            memo: memo,
+            locale: Locale(identifier: "zh_CN"),
+            isEnglish: false,
+            language: .chinese,
+            sort: .createdDesc
+        ).formattedTimestampText()
+        XCTAssertTrue(createdZh.hasPrefix("创建 "))
+        XCTAssertTrue(createdZh.contains("2020"))
+
+        let createdEn = MemoCardContent(
+            memo: memo,
+            locale: Locale(identifier: "en_US"),
+            isEnglish: true,
+            language: .english,
+            sort: .createdAsc
+        ).formattedTimestampText()
+        XCTAssertTrue(createdEn.hasPrefix("Created "))
+    }
 }
