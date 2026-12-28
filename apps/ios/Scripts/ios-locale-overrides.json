@@ -1,5 +1,14 @@
 {
   "exact": {
+    "工作区到期及状态变更提醒将发送至注册邮箱。": {
+      "zh-TW": "工作區到期及狀態變更提醒將寄送至註冊電子郵件。",
+      "ja": "ワークスペースの期限や状態変更のお知らせは登録メールアドレス宛に送信されます。",
+      "pl": "Powiadomienia o wygaśnięciu i zmianach statusu przestrzeni są wysyłane na zarejestrowany adres e-mail.",
+      "ru": "Уведомления об окончании срока и изменении статуса отправляются на вашу зарегистрированную почту.",
+      "es": "Los avisos de vencimiento y cambios de estado del espacio se envían a tu correo registrado.",
+      "de": "Erinnerungen zum Ablauf und zu Statusänderungen werden an deine registrierte E-Mail gesendet.",
+      "fr": "Les rappels d'échéance et changements de statut sont envoyés à votre adresse e-mail enregistrée."
+    },
     "登录安全": {
       "zh-TW": "登入安全",
       "ja": "ログインセキュリティ",

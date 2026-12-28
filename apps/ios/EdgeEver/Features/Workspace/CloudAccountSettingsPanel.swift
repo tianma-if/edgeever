@@ -275,19 +275,11 @@ struct CloudAccountSettingsPanel: View {
     }
 
     private var planManagementFootnote: String {
-        if !resolvedEmail.isEmpty {
-            return env.preferences.t(
-                "此应用暂不支持管理云端方案。工作区状态变更通知会发送至注册邮箱（\(resolvedEmail)），请留意查收邮件。",
-                en: "Cloud plan management is not available in this app. Workspace status notices are sent to your registered email (\(resolvedEmail)).",
-                ja: "このアプリではクラウドプランの管理に対応していません。ワークスペースの状態通知は登録メールアドレス（\(resolvedEmail)）宛に送信されます。",
-                pl: "Zarządzanie planem w chmurze nie jest dostępne w tej aplikacji. Powiadomienia o statusie są wysyłane na adres \(resolvedEmail)."
-            )
-        }
-        return env.preferences.t(
-            "此应用暂不支持管理云端方案。工作区状态变更通知会发送至你的注册邮箱，请留意查收邮件。",
-            en: "Cloud plan management is not available in this app. Workspace status notices are sent to your registered email.",
-            ja: "このアプリではクラウドプランの管理に対応していません。ワークスペースの状態通知は登録メールアドレス宛に送信されます。",
-            pl: "Zarządzanie planem w chmurze nie jest dostępne w tej aplikacji. Powiadomienia o statusie są wysyłane na zarejestrowany adres e-mail."
+        env.preferences.t(
+            "工作区到期及状态变更提醒将发送至注册邮箱。",
+            en: "Workspace expiration and status change reminders are sent to your registered email.",
+            ja: "ワークスペースの期限や状態変更のお知らせは登録メールアドレス宛に送信されます。",
+            pl: "Powiadomienia o wygaśnięciu i zmianach statusu przestrzeni są wysyłane na zarejestrowany adres e-mail."
         )
     }
 

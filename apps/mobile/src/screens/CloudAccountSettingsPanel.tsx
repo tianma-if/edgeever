@@ -40,7 +40,6 @@ type MobileCloudExtraCopy = {
   readOnlyUntil: string;
   graceUntil: string;
   pausedDetail: string;
-  planManagementFootnoteWithEmail: string;
   planManagementFootnote: string;
   sectionIdentities: string;
   sectionSecurity: string;
@@ -70,8 +69,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     readOnlyUntil: "只读导出模式（至 {{date}}），暂不可编辑或上传。",
     graceUntil: "宽限期至 {{date}}",
     pausedDetail: "工作区在线同步已暂停，请查收注册邮箱通知。",
-    planManagementFootnoteWithEmail: "此应用暂不支持管理云端方案。工作区状态变更通知会发送至注册邮箱（{{email}}），请留意查收邮件。",
-    planManagementFootnote: "此应用暂不支持管理云端方案。工作区状态变更通知会发送至你的注册邮箱，请留意查收邮件。",
+    planManagementFootnote: "工作区到期及状态变更提醒将发送至注册邮箱。",
     sectionIdentities: "登录方式",
     sectionSecurity: "会话与账号",
     linked: "已关联",
@@ -98,8 +96,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     readOnlyUntil: "唯讀匯出模式（至 {{date}}），暫不可編輯或上傳。",
     graceUntil: "寬限期至 {{date}}",
     pausedDetail: "工作區線上同步已暫停，請查收註冊電子郵件通知。",
-    planManagementFootnoteWithEmail: "此應用程式暫不支援管理雲端方案。工作區狀態變更通知會寄送至註冊電子郵件（{{email}}），請留意查收。",
-    planManagementFootnote: "此應用程式暫不支援管理雲端方案。工作區狀態變更通知會寄送至你的註冊電子郵件，請留意查收。",
+    planManagementFootnote: "工作區到期及狀態變更提醒將寄送至註冊電子郵件。",
     sectionIdentities: "登入方式",
     sectionSecurity: "工作階段與帳號",
     linked: "已連結",
@@ -126,8 +123,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     readOnlyUntil: "Read-only export mode (until {{date}}). Editing and uploads are paused.",
     graceUntil: "Grace period until {{date}}",
     pausedDetail: "Online sync is paused. Check notifications sent to your registered email.",
-    planManagementFootnoteWithEmail: "Cloud plan management is not available in this app. Workspace status notices are sent to your registered email ({{email}}).",
-    planManagementFootnote: "Cloud plan management is not available in this app. Workspace status notices are sent to your registered email.",
+    planManagementFootnote: "Workspace expiration and status change reminders are sent to your registered email.",
     sectionIdentities: "Sign-in methods",
     sectionSecurity: "Sessions & Account",
     linked: "Linked",
@@ -154,8 +150,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     readOnlyUntil: "読み取り専用モード（{{date}} まで）。編集とアップロードは停止中です。",
     graceUntil: "猶予期間：{{date}} まで",
     pausedDetail: "オンライン同期は一時停止中です。登録メールアドレス宛の通知をご確認ください。",
-    planManagementFootnoteWithEmail: "このアプリではクラウドプランの管理に対応していません。ワークスペースの状態通知は登録メールアドレス（{{email}}）宛に送信されます。",
-    planManagementFootnote: "このアプリではクラウドプランの管理に対応していません。ワークスペースの状態通知は登録メールアドレス宛に送信されます。",
+    planManagementFootnote: "ワークスペースの期限や状態変更のお知らせは登録メールアドレス宛に送信されます。",
     sectionIdentities: "ログイン方法",
     sectionSecurity: "セッションとアカウント",
     linked: "連携済み",
@@ -182,8 +177,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     readOnlyUntil: "Modo de exportación de solo lectura (hasta {{date}}). La edición está pausada.",
     graceUntil: "Período de gracia hasta {{date}}",
     pausedDetail: "La sincronización está pausada. Revisa los avisos enviados a tu correo registrado.",
-    planManagementFootnoteWithEmail: "La gestión del plan en la nube no está disponible en esta app. Los avisos de estado se envían a tu correo registrado ({{email}}).",
-    planManagementFootnote: "La gestión del plan en la nube no está disponible en esta app. Los avisos de estado se envían a tu correo registrado.",
+    planManagementFootnote: "Los avisos de vencimiento y cambios de estado del espacio se envían a tu correo registrado.",
     sectionIdentities: "Métodos de acceso",
     sectionSecurity: "Sesiones y cuenta",
     linked: "Vinculado",
@@ -210,8 +204,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     readOnlyUntil: "Schreibgeschützter Exportmodus (bis {{date}}). Bearbeitung ist pausiert.",
     graceUntil: "Kulanzzeit bis {{date}}",
     pausedDetail: "Die Online-Synchronisierung ist pausiert. Prüfe die Hinweise in deiner registrierten E-Mail.",
-    planManagementFootnoteWithEmail: "Die Verwaltung des Cloud-Tarifs ist in dieser App nicht verfügbar. Statushinweise werden an deine registrierte E-Mail ({{email}}) gesendet.",
-    planManagementFootnote: "Die Verwaltung des Cloud-Tarifs ist in dieser App nicht verfügbar. Statushinweise werden an deine registrierte E-Mail gesendet.",
+    planManagementFootnote: "Erinnerungen zum Ablauf und zu Statusänderungen werden an deine registrierte E-Mail gesendet.",
     sectionIdentities: "Anmeldemethoden",
     sectionSecurity: "Sitzungen & Konto",
     linked: "Verknüpft",
@@ -238,8 +231,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     readOnlyUntil: "Mode exportation lecture seule (jusqu'au {{date}}). L'édition est en pause.",
     graceUntil: "Période de grâce jusqu'au {{date}}",
     pausedDetail: "La synchronisation est en pause. Consultez les notifications envoyées à votre e-mail.",
-    planManagementFootnoteWithEmail: "La gestion de l'offre cloud n'est pas disponible dans cette application. Les notifications de statut sont envoyées à votre adresse e-mail enregistrée ({{email}}).",
-    planManagementFootnote: "La gestion de l'offre cloud n'est pas disponible dans cette application. Les notifications de statut sont envoyées à votre adresse e-mail enregistrée.",
+    planManagementFootnote: "Les rappels d'échéance et changements de statut sont envoyés à votre adresse e-mail enregistrée.",
     sectionIdentities: "Méthodes de connexion",
     sectionSecurity: "Sessions et compte",
     linked: "Associé",
@@ -266,8 +258,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     readOnlyUntil: "Tryb eksportu tylko do odczytu (do {{date}}). Edycja jest wstrzymana.",
     graceUntil: "Okres karencji do {{date}}",
     pausedDetail: "Synchronizacja online jest wstrzymana. Sprawdź powiadomienia e-mail.",
-    planManagementFootnoteWithEmail: "Zarządzanie planem w chmurze nie jest dostępne w tej aplikacji. Powiadomienia o statusie są wysyłane na adres {{email}}.",
-    planManagementFootnote: "Zarządzanie planem w chmurze nie jest dostępne w tej aplikacji. Powiadomienia o statusie są wysyłane na zarejestrowany adres e-mail.",
+    planManagementFootnote: "Powiadomienia o wygaśnięciu i zmianach statusu przestrzeni są wysyłane na zarejestrowany adres e-mail.",
     sectionIdentities: "Metody logowania",
     sectionSecurity: "Sesje i konto",
     linked: "Połączono",
@@ -294,8 +285,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     readOnlyUntil: "Режим только чтения (до {{date}}). Редактирование приостановлено.",
     graceUntil: "Льготный период до {{date}}",
     pausedDetail: "Синхронизация приостановлена. Проверьте уведомления на вашей почте.",
-    planManagementFootnoteWithEmail: "Управление облачным тарифом недоступно в этом приложении. Уведомления о статусе отправляются на вашу почту ({{email}}).",
-    planManagementFootnote: "Управление облачным тарифом недоступно в этом приложении. Уведомления о статусе отправляются на вашу зарегистрированную почту.",
+    planManagementFootnote: "Уведомления об окончании срока и изменении статуса отправляются на вашу зарегистрированную почту.",
     sectionIdentities: "Способы входа",
     sectionSecurity: "Сеансы и аккаунт",
     linked: "Привязан",
@@ -577,9 +567,7 @@ export const CloudAccountSettingsPanel = ({
     return null;
   })();
 
-  const planManagementFootnote = resolvedEmail
-    ? formatMobileCopy(extra.planManagementFootnoteWithEmail, { email: resolvedEmail })
-    : extra.planManagementFootnote;
+  const planManagementFootnote = extra.planManagementFootnote;
 
   return (
     <View style={styles.root}>
