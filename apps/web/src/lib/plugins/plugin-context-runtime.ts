@@ -9,9 +9,13 @@ import {
   type PluginInlineFieldAction,
   type PluginInlineFieldClickInfo,
   type PluginManifest,
+  type PluginOpenNoteOptions,
   type PluginPanel,
   type PluginSettingValue,
+  type PluginSidebarIcon,
   type PluginSidebarItemInput,
+  type PluginSidebarView,
+  type PluginSidebarViewLayout,
   type PluginThemeState,
 } from "@edgeever/plugin-api";
 import { createClientUuid } from "@/lib/client-id";
@@ -19,10 +23,13 @@ import type { EdgeEverRepository } from "@/lib/repository";
 import type { PluginSecretStorage } from "@/lib/plugins/plugin-secret-store";
 import { assertPluginMarkdownNote, structuredApiError } from "./structured-note-api";
 import type { PluginWindowMaterialRegistry } from "./plugin-window-material-adapter";
+import type { PluginLogManager } from "./plugin-log-store";
+import type { PluginProgressManager } from "./plugin-progress";
 import {
   EVENT_PERMISSIONS,
   MAX_EDITOR_ACTIONS_PER_PLUGIN,
   MAX_SIDEBAR_ITEMS_PER_PLUGIN,
+  MAX_SIDEBAR_VIEWS_PER_PLUGIN,
   STORAGE_PREFIX,
   applyPluginMarkdownEdits,
   assertPermission,
@@ -34,6 +41,8 @@ import {
   normalizeSidebarBadgeTone,
   normalizeSidebarIcon,
   normalizeSidebarLabel,
+  normalizeSidebarViewLayout,
+  normalizeSidebarViewTitle,
   readStorageItem,
   removeStorageItem,
   resolvePluginOpenNotebookId,
@@ -46,6 +55,7 @@ import type {
   PluginNotificationAdapter,
   PluginPanelAdapter,
   PluginScheduleAdapter,
+  PluginSidebarViewAdapter,
   RegisteredPluginEditorAction,
   RegisteredPluginSidebarItem,
 } from "./plugin-host-types";
@@ -56,6 +66,7 @@ export interface PluginRuntimeContextDeps {
   scope: string;
   repository: EdgeEverRepository;
   aiAdapter?: PluginHostOptions["aiAdapter"];
+  agentSessionsAdapter?: PluginHostOptions["agentSessionsAdapter"];
   publicNetworkAdapter?: PluginHostOptions["publicNetworkAdapter"];
   secretStorage: PluginSecretStorage;
   scheduleAdapter?: PluginScheduleAdapter;
@@ -63,6 +74,7 @@ export interface PluginRuntimeContextDeps {
   getEditorAdapter: () => PluginEditorAdapter | null;
   getNavigationAdapter: () => PluginNavigationAdapter | null;
   getPanelAdapter: () => PluginPanelAdapter | null;
+  getSidebarViewAdapter: () => PluginSidebarViewAdapter | null;
   getNotificationAdapter: () => PluginNotificationAdapter | null;
   getThemeState: () => PluginThemeState;
   getSettingValue: (extensionId: string, key: string, revealSecret: boolean) => Promise<PluginSettingValue | null>;
@@ -73,9 +85,14 @@ export interface PluginRuntimeContextDeps {
   embeds: Map<string, PluginEmbedRenderer & { pluginId: string }>;
   mountedEmbeds: Map<string, Set<() => void>>;
   sidebarItems: Map<string, RegisteredPluginSidebarItem & { onClick: () => void | Promise<void> }>;
+  sidebarViews: Map<string, PluginSidebarView & { pluginId: string; icon: PluginSidebarIcon; layout: PluginSidebarViewLayout }>;
+  mountedSidebarViews: Map<string, Set<() => void>>;
   editorActions: Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>;
   inlineFieldActions: Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>;
   windowMaterialRegistry: PluginWindowMaterialRegistry;
+  logManager: PluginLogManager;
+  progressManager: PluginProgressManager;
+  markErrorLogged: (error: unknown) => void;
   eventListeners: Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>;
   refreshSnapshot: () => void;
 }
@@ -84,7 +101,7 @@ export const createPluginRuntimeContext = (
   deps: PluginRuntimeContextDeps,
 ): Pick<
   PluginContext,
-  "ai" | "commands" | "schedules" | "events" | "storage" | "secrets" | "editor" | "settings" | "network" | "ui"
+  "logger" | "ai" | "agentSessions" | "commands" | "schedules" | "events" | "storage" | "secrets" | "editor" | "settings" | "network" | "ui"
 > => {
   const {
     manifest,
@@ -92,6 +109,7 @@ export const createPluginRuntimeContext = (
     scope,
     repository,
     aiAdapter,
+    agentSessionsAdapter,
     publicNetworkAdapter,
     secretStorage,
     scheduleAdapter,
@@ -99,6 +117,7 @@ export const createPluginRuntimeContext = (
     getEditorAdapter,
     getNavigationAdapter,
     getPanelAdapter,
+    getSidebarViewAdapter,
     getNotificationAdapter,
     getThemeState,
     getSettingValue,
@@ -109,9 +128,14 @@ export const createPluginRuntimeContext = (
     embeds,
     mountedEmbeds,
     sidebarItems,
+    sidebarViews,
+    mountedSidebarViews,
     editorActions,
     inlineFieldActions,
     windowMaterialRegistry,
+    logManager,
+    progressManager,
+    markErrorLogged,
     eventListeners,
     refreshSnapshot,
   } = deps;
@@ -134,6 +158,24 @@ export const createPluginRuntimeContext = (
   };
 
   return {
+    logger: {
+      debug: (message, detail) => {
+        if (lifetime.signal.aborted) return;
+        logManager.record(manifest.id, { level: "debug", source: "plugin", message, detail });
+      },
+      info: (message, detail) => {
+        if (lifetime.signal.aborted) return;
+        logManager.record(manifest.id, { level: "info", source: "plugin", message, detail });
+      },
+      warn: (message, detail) => {
+        if (lifetime.signal.aborted) return;
+        logManager.record(manifest.id, { level: "warn", source: "plugin", message, detail });
+      },
+      error: (message, detail) => {
+        if (lifetime.signal.aborted) return;
+        logManager.record(manifest.id, { level: "error", source: "plugin", message, detail });
+      },
+    },
     ai: {
       status: async () => {
         assertPermission(manifest, "ai:generate"); lifetime.signal.throwIfAborted();
@@ -162,6 +204,28 @@ export const createPluginRuntimeContext = (
         const { transcribeMediaBlob } = await import("@/lib/transcribe-note-resource");
         const result = await transcribeMediaBlob(media, signal);
         signal.throwIfAborted();
+        return result;
+      },
+    },
+    agentSessions: {
+      listSources: async () => {
+        assertPermission(manifest, "agent-sessions:read");
+        lifetime.signal.throwIfAborted();
+        if (!agentSessionsAdapter) {
+          throw new Error("Local AI agent session scanning is only available in the EdgeEver desktop app.");
+        }
+        const result = await agentSessionsAdapter.listSources();
+        lifetime.signal.throwIfAborted();
+        return result;
+      },
+      scan: async (input) => {
+        assertPermission(manifest, "agent-sessions:read");
+        lifetime.signal.throwIfAborted();
+        if (!agentSessionsAdapter) {
+          throw new Error("Local AI agent session scanning is only available in the EdgeEver desktop app.");
+        }
+        const result = await agentSessionsAdapter.scan(input);
+        lifetime.signal.throwIfAborted();
         return result;
       },
     },
@@ -441,6 +505,66 @@ export const createPluginRuntimeContext = (
         assertPermission(manifest, "ui:notices");
         onNotice?.(message);
       },
+      withProgress: async (options, task) => {
+        lifetime.signal.throwIfAborted();
+        if (typeof task !== "function") throw new Error("Plugin progress requires a task function.");
+        const title = typeof options?.title === "string" ? options.title.trim() : "";
+        const initialMessage = typeof options?.message === "string" ? options.message.trim() : "";
+        const handle = progressManager.startExplicit({
+          pluginId: manifest.id,
+          pluginName: manifest.name,
+          options,
+          lifetimeSignal: lifetime.signal,
+          onMessageChange: (message, percent) => {
+            logManager.record(manifest.id, {
+              level: "info",
+              source: "plugin",
+              message: percent !== null ? `${title}: ${message} (${percent}%)` : `${title}: ${message}`,
+            });
+          },
+        });
+        logManager.record(manifest.id, {
+          level: "info",
+          source: "host",
+          message: initialMessage
+            ? `Progress started: ${title} — ${initialMessage}`
+            : `Progress started: ${title}`,
+        });
+        try {
+          const result = await task({ report: handle.report }, handle.signal);
+          if (handle.signal.aborted && !lifetime.signal.aborted) {
+            handle.markCancelled();
+            logManager.record(manifest.id, {
+              level: "warn",
+              source: "host",
+              message: `Progress cancelled: ${title}`,
+            });
+          } else {
+            handle.succeed();
+          }
+          return result;
+        } catch (error) {
+          if (handle.signal.aborted && !lifetime.signal.aborted) {
+            handle.markCancelled();
+            logManager.record(manifest.id, {
+              level: "warn",
+              source: "host",
+              message: `Progress cancelled: ${title}`,
+            });
+          } else {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            handle.fail(errorMessage);
+            markErrorLogged(error);
+            logManager.record(manifest.id, {
+              level: "error",
+              source: "host",
+              message: `Progress failed: ${title} — ${errorMessage}`,
+              detail: error,
+            });
+          }
+          throw error;
+        }
+      },
       openNote: async (noteId, options) => {
         assertPermission(manifest, "ui:navigation");
         const navigationAdapter = getNavigationAdapter();
@@ -450,7 +574,13 @@ export const createPluginRuntimeContext = (
         }
         const note = (await repository.getMemo(noteId)).memo;
         if (note.isDeleted) throw new Error("Deleted notes cannot be opened from a plugin.");
-        await navigationAdapter.openNote(note.id, note.notebookId, options?.search ? { search: options.search } : undefined);
+        const openOptions: PluginOpenNoteOptions | undefined = options?.search || options?.exitSidebarView === true
+          ? {
+            ...(options.search ? { search: options.search } : {}),
+            ...(options.exitSidebarView === true ? { exitSidebarView: true } : {}),
+          }
+          : undefined;
+        await navigationAdapter.openNote(note.id, note.notebookId, openOptions);
       },
       openNotebook: async (notebookId) => {
         assertPermission(manifest, "ui:navigation");
@@ -543,6 +673,55 @@ export const createPluginRuntimeContext = (
             },
             dispose,
           };
+        },
+        registerView: (view: PluginSidebarView) => {
+          assertPermission(manifest, "ui:navigation");
+          if (!/^[a-z0-9][a-z0-9._-]*$/i.test(view.id)) throw new Error("Plugin sidebar view id is invalid.");
+          if (typeof view.mount !== "function") throw new Error("Plugin sidebar view requires a mount function.");
+          const key = `${manifest.id}:${view.id}`;
+          if (sidebarViews.has(key)) throw new Error(`Plugin sidebar view already exists: ${view.id}`);
+          let pluginCount = 0;
+          for (const existing of sidebarViews.values()) {
+            if (existing.pluginId === manifest.id) pluginCount += 1;
+          }
+          if (pluginCount >= MAX_SIDEBAR_VIEWS_PER_PLUGIN) {
+            throw new Error(`Plugins can register at most ${MAX_SIDEBAR_VIEWS_PER_PLUGIN} sidebar view.`);
+          }
+          sidebarViews.set(key, {
+            ...view,
+            pluginId: manifest.id,
+            title: normalizeSidebarViewTitle(view.title),
+            icon: normalizeSidebarIcon(view.icon),
+            layout: normalizeSidebarViewLayout(view.layout),
+          });
+          refreshSnapshot();
+          let disposed = false;
+          const dispose = () => {
+            if (disposed) return;
+            disposed = true;
+            const deleted = sidebarViews.delete(key);
+            for (const cleanup of Array.from(mountedSidebarViews.get(key) ?? [])) {
+              try { cleanup(); } catch { /* Cleanup must not strand the host. */ }
+            }
+            if (deleted) refreshSnapshot();
+          };
+          disposers.push(dispose);
+          return dispose;
+        },
+        openView: async (viewId: string) => {
+          assertPermission(manifest, "ui:navigation");
+          if (!sidebarViews.has(`${manifest.id}:${viewId}`)) {
+            throw new Error(`Plugin sidebar view is not registered: ${viewId}`);
+          }
+          const adapter = getSidebarViewAdapter();
+          if (!adapter) throw new Error("Plugin sidebar views are unavailable in this host.");
+          await adapter.openSidebarView(manifest.id, viewId);
+        },
+        closeView: async () => {
+          assertPermission(manifest, "ui:navigation");
+          const adapter = getSidebarViewAdapter();
+          if (!adapter) throw new Error("Plugin sidebar views are unavailable in this host.");
+          await adapter.closeSidebarView();
         },
       },
       notifications: {

@@ -351,10 +351,12 @@ export const RichEditorModal = ({
     deleteResource,
     downloadResource,
     loadEditorResource,
+    loadVideoThumbnail,
     openResourceWithApp,
     renameResource,
     saveResourceAs,
     selectResource,
+    selectVideo,
   } = useMobileEditorResourceActions({
     baseUrl,
     canMutate: canMutateEditorResource,
@@ -362,6 +364,7 @@ export const RichEditorModal = ({
     editorRef,
     onLoadFailure: imageLoadFailureNotifier,
     onSelect: setResourceTarget,
+    onSelectVideo: setVideoTarget,
     resolvedLocale,
     resourceCacheRef: resourceDataUrlCacheRef,
     sessionBaseUrl: session?.baseUrl,
@@ -387,7 +390,9 @@ export const RichEditorModal = ({
         onAiCancel={cancelSelectionAi}
         onAiRequest={requestSelectionAi}
         onResourcePress={selectResource}
+        onVideoPreview={selectVideo}
         onLoadResource={loadEditorResource}
+        onLoadVideoThumbnail={loadVideoThumbnail}
         onPickImage={pickAndUploadImage}
         onRecordAudio={recordAndUploadAudio}
         onReady={async (elapsedMs) => {
@@ -412,7 +417,7 @@ export const RichEditorModal = ({
         theme={resolvedTheme}
       />
     ) : null),
-    [aiPromptsJson, baseUrl, cancelSelectionAi, editorStartup.attempt, initialFocus, loadEditorResource, memo?.id, requestSelectionAi, resolvedLocale, resolvedTheme, selectResource],
+    [aiPromptsJson, baseUrl, cancelSelectionAi, editorStartup.attempt, initialFocus, loadEditorResource, loadVideoThumbnail, memo?.id, requestSelectionAi, resolvedLocale, resolvedTheme, selectResource, selectVideo],
   );
 
   useEffect(() => {

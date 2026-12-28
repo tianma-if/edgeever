@@ -161,6 +161,7 @@ export const DiagramEditorPane = ({
   const savedSnapshotRef = useRef(document ? diagramEditorSnapshot(memo.title ?? "", document) : "");
   const viewOnlyRef = useRef(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [selectedNodeLabel, setSelectedNodeLabel] = useState("");
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [selectedEdgeLabel, setSelectedEdgeLabel] = useState("");
@@ -210,6 +211,8 @@ export const DiagramEditorPane = ({
   const [imagePreview, setImagePreview] = useState<DiagramImage | null>(null);
   const [uploadingNodeImage, setUploadingNodeImage] = useState(false);
   const [nodeImageRevision, setNodeImageRevision] = useState(0);
+  const [nodeParentRevision, setNodeParentRevision] = useState(0);
+  const [nodeStyleRevision, setNodeStyleRevision] = useState(0);
   const nodeImageInputRef = useRef<HTMLInputElement | null>(null);
   const singleTouchRef = useRef(false);
   const [flowQuickCreate, setFlowQuickCreate] = useState<FlowQuickCreateState | null>(null);
@@ -404,10 +407,12 @@ export const DiagramEditorPane = ({
     setDirty,
     setDirtyVersion,
     setSelectedNodeId,
+    setSelectedNodeIds,
     setSelectedNodeLabel,
     setSelectedEdgeId,
     setSelectedEdgeLabel,
     setHasSelection,
+    setNodeParentRevision,
     setImagePreview,
     setFlowQuickCreate,
     t,
@@ -439,7 +444,14 @@ export const DiagramEditorPane = ({
     handlePendingArchitecturePlacement,
     updateSelectedLabel,
     updateSelectedResourceIcon,
+    updateSelectedNodesColor,
+    alignSelectedNodes,
+    distributeSelectedNodes,
+    groupSelectedNodes,
+    ungroupSelectedNodes,
+    assignSelectedParentBoundary,
     updateSelectedEdgeLabel,
+    updateSelectedEdgeStyle,
     createConnectedFlowNode,
     removeSelected,
     runHistoryAction,
@@ -452,6 +464,7 @@ export const DiagramEditorPane = ({
     theme,
     structure,
     selectedNodeId,
+    selectedNodeIds,
     selectedEdgeId,
     pendingArchitectureItem,
     flowQuickCreate,
@@ -474,12 +487,15 @@ export const DiagramEditorPane = ({
     setPendingArchitectureItem,
     setFlowQuickCreate,
     setSelectedNodeId,
+    setSelectedNodeIds,
     setSelectedNodeLabel,
     setSelectedEdgeId,
     setSelectedEdgeLabel,
     setHasSelection,
     setDirty,
     setHistoryState,
+    setNodeParentRevision,
+    setNodeStyleRevision,
     setOutlineDraft,
     setOutlineError,
     setOutlinePendingBulk,
@@ -777,10 +793,13 @@ export const DiagramEditorPane = ({
               documentKind={document.kind}
               readOnly={readOnly}
               selectedNodeId={selectedNodeId}
+              selectedNodeIds={selectedNodeIds}
               selectedNodeLabel={selectedNodeLabel}
               selectedEdgeId={selectedEdgeId}
               selectedEdgeLabel={selectedEdgeLabel}
               nodeImageRevision={nodeImageRevision}
+              nodeParentRevision={nodeParentRevision}
+              nodeStyleRevision={nodeStyleRevision}
               uploadingNodeImage={uploadingNodeImage}
               graphRef={graphRef}
               nodeImageInputRef={nodeImageInputRef}
@@ -788,8 +807,15 @@ export const DiagramEditorPane = ({
               onPreviewImage={setImagePreview}
               onRemoveImage={removeImageFromSelectedMindMapNode}
               onUpdateResourceIcon={updateSelectedResourceIcon}
+              onUpdateNodesColor={updateSelectedNodesColor}
+              onAlignNodes={alignSelectedNodes}
+              onDistributeNodes={distributeSelectedNodes}
+              onGroupNodes={groupSelectedNodes}
+              onUngroupNodes={ungroupSelectedNodes}
+              onAssignParentBoundary={assignSelectedParentBoundary}
               onUpdateLabel={updateSelectedLabel}
               onUpdateEdgeLabel={updateSelectedEdgeLabel}
+              onUpdateEdgeStyle={updateSelectedEdgeStyle}
               t={t}
             />
           )}
@@ -812,6 +838,7 @@ export const DiagramEditorPane = ({
             data-diagram-kind={document.kind}
             data-label-mode={denseArchitecture && !showAllArchitectureLabels ? "focus" : "all"}
             data-diagram-theme={theme}
+            data-node-editing={nodeEditor ? "true" : undefined}
             data-shift-select={shiftSelectActive ? "active" : undefined}
             data-space-pan={spacePanActive ? "active" : undefined}
             tabIndex={0}

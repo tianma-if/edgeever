@@ -75,7 +75,25 @@ export type SyncQueueStatusItem = {
 
 export type RetryableSyncQueueItem = SyncQueueStatusItem & {
   nextAttemptAt: string | null;
+  /** When explicitly `false`, an `error` item is halted until manually retried. */
+  retryable?: boolean;
 };
+
+const MAX_RETRY_AFTER_MS = 15 * 60_000;
+
+/**
+ * Non-retryable 4xx states (`400`, `401`, `402`, `403`, `405`, `410`, `413`, `415`, `422`)
+ * must halt automatic retries so clients never hammer a read-only, over-quota,
+ * suspended, deleted, or revoked SaaS workspace.
+ */
+const NON_RETRYABLE_SYNC_STATUSES = new Set([400, 401, 402, 403, 405, 410, 413, 415, 422]);
+
+export const isRetryableSyncStatus = (status: number): boolean =>
+  status === 0 || status === 408 || status === 429 || status >= 500 || (status >= 400 && status < 500 && !NON_RETRYABLE_SYNC_STATUSES.has(status));
+
+export const isSyncQueueItemAutoRetryable = (
+  item: Pick<RetryableSyncQueueItem, "status" | "retryable">,
+): boolean => !(item.status === "error" && item.retryable === false);
 
 export type MemoSyncBase = {
   revision: number;
@@ -185,8 +203,18 @@ export const summarizeSyncQueue = (
 export const getSyncRetryDelayMs = (attemptCount: number) =>
   Math.min(5 * 60_000, 2 ** Math.min(Math.max(0, attemptCount), 6) * 1000);
 
-export const getSyncRetryAt = (attemptCount: number, now = Date.now()) =>
-  new Date(now + getSyncRetryDelayMs(attemptCount)).toISOString();
+export const getSyncRetryAt = (
+  attemptCount: number,
+  now = Date.now(),
+  retryAfterSeconds?: number | null,
+) => {
+  const backoffMs = getSyncRetryDelayMs(attemptCount);
+  const retryAfterMs =
+    typeof retryAfterSeconds === "number" && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+      ? Math.min(Math.round(retryAfterSeconds) * 1000, MAX_RETRY_AFTER_MS)
+      : 0;
+  return new Date(now + Math.max(backoffMs, retryAfterMs)).toISOString();
+};
 
 export const getNextSyncQueueRetryDelay = (
   items: ReadonlyArray<RetryableSyncQueueItem>,
@@ -194,7 +222,7 @@ export const getNextSyncQueueRetryDelay = (
   minimumDelayMs = 250
 ): number | null => {
   const retryTimes = items
-    .filter((item) => item.status === "pending" || item.status === "error" || item.status === "syncing")
+    .filter((item) => (item.status === "pending" || item.status === "error" || item.status === "syncing") && isSyncQueueItemAutoRetryable(item))
     .map((item) => (item.nextAttemptAt ? Date.parse(item.nextAttemptAt) : now))
     .filter(Number.isFinite);
 

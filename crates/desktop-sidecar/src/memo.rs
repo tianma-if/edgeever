@@ -16,7 +16,7 @@ use crate::{
 pub(crate) use batch::{delete_memos, empty_trash, merge_memos, move_memos, pin_memos};
 #[cfg(test)]
 pub(crate) use batch::{resolve_custom_merge_title, resolve_sidecar_merge_markdown};
-pub(crate) use search::list_memos;
+pub(crate) use search::{list_memos, sync_dirty_bigrams};
 
 pub(super) fn summary_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
     let tags: String = row.get("tags_json")?;

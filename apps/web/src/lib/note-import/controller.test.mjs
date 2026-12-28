@@ -306,3 +306,14 @@ test("open(format) preselects the source format only while idle", () => {
     controller.dispose();
   }
 });
+
+test("dismissal while restarting a finished import keeps the dialog closed", async () => {
+  const controller = new NoteImportController(null, "http://import.test", () => "Owner", async () => {});
+  try {
+    controller.update({ phase: "finished", open: true, format: "yuque" });
+    const restarting = controller.restart();
+    controller.dismiss();
+    await restarting;
+    expect(controller.getSnapshot()).toMatchObject({ open: false, phase: "idle" });
+  } finally { controller.dispose(); }
+});

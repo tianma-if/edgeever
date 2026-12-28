@@ -9,11 +9,14 @@ import {
   getNextSyncQueueRetryDelay,
   getSyncRetryAt,
   isMemoSyncBaseCurrent,
+  isRetryableSyncStatus,
+  isSyncQueueItemAutoRetryable,
   markdownToDoc,
   summarizeSyncQueue,
   type MemoDetail,
   type SyncQueueSummary,
   type SyncRunResult,
+  type TiptapDoc,
 } from "@edgeever/shared/mobile-native";
 import { readMobileMemoDraft } from "./mobile-drafts";
 
@@ -25,6 +28,7 @@ export type MobileMemoUpdateSyncPayload = {
   expectedRevision: number;
   expectedContentHash: string;
   title: string;
+  contentJson?: TiptapDoc;
   contentMarkdown: string;
   notebookId: string;
   tags: string[];
@@ -33,6 +37,7 @@ export type MobileMemoUpdateSyncPayload = {
 export type MobileMemoCreateSyncPayload = {
   memoId: string;
   title: string;
+  contentJson?: TiptapDoc;
   contentMarkdown: string;
   notebookId: string;
   tags: string[];
@@ -45,6 +50,7 @@ type MobileSyncQueueItemBase = {
   status: "pending" | "syncing" | "conflict" | "error";
   attemptCount: number;
   lastError: string | null;
+  retryable?: boolean;
   nextAttemptAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -86,6 +92,7 @@ export const queueMobileMemoCreate = async (scope: string, payload: MobileMemoCr
       payload,
       attemptCount: existing?.attemptCount ?? 0,
       lastError: null,
+      retryable: true,
       nextAttemptAt: null,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -108,11 +115,13 @@ export const queueMobileMemoUpdate = async (scope: string, payload: MobileMemoUp
         payload: {
           ...pendingCreate.payload,
           title: payload.title,
+          ...(payload.contentJson !== undefined ? { contentJson: payload.contentJson } : {}),
           contentMarkdown: payload.contentMarkdown,
           notebookId: payload.notebookId,
           tags: payload.tags,
         },
         lastError: null,
+        retryable: true,
         nextAttemptAt: null,
         updatedAt: now,
         version: pendingCreate.version + 1,
@@ -127,6 +136,7 @@ export const queueMobileMemoUpdate = async (scope: string, payload: MobileMemoUp
       payload,
       attemptCount: existing?.attemptCount ?? 0,
       lastError: null,
+      retryable: true,
       nextAttemptAt: null,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -161,17 +171,25 @@ export const clearMobileMemoUpdateQueueItem = async (scope: string, memoId: stri
  * Clear backoff so the next sync pass retries immediately.
  * Conflict items stay conflicted until the user resolves them.
  */
-export const armMobileSyncQueueImmediateRetry = async (scope: string) => {
+export const armMobileSyncQueueImmediateRetry = async (
+  scope: string,
+  options: { includeNonRetryable?: boolean } = {},
+) => {
+  const includeNonRetryable = options.includeNonRetryable ?? true;
   const now = new Date().toISOString();
   await mutateMobileSyncQueue(scope, (items) =>
     items.map((item) => {
       if (item.status === "conflict") {
         return item;
       }
+      if (!includeNonRetryable && !isSyncQueueItemAutoRetryable(item)) {
+        return item;
+      }
       if (item.status === "pending" || item.status === "error" || item.status === "syncing") {
         return {
           ...item,
           status: "pending",
+          retryable: true,
           nextAttemptAt: null,
           updatedAt: now,
         };
@@ -222,8 +240,23 @@ export const markMobileMemoUpdateError = async (scope: string, memoId: string, l
   return loadMobileSyncQueueSummary(scope);
 };
 
-export const getMobileSyncErrorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "Sync failed";
+export const getMobileSyncErrorMessage = (error: unknown) => {
+  if (error instanceof ApiRequestError) {
+    if (error.status === 402 || error.code === "tenant_suspended") {
+      return "当前工作区已暂停，请检查账号状态。";
+    }
+    if (error.status === 410 || error.code === "tenant_deleted") {
+      return "当前工作区不可用。";
+    }
+    if (error.code === "instance_read_only" || error.code === "maintenance_read_only") {
+      return "当前工作区处于只读模式，暂不可保存更改。";
+    }
+    if (error.code === "storage_quota_exceeded" || error.status === 413) {
+      return "存储空间已达上限，请清理附件后重试。";
+    }
+  }
+  return error instanceof Error ? error.message : "Sync failed";
+};
 
 export const isMobileSyncConflictError = (error: unknown) => {
   if (!(error instanceof ApiRequestError)) {
@@ -314,7 +347,7 @@ export const syncMobileQueuedChanges = async (
   const now = new Date();
   const items = (await readMobileSyncQueue(scope))
     .filter((item) => item.status === "pending" || item.status === "error" || item.status === "syncing")
-    .filter((item) => options.force || !item.nextAttemptAt || new Date(item.nextAttemptAt) <= now)
+    .filter((item) => options.force || (isSyncQueueItemAutoRetryable(item) && (!item.nextAttemptAt || new Date(item.nextAttemptAt) <= now)))
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 
   for (const item of items) {
@@ -351,13 +384,17 @@ export const syncMobileQueuedChanges = async (
       result.synced += 1;
     } catch (error) {
       const status = isMobileSyncConflictError(error) ? "conflict" : "error";
+      const retryable = status === "error"
+        && (!(error instanceof ApiRequestError) || isRetryableSyncStatus(error.status));
+      const retryAfterSeconds = error instanceof ApiRequestError ? error.retryAfterSeconds : undefined;
       const attemptCount = item.attemptCount + 1;
 
       await updateMobileSyncQueueItem(scope, item.id, {
         status,
         attemptCount,
         lastError: getMobileSyncErrorMessage(error),
-        nextAttemptAt: status === "error" ? getSyncRetryAt(attemptCount) : null,
+        retryable,
+        nextAttemptAt: retryable ? getSyncRetryAt(attemptCount, Date.now(), retryAfterSeconds) : null,
         updatedAt: new Date().toISOString(),
       }, itemVersion);
 
@@ -390,6 +427,7 @@ const syncMobileQueueItem = async (client: ReturnType<typeof createMobileEdgeEve
     const response = await client.createMemo({
       notebookId: item.payload.notebookId,
       title: item.payload.title,
+      ...(item.payload.contentJson !== undefined ? { contentJson: item.payload.contentJson } : {}),
       contentMarkdown: item.payload.contentMarkdown,
       tags: item.payload.tags,
       createdAt: item.payload.createdAt,
@@ -412,6 +450,7 @@ const syncMobileQueueItem = async (client: ReturnType<typeof createMobileEdgeEve
     expectedContentHash: item.payload.expectedContentHash,
     editSessionId: editSession.id,
     title: item.payload.title,
+    ...(item.payload.contentJson !== undefined ? { contentJson: item.payload.contentJson } : {}),
     contentMarkdown: item.payload.contentMarkdown,
     notebookId: item.payload.notebookId,
     tags: item.payload.tags,
@@ -514,7 +553,7 @@ const promoteQueuedMemoCreate = async (
       return items;
     }
     const now = new Date().toISOString();
-    const contentJson = markdownToDoc(current.payload.contentMarkdown);
+    const contentJson = current.payload.contentJson ?? markdownToDoc(current.payload.contentMarkdown);
     const contentText = docToText(contentJson);
     // Preserve newer local edits on the remapped mirror row while keeping the
     // server's authoritative id, revision, and contentHash for the follow-up update.
@@ -539,6 +578,7 @@ const promoteQueuedMemoCreate = async (
         expectedRevision: memo.revision,
         expectedContentHash: memo.contentHash,
         title: current.payload.title,
+        contentJson,
         contentMarkdown: current.payload.contentMarkdown,
         notebookId: current.payload.notebookId,
         tags: current.payload.tags,

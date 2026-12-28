@@ -76,6 +76,8 @@ export type MemoListHeaderProps = {
   onSelectSharedNotebook?: (notebookId: string | null) => void;
   onSetSearchFocused: (focused: boolean) => void;
   onSearchChange: (value: string) => void;
+  onSearchCompositionStart?: () => void;
+  onSearchCompositionEnd?: (value: string) => void;
   onClearSearch: () => void;
   onCancelMobileSearch: () => void;
   onResetListConstraints: () => void;
@@ -138,6 +140,8 @@ export function MemoListHeader({
   onSelectSharedNotebook,
   onSetSearchFocused,
   onSearchChange,
+  onSearchCompositionStart,
+  onSearchCompositionEnd,
   onClearSearch,
   onCancelMobileSearch,
   onResetListConstraints,
@@ -211,6 +215,8 @@ export function MemoListHeader({
               enterKeyHint="search"
               spellCheck={false}
               onChange={(event) => onSearchChange(event.target.value)}
+              onCompositionStart={onSearchCompositionStart}
+              onCompositionEnd={(event) => onSearchCompositionEnd?.(event.currentTarget.value)}
               onFocus={() => onSetSearchFocused(true)}
               onBlur={() => onSetSearchFocused(false)}
               onKeyDown={(event) => {
@@ -369,6 +375,8 @@ export function MemoListHeader({
             enterKeyHint="search"
             spellCheck={false}
             onChange={(event) => onSearchChange(event.target.value)}
+            onCompositionStart={onSearchCompositionStart}
+            onCompositionEnd={(event) => onSearchCompositionEnd?.(event.currentTarget.value)}
             onFocus={() => onSetSearchFocused(true)}
             onBlur={() => onSetSearchFocused(false)}
             onKeyDown={(event) => {

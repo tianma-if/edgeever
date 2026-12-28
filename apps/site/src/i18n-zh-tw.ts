@@ -237,7 +237,7 @@ export const zhTwSiteCopy = {
       },
       {
         title: "全平台客戶端與多端同步",
-        summary: "覆蓋 macOS、Windows、iOS、Android、瀏覽器剪藏外掛與 Web/PWA，擺脫商業軟體的裝置數限制。",
+        summary: "覆蓋 macOS、Windows、iOS、Android、瀏覽器剪藏外掛與 Web 端，擺脫商業軟體的裝置數限制。",
         points: [
           "不限裝置登入數：自建專屬 API，徹底打破商業筆記「免費版僅限 2 台裝置」的枷鎖。",
           "macOS 桌面端：基於 Electron + Rust sidecar + SQLite，兼顧極致本地效能、ACP 本機協同與離線編輯同步。",

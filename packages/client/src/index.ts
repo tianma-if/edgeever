@@ -5,8 +5,12 @@ import type {
   BackupState,
   BackupVersion,
   CreatedApiToken,
+  ListMcpOAuthGrantsResponse,
   LoginInput,
   LoginMfaInput,
+  McpOAuthAuthorizeInput,
+  McpOAuthAuthorizeResponse,
+  McpOAuthClientMetadata,
   MemoDetail,
   MemoEditSession,
   MemoListScope,
@@ -399,6 +403,38 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         method: "DELETE",
       }),
 
+    getMcpOAuthClientMetadata: (params: {
+      clientId: string;
+      redirectUri: string;
+      codeChallenge: string;
+      codeChallengeMethod: string;
+      resource?: string | null;
+      scope?: string | null;
+    }) => {
+      const search = new URLSearchParams({
+        client_id: params.clientId,
+        redirect_uri: params.redirectUri,
+        code_challenge: params.codeChallenge,
+        code_challenge_method: params.codeChallengeMethod,
+      });
+      if (params.resource) search.set("resource", params.resource);
+      if (params.scope) search.set("scope", params.scope);
+      return request<McpOAuthClientMetadata>(`/api/v1/oauth/client-metadata?${search.toString()}`);
+    },
+
+    submitMcpOAuthAuthorize: (payload: McpOAuthAuthorizeInput) =>
+      request<McpOAuthAuthorizeResponse>("/api/v1/oauth/authorize", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    listMcpOAuthGrants: () => request<ListMcpOAuthGrantsResponse>("/api/v1/oauth/grants"),
+
+    revokeMcpOAuthGrant: (grantId: string) =>
+      request<{ ok: true }>(`/api/v1/oauth/grants/${encodeURIComponent(grantId)}`, {
+        method: "DELETE",
+      }),
+
     listMemos: (params: {
       scope?: MemoListScope;
       notebookId?: string | null;
@@ -542,6 +578,12 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       return request<MemoResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}${suffix}`);
     },
 
+    getTablePageNotebook: (memoId: string) =>
+      request<{ notebookId: string | null }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/page-notebook`),
+    setTablePageNotebook: (memoId: string, notebookId: string | null) =>
+      request<{ notebookId: string | null }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/page-notebook`, {
+        method: "PUT", body: JSON.stringify({ notebookId }),
+      }),
     openTablePage: (memoId: string, recordId: string) =>
       request<{ memo: MemoDetail }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/page`, {
         method: "POST", body: JSON.stringify({ recordId }),

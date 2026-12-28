@@ -17,7 +17,9 @@ const {
   listLocalMemos,
   putLocalTemplate,
   putLocalMemo,
+  putSyncedMemoUpdate,
   putLocalMemoUpdate,
+  deleteLocalMemo,
   applyLocalTagRename,
   applyLocalMemoMove,
   applyLocalMemoPin,
@@ -304,6 +306,20 @@ describe("local mirror", () => {
       else if (sort === "title-desc") expect(restIds).toEqual([zulu.id, alpha.id]);
       else expect(restIds.sort()).toEqual([alpha.id, zulu.id].sort());
     }
+  });
+
+  test("a late update acknowledgement cannot resurrect a soft-deleted or permanently deleted memo", async () => {
+    const scope = createLocalDataScope("https://notes.example.org", "user-1");
+    const memo = await createLocalMemo(scope, { notebookId: "inbox", title: "Original" });
+    const response = { ...memo, title: "Server acknowledgement", revision: 1 };
+    expect(await putSyncedMemoUpdate(scope, response)).toBe(true);
+    expect(await getLocalMemo(scope, memo.id)).toMatchObject({ title: response.title, revision: 1 });
+    await deleteLocalMemo(scope, memo.id);
+    expect(await putSyncedMemoUpdate(scope, response)).toBe(false);
+    expect(await getLocalMemo(scope, memo.id)).toMatchObject({ isDeleted: true });
+    await deleteLocalMemo(scope, memo.id, true);
+    expect(await putSyncedMemoUpdate(scope, response)).toBe(false);
+    expect(await getLocalMemo(scope, memo.id)).toBeNull();
   });
 
   test("updates local content and preserves the memo identity", async () => {

@@ -1,5 +1,5 @@
 import type { Notebook } from "@edgeever/shared";
-import { importsIntoNotebook, IMPORT_DESTINATION_RESULT_KEY, type ImportFile, type ImportFormat, type ImportIssue, type ImportNotebook, type ImportNoteResult, type ImportRunResult, type ImportSummary } from "@edgeever/shared/note-import/types";
+import { importsIntoNotebook, IMPORT_DESTINATION_RESULT_KEY, type ImportFile, type ImportSourceFormat, type ImportIssue, type ImportNotebook, type ImportNoteResult, type ImportRunResult, type ImportSummary } from "@edgeever/shared/note-import/types";
 import type { ImportProgress } from "./execute";
 import type { BrowserImportReader } from "./browser-reader";
 import { api, createNoteImportClient } from "../api";
@@ -10,7 +10,7 @@ import type { SheetChange, SpreadsheetSummary } from "./spreadsheet-session";
 
 export type NoteImportSnapshot = {
   open: boolean; phase: "idle" | "scanning" | "ready" | "running" | "finished";
-  format: ImportFormat; summary?: ImportSummary & Partial<Pick<SpreadsheetSummary, "spreadsheet">>; error?: string;
+  format: ImportSourceFormat; summary?: ImportSummary & Partial<Pick<SpreadsheetSummary, "spreadsheet">> & { yuque?: import("./yuque").YuquePreview }; error?: string;
   includeUnreferencedAttachments: boolean;
   skipInvalidEvernoteAttachments: boolean;
   markdownFolderName?: string; keepMarkdownRoot?: boolean;
@@ -49,7 +49,7 @@ export class NoteImportController {
     for (const listener of this.listeners) listener();
   }
   activate = () => { this.active = true; };
-  open = (format?: ImportFormat, defaultParentId = "") => {
+  open = (format?: ImportSourceFormat, defaultParentId = "") => {
     if (this.snapshot.phase === "idle") {
       this.generation++;
       this.defaultParentId = defaultParentId;
@@ -76,7 +76,7 @@ export class NoteImportController {
     const generation = ++this.generation;
     return () => this.active && this.snapshot.open && this.snapshot.phase === "idle" && generation === this.generation;
   };
-  setFormat = (format: ImportFormat) => {
+  setFormat = (format: ImportSourceFormat) => {
     if (this.snapshot.phase !== "idle" || this.snapshot.format === format) return;
     this.generation++;
     this.update({ format, error: undefined });
@@ -110,7 +110,13 @@ export class NoteImportController {
     const { phase, markdownFolderName, parentId } = this.snapshot;
     if (phase === "ready" && markdownFolderName) this.select(this.files, parentId, markdownFolderName, keepMarkdownRoot);
   };
-  select = (files: ImportFile[], parentId?: string, markdownFolderName?: string, keepMarkdownRoot = Boolean(markdownFolderName)) => {
+  toggleYuqueSheet = (path: string) => {
+    const { phase, summary, parentId } = this.snapshot;
+    if (phase !== "ready" || !summary?.yuque) return;
+    const selected = summary.yuque.sheets.filter(sheet => sheet.path === path ? !sheet.selected : sheet.selected);
+    this.select(this.files, parentId, undefined, false, selected.map(sheet => sheet.path));
+  };
+  select = (files: ImportFile[], parentId?: string, markdownFolderName?: string, keepMarkdownRoot = Boolean(markdownFolderName), selectedSheets?: string[]) => {
     if (!files.length || this.snapshot.phase === "running" || this.snapshot.phase === "scanning") return;
     const generation = ++this.generation;
     const markdown = this.snapshot.format === "markdown";
@@ -121,6 +127,7 @@ export class NoteImportController {
     if (markdown) files = files.map(file => ({ ...file, expandArchive: false }));
     this.files = files;
     const options = {
+      selectedSheets,
       includeUnreferencedAttachments: this.snapshot.includeUnreferencedAttachments,
       skipInvalidEvernoteAttachments: this.snapshot.skipInvalidEvernoteAttachments,
       ...(markdown && keepMarkdownRoot ? { markdownRootName: markdownFolderName } : {}),
@@ -239,11 +246,14 @@ export class NoteImportController {
     });
   };
   restart = async () => {
-    await this.work;
-    await this.reader?.close(); this.reader = undefined;
-    this.generation++;
+    if (this.snapshot.phase !== "finished") return;
+    const reader = this.reader;
+    this.reader = undefined;
+    const generation = ++this.generation;
     this.files = [];
     this.update({ phase: "idle", open: true, skipInvalidEvernoteAttachments: true, summary: undefined, error: undefined, outcome: undefined, progress: undefined, results: [], issues: [], folders: [], parentId: "" });
+    try { await reader?.close(); }
+    catch (error) { if (generation === this.generation) this.update({ error: String(error) }); }
   };
   dispose = () => {
     this.files = [];

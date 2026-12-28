@@ -28,3 +28,24 @@ export const rememberWorkspaceNotebook = (scope: string, notebookId: string | nu
     // The current selection remains usable without local storage.
   }
 };
+
+export const resolveDemoStartupNotebookId = ({
+  demoMode,
+  prefersChinese,
+  notebooks,
+}: {
+  demoMode: boolean;
+  prefersChinese: boolean;
+  notebooks: ReadonlyArray<{ id: string; slug: string | null }>;
+}): string | null => {
+  if (!demoMode) return null;
+  // Seeded demo notebooks exist only in Chinese and English (stored slugs/ids).
+  const demoNotebook = prefersChinese
+    ? { slug: "demo-features", id: "nb_demo_features" }
+    : { slug: "feature-demos", id: "nb_demo_features_en" };
+  const preferredNotebookId = notebooks.find((notebook) => notebook.slug === demoNotebook.slug)?.id
+    ?? demoNotebook.id;
+  return notebooks.some((notebook) => notebook.id === preferredNotebookId)
+    ? preferredNotebookId
+    : null;
+};

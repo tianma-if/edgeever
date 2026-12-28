@@ -2,9 +2,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { act, createElement, createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
-import { restoreTestGlobal } from "../../lib/restore-test-global.mjs";
+import { Editor } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import { ensureTestWindowDom, restoreTestGlobal } from "../../lib/restore-test-global.mjs";
 import {
   SlashCommandMenu,
+  createSlashCommandExtension,
   createSlashCommandItems,
   filterSlashCommandItems,
   formatCurrentDate,
@@ -348,6 +351,62 @@ describe("slash command menu", () => {
         expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
       });
       expect(executed).toEqual(["bookmark-card"]);
+    });
+
+    test("mounts the / slash command popup wrapper with z-50 above backdrop-filter panels", async () => {
+      const { window } = parseHTML("<!DOCTYPE html><html><head></head><body><div id='root'></div></body></html>");
+      Object.defineProperty(window.document, "activeElement", { configurable: true, value: window.document.body });
+      window.document.getSelection = () => ({ rangeCount: 0, removeAllRanges: () => {}, addRange: () => {} });
+      const extraGlobals = ["Node", "HTMLElement", "Element", "MutationObserver", "getComputedStyle"];
+      const extraOriginals = new Map(extraGlobals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+      globalThis.window = window;
+      globalThis.document = window.document;
+      globalThis.Node = window.Node;
+      globalThis.HTMLElement = window.HTMLElement;
+      globalThis.Element = window.Element;
+      globalThis.MutationObserver = window.MutationObserver;
+      globalThis.getComputedStyle = () => ({ whiteSpace: "pre-wrap" });
+      globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+      globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+      globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+      ensureTestWindowDom();
+
+      const editor = new Editor({
+        injectCSS: false,
+        element: window.document.getElementById("root"),
+        extensions: [StarterKit, createSlashCommandExtension({
+          actions: {
+            openAiAssistant: () => {},
+            openMathFormula: () => {},
+            openAttachmentPicker: () => {},
+            startVoiceRecording: () => {},
+            openNoteLinkPicker: () => {},
+            openExternalLinkPicker: () => {},
+            insertEmbeddedWhiteboard: () => {},
+          },
+          getLabels: () => labels,
+        })],
+        content: "<p></p>",
+      });
+      editor.view.coordsAtPos = () => ({ top: 10, bottom: 28, left: 20, right: 20 });
+
+      try {
+        await act(async () => {
+          editor.commands.insertContent("/");
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+        const popupWrapper = window.document.body.querySelector(".react-renderer");
+        expect(popupWrapper).not.toBeNull();
+        expect(popupWrapper.classList.contains("z-50")).toBe(true);
+      } finally {
+        editor.destroy();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        for (const [key, descriptor] of extraOriginals) {
+          if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+          else delete globalThis[key];
+        }
+      }
     });
   });
 });

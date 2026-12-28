@@ -249,6 +249,7 @@ describe("signed community registry", () => {
   test("keeps startup official sync on the bundled registry", () => {
     const host = [
       readFileSync(new URL("./plugin-host.ts", import.meta.url), "utf8"),
+      readFileSync(new URL("./plugin-host-catalog.ts", import.meta.url), "utf8"),
       readFileSync(new URL("./plugin-host-install.ts", import.meta.url), "utf8"),
       readFileSync(new URL("./plugin-host-helpers.ts", import.meta.url), "utf8"),
       readFileSync(new URL("./plugin-context-data.ts", import.meta.url), "utf8"),

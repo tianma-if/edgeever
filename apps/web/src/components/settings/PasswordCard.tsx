@@ -75,13 +75,13 @@ export const PasswordCard = ({ authRequired, demoMode }: PasswordCardProps) => {
 
   return (
     <Card className="w-full min-w-0 overflow-hidden shadow-none">
-      <CardHeader className={cn(SETTINGS_CARD_HEADER_CLASSNAME, "flex-row flex-wrap items-center justify-between gap-3")}>
-        <div className="min-w-0 flex-1 basis-80">
+      <CardHeader className={cn(SETTINGS_CARD_HEADER_CLASSNAME, "flex-row flex-wrap items-center justify-between gap-4 space-y-0")}>
+        <div className="min-w-0 flex-1 basis-64">
           <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
             <KeyRound className={SETTINGS_CARD_ICON_CLASSNAME} />
             {t("password.title")}
           </CardTitle>
-          <p className="mt-0.5 text-xs leading-5 text-slate-500">
+          <p className="mt-1 text-xs leading-5 text-slate-500">
             {demoMode ? t("password.demoReadOnly") : t("password.description")}
           </p>
         </div>
@@ -104,7 +104,7 @@ export const PasswordCard = ({ authRequired, demoMode }: PasswordCardProps) => {
       </CardHeader>
       {notice ? (
         <CardContent className="p-4 pt-0">
-          <p role="status" className="text-xs font-medium text-emerald-700">
+          <p role="status" className="text-xs font-medium text-slate-700">
             {notice}
           </p>
         </CardContent>
@@ -168,7 +168,7 @@ export const PasswordCard = ({ authRequired, demoMode }: PasswordCardProps) => {
                 <p
                   className={cn(
                     "text-xs font-medium",
-                    feedback.type === "error" ? "text-rose-600" : "text-emerald-700",
+                    feedback.type === "error" ? "text-rose-600" : "text-slate-700",
                   )}
                   role="status"
                 >

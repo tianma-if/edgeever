@@ -6,6 +6,7 @@ import { Activity, CircleCheck, CircleX, Cloud, Copy, ExternalLink, Info, Loader
 import { useTranslation } from "react-i18next";
 import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
 import { Button } from "@/components/ui/button";
+import { guardedPollInterval } from "@/lib/poll-guard";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
 import { detectWebClientKind } from "@/lib/client-environment";
 import { api, getConfiguredDesktopApiBaseUrl, type InstanceHealth } from "@/lib/api";
@@ -22,6 +23,7 @@ import {
 import { formatSystemInfoClipboard } from "@/lib/system-info-clipboard";
 import { cn } from "@/lib/utils";
 import { DesktopUpdateProgress } from "@/components/DesktopUpdateProgress";
+import { LegalNoticeSection } from "@/components/settings/LegalNoticeSection";
 import { getReleaseTagForVersion, isClientAheadOfInstance } from "@/lib/version-check";
 
 export type SystemInfoItem = {
@@ -34,7 +36,7 @@ export type SystemInfoItem = {
   breakAll?: boolean;
 };
 
-type InstanceSystemDiagnostics = Pick<InstanceHealth, "build" | "buildCreatedAt" | "buildProvenance" | "containerImageSource" | "deployment" | "deploymentVersionCreatedAt" | "migration" | "objectStorageProvider" | "storage"> & {
+type InstanceSystemDiagnostics = Pick<InstanceHealth, "build" | "buildCreatedAt" | "buildProvenance" | "cloudName" | "containerImageSource" | "deployment" | "deploymentVersionCreatedAt" | "edition" | "migration" | "objectStorageProvider" | "storage"> & {
   runtime?: string | null;
 };
 
@@ -163,6 +165,12 @@ const getWebSystemInfoGroups = (
               value: instanceUrl,
               colSpan: "full" as const,
               localOnly: true,
+            }]
+          : []),
+        ...(diagnostics.instance?.edition === "cloud"
+          ? [{
+              label: t("systemInfo.serviceEdition"),
+              value: diagnostics.instance.cloudName?.trim() || "EdgeEver Cloud",
             }]
           : []),
         {
@@ -324,7 +332,7 @@ export const SystemInfoPanel = ({ active = true }: { active?: boolean }) => {
     queryKey: ["system-info-sync-diagnostics", instanceUrl],
     queryFn: getClientSyncDiagnostics,
     enabled: active && Boolean(instanceUrl),
-    refetchInterval: active ? 10_000 : false,
+    refetchInterval: (query) => (active ? guardedPollInterval(10_000, query.state.error) : false),
     retry: 1,
   });
   const desktopUpdateStatusQuery = useQuery({
@@ -458,9 +466,11 @@ export const SystemInfoPanel = ({ active = true }: { active?: boolean }) => {
     clientRuntimeQuery.data?.appVersion ?? __EDGEEVER_APP_VERSION__,
     release?.version,
   );
-  const clientAheadHint = t(
-    `systemInfo.clientAheadOfInstanceByPlatform.${resolveDeploymentPlatform(healthQuery.data?.health?.runtime)}`,
-  );
+  const isManagedCloudInstance = healthQuery.data?.health?.edition === "cloud";
+  const managedCloudDisplayName = healthQuery.data?.health?.cloudName?.trim() || "EdgeEver Cloud";
+  const clientAheadHint = isManagedCloudInstance
+    ? t("systemInfo.clientAheadOfCloudInstance")
+    : t(`systemInfo.clientAheadOfInstanceByPlatform.${resolveDeploymentPlatform(healthQuery.data?.health?.runtime)}`);
   const desktopUpdateState = desktopUpdateStatusQuery.data?.state ?? "idle";
   const desktopAutoUpdateSupported = clientRuntimeQuery.data?.autoUpdateSupported !== false;
   const desktopUpdateDownloadLabel = t(desktopUpdateStatusQuery.data?.progress?.percent === 100
@@ -544,8 +554,16 @@ export const SystemInfoPanel = ({ active = true }: { active?: boolean }) => {
                       ? <MonitorSmartphone className="h-3.5 w-3.5" />
                       : <Activity className="h-3.5 w-3.5" />}
                 </div>
-                <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-2">
                   <h3 id={headingId} className="text-xs font-semibold text-slate-800">{group.title}</h3>
+                  {isCloud && isManagedCloudInstance ? (
+                    <span
+                      data-cloud-edition-badge="true"
+                      className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-slate-100/90 px-2 py-0.5 text-[10px] font-medium leading-none text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      {managedCloudDisplayName}
+                    </span>
+                  ) : null}
                 </div>
               </div>
               {isClient && desktopAvailable && desktopAutoUpdateSupported ? (
@@ -681,6 +699,7 @@ export const SystemInfoPanel = ({ active = true }: { active?: boolean }) => {
           </section>
         );
       })}
+      <LegalNoticeSection />
       {copyState !== "idle" ? (
         <ClipboardCopyNotice status={copyState}>
           {t(copyState === "copied" ? "systemInfo.copySucceeded" : "systemInfo.copyFailed")}

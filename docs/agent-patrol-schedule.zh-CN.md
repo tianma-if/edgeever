@@ -32,8 +32,8 @@
 
 | 巡检 | 建议频率 | 规则文档 |
 | --- | --- | --- |
-| Issue 巡检与修复 | 活跃时段每 2 小时一次（09:30–23:30 奇数半点） | [Issue 巡检细则](agent-issue-patrol.zh-CN.md) |
-| PR 跟踪评审 | 活跃时段每小时一次（09:00–23:00 整点） | [PR 巡检细则](agent-pr-review.zh-CN.md) |
+| Issue 巡检与修复 | 活跃时段每 2 小时一次（09:30–次日 01:30 奇数半点） | [Issue 巡检细则](agent-issue-patrol.zh-CN.md) |
+| PR 跟踪评审 | 活跃时段每小时一次（09:00–次日 01:00 整点） | [PR 巡检细则](agent-pr-review.zh-CN.md) |
 | 每日重构巡检 | 每周两次（周二、周五 05:00） | [每日重构细则](agent-refactor-patrol.zh-CN.md) |
 
 实际触发时间与承载工具由维护者在外部调度器中自行配置。

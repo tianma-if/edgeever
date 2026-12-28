@@ -184,8 +184,28 @@ export const createProtectedImageExtension = (
 
         let requestId = 0;
         let renderedSource = String(node.attrs.src ?? "");
+        let latestCompletedAttributes: Record<string, unknown> | null = null;
         let completed = false;
         let selected = false;
+
+        const showCompletedLoadFailed = () => {
+          overlay.replaceChildren();
+          const retryButton = document.createElement("button");
+          retryButton.type = "button";
+          retryButton.className = "edgeever-image-retry-button edgeever-image-retry-button-overlay";
+          retryButton.textContent = getMobileEditorCopy(locale).image.loadFailedRetry;
+          retryButton.addEventListener("pointerdown", (event) => {
+            event.stopPropagation();
+          });
+          retryButton.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (latestCompletedAttributes) {
+              loadCompletedImage(latestCompletedAttributes);
+            }
+          });
+          overlay.append(retryButton);
+        };
 
         const applyImageAttributes = (attributes: Record<string, unknown>) => {
           preview.alt = String(attributes.alt ?? "");
@@ -230,7 +250,7 @@ export const createProtectedImageExtension = (
             if (activeRequestId !== requestId) {
               return;
             }
-            overlay.textContent = getMobileEditorCopy(locale).image.loadFailed;
+            showCompletedLoadFailed();
           };
           preload.src = displaySource;
         };
@@ -240,6 +260,8 @@ export const createProtectedImageExtension = (
           const activeRequestId = requestId;
           const source = String(attributes.src ?? "");
           renderedSource = source;
+          latestCompletedAttributes = attributes;
+          overlay.replaceChildren(spinner, getMobileEditorCopy(locale).image.uploading);
           const protectedSource = normalizeProtectedResourceSource(source, baseUrl);
           if (!protectedSource) {
             revealLoadedImage(resolveUrl(source, baseUrl), attributes, activeRequestId);
@@ -255,11 +277,11 @@ export const createProtectedImageExtension = (
                 revealLoadedImage(dataUrl, attributes, activeRequestId);
                 return;
               }
-              overlay.textContent = getMobileEditorCopy(locale).image.loadFailed;
+              showCompletedLoadFailed();
             })
             .catch(() => {
               if (activeRequestId === requestId) {
-                overlay.textContent = getMobileEditorCopy(locale).image.loadFailed;
+                showCompletedLoadFailed();
               }
             });
         };
@@ -326,7 +348,59 @@ export const createProtectedImageExtension = (
       actionButton.setAttribute("aria-label", getMobileEditorCopy(locale).image.actions);
       actionButton.textContent = "⋯";
       bindImageActionButton(wrapper, actionButton);
+
+      let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+      let longPressStart: { x: number; y: number } | null = null;
+      let suppressNextImageClickUntil = 0;
+
+      const clearLongPress = () => {
+        if (longPressTimer !== null) {
+          window.clearTimeout(longPressTimer);
+          longPressTimer = null;
+        }
+        longPressStart = null;
+      };
+
+      image.addEventListener(
+        "touchstart",
+        (event) => {
+          clearLongPress();
+          if (event.touches.length !== 1) return;
+          const touch = event.touches[0];
+          if (!touch) return;
+          longPressStart = { x: touch.clientX, y: touch.clientY };
+          longPressTimer = window.setTimeout(() => {
+            longPressTimer = null;
+            longPressStart = null;
+            suppressNextImageClickUntil = Date.now() + 500;
+            emitImageResourcePress(wrapper);
+          }, 480);
+        },
+        { passive: true },
+      );
+      image.addEventListener(
+        "touchmove",
+        (event) => {
+          if (!longPressStart || event.touches.length !== 1) {
+            clearLongPress();
+            return;
+          }
+          const touch = event.touches[0];
+          if (!touch || Math.hypot(touch.clientX - longPressStart.x, touch.clientY - longPressStart.y) > 10) {
+            clearLongPress();
+          }
+        },
+        { passive: true },
+      );
+      image.addEventListener("touchend", clearLongPress, { passive: true });
+      image.addEventListener("touchcancel", clearLongPress, { passive: true });
+
       image.addEventListener("click", (event) => {
+        if (Date.now() < suppressNextImageClickUntil) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (!isReadOnly()) {
           return;
         }
@@ -342,10 +416,19 @@ export const createProtectedImageExtension = (
       const imageType = node.type;
       let requestId = 0;
       let renderedSource = "";
+      let latestAttributes: Record<string, unknown> = node.attrs;
       let displayReady = false;
+      let selected = false;
+
+      const syncOverlayControls = () => {
+        const showEditorControls = !isReadOnly() && selected && displayReady;
+        actionButton.hidden = !showEditorControls;
+        sizeControls.setVisible(showEditorControls);
+      };
 
       const clearRequest = () => {
         requestId += 1;
+        clearLongPress();
       };
 
       const setImagePhase = (phase: "loading" | "ready" | "failed") => {
@@ -354,13 +437,22 @@ export const createProtectedImageExtension = (
         wrapper.setAttribute("aria-busy", phase === "loading" ? "true" : "false");
         loading.hidden = phase === "ready";
         image.hidden = phase !== "ready";
-        actionButton.hidden = phase !== "ready";
+        syncOverlayControls();
         if (phase === "failed") {
           loading.replaceChildren();
-          const label = document.createElement("span");
-          label.className = "edgeever-image-loading-label";
-          label.textContent = getMobileEditorCopy(locale).image.loadFailed;
-          loading.append(label);
+          const retryButton = document.createElement("button");
+          retryButton.type = "button";
+          retryButton.className = "edgeever-image-retry-button";
+          retryButton.textContent = getMobileEditorCopy(locale).image.loadFailedRetry;
+          retryButton.addEventListener("pointerdown", (event) => {
+            event.stopPropagation();
+          });
+          retryButton.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            renderNode(latestAttributes, true);
+          });
+          loading.append(retryButton);
           loading.hidden = false;
         } else if (phase === "loading") {
           loading.replaceChildren(spinner);
@@ -418,13 +510,14 @@ export const createProtectedImageExtension = (
         preload.src = displaySource;
       };
 
-      const renderNode = (attributes: Record<string, unknown>) => {
+      const renderNode = (attributes: Record<string, unknown>, forceReload = false) => {
+        latestAttributes = attributes;
         sizeControls.setActiveWidth(applyImageWidth(wrapper, attributes));
         applyImageMeta(attributes);
         const source = String(attributes.src ?? "");
 
         // Width / alt-only updates must not tear down a successfully loaded image.
-        if (source === renderedSource && displayReady && image.getAttribute("src")) {
+        if (!forceReload && source === renderedSource && displayReady && image.getAttribute("src")) {
           return;
         }
 
@@ -473,12 +566,14 @@ export const createProtectedImageExtension = (
           return true;
         },
         selectNode: () => {
+          selected = true;
           wrapper.classList.add("is-selected");
-          sizeControls.setVisible(!isReadOnly() && displayReady);
+          syncOverlayControls();
         },
         deselectNode: () => {
+          selected = false;
           wrapper.classList.remove("is-selected");
-          sizeControls.setVisible(false);
+          syncOverlayControls();
         },
         destroy: clearRequest,
       };

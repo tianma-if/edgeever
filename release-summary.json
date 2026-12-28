@@ -1,67 +1,73 @@
 {
-  "version": "2.69.0",
+  "version": "2.77.0",
   "changes": {
     "en-US": [
-      "Add sidebar customization on Web and Desktop to reorder or toggle navigation entries and quick tools, with one-click reset to defaults. Thanks to @bhwa233 (#1171).",
-      "Extend structured table quick search (Ctrl/Cmd + F) in the current view with continuous pinyin matching, hidden-column and attachment-name search, and match highlighting. Thanks to @bhwa233 (#1131).",
-      "Add in-editor audio recording on Android to record and upload voice attachments directly inside notes.",
-      "Remember and prefill the last logged-in instance URL on the Android login screen after sign-out or session expiry.",
-      "Fix Android WeChat article clipping getting stuck on Creating with an unresponsive back button when rehosting multiple images.",
-      "Fix iOS Dark Mode contrast for the Done button, vector toolbar icon rendering, and the image source picker sheet layout.",
-      "Replace the built-in Workbench sidebar entry with a new workspace panel presentation in the plugin API for custom dashboards and full-width workspace views, resolving the unresponsive Workbench entry.",
-      "Allow themes to customize the color of the New Memo button via the theme API.",
-      "Skip files with invalid frontmatter during Markdown/Obsidian import and report them in the summary instead of aborting the entire import.",
-      "Fix HTTP 500 errors when creating or importing a notebook named inbox due to a reserved slug collision.",
-      "Expose open_table_row_memo and return rowMemoId from get_table_records in MCP and the built-in AI assistant for direct table row note access.",
-      "Improve note attachment reading guidance for the built-in AI assistant and ACP agents, and honor forwarded HTTPS protocols when generating resource transfer URLs behind reverse proxies.",
-      "Fix HTTP 500 errors during resumable multipart uploads on the S3 storage backend under self-hosted Bun runtimes.",
-      "Allow template creation requests from sync clients to pass a null description instead of failing with HTTP 400. Thanks to @he-can (#1183)."
+      "Edit text attachments directly in the web app and preview, rename, or download files from the attachments pane. Thanks to @wzdnzd (#1259, #1280).",
+      "Add a persisted show/hide toggle for the desktop editor formatting toolbar, kept accessible even under reading protection. Thanks to @iceyy-y (#1281).",
+      "Index local desktop memo search with SQLite FTS5 trigram and bigrams to speed up search and eliminate typing lag on larger libraries.",
+      "Expose note and notebook share actions consistently across mobile and narrow-screen web layouts. Thanks to @wzdnzd (#1256).",
+      "Serve public shared note raw links directly with canonical Markdown output. Thanks to @wzdnzd (#1258).",
+      "Refine the Account & Security settings layout and login device management, render a charcoal initials fallback avatar when no avatar image is set, and remove the redundant GitHub shortcut from the editor header.",
+      "Refine the mobile and iOS image nine-grid gallery layout and remove viewer corner action buttons for cleaner viewing.",
+      "Retry transient protected image load failures on mobile and preserve original MIME types and filenames for Android uploads.",
+      "Fix WeChat chat archive imports so bare [图片] placeholders and leading-dot media lines bind attachments reliably.",
+      "Preserve visible code blocks inside open Shadow DOM components during Web Clipper full-page captures. Thanks to @sivdead (#1276).",
+      "Follow the moved note to its destination notebook when changing notebooks inside a notebook-filtered view so the editor does not jump away or turn blank. Thanks to @iceyy-y (#1274).",
+      "Register Paste as Plain Text in the macOS application Edit menu so the ⌥⇧⌘V shortcut works reliably. Thanks to @iceyy-y (#1268).",
+      "Automatically recover once from stale lazy-loaded frontend chunk errors after new Web deployments. Thanks to @wzdnzd (#1257).",
+      "Avoid regenerating poster template preview thumbnails when unrelated workspace dependencies change. Thanks to @wzdnzd (#1254)."
     ],
     "zh-CN": [
-      "Web 与桌面端支持自定义侧边栏导航入口和快捷工具栏的显示顺序与显隐，并支持随时恢复默认配置。感谢 @bhwa233（#1171）。",
-      "多维表格支持当前视图内快捷搜索（Ctrl/Cmd + F），支持连续拼音与首字母匹配、隐藏列与附件名检索及结果高亮。感谢 @bhwa233（#1131）。",
-      "Android 端笔记编辑器新增内置录音功能，支持直接录制音频并上传为笔记附件。",
-      "Android 端登录页自动记住并预填上次登录的实例地址，退出登录或会话失效后无需重复输入。",
-      "修复 Android 端剪藏含多张图片的微信公众号文章时持续停留在「正在创建」且返回键无响应的问题。",
-      "修复 iOS 端深色模式下的完成按钮对比度、顶部工具栏矢量图标渲染以及插入图片操作弹窗的显示问题。",
-      "移除内置「工作台」入口，改为在插件面板 API 中新增 workspace 工作区面板呈现模式，方便通过插件定制仪表盘与工作区页面，并同步解决原工作台入口点击无响应问题。",
-      "主题 API 支持自定义左上角「新建笔记」按钮的颜色，满足个性化主题配色需求。",
-      "Markdown / Obsidian 导入遇到 Frontmatter 无法解析的文件时改为跳过并汇总提示，不再中断整批导入。",
-      "修复创建或导入名为 inbox 的笔记本时因 slug 冲突返回 HTTP 500 的问题。",
-      "MCP 与内置 AI 助手新增 open_table_row_memo 工具，并在 get_table_records 结果中返回 rowMemoId，支持直接访问与编辑多维表格行笔记。",
-      "完善内置 AI 助手与 ACP Agent 读取笔记附件的指引与传输链接生成，并修复反向代理 HTTPS 环境下附件下载链接未沿用转发协议的问题。",
-      "修复自托管 Bun 环境下启用 S3 对象存储时，分片上传接口因传入 Web ReadableStream 返回 HTTP 500 的问题。",
-      "修复同步客户端创建未填写描述的笔记模板时，服务端因拒绝 null 描述字段返回 HTTP 400 的问题。感谢 @he-can（#1183）。"
+      "支持在 Web 端直接在线编辑文本附件，并在附件面板新增文件预览、重命名与下载操作。感谢 @wzdnzd（#1259、#1280）。",
+      "Web 与桌面端新增可持久化的编辑器顶部格式化工具栏显示/隐藏开关，阅读保护模式下也可正常切换。感谢 @iceyy-y（#1281）。",
+      "桌面端本地搜索接入 SQLite FTS5（trigram 与 bigram）索引，显著提升大量笔记下的搜索速度并消除输入卡顿。",
+      "在移动端及窄屏 Web 布局下的笔记卡片、更多操作面板与笔记本抽屉补齐分享入口。感谢 @wzdnzd（#1256）。",
+      "修复公开分享笔记的纯文本（Raw）直链访问，直接返回规范的 Markdown 原始内容。感谢 @wzdnzd（#1258）。",
+      "优化账号与安全设置页面布局及登录设备管理，未设置头像时默认展示炭灰首字母头像，并移除编辑器顶部栏冗余的 GitHub 快捷入口。",
+      "优化 Android 与 iOS 端图片九宫格排版样式，并精简图片查看器角落按钮，带来更沉浸的浏览体验。",
+      "为移动端受保护图片加载增加自动重试，并修复 Android 端上传图片时保留原始 MIME 类型与文件名的问题。",
+      "修复微信聊天记录导入时纯 [图片] 占位符及前导点媒体行无法正确绑定附件的问题。",
+      "修复网页剪藏扩展整页剪藏时丢失开放 Shadow DOM 内可见代码块的问题。感谢 @sivdead（#1276）。",
+      "修复在笔记本筛选视图下修改当前笔记所属笔记本后自动跟随至目标笔记本，避免编辑区跳走或变空白的问题。感谢 @iceyy-y（#1274）。",
+      "在 macOS 桌面端应用「编辑」菜单中注册「粘贴为纯文本」，修复 ⌥⇧⌘V 快捷键无响应的问题。感谢 @iceyy-y（#1268）。",
+      "Web 应用更新部署后遇到旧版懒加载脚本分片失效时自动单次刷新恢复。感谢 @wzdnzd（#1257）。",
+      "缩小海报缩略图构建哈希范围，避免无关依赖变动触发海报缩略图重复重建。感谢 @wzdnzd（#1254）。"
     ],
     "ja": [
-      "Webおよびデスクトップ版で、サイドバーのナビゲーション項目とクイックツールの並び替え・表示切替およびデフォルト復元に対応しました。@bhwa233 さんありがとうございます（#1171）。",
-      "多次元テーブルの現在ビュー内クイック検索（Ctrl/Cmd + F）を拡張し、ピンイン連続一致、非表示列・添付ファイル名検索、および一致箇所のハイライトに対応しました。@bhwa233 さんありがとうございます（#1131）。",
-      "Android版のノートエディターに録音機能を追加し、音声を直接録音して添付ファイルとしてアップロードできるようになりました。",
-      "Android版のログイン画面で前回ログインしたインスタンスURLを記憶・自動入力し、サインアウトやセッション切れ後の再入力を省けるようにしました。",
-      "Android版で複数画像を含む記事をクリップした際、「作成中」のまま進まず戻るボタンが反応しなくなる不具合を修正しました。",
-      "iOS版のダークモードにおける「完了」ボタンのコントラスト、ツールバーのベクターアイコン表示、および画像選択シートのレイアウト不具合を修正しました。",
-      "組み込みのワークベンチ項目を廃止し、プラグインAPIにworkspaceパネル表示モードを追加してカスタムダッシュボードを構築できるようにしました。あわせて従来のワークベンチ項目が反応しない問題を解消しました。",
-      "テーマAPIで「新規ノート」ボタンの色をカスタマイズできるようになりました。",
-      "Markdown / Obsidianのインポート時にFrontmatterの解析に失敗したファイルをスキップして結果に一覧表示し、全体のインポートを中断しないようにしました。",
-      "inboxという名前のノートブックを作成またはインポートする際にスラッグ競合でHTTP 500エラーになる不具合を修正しました。",
-      "MCPおよび内蔵AIアシスタントにopen_table_row_memoを追加し、get_table_recordsでrowMemoIdを返すようにしてテーブル行ノートへ直接アクセスできるようにしました。",
-      "内蔵AIアシスタントおよびACPエージェントによるノート添付ファイル読み取りの案内を改善し、リバースプロキシ配下でHTTPS転送プロトコルが添付ダウンロードURLに正しく反映されるように修正しました。",
-      "セルフホストのBun環境でS3ストレージバックエンド使用時に、マルチパートアップロードがHTTP 500エラーになる不具合を修正しました。",
-      "同期クライアントから説明がnullのテンプレートを作成した際にHTTP 400エラーになる不具合を修正しました。@he-can さんありがとうございます（#1183）。"
+      "Web アプリでテキスト添付ファイルを直接編集できるようになり、添付ファイルパネルにプレビュー・名前変更・ダウンロード操作を追加しました。@wzdnzd に感謝します（#1259、#1280）。",
+      "デスクトップ向けエディタの書式ツールバーに状態を保存できる表示/非表示トグルを追加し、閲覧保護モード中でも切り替え可能にしました。@iceyy-y に感謝します（#1281）。",
+      "デスクトップのローカルノート検索に SQLite FTS5（トライグラム/バイグラム）インデックスを導入し、ノート数が多い環境での検索速度を大幅に改善しました。",
+      "モバイルおよび狭幅画面の Web レイアウトでも、ノートやノートブックの共有アクションを一貫して利用できるようになりました。@wzdnzd に感謝します（#1256）。",
+      "公開共有ノートの Raw リンクから正規の Markdown 原文を直接返すように修正しました。@wzdnzd に感謝します（#1258）。",
+      "アカウント・セキュリティ設定のレイアウトとログイン端末管理を改善し、アバター未設定時にチャコール調のイニシャルアバターを表示するようにしました。またエディタヘッダーの冗長な GitHub ショートカットを削除しました。",
+      "モバイルおよび iOS の画像9マスギャラリー表示を改善し、画像ビューア隅の操作ボタンを整理しました。",
+      "モバイルでの保護画像読み込み失敗時の自動リトライを追加し、Android アップロード時に元の MIME タイプとファイル名を保持するよう修正しました。",
+      "WeChat チャット履歴インポートで、単独の画像プレースホルダーや先頭ドット付きメディア行の添付ファイル紐付けを修正しました。",
+      "Web Clipper のページ全体クリップで、オープンな Shadow DOM 内の可視コードブロックが保持されるよう修正しました。@sivdead に感謝します（#1276）。",
+      "ノートブック絞り込み表示中にノートの移動先を変更した際、移動先ノートブックへ追従してエディタが空白になったり別のノートへ飛んだりしないよう修正しました。@iceyy-y に感謝します（#1274）。",
+      "macOS アプリの編集メニューに「ペーストしてスタイルを合わせる」を登録し、⌥⇧⌘V ショートカットが正常に動作するよう修正しました。@iceyy-y に感謝します（#1268）。",
+      "Web デプロイ後に古い遅延読み込みチャンクの取得に失敗した場合、一度だけ自動リロードして復旧するよう改善しました。@wzdnzd に感謝します（#1257）。",
+      "無関係な依存関係の変更でポスターサムネイルが再生成されないようビルドハッシュの範囲を最適化しました。@wzdnzd に感謝します（#1254）。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Fix Dark Mode contrast for the Done button, vector toolbar icon rendering, and the image source picker sheet layout.",
-      "Improve sync and server compatibility, including template sync and attachment transfer reliability."
+      "Refine the image nine-grid gallery layout and remove viewer corner actions for cleaner browsing.",
+      "Automatically retry transient protected image load failures for smoother note viewing.",
+      "Fix WeChat chat archive imports so bare image placeholders and leading-dot media lines bind attachments reliably.",
+      "Improve public note raw link access and mobile sharing consistency."
     ],
     "zh-CN": [
-      "修复深色模式下的完成按钮对比度、顶部工具栏矢量图标渲染以及插入图片操作弹窗的显示问题。",
-      "提升同步与服务端兼容性，修复模板同步与附件传输场景下的请求失败问题。"
+      "优化图片九宫格排版样式，并精简图片查看器角落按钮，带来更沉浸的浏览体验。",
+      "为受保护图片加载增加自动重试，提升弱网环境下的笔记浏览稳定性。",
+      "修复微信聊天记录导入时纯图片占位符及前导点媒体行无法正确绑定附件的问题。",
+      "优化公开分享笔记的纯文本直链访问与移动端分享体验。"
     ],
     "ja": [
-      "ダークモードにおける「完了」ボタンのコントラスト、ツールバーのベクターアイコン表示、および画像選択シートのレイアウト不具合を修正しました。",
-      "同期およびサーバー互換性を改善し、テンプレート同期や添付ファイル転送時のエラーを修正しました。"
+      "画像の9マスギャラリー表示を改善し、ビューア隅の操作ボタンを整理してより見やすくしました。",
+      "保護された画像の読み込みに失敗した際の自動リトライに対応し、閲覧時の安定性を向上しました。",
+      "WeChat チャット履歴のインポートで、画像プレースホルダーや先頭ドット付きメディア行の添付紐付けを修正しました。",
+      "公開ノートの Raw リンク直接配信およびモバイル共有体験を改善しました。"
     ]
   }
 }

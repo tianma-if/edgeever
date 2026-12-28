@@ -590,16 +590,16 @@ const zhCnCategories: ShowcaseCategoryCopy[] = [
     id: "ecosystem",
     badge: "05 · 插件生态",
     title: "开放生态与插件扩展",
-    description: "内置插件扩展中心与开放 API，支持通过插件市场或 GitHub 仓库一键安装并跨端同步。",
+    description: "内置官方插件市场与开放 API，支持从市场、GitHub 或 Manifest 地址一键安装，并随工作区跨端自动同步。",
     cases: [
       {
         id: "plugin-ecosystem",
         number: "19",
         title: "开放插件 API 与自定义插件开发",
-        lead: "EdgeEver 内置插件扩展管理，支持通过插件市场或 GitHub 仓库一键安装，配置在 Web 与桌面端跨设备同步。",
+        lead: "EdgeEver 内置官方插件市场，支持从市场、GitHub 仓库或 Manifest 地址一键安装，已安装插件及启停状态随工作区在 Web 与桌面端自动同步。",
         bullets: [
           "核心能力：支持扩展笔记读写、自定义界面面板，并直接调用工作区已配置的 AI 模型。",
-          "官方开源插件范式：待办任务汇总（EdgeEver Tasks）与 AI RSS 每日简报助手（EdgeEver AI RSS）。",
+          "官方开源插件范式：待办任务汇总（EdgeEver Tasks）与跨 AI 长期记忆（EdgeEver AI Memory）。",
         ],
         links: [
           {
@@ -607,8 +607,8 @@ const zhCnCategories: ShowcaseCategoryCopy[] = [
             href: "https://github.com/tianma-if/edgeever-tasks",
           },
           {
-            label: "EdgeEver AI RSS 仓库",
-            href: "https://github.com/tianma-if/edgeever-ai-rss",
+            label: "EdgeEver AI Memory 仓库",
+            href: "https://github.com/tianma-if/edgeever-ai-memory",
           },
           {
             label: "插件开发指南",
@@ -1058,16 +1058,16 @@ const enUsCategories: ShowcaseCategoryCopy[] = [
     id: "ecosystem",
     badge: "05 · Open Ecosystem",
     title: "Open Ecosystem & Extensibility",
-    description: "Built-in extension manager and open Plugin API with one-click marketplace or GitHub installation and cross-device workspace sync.",
+    description: "Built-in official plugin marketplace and open Plugin API with one-click installation from the marketplace, GitHub, or Manifest URLs and cross-device workspace auto-sync.",
     cases: [
       {
         id: "plugin-ecosystem",
         number: "19",
         title: "Open Plugin API & Custom Plugin Development",
-        lead: "EdgeEver features an extension manager supporting one-click installation from the marketplace or GitHub repositories, with settings synced across Web and Desktop.",
+        lead: "EdgeEver features a built-in official plugin marketplace with one-click installation from the marketplace, GitHub repositories, or Manifest URLs, automatically syncing installed plugins and enabled state across Web and Desktop via your workspace.",
         bullets: [
           "Core Capabilities: Extend note reading/writing, add custom UI panels, and invoke workspace-configured AI models directly.",
-          "Official Reference Plugins: Task Aggregation (EdgeEver Tasks) and AI RSS Feed Assistant (EdgeEver AI RSS).",
+          "Official Reference Plugins: Task Aggregation (EdgeEver Tasks) and Cross-AI Long-Term Memory (EdgeEver AI Memory).",
         ],
         links: [
           {
@@ -1075,8 +1075,8 @@ const enUsCategories: ShowcaseCategoryCopy[] = [
             href: "https://github.com/tianma-if/edgeever-tasks",
           },
           {
-            label: "EdgeEver AI RSS Repo",
-            href: "https://github.com/tianma-if/edgeever-ai-rss",
+            label: "EdgeEver AI Memory Repo",
+            href: "https://github.com/tianma-if/edgeever-ai-memory",
           },
           {
             label: "Plugin Development Guide",

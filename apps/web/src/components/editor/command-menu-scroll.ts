@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ForwardedRef } from "react";
-import type { SuggestionKeyDownProps } from "@tiptap/suggestion";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ForwardRefExoticComponent, type ForwardedRef, type PropsWithoutRef, type RefAttributes } from "react";
+import { ReactRenderer } from "@tiptap/react";
+import type { SuggestionKeyDownProps, SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 
 export type CommandSuggestionMenuHandle = {
   onKeyDown: (props: SuggestionKeyDownProps) => boolean;
@@ -164,5 +165,51 @@ export const useCommandSuggestionMenu = <T extends { id: string }>({
     pointerSelectionDisabled: menu.pointerSelectionDisabled,
     handleValueChange: menu.handleValueChange,
     handlePointerMove: menu.handlePointerMove,
+  };
+};
+
+export const SUGGESTION_POPUP_CLASS_NAME = "z-50";
+
+/**
+ * Shared TipTap Suggestion `render` factory for `/` and `@` floating popups,
+ * keeping the body-mounted `.react-renderer` wrapper at `z-50` above workspace
+ * panels that establish stacking contexts (e.g., via `backdrop-filter`).
+ */
+export const createSuggestionPopupRenderer = <
+  TItem,
+  TSelected,
+  TExtraProps extends Record<string, unknown>,
+>(
+  Component: ForwardRefExoticComponent<
+    PropsWithoutRef<SuggestionProps<TItem, TSelected> & TExtraProps>
+    & RefAttributes<CommandSuggestionMenuHandle>
+  >,
+  getExtraProps: () => TExtraProps,
+): NonNullable<SuggestionOptions<TItem, TSelected>["render"]> => () => {
+  let renderer: ReactRenderer<
+    CommandSuggestionMenuHandle,
+    PropsWithoutRef<SuggestionProps<TItem, TSelected> & TExtraProps>
+    & RefAttributes<CommandSuggestionMenuHandle>
+  > | null = null;
+  let unmount: (() => void) | null = null;
+
+  return {
+    onStart: (props) => {
+      const nextRenderer = new ReactRenderer(Component, {
+        editor: props.editor,
+        className: SUGGESTION_POPUP_CLASS_NAME,
+        props: { ...props, ...getExtraProps() },
+      });
+      renderer = nextRenderer;
+      unmount = props.mount(nextRenderer.element);
+    },
+    onUpdate: (props) => renderer?.updateProps({ ...props, ...getExtraProps() }),
+    onKeyDown: (props) => renderer?.ref?.onKeyDown(props) ?? false,
+    onExit: () => {
+      unmount?.();
+      renderer?.destroy();
+      unmount = null;
+      renderer = null;
+    },
   };
 };

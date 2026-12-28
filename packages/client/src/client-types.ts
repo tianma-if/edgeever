@@ -72,6 +72,8 @@ export type InstanceHealth = {
   tableViewLayouts?: string[];
   tableCapabilities?: string[];
   name: string;
+  edition?: "cloud" | "self-hosted" | string | null;
+  cloudName?: string | null;
   runtime?: string | null;
   containerImageSource?: "official-ghcr" | "custom" | "unknown" | string | null;
   authMode?: string | null;

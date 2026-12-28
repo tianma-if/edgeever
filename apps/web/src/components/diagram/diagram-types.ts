@@ -9,6 +9,8 @@ export type NodeData = {
   label: string;
   shape: DiagramNodeShape;
   parentId?: string;
+  groupId?: string;
+  color?: string;
   resourceIcon?: ArchitectureResourceIcon;
   imageResourceId?: string;
   imageWidth?: number;

@@ -330,6 +330,38 @@ export type CreatedApiToken = {
   apiToken: ApiToken;
 };
 
+export type McpOAuthClientMetadata = {
+  clientId: string;
+  clientName: string;
+  clientUri: string | null;
+  logoUri: string | null;
+  redirectUri: string;
+  requestedScopes: string[];
+  defaultGrantedScopes: string[];
+};
+
+export type McpOAuthAuthorizeResponse = {
+  redirectUrl: string;
+};
+
+export type McpOAuthGrant = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  clientUri: string | null;
+  logoUri: string | null;
+  scopes: string[];
+  notebookAccess: TokenNotebookAccess[] | null;
+  notebookAccessLevel: TokenNotebookAccessLevel;
+  lastUsedAt: string | null;
+  accessTokenExpiresAt: string;
+  createdAt: string;
+};
+
+export type ListMcpOAuthGrantsResponse = {
+  grants: McpOAuthGrant[];
+};
+
 export type TagSummary = {
   name: string;
   memoCount: number;
@@ -340,6 +372,7 @@ export type AuthUser = {
   id: string;
   username: string;
   displayName: string | null;
+  avatarUrl?: string | null;
   role: "owner" | "member";
 };
 
@@ -349,14 +382,35 @@ export type InstanceUser = AuthUser & {
   createdAt: string;
 };
 
+export type CloudInstanceInfo = {
+  /** Display name of the managed cloud service (e.g. "EdgeEver Cloud"). */
+  name: string;
+  /** Optional commercial plan code (e.g. "pro", "ultra"). */
+  planCode?: string | null;
+  /** Whether the workspace is currently in a trial period. */
+  isTrial?: boolean;
+  /** Optional ISO-8601 timestamp when the current trial ends. */
+  trialEndsAt?: string | null;
+  /** Optional billing / plan management URL (HTTPS URL or same-origin path). */
+  billingUrl?: string | null;
+};
+
 export type AuthSession = {
   authRequired: boolean;
   authenticated: boolean;
   demoMode: boolean;
+  publicShareOrigin?: string | null;
+  publicSharingEnabled?: boolean;
+  readOnly?: boolean;
+  allowExternalObjectStorage?: boolean;
+  storageQuotaBytes?: number | null;
+  storageUsedBytes?: number | null;
   user: AuthUser | null;
   sessionToken?: string;
   /** Signed in with a recovery code: only TOTP rebinding is allowed until done. */
   mfaRebindRequired?: boolean;
+  /** Present when connected to a managed EdgeEver Cloud instance; absent on self-hosted instances. */
+  cloud?: CloudInstanceInfo | null;
 };
 
 export type MfaMethod = "totp" | "recovery_code";

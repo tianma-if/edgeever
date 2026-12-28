@@ -6,7 +6,7 @@ import { updateNoteImagePreference } from "@edgeever/shared/note-image-preferenc
 import { prepareNoteImageAssets } from "@edgeever/shared/note-image-fonts";
 import { noteImageAssetUrls } from "@edgeever/shared/note-image-assets";
 import { Check, Copy, Download, LoaderCircle, Palette, Share2, Type } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,13 +31,24 @@ import {
   type NoteImageTheme,
   type PreparedNoteImage,
 } from "@/lib/note-image-export";
-import { NOTE_IMAGE_BUNDLED_FONTS, NOTE_IMAGE_TEMPLATE_TYPOGRAPHY, resolveTheme, NOTE_IMAGE_THEME_OPTIONS, buildNoteImageCardMarkup, escapeCardHtml, generateCardCss } from "@edgeever/shared/note-image-card";
+import {
+  NOTE_IMAGE_BUNDLED_FONTS,
+  NOTE_IMAGE_TEMPLATE_TYPOGRAPHY,
+  buildNoteImageCardMarkup,
+  escapeCardHtml,
+  generateCardCss,
+  getNoteImageTemplates,
+  resolveTheme,
+} from "@edgeever/shared/note-image-card";
 import { getHtmlImageEmbedNoticeKind } from "@/lib/note-html-export";
+import { NOTE_HTML_FULL_STYLES } from "@/lib/note-html-export-assets";
 import { readNoteImagePreferences, writeNoteImagePreferences, type NoteImagePreferences } from "@/lib/note-image-preference";
 import { cn } from "@/lib/utils";
 import { NoteImageFontLabel } from "./NoteImageFontLabel";
 
-export type ShareNoteImageSource = Omit<DownloadNoteImageOptions, "background" | "format">;
+export type ShareNoteImageSource = Omit<DownloadNoteImageOptions, "background" | "format" | "styles"> & {
+  selectionBodyHtml?: string;
+};
 
 const FONT_OPTIONS: Array<{ id: NoteImageFontStyle; labelKey: string }> = [
   { id: "auto", labelKey: "editor.imageShare.fontStyles.auto" },
@@ -137,11 +148,14 @@ export const ShareNoteImageDialog = ({
 }) => {
   const { t } = useTranslation();
   const [preferences, setPreferences] = useState(readNoteImagePreferences);
+  const [scope, setScope] = useState<"selectionOnly" | "wholeNote">("selectionOnly");
   const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const {
     format, theme, fontStyle, fontSize, cardWidth, showTitle, showNotebook, showTags,
     showUpdatedAt, showReadingTime, showAuthor, author, showBranding,
   } = preferences;
+  const selectionBody = scope === "selectionOnly" ? source.selectionBodyHtml : undefined;
+  const imageTitle = selectionBody !== undefined && !showTitle ? t("editor.imageShare.selectionOnly") : source.title;
   const setPreference = <K extends keyof NoteImagePreferences>(key: K, value: NoteImagePreferences[K]) => {
     setPreferences(current => updateNoteImagePreference(current, key, value));
   };
@@ -156,6 +170,7 @@ export const ShareNoteImageDialog = ({
   const [retry, setRetry] = useState(0);
   const [copyState, setCopyState] = useState<"idle" | "copying" | "copied" | "failed">("idle");
   const [contentFontStatus, setContentFontStatus] = useState<FontLoadStatus>("loading");
+  const selectableTemplates = useMemo(() => getNoteImageTemplates({ includePro: false }), []);
   const themeFontLabel = NOTE_IMAGE_TEMPLATE_TYPOGRAPHY[resolveTheme(undefined, theme)].body
     .map(font => t(NOTE_IMAGE_BUNDLED_FONTS[font].labelKey))
     .join(" / ");
@@ -170,7 +185,7 @@ export const ShareNoteImageDialog = ({
   const generationRef = useRef(0);
   const copyAttemptRef = useRef(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const generation = ++generationRef.current;
     copyAttemptRef.current += 1;
@@ -182,6 +197,9 @@ export const ShareNoteImageDialog = ({
     const timer = window.setTimeout(() => {
       void createNoteImage({
         ...source,
+        bodyHtml: selectionBody ?? source.bodyHtml,
+        title: imageTitle,
+        styles: NOTE_HTML_FULL_STYLES,
         theme,
         background: theme,
         fontStyle,
@@ -229,8 +247,10 @@ export const ShareNoteImageDialog = ({
     fontSize,
     fontStyle,
     format,
+    imageTitle,
     open,
     retry,
+    selectionBody,
     showAuthor,
     showBranding,
     showNotebook,
@@ -282,7 +302,7 @@ export const ShareNoteImageDialog = ({
   const share = async () => {
     if (!prepared || !shareFile) return;
     try {
-      await navigator.share({ files: [shareFile], title: source.title });
+      await navigator.share({ files: [shareFile], title: imageTitle });
       onOpenChange(false);
     } catch (shareError) {
       if (shareError instanceof DOMException && shareError.name === "AbortError") return;
@@ -338,6 +358,26 @@ export const ShareNoteImageDialog = ({
           </div>
 
           <div className="space-y-5 overflow-y-auto border-t border-slate-200 p-5 md:max-h-[72vh] md:border-l md:border-t-0">
+            {source.selectionBodyHtml !== undefined && (
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold text-muted-foreground">{t("editor.imageShare.scope")}</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["selectionOnly", "wholeNote"] as const).map((option) => (
+                    <Button
+                      key={option}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-pressed={scope === option}
+                      className="h-auto min-h-8 aria-pressed:border-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
+                      onClick={() => setScope(option)}
+                    >
+                      {t(`editor.imageShare.${option}`)}
+                    </Button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             {/* Theme Selector */}
             <fieldset className="space-y-2.5">
               <legend className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -345,7 +385,7 @@ export const ShareNoteImageDialog = ({
                 {t("editor.imageShare.theme")}
               </legend>
               <div className="grid grid-cols-2 gap-2">
-                {NOTE_IMAGE_THEME_OPTIONS.map((id) => {
+                {selectableTemplates.map(({ id }) => {
                   const isSelected = theme === id;
                   const label = t(`editor.imageShare.themes.${id}`);
                   return (
@@ -365,7 +405,7 @@ export const ShareNoteImageDialog = ({
                         retryKey={retry}
                         theme={id}
                         fontStyle="auto"
-                        title={source.title || label}
+                        title={selectionBody !== undefined && !showTitle ? label : source.title || label}
                         body={t("editor.imageShare.previewBody")}
                         quote={t("editor.imageShare.previewQuote")}
                       />

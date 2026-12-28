@@ -33,10 +33,7 @@ enum NoteImageFontCatalog {
         "quote": ["zh-CN": "汇文明朝体", "zh-TW": "匯文明朝體", "en-US": "Huiwen Mincho", "ja": "匯文明朝体", "pl": "Huiwen Mincho", "ru": "Huiwen Mincho", "es": "Huiwen Mincho", "de": "Huiwen Mincho", "fr": "Huiwen Mincho"],
         "book": ["zh-CN": "思源宋体", "zh-TW": "思源宋體", "en-US": "Source Han Serif", "ja": "源ノ明朝", "pl": "Source Han Serif", "ru": "Source Han Serif", "es": "Source Han Serif", "de": "Source Han Serif", "fr": "Source Han Serif"],
         "memo": ["zh-CN": "MiSans", "zh-TW": "MiSans", "en-US": "MiSans", "ja": "MiSans", "pl": "MiSans", "ru": "MiSans", "es": "MiSans", "de": "MiSans", "fr": "MiSans"],
-        "bento": ["zh-CN": "MiSans", "zh-TW": "MiSans", "en-US": "MiSans", "ja": "MiSans", "pl": "MiSans", "ru": "MiSans", "es": "MiSans", "de": "MiSans", "fr": "MiSans"],
         "black-sun": ["zh-CN": "Geist Mono / MiSans", "zh-TW": "Geist Mono / MiSans", "en-US": "Geist Mono / MiSans", "ja": "Geist Mono / MiSans", "pl": "Geist Mono / MiSans", "ru": "Geist Mono / MiSans", "es": "Geist Mono / MiSans", "de": "Geist Mono / MiSans", "fr": "Geist Mono / MiSans"],
-        "frame": ["zh-CN": "思源宋体", "zh-TW": "思源宋體", "en-US": "Source Han Serif", "ja": "源ノ明朝", "pl": "Source Han Serif", "ru": "Source Han Serif", "es": "Source Han Serif", "de": "Source Han Serif", "fr": "Source Han Serif"],
-        "handwritten": ["zh-CN": "龙藏体", "zh-TW": "龍藏體", "en-US": "Long Cang", "ja": "Long Cang", "pl": "Long Cang", "ru": "Long Cang", "es": "Long Cang", "de": "Long Cang", "fr": "Long Cang"],
         "code": ["zh-CN": "Geist Mono", "zh-TW": "Geist Mono", "en-US": "Geist Mono", "ja": "Geist Mono", "pl": "Geist Mono", "ru": "Geist Mono", "es": "Geist Mono", "de": "Geist Mono", "fr": "Geist Mono"],
     ]
 }
@@ -146,8 +143,68 @@ enum AppUILocale {
     }
 }
 
+enum NoteImageTemplateTier: String, Codable, Equatable {
+    case free
+    case pro
+}
+
+struct NoteImageTemplateDefinition: Equatable {
+    let id: String
+    let tier: NoteImageTemplateTier
+}
+
 /// Local image-share choices, independent of the current note or sheet lifetime.
 struct NoteImageSharePreferences: Codable, Equatable {
+    static let templates: [NoteImageTemplateDefinition] = [
+        .init(id: "glass", tier: .free),
+        .init(id: "quote", tier: .free),
+        .init(id: "book", tier: .free),
+        .init(id: "memo", tier: .free),
+        .init(id: "black-sun", tier: .free),
+        .init(id: "code", tier: .free),
+    ]
+
+    static let legacyThemeMapping: [String: String] = [
+        "bento": "glass",
+        "frame": "memo",
+        "handwritten": "book",
+        "gradient": "glass",
+        "paper": "book",
+        "press": "book",
+        "highlight": "memo",
+        "slate": "memo",
+        "aurora": "glass",
+        "sunset": "glass",
+        "midnight": "black-sun",
+        "editorial": "book",
+        "terminal": "code",
+        "film": "book",
+        "mint": "quote",
+        "lavender": "glass",
+        "warm": "glass",
+        "notepad": "memo",
+        "xuan": "book",
+        "polaroid": "memo",
+    ]
+
+    static func selectableTemplates(includePro: Bool = false) -> [NoteImageTemplateDefinition] {
+        includePro ? templates : templates.filter { $0.tier == .free }
+    }
+
+    static func resolveStoredTheme(_ raw: String, allowPro: Bool = false) -> String? {
+        let resolved: String?
+        if templates.contains(where: { $0.id == raw }) {
+            resolved = raw
+        } else {
+            resolved = legacyThemeMapping[raw]
+        }
+        guard let resolved else { return nil }
+        if !allowPro, templates.first(where: { $0.id == resolved })?.tier == .pro {
+            return "glass"
+        }
+        return resolved
+    }
+
     var theme: String = "glass"
     var fontStyle: String = "auto"
     var fontSize: String = "lg"
@@ -168,8 +225,8 @@ struct NoteImageSharePreferences: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         if let value = try? values.decode(String.self, forKey: .theme),
-           ["gradient", "glass", "quote", "book", "memo", "bento", "black-sun", "frame", "handwritten", "code"].contains(value) {
-            theme = value == "gradient" ? "glass" : value
+           let resolved = Self.resolveStoredTheme(value) {
+            theme = resolved
         }
         if let value = try? values.decode(String.self, forKey: .fontStyle),
            (["auto", "serif", "sans", "mono", "kai"] + NoteImageFontCatalog.choices.map(\.id)).contains(value) {

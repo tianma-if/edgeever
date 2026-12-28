@@ -429,7 +429,7 @@ export const siteCopy = {
         },
         {
           title: "全平台客户端与多端同步",
-          summary: "覆盖 macOS、Windows、iOS、Android、浏览器剪藏插件与 Web/PWA，摆脱商业软件的设备数限制。",
+          summary: "覆盖 macOS、Windows、iOS、Android、浏览器剪藏插件与 Web 端，摆脱商业软件的设备数限制。",
           points: [
             "不限设备登录数：自建专属 API，彻底打碎商业笔记“免费版仅限 2 台设备”的枷锁。",
             "macOS 桌面端：基于 Electron + Rust sidecar + SQLite，兼顾极致本地性能、ACP 本机协同与离线编辑同步。",
@@ -716,7 +716,7 @@ export const siteCopy = {
         },
         {
           title: "Apps Across Platforms & Multi-Device Sync",
-          summary: "Available across macOS, Windows, iOS, Android, browser Web Clipper, and Web/PWA, freeing you from commercial device caps.",
+          summary: "Available across macOS, Windows, iOS, Android, browser Web Clipper, and Web, freeing you from commercial device caps.",
           points: [
             "Unlimited Devices: Self-hosted API eliminates commercial restrictions like the '2-device login limit'.",
             "macOS Desktop App: Electron + Rust sidecar + SQLite for blazing fast local performance, ACP synergy, and offline sync.",

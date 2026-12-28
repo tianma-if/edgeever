@@ -61,6 +61,8 @@ EdgeEver 采用「目录树 · 笔记列表 · 编辑区」三栏布局：
 
 在 Mac 上，尚未选择是否启用共享扩展时，桌面客户端会在前台显示一次设置提示。点「打开系统设置」，在「共享」中开启 EdgeEver，之后即可从微信直接转发。如果关掉了提示，可以在「设置 → 备份与导入 → 从微信导入」再次打开指引。
 
+在 Windows 上，受限于系统仅向 MSIX 应用开放微信「转发到其他应用」的原生共享面板，推荐先将文件或导出的微信聊天 `.zip` 归档保存到本地，再直接拖入 EdgeEver 窗口，或在资源管理器右键文件选择「发送到 → EdgeEver」/「打开方式 → EdgeEver」。
+
 - **格式解析**：解析发言人、时间轴、微信表情与超链接。
 - **资源转存**：图片内嵌展示，文档与音视频转为附件并支持全文检索。
 
@@ -321,12 +323,12 @@ EdgeEver 采用「目录树 · 笔记列表 · 编辑区」三栏布局：
 
 ### 19. 开放插件 API 与自定义插件开发
 
-EdgeEver 内置插件扩展管理，支持通过插件市场或 GitHub 仓库一键安装，配置在 Web 与桌面端跨设备同步。
+EdgeEver 内置官方插件市场，支持从市场、GitHub 仓库或 Manifest 地址一键安装，已安装插件及启停状态随工作区在 Web 与桌面端自动同步。
 
 - **核心能力**：支持扩展笔记读写、自定义界面面板，并直接调用工作区已配置的 AI 模型。
 - **官方开源参考范式**：
   - **待办任务 ([EdgeEver Tasks](https://github.com/tianma-if/edgeever-tasks))**：跨笔记自动汇总 Markdown 待办，支持状态过滤与一键定位跳转。
-  - **AI RSS 订阅助手 ([EdgeEver AI RSS](https://github.com/tianma-if/edgeever-ai-rss))**：抓取订阅源并结合 AI 生成分类每日简报。
+  - **跨 AI 长期记忆 ([EdgeEver AI Memory](https://github.com/tianma-if/edgeever-ai-memory))**：自动将不同 AI 工具中的偏好、项目决策与经验沉淀为可编辑、多端同步的 EdgeEver 笔记，并可共享给其他 AI。
 - 更多规范与指南详见 [EdgeEver 插件开发指南](plugin-development.zh-CN.md)。
 
 | 1. 插件与主题管理中心 |

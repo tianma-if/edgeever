@@ -1,11 +1,13 @@
-import { type ExtensionSettings } from "../extension";
+import { clipMemoTitle } from "../clip-title";
+import { pageImageRefs } from "../page-images";
+import { edgeEverRequest, type ExtensionSettings } from "../extension";
 import {
   githubRepoFactsFromSource,
   githubRepoTarget,
   type GithubRepoPageSource,
 } from "../github-repo";
 import { t } from "../i18n";
-import { clipDateTimeText } from "../platform-clip";
+import { clipDateTimeText, markdownText, markdownUrl } from "../platform-clip";
 import {
   redditPostFromApi,
   redditPostFromDom,
@@ -17,6 +19,7 @@ import {
   saveCapturedTweetNote,
   statusIdFromPageUrl,
   tweetNoteTitle,
+  tweetAuthorLine,
 } from "../tweet-clip";
 import {
   isXhsPageRead,
@@ -37,8 +40,10 @@ import {
   zhihuTimeIso,
   type ZhihuLocateSuccess,
 } from "../zhihu-clip";
-import { readTweetImage } from "./image-archive";
+import { archiveClipImages, notifyClipImagesUpdated, readTweetImage } from "./image-archive";
 import {
+  type CreatedClipMemo,
+  clipImageFeedback,
   createGithubRepoMemo,
   describeCaptureError,
   describeImageError,
@@ -101,7 +106,7 @@ const readTweetFromPage = async (tabId: number, frameId: number | null, statusId
 
 const describeTweetError = (error: unknown) => {
   const message = error instanceof Error ? error.message : "";
-  if (message === t("tweetNotFound")) return message;
+  if (message === t("tweetNotFound") || message === t("platformUnreadable")) return message;
   return describeImageError(error);
 };
 
@@ -129,7 +134,30 @@ export const saveTweetFromMenu = async (
       await showFeedback(tabId, frameId, t("tweetRightClickAgain"), "normal");
       return;
     }
-    if (!tweet.ok) throw new Error(t("tweetNotFound"));
+    if (!tweet.ok) throw new Error(t(tweet.reason === "article-unreadable" ? "platformUnreadable" : "tweetNotFound"));
+    if (tweet.articleTitle) {
+      const notebookId = await notebookForClip(settings);
+      const contentMarkdown = [
+        markdownText(tweetAuthorLine(tweet.displayName, tweet.handle)),
+        tweet.datetime ? `${t("tweetTimeLabel")}: ${markdownText(clipDateTimeText(tweet.datetime))}` : "",
+        `${t("sourceLabel")}: [${markdownText(tweet.statusUrl)}](${markdownUrl(tweet.statusUrl)})`,
+        `${t("capturedAtLabel")}: ${clipDateTimeText(new Date().toISOString())}`,
+        "---", tweet.text,
+      ].filter(Boolean).join("\n\n");
+      const created = await edgeEverRequest<{ memo: CreatedClipMemo }>(settings, "/api/v1/memos", {
+        method: "POST",
+        body: JSON.stringify({ notebookId, title: clipMemoTitle(tweet.articleTitle), contentMarkdown, tags: ["web-clip"] }),
+      });
+      const saved = savedClip(settings, created.memo.id, notebookId);
+      const hasImages = pageImageRefs(contentMarkdown, pageUrl).length > 0;
+      await showFeedback(tabId, frameId, hasImages ? t("savedImagesInBackground") : t("tweetSaved"), "success", saved);
+      if (hasImages) archiveClipImages(settings, created.memo, contentMarkdown, pageUrl, tabId, frameId, async images => {
+        const message = clipImageFeedback(images);
+        if (saved) await notifyClipImagesUpdated({ memoId: saved.memoId, message, ...images });
+        await showFeedback(tabId, frameId, message, "success", saved);
+      });
+      return;
+    }
 
     const images = [];
     for (const image of tweet.images) {

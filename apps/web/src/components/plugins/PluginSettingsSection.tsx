@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight } from "lucide-react";
-import type { PluginManifest, PluginSettingField, PluginSettingValue } from "@edgeever/plugin-api";
+import type { PluginManifest, PluginSettingField, PluginSettingIcon, PluginSettingValue } from "@edgeever/plugin-api";
+import type { DesktopAcpAdapterId } from "@/lib/desktop-acp";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
+import { AgentLogo } from "@/components/ai-sidebar/AgentLogo";
 import {
   createPluginSettingWriteQueue,
   planPluginSettingWrite,
@@ -24,7 +26,25 @@ import {
 } from "@/components/ui/dialog";
 import { SETTINGS_ITEM_TITLE_CLASSNAME } from "@/components/settings/settings-ui";
 import { groupPluginSettingFields } from "./plugin-settings-layout";
-import { localizePluginSettingField } from "./plugin-settings-localization";
+import { localizePluginSettingField, localizePluginSettingGroup } from "./plugin-settings-localization";
+
+const SETTING_ICON_TO_AGENT_ID: Record<PluginSettingIcon, DesktopAcpAdapterId> = {
+  "agent:claude-code": "claudeCode",
+  "agent:codex": "codex",
+  "agent:antigravity": "antigravity",
+  "agent:openclaw": "openClaw",
+  "agent:opencode": "openCode",
+  "agent:hermes-agent": "hermesAgent",
+  "agent:grok-build": "grokBuild",
+  "agent:deepseek-harness": "deepseekHarness",
+  "agent:pi-agent": "piAgent",
+  "agent:workbuddy": "workbuddyCn",
+  "agent:codebuddy": "codebuddy",
+};
+
+const PluginSettingFieldIcon = ({ icon, className }: { icon: PluginSettingIcon; className?: string }) => (
+  <AgentLogo id={SETTING_ICON_TO_AGENT_ID[icon]} className={className} />
+);
 
 const PluginSettingListDialog = ({ field }: { field: PluginSettingField }) => {
   const { t } = useTranslation();
@@ -70,7 +90,7 @@ const PluginSettingListDialog = ({ field }: { field: PluginSettingField }) => {
 
 const PluginSettingFieldRow = ({
   configuredSecret,
-  compact = false,
+  variant = "standard",
   disabled,
   field,
   inputId,
@@ -79,7 +99,7 @@ const PluginSettingFieldRow = ({
   value,
 }: {
   configuredSecret: boolean;
-  compact?: boolean;
+  variant?: "standard" | "compact" | "grouped";
   disabled: boolean;
   field: PluginSettingField;
   inputId: string;
@@ -90,11 +110,99 @@ const PluginSettingFieldRow = ({
   const { t } = useTranslation();
   const descriptionId = field.description ? `${inputId}-description` : undefined;
   const label = (
-    <label htmlFor={inputId} className={`block ${SETTINGS_ITEM_TITLE_CLASSNAME}`}>
-      {field.label}
-      {field.required ? <span className="ml-1 text-rose-600" aria-hidden="true">*</span> : null}
+    <label
+      htmlFor={inputId}
+      className={field.icon && variant !== "grouped"
+        ? `inline-flex items-center gap-2 ${SETTINGS_ITEM_TITLE_CLASSNAME}`
+        : `block ${field.type === "boolean" ? "cursor-pointer " : ""}${SETTINGS_ITEM_TITLE_CLASSNAME}`}
+    >
+      {field.icon && variant !== "grouped" ? <PluginSettingFieldIcon icon={field.icon} className="size-4 text-slate-700" /> : null}
+      <span>
+        {field.label}
+        {field.required ? <span className="ml-1 text-rose-600" aria-hidden="true">*</span> : null}
+      </span>
     </label>
   );
+
+  const control = field.type === "boolean" ? (
+    <Switch
+      id={inputId}
+      aria-describedby={descriptionId}
+      aria-label={field.label}
+      checked={value === true}
+      disabled={disabled}
+      onCheckedChange={onChange}
+    />
+  ) : field.type === "select" ? (
+    <Select
+      disabled={disabled}
+      value={value === "" ? (field.required ? "" : "none") : `option:${value}`}
+      onValueChange={(next) => onChange(next === "none" ? "" : next.slice(7))}
+    >
+      <SelectTrigger id={inputId} aria-describedby={descriptionId} aria-required={field.required}>
+        <SelectValue placeholder={t("plugins.settings.none")} />
+      </SelectTrigger>
+      <SelectContent>
+        {!field.required ? <SelectItem value="none">{t("plugins.settings.none")}</SelectItem> : null}
+        {field.options.map((option) => <SelectItem key={option.value} value={`option:${option.value}`}>{option.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  ) : (
+    <Input
+      id={inputId}
+      aria-describedby={descriptionId}
+      required={field.required && !(field.type === "secret" && configuredSecret)}
+      autoComplete={field.type === "secret" ? "new-password" : "off"}
+      disabled={disabled}
+      type={field.type === "secret" ? "password" : field.type === "number" ? "number" : "text"}
+      value={String(value)}
+      placeholder={field.type === "secret" && configuredSecret
+        ? t("plugins.settings.secretConfigured")
+        : field.type === "text" || field.type === "secret"
+          ? field.placeholder
+          : undefined}
+      min={field.type === "number" ? field.min : undefined}
+      max={field.type === "number" ? field.max : undefined}
+      step={field.type === "number" ? field.step ?? "any" : undefined}
+      onBlur={onBlur}
+      onChange={(event) => onChange(
+        field.type === "number" && event.target.value !== "" ? Number(event.target.value) : event.target.value,
+      )}
+    />
+  );
+
+  if (variant === "grouped") {
+    const header = (
+      <div className="flex min-w-0 items-center gap-3">
+        {field.icon ? (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-100/80 text-slate-800">
+            <PluginSettingFieldIcon icon={field.icon} className="size-4" />
+          </span>
+        ) : null}
+        <div className="min-w-0">
+          {label}
+          {field.description ? <p id={descriptionId} className="mt-0.5 text-xs leading-4 text-slate-500">{field.description}</p> : null}
+          <PluginSettingListDialog field={field} />
+        </div>
+      </div>
+    );
+
+    if (field.type === "boolean") {
+      return (
+        <div className="flex min-w-0 items-center justify-between gap-3 px-3.5 py-2.5">
+          {header}
+          <div className="shrink-0">{control}</div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="grid min-w-0 gap-2 px-3.5 py-3">
+        {header}
+        <div className="min-w-0">{control}</div>
+      </div>
+    );
+  }
 
   const content = (
     <>
@@ -104,57 +212,12 @@ const PluginSettingFieldRow = ({
         <PluginSettingListDialog field={field} />
       </div>
       <div className={field.type === "boolean" ? "shrink-0 pt-0.5" : "min-w-0 md:max-w-xl"}>
-        {field.type === "boolean" ? (
-          <Switch
-            id={inputId}
-            aria-describedby={descriptionId}
-            aria-label={field.label}
-            checked={value === true}
-            disabled={disabled}
-            onCheckedChange={onChange}
-          />
-        ) : field.type === "select" ? (
-          <Select
-            disabled={disabled}
-            value={value === "" ? (field.required ? "" : "none") : `option:${value}`}
-            onValueChange={(next) => onChange(next === "none" ? "" : next.slice(7))}
-          >
-            <SelectTrigger id={inputId} aria-describedby={descriptionId} aria-required={field.required}>
-              <SelectValue placeholder={t("plugins.settings.none")} />
-            </SelectTrigger>
-            <SelectContent>
-              {!field.required ? <SelectItem value="none">{t("plugins.settings.none")}</SelectItem> : null}
-              {field.options.map((option) => <SelectItem key={option.value} value={`option:${option.value}`}>{option.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        ) : (
-          <Input
-            id={inputId}
-            aria-describedby={descriptionId}
-            required={field.required && !(field.type === "secret" && configuredSecret)}
-            autoComplete={field.type === "secret" ? "new-password" : "off"}
-            disabled={disabled}
-            type={field.type === "secret" ? "password" : field.type === "number" ? "number" : "text"}
-            value={String(value)}
-            placeholder={field.type === "secret" && configuredSecret
-              ? t("plugins.settings.secretConfigured")
-              : field.type === "text" || field.type === "secret"
-                ? field.placeholder
-                : undefined}
-            min={field.type === "number" ? field.min : undefined}
-            max={field.type === "number" ? field.max : undefined}
-            step={field.type === "number" ? field.step ?? "any" : undefined}
-            onBlur={onBlur}
-            onChange={(event) => onChange(
-              field.type === "number" && event.target.value !== "" ? Number(event.target.value) : event.target.value,
-            )}
-          />
-        )}
+        {control}
       </div>
     </>
   );
 
-  if (compact) {
+  if (variant === "compact") {
     return (
       <div className="flex min-w-0 items-start justify-between gap-3 rounded-lg bg-slate-50/60 p-3">
         {content}
@@ -174,9 +237,11 @@ const PluginSettingFieldRow = ({
 export const PluginSettingsSection = ({ host, manifest }: { host: EdgeEverPluginHost; manifest: PluginManifest }) => {
   const { t, i18n } = useTranslation();
   const formId = useId();
+  const locale = i18n.resolvedLanguage ?? i18n.language;
   const fields = manifest.settings?.fields ?? [];
-  const localizedFields = fields.map((field) => localizePluginSettingField(field, i18n.resolvedLanguage ?? i18n.language));
-  const fieldGroups = groupPluginSettingFields(localizedFields);
+  const localizedGroups = (manifest.settings?.groups ?? []).map((group) => localizePluginSettingGroup(group, locale));
+  const localizedFields = fields.map((field) => localizePluginSettingField(field, locale));
+  const fieldGroups = groupPluginSettingFields(localizedFields, localizedGroups);
   const fieldLoadSignature = pluginSettingLoadSignature(fields);
   const fieldsRef = useRef(fields);
   fieldsRef.current = fields;
@@ -321,13 +386,14 @@ export const PluginSettingsSection = ({ host, manifest }: { host: EdgeEverPlugin
         <form onSubmit={(event) => event.preventDefault()}>
           <div className="divide-y divide-slate-100">
             {fieldGroups.map((group) => {
+              const rowVariant = group.group ? "grouped" : group.compact ? "compact" : "standard";
               const rows = group.fields.map((field) => {
                 const value = values[field.key] ?? "";
                 const inputId = `${formId}-${field.key}`;
                 return (
                   <PluginSettingFieldRow
                     key={field.key}
-                    compact={group.compact}
+                    variant={rowVariant}
                     configuredSecret={Boolean(configuredSecrets[field.key])}
                     disabled={false}
                     field={field}
@@ -338,6 +404,35 @@ export const PluginSettingsSection = ({ host, manifest }: { host: EdgeEverPlugin
                   />
                 );
               });
+              if (group.group) {
+                const groupLabelId = `${formId}-group-${group.id}-label`;
+                const groupDescriptionId = group.group.description ? `${formId}-group-${group.id}-description` : undefined;
+                return (
+                  <div
+                    key={group.id}
+                    role="group"
+                    aria-labelledby={groupLabelId}
+                    aria-describedby={groupDescriptionId}
+                    className="grid min-w-0 gap-3 py-3.5 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] md:gap-8"
+                  >
+                    <div className="min-w-0">
+                      <div id={groupLabelId} className={SETTINGS_ITEM_TITLE_CLASSNAME}>
+                        {group.group.label}
+                      </div>
+                      {group.group.description ? (
+                        <p id={groupDescriptionId} className="mt-1 text-xs leading-5 text-slate-500">
+                          {group.group.description}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="min-w-0 md:max-w-xl">
+                      <div className="overflow-hidden rounded-lg border border-slate-200/80 bg-card divide-y divide-slate-100">
+                        {rows}
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
               return group.compact ? (
                 <div key={group.id} className="py-3">
                   <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">

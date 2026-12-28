@@ -617,7 +617,18 @@ await request("sync.apply", {
   changes: [{ entityType: "memo", operation: "upsert", entityId: remoteMergedMemo.id, memo: remoteMergedMemo, notebook: null }],
 });
 await request("sync.outbox.ack", { id: mergeOutbox.id, remoteMemo: remoteMergedMemo });
-await assert.rejects(() => request("memo.get", { memoId: merged.memo.id, includeDeleted: true }), /Query returned no rows/);
+const remappedMerged = await request("memo.get", { memoId: merged.memo.id, includeDeleted: true });
+assert.equal(remappedMerged.memo.id, remoteMergedMemo.id, "merge acknowledgement should remap the stale local memo id to the remote memo");
+const mergeCheckDb = new Database(join(dataDir, "edgeever.sqlite"), { readonly: true });
+try {
+  assert.equal(
+    mergeCheckDb.query("SELECT COUNT(*) AS count FROM memos WHERE id = ?").get(merged.memo.id).count,
+    0,
+    "merge acknowledgement should remove the local placeholder memo row",
+  );
+} finally {
+  mergeCheckDb.close();
+}
 assert.equal((await request("memo.get", { memoId: first.memo.id, includeDeleted: true })).memo.mergedIntoMemoId, remoteMergedMemo.id);
 const mergedResource = (await request("resource.list", { limit: 200 })).resources.find((resource) => resource.id === "resource-from-merge-source");
 assert.equal(mergedResource.memoId, remoteMergedMemo.id, "merge acknowledgement should remap resources before deleting the local memo");

@@ -1,13 +1,28 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { zhCN } from "../../../../packages/shared/src/i18n/zh-CN.ts";
 import { MemoCard } from "./MemoCard.tsx";
+
+const domGlobals = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT", "matchMedia"];
+const originalGlobals = new Map(domGlobals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+
+const bootstrapWindow = parseHTML("<!DOCTYPE html><html><body></body></html>").window;
+bootstrapWindow.document.oninput = null;
+bootstrapWindow.CompositionEvent = bootstrapWindow.Event;
+globalThis.window = bootstrapWindow;
+globalThis.document = bootstrapWindow.document;
+const { createRoot } = await import("react-dom/client");
+for (const [key, descriptor] of originalGlobals) {
+  if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+  else delete globalThis[key];
+}
 
 const readMemoListPaneSource = () => [
   readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8"),
@@ -17,8 +32,6 @@ const readMemoListPaneSource = () => [
   readFileSync(new URL("./memo-list/useMemoListEffects.ts", import.meta.url), "utf8"),
 ].join("\n");
 
-const domGlobals = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT", "matchMedia"];
-const originalGlobals = new Map(domGlobals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 let mountedRoot;
 
 afterEach(async () => {
@@ -138,6 +151,24 @@ describe("desktop list options menu", () => {
   });
 });
 
+describe("mobile sharing actions", () => {
+  test("keeps note sharing in the desktop context menu", () => {
+    const source = readMemoListPaneSource();
+
+    expect(source).toContain("groups={activeMemoActionGroups}");
+    expect(source).not.toContain('activeMemoActionGroups.filter((group) => group.id !== "share")');
+  });
+
+  test("uses a tooltip for the memo actions sheet close button", () => {
+    const source = readFileSync(new URL("./MemoListMobileSheets.tsx", import.meta.url), "utf8");
+    const sheet = source.split("export const MobileMemoActionsSheet")[1]?.split("export const")[0];
+
+    expect(sheet).toContain("<ButtonTooltip title={t(\"common.close\")}>");
+    expect(sheet).toContain('aria-label={t("common.close")}');
+    expect(sheet).not.toContain('variant="ghost" title={t("common.close")}');
+  });
+});
+
 describe("desktop memo selection mode and modifier guard", () => {
   test("does not enter selection mode on a plain click or double click even if multiSelectKeyDown is stale", async () => {
     const { window } = parseHTML("<html><body><div id='root'></div></body></html>");
@@ -239,4 +270,22 @@ describe("desktop memo selection mode and modifier guard", () => {
     expect(workspaceSource).toContain('window.addEventListener("pointerdown", syncModifierFromPointer, true)');
     expect(workspaceSource).toContain('document.addEventListener("visibilitychange", handleVisibilityChange)');
   });
+});
+
+describe("memo list search debouncing and IME handling", () => {
+  test("debounces search commits, waits for IME compositionEnd, and clears immediately", () => {
+    const result = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL("./MemoListPane.search.fixture.mjs", import.meta.url))],
+      {
+        cwd: fileURLToPath(new URL("../../../../", import.meta.url)),
+        encoding: "utf8",
+        timeout: 25_000,
+      },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("MemoListPane search debounce and IME scenarios passed");
+  }, 30_000);
 });

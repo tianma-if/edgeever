@@ -250,7 +250,7 @@ export const assertMemoNotebookWriteAccess = async (
   }
 };
 
-const hasNotebook = (access: NotebookAccess, kind: "read" | "write", notebookId: string) => {
+export const hasNotebook = (access: NotebookAccess, kind: "read" | "write", notebookId: string) => {
   if (!access.restricted) return true;
   const ids = kind === "read" ? access.readableNotebookIds : access.writableNotebookIds;
   return ids.includes(notebookId);

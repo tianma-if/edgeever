@@ -10,7 +10,9 @@ import {
   resolveInstanceAuthMode,
   type InstanceAuthMode,
 } from "./auth-state";
+import { upgradeAuthenticatedApiTokenPlaintext } from "./api-token-encryption";
 import type { ApiTokenRow } from "./api-token-routes";
+import type { McpOAuthGrantRow } from "./mcp-oauth-routes";
 import type { AppContext, AuthContext, Bindings } from "./api-context";
 import { AppError } from "./app-error";
 import type { UserRow } from "./auth-routes";
@@ -28,6 +30,7 @@ type SessionRow = {
   user_id: string;
   username: string;
   display_name: string | null;
+  avatar_url: string | null;
   expires_at: string;
   last_seen_at: string | null;
   workspace_id: string | null;
@@ -204,7 +207,7 @@ export const verifyLogin = async (env: Bindings, username: string, password: str
 const getUserByUsername = async (db: DatabaseAdapter, username: string) =>
   db
     .prepare(
-      `SELECT id, username, password_hash, display_name, is_disabled
+      `SELECT id, username, password_hash, display_name, avatar_url, is_disabled
        FROM users
        WHERE username = ? AND is_disabled = 0`
     )
@@ -213,7 +216,7 @@ const getUserByUsername = async (db: DatabaseAdapter, username: string) =>
 
 export const getInstanceUser = (db: DatabaseAdapter, userId: string) =>
   db.prepare(
-    `SELECT u.id, u.username, u.password_hash, u.display_name, u.is_disabled,
+    `SELECT u.id, u.username, u.password_hash, u.display_name, u.avatar_url, u.is_disabled,
             u.last_login_at, u.created_at, wm.role
      FROM users u
      INNER JOIN workspace_members wm ON wm.user_id = u.id
@@ -329,11 +332,77 @@ export const API_TOKEN_WORKSPACE_ENABLED_SQL = `(
   )
 )`;
 
+const authenticateOAuthGrantToken = async (
+  c: AppContext,
+  token: string,
+  touch: boolean,
+): Promise<AuthContext | null> => {
+  const now = isoNow();
+  const row = await c.env.storage.db.prepare(
+    `SELECT t.id, t.workspace_id, t.client_name, t.scopes_json, t.notebook_access_json, t.notebook_access_level, t.last_used_at
+     FROM mcp_oauth_grants t
+     WHERE t.access_token_hash = ?
+       AND t.revoked_at IS NULL
+       AND t.access_token_expires_at > ?
+       AND ${API_TOKEN_WORKSPACE_ENABLED_SQL}`,
+  )
+    .bind(await sha256(token), now)
+    .first<Pick<
+      McpOAuthGrantRow,
+      "id" | "workspace_id" | "client_name" | "scopes_json" | "notebook_access_json" | "notebook_access_level" | "last_used_at"
+    >>();
+
+  if (!row) {
+    return null;
+  }
+
+  const lastUsedAt = row.last_used_at ? Date.parse(row.last_used_at) : Number.NaN;
+  if (
+    touch
+    && (!Number.isFinite(lastUsedAt) || lastUsedAt <= Date.now() - API_TOKEN_LAST_USED_UPDATE_INTERVAL_MS)
+  ) {
+    const cutoff = new Date(Date.now() - API_TOKEN_LAST_USED_UPDATE_INTERVAL_MS).toISOString();
+    await bestEffort("mcp oauth last_used_at", () =>
+      c.env.storage.db.prepare(
+        `UPDATE mcp_oauth_grants
+         SET last_used_at = ?
+         WHERE id = ? AND (last_used_at IS NULL OR last_used_at <= ?)`,
+      ).bind(now, row.id, cutoff).run()
+    );
+  }
+
+  await ensureWorkspaceExampleSeed(c.env, row.workspace_id).catch((error) => {
+    console.error("EdgeEver example seed failed", error);
+  });
+
+  return {
+    kind: "agent",
+    actorType: "agent",
+    actorId: row.id,
+    username: row.client_name,
+    displayName: row.client_name,
+    scopes: parseJsonArray(row.scopes_json),
+    workspaceId: row.workspace_id,
+    role: "member",
+    tokenId: row.id,
+    notebookAccess: parseNotebookAccessJson(row.notebook_access_json),
+    notebookAccessLevel: isCorruptedNotebookAccess(row.notebook_access_json)
+      ? "read"
+      : parseNotebookAccessLevel(row.notebook_access_level),
+  };
+};
+
 const authenticateBearerToken = async (c: AppContext, touch: boolean): Promise<AuthContext | null> => {
   const token = getBearerToken(c);
 
   if (!token) {
     return null;
+  }
+
+  // OAuth access tokens carry a distinct prefix so they resolve in one indexed
+  // query without extra reads on sessions or api_tokens.
+  if (token.startsWith("eeo_")) {
+    return authenticateOAuthGrantToken(c, token, touch);
   }
 
   const sessionAuth = await authenticateSessionToken(c, token, touch);
@@ -343,7 +412,7 @@ const authenticateBearerToken = async (c: AppContext, touch: boolean): Promise<A
   }
 
   const row = await c.env.storage.db.prepare(
-    `SELECT t.id, t.name, t.token_value, t.scopes_json, t.notebook_access_json, t.notebook_access_level, t.last_used_at, t.expires_at, t.is_revoked, t.created_at, t.workspace_id
+    `SELECT t.id, t.name, t.token_hash, t.token_value, t.token_value_encrypted, t.scopes_json, t.notebook_access_json, t.notebook_access_level, t.last_used_at, t.expires_at, t.is_revoked, t.created_at, t.workspace_id
      FROM api_tokens t
      WHERE t.token_hash = ?
        AND t.is_revoked = 0
@@ -355,6 +424,12 @@ const authenticateBearerToken = async (c: AppContext, touch: boolean): Promise<A
 
   if (!row) {
     return null;
+  }
+
+  if (row.token_value !== null) {
+    await bestEffort("api token plaintext migration", () =>
+      upgradeAuthenticatedApiTokenPlaintext(c.env.storage.db, c.env, row, token, sha256)
+    );
   }
 
   const lastUsedAt = row.last_used_at ? Date.parse(row.last_used_at) : Number.NaN;
@@ -400,7 +475,7 @@ export const authenticateSessionToken = async (c: AppContext, token: string, tou
   const now = isoNow();
   const hashes = await sessionTokenHashes(token);
   const row = await c.env.storage.db.prepare(
-    `SELECT s.id, s.user_id, u.username, u.display_name, s.expires_at, s.last_seen_at,
+    `SELECT s.id, s.user_id, u.username, u.display_name, u.avatar_url, s.expires_at, s.last_seen_at,
             wm.workspace_id, wm.role, s.mfa_restricted, s.token_hash
      FROM sessions s
      INNER JOIN users u ON u.id = s.user_id
@@ -451,6 +526,7 @@ export const authenticateSessionToken = async (c: AppContext, token: string, tou
     actorId: row.user_id,
     username: row.username,
     displayName: row.display_name,
+    avatarUrl: row.avatar_url ?? null,
     scopes: [],
     workspaceId: workspace.workspaceId,
     role: workspace.role,

@@ -164,6 +164,11 @@ describe("native gallery editing", () => {
     const doc = schema.nodes.doc.create(null, [gallery()]);
     expect(schema.nodeFromJSON(doc.toJSON()).toJSON()).toEqual(doc.toJSON());
     expect(NATIVE_IMAGE_GALLERY_CSS).toContain("min-height: 44px");
+    expect(NATIVE_IMAGE_GALLERY_CSS).toContain("grid-template-columns: repeat(3, minmax(0, 1fr))");
+    expect(NATIVE_IMAGE_GALLERY_CSS).toContain("aspect-ratio: 1 / 1");
+    expect(NATIVE_IMAGE_GALLERY_CSS).toContain('[data-image-gallery-layout="auto"][data-image-count="2"]');
+    expect(NATIVE_IMAGE_GALLERY_CSS).toContain('[data-image-gallery-layout="auto"][data-image-count="4"]');
+    expect(NATIVE_IMAGE_GALLERY_CSS).not.toContain("#16a06e");
     expect(NATIVE_IMAGE_GALLERY_CSS).toContain(".edgeever-native-gallery-content .edgeever-image-size-controls { display: none !important; }");
   });
 

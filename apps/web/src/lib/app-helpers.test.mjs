@@ -57,6 +57,7 @@ import {
   EDITOR_OUTLINE_COLLAPSED_STORAGE_KEY,
   EDITOR_CONTENT_ALIGNMENT_STORAGE_KEY,
   EDITOR_TOOLBAR_EXPANDED_STORAGE_KEY,
+  EDITOR_TOOLBAR_VISIBLE_STORAGE_KEY,
   EDITOR_PHONE_PREVIEW_STORAGE_KEY,
   EDITOR_PHONE_PREVIEW_FOLLOW_STORAGE_KEY,
   MEMO_LIST_WIDTH_STORAGE_KEY,
@@ -95,6 +96,7 @@ import {
   readMemoListWidthPreference,
   readEditorOutlineCollapsedPreference,
   readEditorToolbarExpandedPreference,
+  readEditorToolbarVisiblePreference,
   readEditorPhonePreviewPreference,
   readEditorPhonePreviewFollowPreference,
   readShortcutSettingsPreference,
@@ -110,6 +112,7 @@ import {
   writeMemoListWidthPreference,
   writeEditorOutlineCollapsedPreference,
   writeEditorToolbarExpandedPreference,
+  writeEditorToolbarVisiblePreference,
   writeEditorPhonePreviewPreference,
   writeEditorPhonePreviewFollowPreference,
   resolveSelectionMoveTargetNotebookId,
@@ -379,6 +382,29 @@ describe("editor toolbar expanded preference", () => {
 
     writeEditorToolbarExpandedPreference(false);
     expect(values.get(EDITOR_TOOLBAR_EXPANDED_STORAGE_KEY)).toBe("false");
+  });
+});
+
+describe("editor toolbar visible preference", () => {
+  test("defaults to visible and only hides on an explicit false value", () => {
+    const values = installLocalStorage();
+    expect(readEditorToolbarVisiblePreference()).toBe(true);
+
+    values.set(EDITOR_TOOLBAR_VISIBLE_STORAGE_KEY, "true");
+    expect(readEditorToolbarVisiblePreference()).toBe(true);
+
+    values.set(EDITOR_TOOLBAR_VISIBLE_STORAGE_KEY, "false");
+    expect(readEditorToolbarVisiblePreference()).toBe(false);
+  });
+
+  test("persists visible and hidden values", () => {
+    const values = installLocalStorage();
+
+    writeEditorToolbarVisiblePreference(false);
+    expect(values.get(EDITOR_TOOLBAR_VISIBLE_STORAGE_KEY)).toBe("false");
+
+    writeEditorToolbarVisiblePreference(true);
+    expect(values.get(EDITOR_TOOLBAR_VISIBLE_STORAGE_KEY)).toBe("true");
   });
 });
 

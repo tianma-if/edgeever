@@ -15,6 +15,7 @@ const editorActionsSource = readSource("../apps/web/src/components/editor/useEdi
 const memoListSource = [
   readSource("../apps/web/src/components/MemoListPane.tsx"),
   readSource("../apps/web/src/components/memo-list/MemoListContextMenu.tsx"),
+  readSource("../apps/web/src/components/memo-list/memo-action-groups.tsx"),
 ].join("\n");
 const shareDialogSource = readSource("../apps/web/src/components/dialogs/ShareMemoDialog.tsx");
 const publicShareSource = readSource("../apps/web/src/components/PublicSharePage.tsx");
@@ -45,7 +46,7 @@ describe("note sharing menu", () => {
     expect(zhCN.sharing.afterSync).toBe("同步后可分享笔记");
     expect(enUS.sharing.afterSync).toBe("Share note after sync");
     expect(editorSource).toContain('isLocalMemoId(memo.id) ? "sharing.afterSync"');
-    expect(memoListSource).toContain('isLocalMemoId(memoContextMenu.memo.id) ? "sharing.afterSync"');
+    expect(memoListSource).toContain('localMemo ? "sharing.afterSync"');
   });
 
   test("share dialog can enable an auto-generated access password", () => {

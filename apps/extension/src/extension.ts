@@ -4,6 +4,7 @@ export type ExtensionSettings = {
   instanceUrl: string;
   token: string;
   notebookId: string;
+  defaultCaptureMode: "clip" | "bookmark";
 };
 
 export type Notebook = {
@@ -16,6 +17,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   instanceUrl: "",
   token: "",
   notebookId: "",
+  defaultCaptureMode: "clip",
 };
 
 const isInboxNotebook = (notebook: { id: string; slug?: string | null }) =>
@@ -28,14 +30,16 @@ export const clipNotebookId = (savedId: string, notebooks: { id: string; slug?: 
   return notebooks.find((notebook) => notebook.id.trim() && isInboxNotebook(notebook))?.id ?? "";
 };
 
-export const getSettings = async (): Promise<ExtensionSettings> => {
-  const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
+export const readSettings = (stored: Record<string, unknown>): ExtensionSettings => {
   return {
     instanceUrl: typeof stored.instanceUrl === "string" ? stored.instanceUrl : "",
     token: typeof stored.token === "string" ? stored.token : "",
+    defaultCaptureMode: stored.defaultCaptureMode === "bookmark" ? "bookmark" : "clip",
     notebookId: typeof stored.notebookId === "string" ? stored.notebookId : "",
   };
 };
+
+export const getSettings = async () => readSettings(await chrome.storage.local.get(DEFAULT_SETTINGS));
 
 export const saveSettings = async (settings: ExtensionSettings) => {
   await chrome.storage.local.set(settings);
@@ -57,12 +61,56 @@ export const getInstancePermissionPattern = (instanceUrl: string) => {
   return `${url.protocol}//${url.hostname}/*`;
 };
 
+export const bookmarkPermissionInBackground = () => Boolean(chrome.runtime.getManifest().background.service_worker);
+
+export const isManagedCloudInstanceUrl = (value: string) => {
+  const normalized = normalizeInstanceUrl(value);
+  if (!normalized) return false;
+  try {
+    const host = new URL(normalized).hostname.toLowerCase();
+    return host === "app.edgeever.app" || host.endsWith(".edgeever.app");
+  } catch {
+    return false;
+  }
+};
+
 export const requestInstancePermission = async (instanceUrl: string) => {
   const pattern = getInstancePermissionPattern(instanceUrl);
+  if (typeof chrome.permissions?.contains === "function") {
+    const alreadyGranted = await chrome.permissions.contains({ origins: [pattern] }).catch(() => false);
+    if (alreadyGranted) {
+      return;
+    }
+  }
   const granted = await chrome.permissions.request({ origins: [pattern] });
   if (!granted) {
     throw new Error(t("instancePermissionRequired"));
   }
+};
+
+const resolveExtensionHttpErrorMessage = (
+  status: number,
+  body: { error?: { code?: string; message?: string } | string; message?: string } | null,
+): string => {
+  const errObj = body && typeof body.error === "object" && body.error ? body.error : null;
+  const code = typeof errObj?.code === "string"
+    ? errObj.code
+    : typeof body?.error === "string"
+      ? body.error
+      : "";
+  if (status === 401 || code === "unauthorized") {
+    return t("sessionExpiredSignInAgain");
+  }
+  if (status === 402 || code === "tenant_suspended") {
+    return t("workspaceSuspendedError");
+  }
+  if (code === "instance_read_only" || code === "maintenance_read_only") {
+    return t("workspaceReadOnlyError");
+  }
+  if (status === 413 || code === "storage_quota_exceeded" || code === "upload_too_large") {
+    return t("storageQuotaExceededError");
+  }
+  return errObj?.message || (typeof body?.message === "string" ? body.message : "") || t("requestFailed", String(status));
 };
 
 export const edgeEverRequest = async <T>(settings: ExtensionSettings, path: string, init?: RequestInit): Promise<T> => {
@@ -81,8 +129,8 @@ export const edgeEverRequest = async <T>(settings: ExtensionSettings, path: stri
   });
 
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { error?: { message?: string } } | null;
-    throw new Error(body?.error?.message || t("requestFailed", String(response.status)));
+    const body = await response.json().catch(() => null) as { error?: { code?: string; message?: string } | string; message?: string } | null;
+    throw new Error(resolveExtensionHttpErrorMessage(response.status, body));
   }
 
   return response.json() as Promise<T>;
@@ -107,8 +155,8 @@ export const edgeEverFormRequest = async <T>(
   });
 
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { error?: { message?: string } } | null;
-    throw new Error(body?.error?.message || t("requestFailed", String(response.status)));
+    const body = await response.json().catch(() => null) as { error?: { code?: string; message?: string } | string; message?: string } | null;
+    throw new Error(resolveExtensionHttpErrorMessage(response.status, body));
   }
 
   return response.json() as Promise<T>;

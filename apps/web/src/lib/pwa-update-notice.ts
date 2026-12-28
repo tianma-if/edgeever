@@ -1,4 +1,3 @@
-export const PWA_UPDATE_NOTICE_EVENT = "edgeever:pwa-update-notice";
 export const DEPLOYED_UPDATE_SEEN_EVENT = "edgeever:deployed-update-seen";
 
 const DEPLOYED_RELEASE_ID_KEY = "edgeever:deployed-release-id:v1";
@@ -6,18 +5,6 @@ const DEPLOYED_SEEN_RELEASE_ID_KEY = "edgeever:deployed-seen-release-id:v1";
 
 const scopedStorageKey = (key: string, scope?: string) =>
   scope ? `${key}:${encodeURIComponent(scope)}` : key;
-
-export type PwaUpdateNoticeKind = "checking" | "reload-required";
-
-export type PwaUpdateNoticeDetail = {
-  kind: PwaUpdateNoticeKind;
-};
-
-export type PwaUpdateNoticeEvent = CustomEvent<PwaUpdateNoticeDetail>;
-
-export const emitPwaUpdateNotice = (detail: PwaUpdateNoticeDetail) => {
-  window.dispatchEvent(new CustomEvent<PwaUpdateNoticeDetail>(PWA_UPDATE_NOTICE_EVENT, { detail }));
-};
 
 export const hasUnseenDeployedUpdate = (currentReleaseId: string, scope?: string) => {
   try {

@@ -15,7 +15,6 @@ import {
   POSTER_RENDER_SESSION_PROTOCOL_PREFIX,
 } from "@edgeever/shared/poster-render-events";
 import { createClientUuid } from "./client-id";
-import { createWebCompanionAttachmentTools } from "./companion-local-tools";
 
 export { ApiRequestError };
 export type {
@@ -47,7 +46,7 @@ export const getCachedDesktopSession = (): AuthSession | null => {
   }
 };
 
-const getDesktopSessionToken = () => {
+export const getDesktopSessionToken = () => {
   if (typeof window === "undefined" || !window.edgeeverDesktop?.isAvailable) return undefined;
   if (desktopSessionToken) return desktopSessionToken;
 
@@ -148,6 +147,28 @@ export const saveDesktopApiBaseUrl = async (value: string) => {
   await window.edgeeverDesktop?.setApiBaseUrl(normalized);
   window.localStorage.setItem(DESKTOP_API_BASE_URL_STORAGE_KEY, normalized);
   return normalized;
+};
+
+export const acceptDesktopOAuthSession = async (input: {
+  instanceUrl: string;
+  sessionToken: string;
+}): Promise<AuthSession> => {
+  const normalizedUrl = await saveDesktopApiBaseUrl(input.instanceUrl);
+  const token = input.sessionToken.trim();
+  if (!token) {
+    throw new ApiRequestError("Authentication failed", 401, "oauth_exchange_failed");
+  }
+  await setDesktopSessionToken(token);
+  desktopSessionRejected = false;
+  const session = await api.getSession();
+  if (!session.authenticated) {
+    clearCachedDesktopSession();
+    throw new ApiRequestError("Authentication failed", 401, "unauthorized");
+  }
+  const merged: AuthSession = { ...session, sessionToken: token };
+  await cacheDesktopSession(merged);
+  window.localStorage.setItem(DESKTOP_API_BASE_URL_STORAGE_KEY, normalizedUrl);
+  return merged;
 };
 
 const createWebDeviceId = () => `web-${createClientUuid()}`;
@@ -364,9 +385,22 @@ const desktopAiDirectEnabled = Boolean(
 export const directProviderFetch: typeof fetch = (input, init) =>
   client.fetchAiProvider(input, init);
 
-const companionAttachmentTools = createWebCompanionAttachmentTools({
-  getResourceResponse: (path, init) => client.getResourceResponse(path, init),
-});
+type WebCompanionAttachmentTools = ReturnType<
+  typeof import("./companion-local-tools").createWebCompanionAttachmentTools
+>;
+let companionAttachmentToolsPromise: Promise<WebCompanionAttachmentTools> | null = null;
+const loadCompanionAttachmentTools = () => {
+  companionAttachmentToolsPromise ??= import("./companion-local-tools").then(({ createWebCompanionAttachmentTools }) =>
+    createWebCompanionAttachmentTools({
+      getResourceResponse: (path, init) => client.getResourceResponse(path, init),
+    }),
+  );
+  return companionAttachmentToolsPromise;
+};
+const companionAttachmentTools: WebCompanionAttachmentTools = {
+  readResource: async (input) => (await loadCompanionAttachmentTools()).readResource(input),
+  transcribeResource: async (input) => (await loadCompanionAttachmentTools()).transcribeResource(input),
+};
 
 const client = createEdgeEverClient({
   baseUrl: getConfiguredDesktopApiBaseUrl,

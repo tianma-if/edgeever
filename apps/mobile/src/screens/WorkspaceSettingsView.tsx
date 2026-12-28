@@ -6,9 +6,10 @@ import Constants from "expo-constants";
 import type { InstanceHealth } from "@edgeever/client/mobile";
 import { buildGitHubFeedbackUrl, formatClientDisplaySize, isClientAheadOfInstance, toDevicePixelScreenSize, type AuthUser } from "@edgeever/shared/mobile-native";
 import { useQuery } from "@tanstack/react-query";
-import { BackHandler, Dimensions, KeyboardAvoidingView, Linking, Modal, PixelRatio, Platform, ScrollView, Switch, View } from "react-native";
-import { Activity, ActivityIndicator, Check, ChevronDown, ChevronLeft, ChevronRight, Cloud, Copy, ExternalLink, HardDrive, Image as ImageIcon, Info, LogOut, MessageSquare, MonitorSmartphone, Moon, RefreshCw, ShieldCheck, SlidersHorizontal, Sun, Trash2, UserRound } from "../components/icons";
+import { BackHandler, Dimensions, Image, KeyboardAvoidingView, Linking, Modal, PixelRatio, Platform, ScrollView, Switch, View } from "react-native";
+import { Activity, ActivityIndicator, Check, ChevronDown, ChevronLeft, ChevronRight, Cloud, Copy, ExternalLink, HardDrive, Image as ImageIcon, Info, MessageSquare, MonitorSmartphone, Moon, RefreshCw, ShieldCheck, SlidersHorizontal, Sun, Trash2, UserRound } from "../components/icons";
 import { Alert, Pressable, Text } from "../components/LocalizedText";
+import { MobileLegalNoticeCard } from "../components/MobileLegalNoticeCard";
 import {
   clearMobileAttachmentCache,
   formatMobileAttachmentCacheSize,
@@ -20,7 +21,13 @@ import { useMobileUpdate } from "../lib/mobile-update";
 import type { MobileLocalePreference } from "../lib/preferences";
 import { useSession } from "../lib/session";
 import { loadMobileSyncQueueSummary } from "../lib/sync-queue";
+import {
+  isCloudMobileSession,
+  resolveMobileAvatarInitials,
+  resolveSafeMobileAvatarUrl,
+} from "../lib/mobile-cloud-account";
 import { AccountSecurityPanel } from "./AccountSecurityModal";
+import { CloudAccountSettingsPanel } from "./CloudAccountSettingsPanel";
 import { getResolvedMobileLocale, isEnglishMobileLocale } from "./workspace-utils";
 import { styles } from "./workspace-styles";
 
@@ -99,9 +106,11 @@ type MobileSyncDiagnostics = Awaited<ReturnType<typeof loadMobileSyncQueueSummar
 const KEYBOARD_CLEARANCE = 16;
 
 export const SettingsView = ({
+  clipboardUrlDetectionEnabled,
   currentUser,
   imageCompressionEnabled,
   localePreference,
+  onClipboardUrlDetectionChange,
   onClose,
   onImageCompressionChange,
   onLocalePreferenceChange,
@@ -113,9 +122,11 @@ export const SettingsView = ({
   startupNotebook,
   tapBodyToEditEnabled,
 }: {
+  clipboardUrlDetectionEnabled: boolean;
   currentUser: AuthUser | null;
   imageCompressionEnabled: boolean;
   localePreference: MobileLocaleMode;
+  onClipboardUrlDetectionChange: (enabled: boolean) => void;
   onClose: () => void;
   onImageCompressionChange: (enabled: boolean) => void;
   onLocalePreferenceChange: (locale: MobileLocaleMode) => void;
@@ -150,7 +161,21 @@ export const SettingsView = ({
   const [keyboardOffset, setKeyboardOffset] = useState(0);
   const [attachmentCacheBytes, setAttachmentCacheBytes] = useState<number>(0);
   const [clearingAttachmentCache, setClearingAttachmentCache] = useState(false);
+  const [cloudAccountEmail, setCloudAccountEmail] = useState<string | null>(null);
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
+  const isCloudSession = isCloudMobileSession(session);
+  const avatarUrl = resolveSafeMobileAvatarUrl(currentUser?.avatarUrl);
+  const avatarInitials = resolveMobileAvatarInitials(currentUser, cloudAccountEmail);
+  const settingsIconColor = resolvedTheme === "dark" ? "#e2e8f0" : "#334155";
   const syncQueueScope = session?.baseUrl ?? "";
+
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [avatarUrl]);
+
+  useEffect(() => {
+    setCloudAccountEmail(null);
+  }, [session?.baseUrl, session?.token]);
   const instanceDiagnosticsQuery = useQuery({
     queryKey: ["mobile", "system-info", "instance", session?.baseUrl],
     queryFn: async (): Promise<MobileInstanceDiagnostics> => {
@@ -176,13 +201,13 @@ export const SettingsView = ({
     refetchInterval: activeTab === "system" ? 10_000 : false,
   });
   const tabs: Array<{ key: SettingsTab; label: string; icon: ReactNode }> = [
-    { key: "general", label: "常规设置", icon: <SlidersHorizontal color="#059669" size={17} /> },
-    { key: "account", label: "登录设置", icon: <ShieldCheck color="#059669" size={17} /> },
+    { key: "general", label: "常规设置", icon: <SlidersHorizontal color={settingsIconColor} size={17} /> },
+    { key: "account", label: "登录设置", icon: <ShieldCheck color={settingsIconColor} size={17} /> },
   ];
   const systemInfoCopy = getMobileSystemInfoText(localePreference);
   const systemInfoDescription = hasUpdate ? systemInfoCopy.updateAvailableDescription : systemInfoCopy.description;
   const activeTabItem = activeTab === "system"
-    ? { label: systemInfoCopy.title, icon: <Info color="#059669" size={17} /> }
+    ? { label: systemInfoCopy.title, icon: <Info color={settingsIconColor} size={17} /> }
     : tabs.find((tab) => tab.key === activeTab);
   const title = activeTabItem?.label ?? "我的";
   const activeLocaleLabel = MOBILE_LOCALE_OPTIONS.find((option) => option.value === localePreference)?.label ?? "跟随系统";
@@ -260,6 +285,7 @@ export const SettingsView = ({
             instanceUrl={session?.baseUrl}
             sync={syncDiagnosticsQuery.data}
           />
+          <MobileLegalNoticeCard />
         </View>
       );
     }
@@ -347,6 +373,17 @@ export const SettingsView = ({
                 </View>
               </View>
             </View>
+            <View style={styles.settingsContentRow}>
+              <View style={styles.preferenceStack}>
+                <View style={styles.preferenceText}>
+                  <Text style={styles.settingsRowTitle}>切回应用时识别剪贴板链接</Text>
+                  <Text style={styles.settingsRowDescription}>开启后，切换回 EdgeEver 时会读取剪贴板中的网页链接并提示剪藏；关闭可避免系统弹出读取剪贴板提示。</Text>
+                </View>
+                <View style={styles.settingsSwitchStart}>
+                  <Switch accessibilityLabel={translate("是否在切回应用时识别剪贴板链接")} onValueChange={onClipboardUrlDetectionChange} value={clipboardUrlDetectionEnabled} />
+                </View>
+              </View>
+            </View>
           </SettingsGroup>
           <SettingsGroup title="存储与缓存" icon={<HardDrive color="#047857" size={16} />}>
             <View style={styles.settingsContentRow}>
@@ -374,29 +411,52 @@ export const SettingsView = ({
         </View>
       );
     }
+    const cloudEmailDisplay = cloudAccountEmail || (currentUser?.username?.includes("@") ? currentUser.username : null);
+    const accountTitleName = currentUser?.displayName || cloudEmailDisplay || currentUser?.username || "—";
+    const accountSubtitle = isCloudSession
+      ? (cloudEmailDisplay || currentUser?.username || "")
+      : `@${currentUser?.username ?? "—"} · ${currentUser?.role === "owner" ? translate("实例管理员") : translate("成员")}`;
+
     return (
       <View style={styles.settingsDetailList}>
         <View style={styles.accountSummaryCard}>
           <View style={styles.accountSummaryIcon}>
-            <UserRound color="#047857" size={19} />
+            {avatarUrl && !avatarLoadFailed ? (
+              <Image
+                accessibilityIgnoresInvertColors
+                onError={() => setAvatarLoadFailed(true)}
+                source={{ uri: avatarUrl }}
+                style={styles.accountSummaryAvatar}
+              />
+            ) : avatarInitials ? (
+              <Text style={styles.accountSummaryInitials}>{avatarInitials}</Text>
+            ) : (
+              <UserRound color={settingsIconColor} size={20} />
+            )}
           </View>
-      <View style={styles.accountSummaryContent}>
-            <Text style={styles.accountSummaryTitle}>{translate("当前账户")}</Text>
-            <Text style={styles.accountSummaryName}>{currentUser?.displayName || currentUser?.username || "—"}</Text>
-        <Text style={styles.accountSummaryHelp}>
-              @{currentUser?.username ?? "—"} · {currentUser?.role === "owner" ? translate("实例管理员") : translate("成员")}
-            </Text>
+          <View style={styles.accountSummaryContent}>
+            <Text numberOfLines={1} style={styles.accountSummaryName}>{accountTitleName}</Text>
+            {accountSubtitle ? (
+              <Text numberOfLines={1} style={styles.accountSummaryHelp}>{accountSubtitle}</Text>
+            ) : null}
           </View>
         </View>
-        <View style={styles.settingsGroup}>
+        {isCloudSession ? (
+          <CloudAccountSettingsPanel
+            active
+            onAccountEmailResolved={setCloudAccountEmail}
+            onSignOut={onSignOut}
+          />
+        ) : (
           <AccountSecurityPanel active />
-        </View>
-        <View style={styles.settingsLogoutCard}>
-          <Pressable onPress={onSignOut} style={styles.settingsLogoutButton}>
-            <LogOut color="#ffffff" size={17} />
-            <Text style={styles.settingsLogoutText}>退出登录</Text>
-          </Pressable>
-        </View>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          onPress={onSignOut}
+          style={({ pressed }) => [styles.settingsLogoutCard, pressed && { opacity: 0.72 }]}
+        >
+          <Text style={styles.settingsLogoutText}>退出登录</Text>
+        </Pressable>
       </View>
     );
   };
@@ -413,7 +473,7 @@ export const SettingsView = ({
           <ChevronLeft color="#64748b" size={21} />
         </Pressable>
         <View style={styles.settingsHeaderTitle}>
-          {activeTab ? activeTabItem?.icon : <UserRound color="#047857" size={17} />}
+          {activeTab ? activeTabItem?.icon : <UserRound color={settingsIconColor} size={17} />}
           <Text numberOfLines={1} style={styles.settingsTitle}>{title}</Text>
         </View>
         <Pressable
@@ -457,7 +517,7 @@ export const SettingsView = ({
                 style={styles.settingsMenuRow}
               >
                 <View style={styles.settingsMenuLabel}>
-                  <View style={styles.settingsMenuIcon}><Info color="#059669" size={17} /></View>
+                  <View style={styles.settingsMenuIcon}><Info color={settingsIconColor} size={17} /></View>
                   <View style={styles.settingsFeedbackCopy}>
                     <View style={styles.settingsMenuTitleRow}>
                       <Text style={styles.settingsMenuText}>{systemInfoCopy.title}</Text>
@@ -537,7 +597,7 @@ export const SettingsView = ({
                     style={[styles.localePickerOption, active && styles.localePickerOptionActive]}
                   >
                     <Text style={[styles.localePickerOptionText, active && styles.localePickerOptionTextActive]}>{option.label}</Text>
-                    {active ? <Check color="#047857" size={16} /> : null}
+                    {active ? <Check color={settingsIconColor} size={16} /> : null}
                   </Pressable>
                 );
               })}
@@ -975,6 +1035,6 @@ const buildMobileFeedbackUrl = (
       ? "The following information was generated by EdgeEver to help diagnose the issue."
       : "以下信息由 EdgeEver 自动生成，可帮助定位问题。",
     titlePrefix: english ? "[Feedback] " : "[反馈] ",
-    client: "Android",
+    client: Platform.OS === "ios" ? "iOS" : "Android",
   });
 };

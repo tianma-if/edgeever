@@ -24,6 +24,8 @@ const createFakeRoot = (dark = false) => {
         if (name === "data-edgeever-theme-has-density") delete dataset.edgeeverThemeHasDensity;
         if (name === "data-edgeever-theme-has-link") delete dataset.edgeeverThemeHasLink;
         if (name === "data-edgeever-theme-has-inline-code") delete dataset.edgeeverThemeHasInlineCode;
+        if (name === "data-edgeever-theme-has-sidebar-text") delete dataset.edgeeverThemeHasSidebarText;
+        if (name === "data-edgeever-theme-has-sidebar-text-muted") delete dataset.edgeeverThemeHasSidebarTextMuted;
       },
     },
   };
@@ -72,6 +74,7 @@ describe("extension theme runtime", () => {
     expect(styles.get("--workspace-sidebar")).toBe("#292e39");
     expect(styles.get("--workspace-editor")).toBe("#2e3440");
     expect(styles.get("--workspace-selection")).toBe("#434c5e");
+    expect(styles.get("--workspace-sidebar-selection")).toBe("#434c5e");
     expect(styles.get("--workspace-divider")).toBe("#4c566a");
     expect(styles.get("--brand-green")).toBe("#5ec49a");
     expect(styles.get("--destructive")).toBeDefined();
@@ -137,7 +140,30 @@ describe("extension theme runtime", () => {
     expect(styles.has("--workspace-canvas")).toBe(false);
     expect(styles.has("--card")).toBe(false);
     expect(styles.has("--foreground")).toBe(false);
+    expect(styles.has("--workspace-sidebar-selection")).toBe(false);
     expect(root.dataset.edgeeverThemeHasSurface).toBeUndefined();
+  });
+
+  test("applies color.selection to both memo list and sidebar selection tokens without surfaceMuted", () => {
+    const { root, styles } = createFakeRoot(false);
+    const selectionOnly = parseExtensionManifest({
+      type: "theme",
+      id: "org.edgeever.selection-only",
+      name: "Selection Only",
+      version: "1.0.0",
+      themeApiVersion: "1",
+      modes: ["light"],
+      light: {
+        "color.selection": "#dbeafe",
+      },
+    });
+
+    applyExtensionThemeToRoot(root, selectionOnly);
+    expect(styles.get("--workspace-selection")).toBe("#dbeafe");
+    expect(styles.get("--workspace-sidebar-selection")).toBe("#dbeafe");
+
+    clearExtensionThemeFromRoot(root);
+    expect(styles.has("--workspace-sidebar-selection")).toBe(false);
   });
 
   test("bundled nord-emerald example theme passes strict theme validation", () => {
@@ -211,5 +237,44 @@ describe("extension theme runtime", () => {
 
     clearExtensionThemeFromRoot(root);
     expect(styles.size).toBe(0);
+  });
+
+  test("maps color.sidebarText, color.sidebarTextMuted, and color.activityBar for contrast sidebars", () => {
+    const { root, styles } = createFakeRoot(false);
+    const contrastSidebarTheme = parseExtensionManifest({
+      type: "theme",
+      id: "org.edgeever.contrast-sidebar",
+      name: "Contrast Sidebar",
+      version: "1.0.0",
+      themeApiVersion: "1",
+      modes: ["light"],
+      light: {
+        "color.background": "#f8fafc",
+        "color.surface": "#ffffff",
+        "color.text": "#1f2937",
+        "color.sidebar": "#1d1a33",
+        "color.sidebarText": "#f4f2ff",
+        "color.sidebarTextMuted": "#b8b0d9",
+        "color.activityBar": "#141126",
+        "color.selection": "#312b54",
+      },
+    }, { strictThemeTokens: true });
+
+    applyExtensionThemeToRoot(root, contrastSidebarTheme);
+    expect(styles.get("--workspace-sidebar")).toBe("#1d1a33");
+    expect(styles.get("--workspace-activity-bar")).toBe("#141126");
+    expect(styles.get("--workspace-sidebar-selection")).toBe("#312b54");
+    expect(styles.get("--edgeever-theme-sidebar-text")).toBe("#f4f2ff");
+    expect(styles.get("--edgeever-theme-sidebar-text-muted")).toBe("#b8b0d9");
+    expect(styles.get("--edgeever-theme-sidebar-slate-950-rgb")).toBe("244 242 255");
+    expect(styles.get("--edgeever-theme-sidebar-slate-500-rgb")).toBe("184 176 217");
+    expect(styles.get("--edgeever-theme-sidebar-card")).toBeDefined();
+    expect(root.dataset.edgeeverThemeHasSidebarText).toBe("true");
+    // Editor text remains governed by global color.text, not sidebarText.
+    expect(styles.get("--slate-950-rgb")).toBe("31 41 55");
+
+    clearExtensionThemeFromRoot(root);
+    expect(styles.size).toBe(0);
+    expect(root.dataset.edgeeverThemeHasSidebarText).toBeUndefined();
   });
 });

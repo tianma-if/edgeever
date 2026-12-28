@@ -1,6 +1,7 @@
 import AVFoundation
 import AVKit
 import SwiftUI
+import UIKit
 
 enum VideoPlaybackSource: Equatable {
     case localFile(URL)
@@ -29,6 +30,126 @@ enum VideoPlaybackSource: Equatable {
         let trimmedToken = token?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let headers = trimmedToken.isEmpty ? [:] : ["Authorization": "Bearer \(trimmedToken)"]
         return .remoteStream(resolvedURL, headers: headers)
+    }
+}
+
+actor VideoThumbnailGenerator {
+    static let shared = VideoThumbnailGenerator()
+
+    private let maxConcurrent = 2
+    private var activeCount = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var inFlight: [String: Task<String?, Never>] = [:]
+
+    func loadThumbnailDisplayURL(
+        target: ResourceTarget,
+        baseURL: URL?,
+        token: String?,
+        resourceCache: ResourceCache
+    ) async -> String? {
+        guard target.isVideo else { return nil }
+        let blobId = "vthumb-\(target.resourceId)"
+
+        if let cached = await resourceCache.cachedVideoThumbnailData(for: target.resourceId) {
+            await ResourceBlobStore.shared.put(id: blobId, data: cached, mimeType: "image/jpeg")
+            return EdgeEverResourceSchemeHandler.localURL(for: blobId)
+        }
+
+        let key = "\(baseURL?.absoluteString ?? "")|\(target.resourceId)"
+        if let existing = inFlight[key] {
+            return await existing.value
+        }
+
+        let task = Task<String?, Never> {
+            await acquireSlot()
+            defer { releaseSlot() }
+
+            if let rechecked = await resourceCache.cachedVideoThumbnailData(for: target.resourceId) {
+                await ResourceBlobStore.shared.put(id: blobId, data: rechecked, mimeType: "image/jpeg")
+                return EdgeEverResourceSchemeHandler.localURL(for: blobId)
+            }
+
+            let cachedVideoURL = await resourceCache.cachedVideoFileURL(
+                for: target.resourceId,
+                filename: target.filename,
+                mimeType: target.mimeType
+            )
+            guard let source = VideoPlaybackSource.resolve(
+                target: target,
+                baseURL: baseURL,
+                token: token,
+                cachedFileURL: cachedVideoURL
+            ) else {
+                return nil
+            }
+
+            let asset: AVURLAsset
+            switch source {
+            case .localFile(let fileURL):
+                asset = AVURLAsset(url: fileURL)
+            case .remoteStream(let streamURL, let headers):
+                let options: [String: Any]? = headers.isEmpty
+                    ? nil
+                    : ["AVURLAssetHTTPHeaderFieldsKey": headers]
+                asset = AVURLAsset(url: streamURL, options: options)
+            }
+
+            guard let jpegData = await Self.generateJPEGData(from: asset) else {
+                return nil
+            }
+            await resourceCache.storeVideoThumbnailData(jpegData, for: target.resourceId)
+            await ResourceBlobStore.shared.put(id: blobId, data: jpegData, mimeType: "image/jpeg")
+            return EdgeEverResourceSchemeHandler.localURL(for: blobId)
+        }
+
+        inFlight[key] = task
+        let result = await task.value
+        inFlight[key] = nil
+        return result
+    }
+
+    private func acquireSlot() async {
+        if activeCount < maxConcurrent {
+            activeCount += 1
+            return
+        }
+        await withCheckedContinuation { continuation in
+            waiters.append(continuation)
+        }
+        activeCount += 1
+    }
+
+    private func releaseSlot() {
+        activeCount = max(0, activeCount - 1)
+        if !waiters.isEmpty {
+            let next = waiters.removeFirst()
+            next.resume()
+        }
+    }
+
+    static func generateJPEGData(
+        from asset: AVAsset,
+        maxSize: CGSize = CGSize(width: 960, height: 540)
+    ) async -> Data? {
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = maxSize
+        generator.requestedTimeToleranceBefore = CMTime(seconds: 0.5, preferredTimescale: 600)
+        generator.requestedTimeToleranceAfter = CMTime(seconds: 2.0, preferredTimescale: 600)
+
+        let candidateTimes = [
+            CMTime(seconds: 0.1, preferredTimescale: 600),
+            CMTime.zero,
+        ]
+        for time in candidateTimes {
+            if let result = try? await generator.image(at: time),
+               let jpeg = UIImage(cgImage: result.image).jpegData(compressionQuality: 0.78),
+               !jpeg.isEmpty
+            {
+                return jpeg
+            }
+        }
+        return nil
     }
 }
 

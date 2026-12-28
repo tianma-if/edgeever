@@ -21,13 +21,23 @@ test('saved classic theme opens as glass and survives persistence and restart', 
   expect(restarted.getSnapshot()).toEqual({ ...changed, theme: 'glass', showTitle: true });
 });
 
+test('retired templates migrate cleanly to active templates on load', async () => {
+  for (const [retired, active] of [['bento', 'glass'], ['frame', 'memo'], ['handwritten', 'book']]) {
+    let raw = JSON.stringify({ ...changed, theme: retired });
+    const storage = { getItem: async () => raw, setItem: async (_key, value) => { raw = value; } };
+    const store = createMobileNoteImagePreferenceStore(storage);
+    await store.load();
+    expect(store.getSnapshot()).toEqual({ ...changed, theme: active });
+  }
+});
+
 test('switching templates persists automatic typography and allows a later manual font', async () => {
   let raw = JSON.stringify(changed);
   const storage = { getItem: async () => raw, setItem: async (_key, value) => { raw = value; } };
   const store = createMobileNoteImagePreferenceStore(storage);
   await store.load();
-  store.update('theme', 'handwritten');
-  expect(store.getSnapshot()).toEqual({ ...changed, theme: 'handwritten', fontStyle: 'auto' });
+  store.update('theme', 'memo');
+  expect(store.getSnapshot()).toEqual({ ...changed, theme: 'memo', fontStyle: 'auto' });
   await store.flush();
   const restarted = createMobileNoteImagePreferenceStore(storage);
   await restarted.load();

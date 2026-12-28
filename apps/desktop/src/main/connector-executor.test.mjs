@@ -1,5 +1,27 @@
 import { describe, expect, test } from "bun:test";
+import { createNodeConnectorRegistry } from "@edgeever/connectors/node";
 import { createDesktopConnectorExecutor, registerConnectorIpc } from "./connector-executor.mjs";
+
+const mockDesktopProvider = {
+  manifest: {
+    id: "mock-docs",
+    category: "docs",
+    name: "Mock Docs",
+    description: "Mock desktop provider",
+    runtimes: ["cloudflare", "docker", "desktop"],
+    capabilities: ["browse", "pull", "push"],
+    credentialFields: [{ key: "apiToken", type: "secret", label: "API Token", requiredForCreate: true }],
+    bindingFields: [],
+  },
+  async testConnection(ctx) {
+    const res = await ctx.fetch("https://mock.example.com/v1/users/me");
+    const data = await res.json();
+    return { ok: res.ok, accountLabel: `${data.name} (${data.workspace})` };
+  },
+  async pull() {
+    return { documents: [], nextCursor: null };
+  },
+};
 
 const jsonResponse = (payload, status = 200) =>
   new Response(JSON.stringify(payload), {
@@ -13,9 +35,10 @@ describe("desktop connector executor and IPC boundaries", () => {
     const allowedSender = { id: "main" };
     let syncedSchedules = [];
     const executor = createDesktopConnectorExecutor({
+      loadRegistry: async () => createNodeConnectorRegistry({ providers: [mockDesktopProvider] }),
       fetchImpl: async (url) => {
         if (new URL(url).pathname === "/v1/users/me") {
-          return jsonResponse({ name: "Desktop Bot", bot: { workspace_name: "Home" } });
+          return jsonResponse({ name: "Desktop Bot", workspace: "Home" });
         }
         return jsonResponse({ message: "Not found" }, 404);
       },
@@ -34,12 +57,12 @@ describe("desktop connector executor and IPC boundaries", () => {
     );
 
     await expect(
-      handlers.get("desktop:connector-test")({ sender: { id: "foreign" } }, { providerId: "notion" }),
+      handlers.get("desktop:connector-test")({ sender: { id: "foreign" } }, { providerId: "mock-docs" }),
     ).rejects.toThrow(/main window/);
 
     const testResult = await handlers.get("desktop:connector-test")(
       { sender: allowedSender },
-      { providerId: "notion", config: {}, secrets: { integrationToken: "ntn_desktop" } },
+      { providerId: "mock-docs", config: {}, secrets: { apiToken: "tok_desktop" } },
     );
     expect(testResult).toEqual({ ok: true, accountLabel: "Desktop Bot (Home)" });
 

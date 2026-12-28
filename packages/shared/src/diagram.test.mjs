@@ -372,3 +372,20 @@ test("round-trips mind-map node images, rejects invalid or non-mind-map image re
   traversal.nodes[1].imageResourceId = "../secret";
   expect(parseDiagramDocument(serializeDiagramDocument(traversal))?.nodes[1].imageResourceId).toBeUndefined();
 });
+
+test("round-trips custom node colors and groupId while projecting custom architecture colors", () => {
+  const arch = createDefaultDiagramDocument("architecture");
+  arch.nodes[1].color = "#2563eb";
+  arch.nodes[1].groupId = "grp_1";
+  arch.nodes[2].color = "not-a-color";
+  arch.nodes[2].groupId = "grp_1";
+
+  const parsed = parseDiagramDocument(serializeDiagramDocument(arch));
+  expect(parsed?.nodes[1].color).toBe("#2563EB");
+  expect(parsed?.nodes[1].groupId).toBe("grp_1");
+  expect(parsed?.nodes[2].color).toBeUndefined();
+  expect(parsed?.nodes[2].groupId).toBe("grp_1");
+
+  const x6 = diagramDocumentToX6Cells(parsed, "light");
+  expect(x6.nodes[1].attrs.body.fill).not.toBe(x6.nodes[2].attrs.body.fill);
+});

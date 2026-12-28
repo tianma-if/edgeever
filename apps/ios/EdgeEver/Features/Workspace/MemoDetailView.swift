@@ -180,10 +180,37 @@ struct MemoDetailView: View {
                     )
                 },
                 onSave: {
+                    let fileURL = currentPayload.url
                     imageFontRecoveryId = nil
                     imageExportPreviewPayload = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                        imageExportDocumentPayload = MemoImageExportDocumentPayload(url: currentPayload.url)
+                    Task { @MainActor in
+                        do {
+                            try await PhotoLibrarySaver.saveMedia(at: fileURL, kind: .photo)
+                            imageExportMessage = MemoImageExportMessage(
+                                title: env.preferences.t("已保存到相册", en: "Saved to Photos", ja: "写真に保存しました", pl: "Zapisano w Zdjęciach"),
+                                message: env.preferences.t(
+                                    "图片已保存到系统相册。",
+                                    en: "The image has been saved to your Photos library.",
+                                    ja: "画像を写真ライブラリに保存しました。",
+                                    pl: "Obraz został zapisany w bibliotece Zdjęcia."
+                                )
+                            )
+                        } catch PhotoLibrarySaveError.permissionDenied {
+                            imageExportMessage = MemoImageExportMessage(
+                                title: env.preferences.t("无法保存到相册", en: "Photos access denied", ja: "写真へのアクセスが必要です", pl: "Brak dostępu do Zdjęć"),
+                                message: env.preferences.t(
+                                    "请在「设置 > 隐私与安全性 > 照片」中允许 EdgeEver 添加照片。",
+                                    en: "Allow EdgeEver to add photos in Settings > Privacy & Security > Photos.",
+                                    ja: "「設定 > プライバシーとセキュリティ > 写真」で EdgeEver に写真の追加を許可してください。",
+                                    pl: "Zezwól EdgeEver na dodawanie zdjęć w Ustawienia > Prywatność i ochrona > Zdjęcia."
+                                )
+                            )
+                        } catch {
+                            imageExportMessage = MemoImageExportMessage(
+                                title: env.preferences.t("保存失败", en: "Save failed", pl: "Nie udało się zapisać"),
+                                message: error.localizedDescription
+                            )
+                        }
                     }
                 },
                 onShare: {

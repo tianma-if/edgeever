@@ -18,12 +18,12 @@
     <a href="https://trendshift.io/repositories/82131" target="_blank"><img src="https://trendshift.io/api/badge/repositories/82131" alt="tianma-if/edgeever | Trendshift" width="250" height="55" /></a>
   </p>
   <p>
-    <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <b>日本語</b> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a>
+    <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <b>日本語</b> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram グループ</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 オンラインデモ</a> &nbsp;|&nbsp;
-    <a href="https://github.com/users/tianma-if/projects/1">🗺️ ロードマップ</a> &nbsp;|&nbsp;
+    <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud（近日公開）</a> &nbsp;|&nbsp;
     <a href="#全プラットフォームクライアントと拡張機能">📱 クライアントと拡張機能</a> &nbsp;|&nbsp;
     <a href="#features">機能とワークフローマトリクス</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.md">📥 ノート移行ガイド</a>
@@ -37,6 +37,8 @@ EdgeEver は、オープンソースのノートと知識ベースの作業領�
 
 > 💡 **サーバーレス、ずっと無料**
 > EdgeEver は Cloudflare の無料枠内で動かせ、サーバーを借りたり保守したりする必要はありません。VPS、NAS、自宅サーバーを使いたい場合は、同じアプリを Docker で導入できます。
+>
+> 構築や運用なしでそのまま使いたい場合は、すぐに使い始められる公式マネージド版 **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** が近日公開予定です。
 
 > ⭐ EdgeEver が役に立ったら、Star をお願いします。発見のきっかけになります。
 
@@ -100,17 +102,22 @@ EdgeEver は、オープンソースのノートと知識ベースの作業領�
 | :--- | :--- |
 | **執筆・整理と検索** | • **没入型デュアルモードエディタ**：幅調節可能な 3 ペイン構成、集中モードのページ幅プリセット・拡大縮小、デスクトップのマルチウィンドウ個別編集；リッチテキストと Markdown の瞬時切り替え、内蔵テンプレートギャラリー、数式・化学式、折りたたみコードブロック、表セルの結合・分割と Excel/WPS 表の直接貼り付け変換、正規表現の検索・置換、目次折りたたみ記憶、履歴リビジョン管理<br>• **リッチ埋め込みブロック＆カスタム組版**：本文内に Excalidraw ホワイトボードブロック、外部ブックマークカード、見出しアンカーと有効性チェック付きの内部ノート参照カード、Bilibili / YouTube / 直リンク動画再生を直接埋め込み可能；ノートブックやノート単位でカバー、章ナビゲーション、本文配色、ポラロイド風画像フレーム、行間・余白をカスタマイズ<br>• **無制限階層ツリー＆スマート検索**：無制限階層のフォルダツリー、タグ、起動時の既定ノートブック、アカウント別に「すべてのノート」から特定ノートブックを非表示にする設定、ドラッグ＆ドロップ並べ替え、一括結合・移動、ワークスペース URL 同期に加え、サーバーおよびオフラインミラーでの中国語分かち書き・あいまい全文検索と履歴フィルタに対応<br>• **大容量添付管理＆ネイティブ編集・自動書き戻し**：ノート内での PDF / Word プレビュー、モバイルでの動画添付アプリ内再生および QuickLook / 外部アプリ起動、添付の一括削除、デスクトップでのネイティブ編集・自動書き戻し；全プラットフォーム共通の画像自動軽量化（縦長スクショの鮮明さ保持）と最大 1 GiB の 5 MiB 分割レジュームアップロードに対応 |
 | **マルチモーダルノートと可視化** | • **AI 多次元テーブル・数式自動化＆公開フォーム**：自然言語プロンプトから型付き業務テーブルを生成し、**テーブル・カンバン・カレンダー・ギャラリー・リスト・チャートの 6 ビュー**を標準搭載；数式フィールド、自動化ルール、行単位のプロパティ変更履歴、行ノート（各行から独立した長文ノートを展開）、グループ化、列集計（Σ）、複数選択の一括操作、レコード詳細ドロワー、単一選択カラーパレット、CSV / XLSX インポート＆エクスポート、モバイル向けネイティブ表示に対応し、ログイン不要の収集フォームをワンクリック公開<br>• **ネイティブホワイトボード＆本文内埋め込みキャンバス（Excalidraw）**：独立した無限キャンバスホワイトボードノートに加え、通常ドキュメント内へのホワイトボードブロック直接挿入に対応；自動保存および PNG / SVG / `.excalidraw` 書き出しをサポート<br>• **AI マインドマップ＆アーキテクチャ図**：対話型マインドマップ（ノード画像添付・比率保持リサイズ・独立拡大プレビュー対応）および Mermaid フローチャート・シーケンス図・構成図のライブ描画と AI 対話生成に対応<br>• **AI インフォグラフィック＆キャンバスポスター**：対話形式でタイムライン、比較マトリクス、四象限チャートをワンクリック生成；ネイティブキャンバスポスターノートを内蔵し、ダブルクリックでカバーや SNS カードを即座に編集 |
-| **全チャネル収集・外部連携とデータ移行** | • **ブラウザクリップ＆ 20+ サービス対応**：Web 本文抽出、テキスト・画像選択クリップ、ページ領域選択クリップ、保存後のノートブック／タグ変更に対応；WeChat 公式アカウント、小紅書、X、Instagram、知乎、Reddit、GitHub、LINUX DO、小衆軟件フォーラム（Appinn）、USCardForum、Blizzard フォーラム、Figma フォーラム、Shopify コミュニティ、Feishu ドキュメント、Bilibili、YouTube などを専用解析<br>• **外部コネクタ**：Notion および Feishu / Lark ドキュメントとネイティブ連携（定期双方向同期）に加え、デスクトップ版ではフォルダ／差出人／件名条件による IMAP メール差分取り込みに対応し、ノートに連携元バッジを表示；今後も対応コネクタを拡充予定、PR での貢献も歓迎<br>• **モバイル共有・デスクトップ範囲スクショ・WeChat 履歴保存**：スマホ共有メニューから画像や WeChat 記事・画像投稿を即保存；デスクトップのグローバルショートカットで画面範囲を直接ノート化；WeChat チャット転送からタイムライン・引用・メディア付き構造化ノートへ一括変換<br>• **サードパーティ・Word・表計算からのワンクリック移行**：GUI から Evernote、Obsidian、Notion、思源筆記（SiYuan）、flomo、Joplin、Markdown フォルダ、Word（`.docx`）文書、および CSV / XLSX ワークシート（多次元テーブルへ変換）を階層や添付ごと一括インポート |
+| **全チャネル収集・外部連携とデータ移行** | • **ブラウザクリップ＆ 20+ サービス対応**：Web 本文抽出、テキスト・画像選択クリップ、ページ領域選択クリップ、保存後のノートブック／タグ変更に対応；WeChat 公式アカウント、小紅書、X、Instagram、知乎、Reddit、GitHub、LINUX DO、小衆軟件フォーラム（Appinn）、USCardForum、Blizzard フォーラム、Figma フォーラム、Shopify コミュニティ、Feishu ドキュメント、Bilibili、YouTube などを専用解析<br>• **オープン外部コネクタプロトコル（`@edgeever/connectors`）**：オープンなコネクタ契約、サーバー暗号化認証情報、双方向同期ルール、競合保護、連携元バッジ、デスクトップ定期実行基盤を提供し、独自プロバイダや公式コネクタパックに対応<br>• **モバイル共有・デスクトップ範囲スクショ・WeChat 履歴保存**：スマホ共有メニューから画像や WeChat 記事・画像投稿を即保存；デスクトップのグローバルショートカットで画面範囲を直接ノート化；WeChat チャット転送からタイムライン・引用・メディア付き構造化ノートへ一括変換<br>• **サードパーティ・Word・表計算からのワンクリック移行**：GUI から Evernote、Obsidian、Notion、思源筆記（SiYuan）、flomo、Joplin、Markdown フォルダ、Word（`.docx`）文書、および CSV / XLSX ワークシート（多次元テーブルへ変換）を階層や添付ごと一括インポート |
 | **組版配信と知識共有** | • **独立知識ベースサイト＆インスタンス内共有**：ノートブック全体をツリーナビゲーション付きの静的 Web サイトとしてワンクリック公開（時系列での章並べ替え・パスワード保護対応）；同一インスタンス内の他メンバーへ単体ノートやノートブックを読み取り専用で共有可能<br>• **単体ノートの外部共有リンク**：カスタム URL、パスワード、有効期限、閲覧数カウント、ワイド表示モード、折りたたみ目次、QR コード保存、Raw Markdown 直リンクに対応<br>• **書式付きコピー**：現在の書式と画像を保持したままコピーし、WeChat・Substack・Medium・ブログなどのエディタにそのまま貼り付け可能<br>• **高画質縦長画像＆多形式書き出し**：洗練された縦長画像テーマとモノグラムアバターを内蔵し、高解像度画像、コードカード、MD / HTML / PDF / XLSX 書き出しに対応 |
 | **AI と Agent 連携** | • **伴走型 AI アシスタント＆ BYOK**：サイドバーから選択範囲や全文の要約・推敲・翻訳、長文の自動分割連続生成に対応；ウィザード形式で OpenAI、Anthropic、Gemini 互換サービスに接続でき、暗号化カスタムリクエストヘッダーと出力トークン予算制御をサポート<br>• **ネイティブ Agent プロトコル（MCP & ACP）**：Remote MCP を内蔵（全体権限またはノートブック単位のホワイトリスト制御、Markdown および多次元テーブルのビュー／数式／自動化を含む完全読み書き、署名付き URL による添付アップロードと読み取り・ダウンロード、インフォグラフィック／図表／ポスター・外部コネクタ管理に対応）；デスクトップ版 ACP は Codex、Claude Code、Antigravity、OpenCode、OpenClaw、DeepSeek Harness、CodeBuddy、WorkBuddy、Hermes Agent、Grok Build、pi agent と直接連携し、サイドバーからモデルや思考レベルを切り替え可能<br>• **内蔵録音＆音声・動画文字起こし**：Web・デスクトップで直接録音と自動文字起こしオン／オフに対応；クライアント側での音声・動画トラック抽出と分割文字起こし、埋め込み音声の再生速度調整もサポート |
-| **プラグインとテーマエコシステム** | • **公式／コミュニティマーケット＆端末間同期**：`EdgeEver Tasks`（ノート横断タスク集計）や `EdgeEver AI RSS`（AI デイリーダイジェスト）などの公式プラグインを収録し、コミュニティマーケット・GitHub・Manifest URL からワンクリック導入でき、Web・デスクトップ間で自動同期<br>• **フル機能プラグイン API（`@edgeever/plugin-api`）**：ノート・テンプレート・添付の読み書き、横断タスク検索、エディタ操作と独自埋め込み（Embeds）、サイドバーナビゲーション／パネル／通知／グローバルコマンド、内蔵 AI 呼び出し（デスクトップではローカル ACP Agent へのルーティング対応）、デスクトップ定期実行タスクを開放<br>• **ノーコードテーマ**：宣言的 JSON テーマパッケージで UI とリッチテキストのコードブロック外観をカスタマイズ可能（デスクトップ複数ウィンドウで同期） |
+| **プラグインと高度なカスタマイズ** | • **公式プラグインマーケット＆自動同期**：公式プラグインマーケットを内蔵（検索・並べ替え・コミュニティのオープンソースプラグイン投稿に対応）し、GitHub や Manifest URL からのワンクリック導入にも対応。インストール済みプラグインと有効／無効状態が作業領域を通じて Web・デスクトップ間で自動同期されます（`EdgeEver Tasks` や `EdgeEver AI Memory` などの公式プラグインを収録）<br>• **フル機能プラグイン API（`@edgeever/plugin-api`）**：ノート・テンプレート・添付の読み書き、横断タスク検索、エディタ操作と独自埋め込み（Embeds）、サイドバーナビゲーション／パネル／通知／グローバルコマンド、内蔵 AI 呼び出し（デスクトップではローカル ACP Agent へのルーティング対応）、デスクトップ定期実行タスクを開放<br>• **ノーコードテーマ**：宣言的 JSON テーマパッケージで UI とリッチテキストのコードブロック外観をカスタマイズ可能（デスクトップ複数ウィンドウで同期） |
 | **マルチ端末同期とセルフホスト基盤** | • **全プラットフォーム瞬時同期・オフラインファースト・9 言語 UI**：Web / macOS / Windows / Linux / iOS / Android の公式アプリを台数制限なし・全端末 9 言語の UI で提供；モバイル版は `/` スラッシュメニュー、文書アウトライン、スワイプ可能なノートブックドロワー、タップ位置での即時編集、ネイティブ多次元テーブル表示に対応；オフライン執筆と増分同期、SQLite と可逆 ZIP 入出力を標準搭載<br>• **ゼロコスト Serverless ＆ Docker セルフホスト**：Cloudflare 無料枠で 100% 無料稼働（短文約 15 万件＋画像約 5 万枚）、または同一コードベースを自宅サーバー・VPS・NAS に Docker でワンクリック配置<br>• **ストレージ拡張＆外部画像ホスティング**：インスタンス単位で S3 互換ストレージ（OSS）に対応；デスクトップの PicGo / PicList に加え、Web・デスクトップ双方で CloudFlare ImgBed 直アップロードに対応<br>• **デスクトップ自動バックアップ＆企業級セキュリティ**：定期ローカルバックアップ（複数世代・暗号化 `.edgeever.enc`・WebDAV 複製により、ローカル＋サーバー＋オフサイトの三重保護を実現）；マルチアカウント分離とインスタンス内読み取り専用共有、ブルートフォース制限、TOTP 2FA、セッション管理を標準搭載 |
 
 ## ノートにとどまらない活用
 
-個人のノート・ナレッジベースとしてだけでなく、EdgeEver は **AI による自動コンテンツ制作の基盤** としてもそのまま活用できます。ネイティブ MCP / ACP、外部コネクタ（Notion、Feishu ドキュメント、IMAP メール）、オープンなプラグイン機構（定期実行タスクや内蔵 AI 呼び出しに対応）、多形態リッチノート（ドキュメント、多次元テーブル、ホワイトボード、図表、インフォグラフィック、ポスター）、そして全チャネル収集・配信機能により、AI エージェントやプラグインを使って「素材の蓄積 → 自動生成 → 人によるレビュー → ワンクリック公開」という一連のコンテンツワークフローを駆動できます。
+個人のノートやナレッジベースにとどまらず、EdgeEver は用途に応じて自在に拡張できます：
+
+- **AI 自動コンテンツ基盤**：ネイティブ MCP / ACP、外部コネクタ、定期実行プラグイン、多形態リッチノートを組み合わせ、「素材蓄積 → 自動生成 → 人のレビュー → ワンクリック公開」の一連のワークフローを駆動します。
+- **カスタム業務ワークベンチ**：プラグインのカスタムサイドバーとワークベンチキャンバスで、ダッシュボード・多次元テーブル・ネイティブ文書を自由に組み合わせ、プロジェクト管理、軽量 CRM、運用ダッシュボードなどを構築できます（未導入時はゼロ干渉）。
 
 ## 導入
+
+> ☁️ 構築や運用の手間を気にせず、執筆とナレッジ管理に集中したい方へ。近日公開予定の公式マネージド版 **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** をぜひチェックしてみてください。すぐに使い始められます。
 
 Cloudflare が、サーバーを持たない導入の推奨です。VPS、NAS、自宅サーバーなら Docker も使えます。
 
@@ -219,7 +226,7 @@ curl -fsSL https://edgeever.org/install.sh | bash
 
 ### プラグインとカスタムテーマ
 
-Web とデスクトップは機能プラグインとカスタムテーマに対応し、公式／コミュニティマーケット（ノート横断タスク管理の `EdgeEver Tasks` やデイリー AI 要約の `EdgeEver AI RSS` などの公式プラグインを収録し、検索・並べ替えや GitHub PR によるワンクリック申請に対応）、GitHub、Manifest URL から手軽に導入でき、作業領域を通じて同期されます。開発者は `@edgeever/plugin-api` でサイドバー・エディタ・タスク検索・AI 機能（デスクトップではローカル ACP Agent へのルーティングに対応）を拡張したり、宣言的 JSON テーマパックを作成したりできます。詳細は [plugin development guide](../plugin-development.md) と [marketplace submission policy](../plugin-marketplace-policy.md) を参照してください。
+Web とデスクトップは公式プラグインマーケットを内蔵し（検索・並べ替えや GitHub PR によるコミュニティオープンソース拡張のワンクリック申請に対応）、GitHub や Manifest URL からのワンクリック導入にも対応します。インストール済みプラグイン・テーマと有効／無効状態は作業領域を通じて Web・デスクトップ間で自動同期されます（`EdgeEver Tasks` や `EdgeEver AI Memory` などの公式プラグインを収録）。開発者は `@edgeever/plugin-api` でサイドバー・エディタ・タスク検索・AI 機能（デスクトップではローカル ACP Agent へのルーティングに対応）を拡張したり、宣言的 JSON テーマパックを作成したりできます。詳細は [plugin development guide](../plugin-development.md) と [marketplace submission policy](../plugin-marketplace-policy.md) を参照してください。
 
 ---
 
@@ -263,7 +270,7 @@ apps/desktop      Electron のデスクトップシェル、preload、ネイテ�
 apps/site         Astro の公式サイト。独立して導入できます
 packages/client   Web とモバイルで共有する API クライアント
 packages/connectors
-                   外部コネクタ契約・レジストリおよび Notion / Feishu ドキュメント / IMAP プロバイダ
+                   オープン外部コネクタ契約・レジストリ・テストスイート
 packages/image-host
                    外部画像ホスティング向けアップロードアダプタ（CloudFlare ImgBed 等）
 packages/plugin-api
@@ -356,6 +363,8 @@ EdgeEver は、個人とコミュニティが開発・維持する独立した�
 
 EdgeEver はセルフホスト型ソフトウェアです。公式デモを除き、メンテナはユーザー内容をホスト、管理、審査しません。インスタンスに保存または表示される内容は、その利用者または運用者の責任であり、メンテナの見解ではありません。
 
+サードパーティ製およびコミュニティ製のプラグイン・テーマは各開発者が独自に開発・保守するものであり、EdgeEver およびメンテナとは無関係です。カタログへの掲載は公式の推奨や保証を意味せず、メンテナはその安全性・適法性・利用リスクについて一切の責任を負いません。インストールや有効化の前にご自身で提供元をご確認ください。
+
 ## コントリビューター
 
 <!-- readme-contributors:start -->
@@ -366,11 +375,14 @@ EdgeEver はセルフホスト型ソフトウェアです。公式デモを除�
   <a href="https://github.com/yulei666"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/7358439?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@yulei666" /></a>
   <a href="https://github.com/thorufur"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/55167?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@thorufur" /></a>
   <a href="https://github.com/bhwa233"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/19898669?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@bhwa233" /></a>
-  <a href="https://github.com/jayhemnani9910"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/193022578?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@jayhemnani9910" /></a>
-  <a href="https://github.com/JeffordCong"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/223650196?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@JeffordCong" /></a>
-  <a href="https://github.com/springeye"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/1314740?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@springeye" /></a>
-  <a href="https://github.com/he-can"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/59432526?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@he-can" /></a>
+  <a href="https://github.com/wzdnzd"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/8565764?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@wzdnzd" /></a>
+  <a href="https://github.com/iceyy-y"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/141817597?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@iceyy-y" /></a>
   <a href="https://github.com/arsaboo"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/18319734?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@arsaboo" /></a>
+  <a href="https://github.com/he-can"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/59432526?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@he-can" /></a>
+  <a href="https://github.com/springeye"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/1314740?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@springeye" /></a>
+  <a href="https://github.com/JeffordCong"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/223650196?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@JeffordCong" /></a>
+  <a href="https://github.com/jayhemnani9910"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/193022578?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@jayhemnani9910" /></a>
+  <a href="https://github.com/syunnrai123"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/103012239?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@syunnrai123" /></a>
   <a href="https://github.com/lacioris"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/115477797?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@lacioris" /></a>
   <a href="https://github.com/yu7777777777"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/191663242?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@yu7777777777" /></a>
   <a href="https://github.com/tankle0"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/63094764?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@tankle0" /></a>
@@ -381,6 +393,7 @@ EdgeEver はセルフホスト型ソフトウェアです。公式デモを除�
   <a href="https://github.com/claude"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/81847?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@claude" /></a>
   <a href="https://github.com/lovefawn"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/978876?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@lovefawn" /></a>
   <a href="https://github.com/Shunamxiao"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/92215296?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Shunamxiao" /></a>
+  <a href="https://github.com/TMGT"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/20476177?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@TMGT" /></a>
   <a href="https://github.com/solider245"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/16922341?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@solider245" /></a>
   <a href="https://github.com/qq2514568380"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/45842347?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@qq2514568380" /></a>
   <a href="https://github.com/nzhdotme"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/9588882?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@nzhdotme" /></a>
@@ -396,11 +409,13 @@ EdgeEver はセルフホスト型ソフトウェアです。公式デモを除�
   <a href="https://github.com/jingcjie"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/24523017?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@jingcjie" /></a>
   <a href="https://github.com/akang943578"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/17521632?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@akang943578" /></a>
   <a href="https://github.com/pingshengyanyuren-a11y"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/246292871?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@pingshengyanyuren-a11y" /></a>
+  <a href="https://github.com/xfurqan0"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/177330917?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@xfurqan0" /></a>
   <a href="https://github.com/0xfelixli"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/81979996?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@0xfelixli" /></a>
   <a href="https://github.com/flipcyde101"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/169501444?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@flipcyde101" /></a>
   <a href="https://github.com/DavidPivert"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/61420909?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@DavidPivert" /></a>
   <a href="https://github.com/Z-DDV"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/122068983?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Z-DDV" /></a>
   <a href="https://github.com/CottonChou"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/17818375?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@CottonChou" /></a>
+  <a href="https://github.com/imanty"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/87907832?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@imanty" /></a>
   <a href="https://github.com/tankle0613-creator"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/248853858?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@tankle0613-creator" /></a>
   <a href="https://github.com/Crowszzz"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/75199133?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Crowszzz" /></a>
 </p>

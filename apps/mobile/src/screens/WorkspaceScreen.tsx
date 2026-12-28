@@ -18,6 +18,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Alert } from "../components/LocalizedText";
 import { DEFAULT_MEMO_TITLE, type MemoDetail } from "@edgeever/shared/mobile-native";
 import { rememberMobileNotebook } from "../lib/preferences";
+import { useMobileClipboardClip } from "../hooks/useMobileClipboardClip";
 import {
   localizeMissingNotebookName,
   toMobileSyncErrorSourceText,
@@ -202,7 +203,6 @@ export const WorkspaceScreen = ({
     activeNotebookId,
     dataScope,
     isInitialNotebookRefreshPending,
-    localePreference,
     memoView,
     notebooks,
     notebooksQueryIsError: notebooksQuery.isError,
@@ -282,6 +282,24 @@ export const WorkspaceScreen = ({
     );
     finishIncomingShare();
   }, [finishIncomingShare, incomingClipCaptureUrl, openIncomingClipDraft, resolvedLocale]);
+
+  const clipboardClip = useMobileClipboardClip({
+    activeView,
+    canCreateMemo,
+    clipboardUrlDetectionEnabled: preferences.clipboardUrlDetectionEnabled,
+    clipboardUrlDetectionLoaded: preferences.clipboardUrlDetectionLoaded,
+    createOpen,
+    hasNotebooks: notebooks.length > 0,
+    hasIncomingSharePayloads: incomingSharePayloads.length > 0,
+    memoView,
+    onOpenClipDraft: openIncomingClipDraft,
+    onOpenCreateSeed: openCreateMemo,
+    resolvedLocale,
+    selectedMemoId,
+    setIncomingClipCaptureUrl,
+    setShareImportKind,
+    shareImportKind,
+  });
 
   const handleRenderedClipFailed = useCallback((message: string) => {
     const sourceUrl = incomingClipCaptureUrl;
@@ -538,6 +556,7 @@ export const WorkspaceScreen = ({
         expectedRevision: syncBaseMemo.revision,
         expectedContentHash: syncBaseMemo.contentHash,
         title: optimisticMemo.title?.trim() || DEFAULT_MEMO_TITLE,
+        contentJson: optimisticMemo.contentJson,
         contentMarkdown: optimisticMemo.contentMarkdown,
         notebookId: optimisticMemo.notebookId,
         tags: optimisticMemo.tags,
@@ -612,7 +631,6 @@ export const WorkspaceScreen = ({
 
   const nav = useWorkspaceNavigationAndEditors({
     activeView,
-    autoSelectedDemoNotebookRef: preferences.autoSelectedDemoNotebookRef,
     clearSelection,
     client,
     dataScope,
@@ -705,6 +723,7 @@ export const WorkspaceScreen = ({
         {activeView === "notes" ? (
           <NotesView
             activeNotebook={activeNotebook}
+            detectedClipboardUrl={clipboardClip.foregroundClipboardUrl}
             showDescendantNotes={preferences.showDescendantNotes ?? true}
             initialSyncProgress={initialMirrorSyncProgress}
             isLoading={preferences.startupNotebookPending || notebooksQuery.isLoading || (searchActive ? searchQuery.isLoading : memosQuery.isLoading) || (isInitialMirrorStatusPending && visibleMemos.length === 0)}
@@ -720,6 +739,8 @@ export const WorkspaceScreen = ({
             onCreateFromTemplate={canCreateMemo ? openCreateFromTemplate : undefined}
             onClearTag={nav.clearTagFilter}
             onClearSelection={clearSelection}
+            onClipDetectedClipboardUrl={clipboardClip.handleClipDetectedClipboardUrl}
+            onDismissDetectedClipboardUrl={clipboardClip.handleDismissDetectedClipboardUrl}
             onFilterModeChange={nav.handleMemoFilterModeChange}
             onOpenActions={() => setNotesActionsOpen(true)}
             onOpenTagFilter={() => setTagFilterPickerOpen(true)}
@@ -760,7 +781,9 @@ export const WorkspaceScreen = ({
 
         {activeView === "settings" ? (
           <SettingsView
+            clipboardUrlDetectionEnabled={preferences.clipboardUrlDetectionEnabled}
             currentUser={session?.user ?? null}
+            onClipboardUrlDetectionChange={preferences.handleClipboardUrlDetectionChange}
             onClose={nav.closeSettings}
             localePreference={localePreference}
             onLocalePreferenceChange={setLocalePreference}
@@ -854,6 +877,7 @@ export const WorkspaceScreen = ({
           onCloseSelectionMove={() => setSelectionMoveOpen(false)}
           onCloseTagFilter={() => setTagFilterPickerOpen(false)}
           onCloseTemplatePicker={() => setTemplatePickerOpen(false)}
+          onClipFromClipboard={() => void clipboardClip.handleClipFromClipboard()}
           onCreateBlank={() => openCreateMemo()}
           onCreateFromTemplate={openCreateFromTemplate}
           onCreateWithSeed={(seed) => openCreateMemo(seed)}
@@ -918,9 +942,8 @@ export const WorkspaceScreen = ({
         onRegisterBackHandler={notebookDrawer.registerBackHandler}
         onSelect={(notebookId) => {
           preferences.setStartupNotebookPending(false);
-          if (notebookId === ALL_NOTES_ID) {
-            preferences.autoSelectedDemoNotebookRef.current = true;
-            if (memoView === "notebook") void rememberMobileNotebook(dataScope, null);
+          if (notebookId === ALL_NOTES_ID && memoView === "notebook") {
+            void rememberMobileNotebook(dataScope, null);
           }
           setSelectedTag(null);
           setActiveNotebookId(notebookId);

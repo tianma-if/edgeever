@@ -45,4 +45,45 @@ describe("plugin settings layout", () => {
       { compact: false, keys: ["global-filter", "task-format", "set-done-date", "set-cancelled-date", "set-created-date", "recurrence-insert"] },
     ]);
   });
+
+  test("renders declared groups as a parent setting instead of compact cards", () => {
+    const declaredGroups = [
+      { id: "sources", label: "Session sources", description: "Choose local agents to scan." },
+    ];
+    const fields = [
+      { key: "sources.claude-code", type: "boolean", label: "Claude Code" },
+      { key: "sources.codex", type: "boolean", label: "Codex" },
+      { key: "sources.antigravity", type: "boolean", label: "Antigravity" },
+      { key: "memory.auto-enabled", type: "boolean", label: "Auto-sync" },
+    ];
+
+    const groups = groupPluginSettingFields(fields, declaredGroups);
+    expect(groups.map((item) => ({
+      compact: item.compact,
+      groupId: item.group?.id ?? null,
+      keys: item.fields.map((field) => field.key),
+    }))).toEqual([
+      { compact: false, groupId: "sources", keys: ["sources.claude-code", "sources.codex", "sources.antigravity"] },
+      { compact: false, groupId: null, keys: ["memory.auto-enabled"] },
+    ]);
+  });
+
+  test("binds explicit field.group even without a dot namespace", () => {
+    const declaredGroups = [{ id: "channels", label: "Channels" }];
+    const fields = [
+      { key: "email", type: "boolean", label: "Email", group: "channels" },
+      { key: "desktop", type: "boolean", label: "Desktop", group: "channels" },
+      { key: "quiet-hours", type: "text", label: "Quiet hours" },
+    ];
+
+    const groups = groupPluginSettingFields(fields, declaredGroups);
+    expect(groups.map((item) => ({
+      compact: item.compact,
+      groupId: item.group?.id ?? null,
+      keys: item.fields.map((field) => field.key),
+    }))).toEqual([
+      { compact: false, groupId: "channels", keys: ["email", "desktop"] },
+      { compact: false, groupId: null, keys: ["quiet-hours"] },
+    ]);
+  });
 });

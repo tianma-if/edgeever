@@ -237,7 +237,7 @@ export const esSiteCopy = {
       },
       {
         title: "Aplicaciones multiplataforma y sincronización multidispositivo",
-        summary: "Disponible en macOS, Windows, iOS, Android, extensión Web Clipper para navegador y Web/PWA, sin restricciones de dispositivos comerciales.",
+        summary: "Disponible en macOS, Windows, iOS, Android, extensión Web Clipper para navegador y Web, sin restricciones de dispositivos comerciales.",
         points: [
           "Dispositivos ilimitados: tu propia API elimina la restricción comercial del «límite de 2 dispositivos».",
           "Aplicación de escritorio para macOS: Electron + Rust sidecar + SQLite para máximo rendimiento nativo, agentes ACP y sincronización offline.",

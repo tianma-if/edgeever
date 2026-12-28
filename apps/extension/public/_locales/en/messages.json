@@ -14,6 +14,15 @@
   "platformZhihu": {
     "message": "Zhihu"
   },
+  "saveBookmark": {
+    "message": "Save bookmark"
+  },
+  "defaultCaptureMode": {
+    "message": "Default action"
+  },
+  "savingBookmark": {
+    "message": "Saving bookmark…"
+  },
   "saveCurrentPage": {
     "message": "Clip current page"
   },
@@ -112,6 +121,12 @@
   },
   "projectAndSource": {
     "message": "GitHub project & source"
+  },
+  "agplLicense": {
+    "message": "AGPL-3.0 License"
+  },
+  "legalNotice": {
+    "message": "Copyright © 2026 EdgeEver Contributors · Licensed under AGPL-3.0 with ABSOLUTELY NO WARRANTY."
   },
   "reportIssue": {
     "message": "Report an issue"
@@ -861,5 +876,50 @@
   },
   "clipEditorFailed": {
     "message": "Could not open the clip editor."
+  },
+  "quickSignInTitle": {
+    "message": "Quick sign-in"
+  },
+  "quickSignInDescription": {
+    "message": "Sign in to automatically fill your workspace URL and token."
+  },
+  "continueWithGoogle": {
+    "message": "Continue with Google"
+  },
+  "continueWithApple": {
+    "message": "Continue with Apple"
+  },
+  "continueWithGitHub": {
+    "message": "Continue with GitHub"
+  },
+  "orSelfHosted": {
+    "message": "or configure a self-hosted instance manually"
+  },
+  "quickSignInFailed": {
+    "message": "Sign-in did not complete. Please try again."
+  },
+  "cloudConnected": {
+    "message": "Connected to EdgeEver Cloud"
+  },
+  "disconnectCloud": {
+    "message": "Sign out"
+  },
+  "cloudDisconnected": {
+    "message": "Signed out of EdgeEver Cloud."
+  },
+  "openSettingsToSignIn": {
+    "message": "Open settings to sign in"
+  },
+  "sessionExpiredSignInAgain": {
+    "message": "Session expired. Open settings to sign in again."
+  },
+  "workspaceSuspendedError": {
+    "message": "Workspace is paused. Check your EdgeEver Cloud account status."
+  },
+  "workspaceReadOnlyError": {
+    "message": "Workspace is in read-only mode. New clips cannot be saved right now."
+  },
+  "storageQuotaExceededError": {
+    "message": "Cloud storage quota reached. Free up space or upgrade your plan."
   }
 }

@@ -51,8 +51,10 @@ test("slow notebook creation remaps existing and in-flight child writes without 
   for (let index = 0; index < 4; index++) await syncQueuedChanges({ scope });
   expect(await localDb.syncQueue.count()).toBe(0);
   expect(sent).toHaveLength(2);
-  expect((await getLocalMemo(scope, memo.id)).notebookId).toBe("nb_child");
-  expect((await getLocalMemo(scope, lateMemo.id)).notebookId).toBe("nb_parent");
+  expect(await getLocalMemo(scope, memo.id)).toBeNull();
+  expect(await getLocalMemo(scope, lateMemo.id)).toBeNull();
+  expect(await getLocalMemo(scope, "memo_nb_child")).toMatchObject({ notebookId: "nb_child" });
+  expect(await getLocalMemo(scope, "memo_nb_parent")).toMatchObject({ notebookId: "nb_parent" });
   expect(await localDb.notebooks.get([scope, parent.id])).toBeUndefined();
   expect((await localDb.notebooks.get([scope, "nb_child"])).parentId).toBe("nb_parent");
 });

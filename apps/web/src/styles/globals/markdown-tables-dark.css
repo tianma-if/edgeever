@@ -526,6 +526,27 @@
   color: var(--edgeever-theme-code-block-text, hsl(var(--foreground)));
 }
 
+:root.dark .ProseMirror .edgeever-code-language-select,
+:root.dark .ProseMirror .edgeever-code-description-input {
+  border-color: rgb(255 255 255 / 0.16);
+  background: rgb(24 27 34 / 0.86);
+  color: #cbd5e1;
+}
+
+:root.dark .ProseMirror .edgeever-code-language-select:hover,
+:root.dark .ProseMirror .edgeever-code-language-select:focus-visible,
+:root.dark .ProseMirror .edgeever-code-description-input:hover,
+:root.dark .ProseMirror .edgeever-code-description-input:focus {
+  border-color: rgb(255 255 255 / 0.3);
+  background: rgb(36 40 50 / 0.96);
+  color: hsl(var(--foreground));
+}
+
+:root.dark .ProseMirror .edgeever-code-description,
+:root.dark .ProseMirror .edgeever-code-description-input::placeholder {
+  color: rgb(203 213 225 / 0.72);
+}
+
 :root.dark [data-code-collapse-style="peek"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source::after,
 :root.dark [data-code-collapse-style="peek"] .edgeever-notebook-code.is-collapsed pre::after {
   background: linear-gradient(

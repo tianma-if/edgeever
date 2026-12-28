@@ -127,10 +127,10 @@ MCP exposes semantic table tools with parity to the Web workspace (all mutations
 
 ## 6. Manage and run external connectors
 
-MCP tokens with **full workspace access** (not restricted to a notebook whitelist) can configure and operate external connectors (Notion, Feishu Docs, Email IMAP, and future ecosystem providers):
+MCP tokens with **full workspace access** (not restricted to a notebook whitelist) can configure and operate any external connector providers registered on the instance:
 
-1. Call `list_connector_providers` first to inspect each provider's declarative `credentialFields`, `bindingFields`, and `pushTargetFields`.
-2. Call `create_connector` / `update_connector` to save config and secrets (secrets are write-only, encrypted at rest, and never returned by MCP), then call `test_connector` to verify connectivity (desktop-only providers such as IMAP run from the desktop app).
+1. Call `list_connector_providers` first to inspect each registered provider's declarative `credentialFields`, `bindingFields`, and `pushTargetFields`.
+2. Call `create_connector` / `update_connector` to save config and secrets (secrets are write-only, encrypted at rest, and never returned by MCP), then call `test_connector` to verify connectivity (desktop-only providers run from the desktop app).
 3. Call `browse_connector` to inspect remote items, `create_connector_binding` / `update_connector_binding` / `run_connector_binding` to configure destination notebooks, tags, desktop cron schedules, and incremental pulls, and `push_memo_to_connector` to create or update remote documents (remotely modified documents are protected against silent overwrite unless `force: true` is passed).
 
 ## 7. Troubleshoot

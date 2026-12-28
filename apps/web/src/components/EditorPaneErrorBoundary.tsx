@@ -30,7 +30,9 @@ export class EditorPaneErrorBoundary extends React.Component<Props, State> {
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo) {
-    markRendererRecoveryRequired();
+    if (!isChunkLoadError(error)) {
+      markRendererRecoveryRequired();
+    }
     const componentStack = info.componentStack ?? "";
     const details = {
       kind: "react-error" as const,

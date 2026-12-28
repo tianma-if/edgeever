@@ -54,4 +54,16 @@ describe("shared i18n catalogs", () => {
       expect(catalog.aiModel.customHeadersTooLarge.length, locale).toBeGreaterThan(0);
     }
   });
+
+  test("ships AGPL-3.0 appropriate legal notices in all nine catalogs", () => {
+    for (const [locale, catalog] of Object.entries(allCatalogs)) {
+      expect(catalog.legal.title.length, locale).toBeGreaterThan(0);
+      expect(catalog.legal.summary, locale).toContain("AGPL-3.0");
+      expect(catalog.legal.networkSourceOffer, locale).toContain("AGPL-3.0");
+      expect(catalog.legal.viewLicense, locale).toContain("AGPL-3.0");
+      expect(catalog.legal.sourceCode.length, locale).toBeGreaterThan(0);
+      expect(catalog.legal.trademarkPolicy.length, locale).toBeGreaterThan(0);
+      expect(catalog.legal.noWarrantyShort, locale).toContain("AGPL-3.0");
+    }
+  });
 });

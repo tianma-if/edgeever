@@ -23,10 +23,15 @@ const EXT_BY_MIME: Record<string, string> = {
   "audio/ogg": ".ogg",
   "audio/opus": ".opus",
   "audio/wav": ".wav",
+  "image/avif": ".avif",
+  "image/bmp": ".bmp",
   "image/gif": ".gif",
+  "image/heic": ".heic",
+  "image/heif": ".heif",
   "image/jpeg": ".jpg",
   "image/png": ".png",
   "image/svg+xml": ".svg",
+  "image/tiff": ".tiff",
   "image/webp": ".webp",
   "text/csv": ".csv",
   "text/html": ".html",
@@ -47,12 +52,16 @@ const MIME_BY_EXT: Record<string, string> = {
   "7z": "application/x-7z-compressed",
   aac: "audio/aac",
   avi: "video/x-msvideo",
+  avif: "image/avif",
+  bmp: "image/bmp",
   csv: "text/csv",
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   flac: "audio/flac",
   gif: "image/gif",
   gz: "application/gzip",
+  heic: "image/heic",
+  heif: "image/heif",
   htm: "text/html",
   html: "text/html",
   jpeg: "image/jpeg",
@@ -76,6 +85,8 @@ const MIME_BY_EXT: Record<string, string> = {
   rar: "application/vnd.rar",
   svg: "image/svg+xml",
   tar: "application/x-tar",
+  tif: "image/tiff",
+  tiff: "image/tiff",
   txt: "text/plain",
   wav: "audio/wav",
   webm: "video/webm",
@@ -85,23 +96,47 @@ const MIME_BY_EXT: Record<string, string> = {
   zip: "application/zip",
 };
 
+export const normalizeMimeType = (mimeType?: string | null) =>
+  mimeType?.split(";")[0]?.trim().toLowerCase() ?? "";
+
 /** Infer a usable MIME type — empty blob.type is common for RN fetch results. */
 export const resolveResourceMimeType = (filename: string, blobType?: string | null) => {
-  const normalized = blobType?.trim().toLowerCase() ?? "";
+  const normalized = normalizeMimeType(blobType);
   if (normalized && normalized !== "application/octet-stream") {
     return normalized;
   }
-  const ext = filename.split(".").pop()?.toLowerCase() ?? "";
+  const ext = filename.includes(".") ? filename.split(".").pop()?.toLowerCase() ?? "" : "";
   return MIME_BY_EXT[ext] || "application/octet-stream";
 };
 
-/** SAF createFileAsync is unreliable without a file extension. */
+/** Resolve MIME from ordered candidates (e.g. HTTP Content-Type, target.mimeType), falling back to filename. */
+export const resolveEffectiveResourceMimeType = (
+  filename: string,
+  ...candidateTypes: Array<string | null | undefined>
+) => {
+  for (const candidate of candidateTypes) {
+    const normalized = normalizeMimeType(candidate);
+    if (normalized && normalized !== "application/octet-stream") {
+      return normalized;
+    }
+  }
+  return resolveResourceMimeType(filename);
+};
+
+/** SAF createFileAsync and Android MediaStore need a valid file extension matching the MIME type. */
 export const resolveExportFilename = (filename: string, mimeType: string) => {
   const safe = safeCacheFilename(filename);
-  if (/\.[a-z0-9]{1,8}$/i.test(safe)) {
-    return safe;
+  const normalizedMime = normalizeMimeType(mimeType);
+  const expectedExt = EXT_BY_MIME[normalizedMime] || "";
+  const extMatch = safe.match(/\.([a-z0-9]{1,8})$/i);
+  if (extMatch) {
+    const existingExt = extMatch[1].toLowerCase();
+    // Preserve known extensions and unknown extensions when we have no concrete MIME extension to append.
+    if (!expectedExt || existingExt in MIME_BY_EXT) {
+      return safe;
+    }
   }
-  return `${safe}${EXT_BY_MIME[mimeType] || ""}`;
+  return `${safe}${expectedExt}`;
 };
 
 export { safeCacheFilename };

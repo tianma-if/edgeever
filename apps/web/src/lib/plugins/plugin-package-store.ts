@@ -7,6 +7,7 @@ const PLUGIN_ID_INDEX = "pluginId";
 export interface CachedPluginPackage {
   pluginId: string;
   version: string;
+  manifestJson?: string;
   mainJs: string;
   stylesCss: string | null;
   checksums: {

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { globSync, readFileSync } from "node:fs";
 import { Database } from "bun:sqlite";
 import { Hono } from "hono";
+import { ConnectorError, createUniversalConnectorRegistry } from "@edgeever/connectors";
 import { registerConnectorRoutes } from "./connector-routes.ts";
 
 const auth = {
@@ -39,13 +40,116 @@ class SqliteDatabase {
   }
 }
 
-const jsonResponse = (payload, status = 200) =>
-  new Response(JSON.stringify(payload), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+const mockDesktopMailManifest = {
+  id: "mock-desktop-mail",
+  category: "email",
+  name: "Mock Desktop Mail",
+  description: "Desktop-only mailbox provider manifest.",
+  runtimes: ["desktop"],
+  capabilities: ["browse", "pull"],
+  credentialFields: [
+    { key: "host", type: "text", label: "Host", required: true },
+    { key: "port", type: "number", label: "Port", defaultValue: 993 },
+    { key: "tls", type: "boolean", label: "TLS", defaultValue: true },
+    { key: "username", type: "text", label: "Username", required: true },
+    { key: "password", type: "secret", label: "Password", requiredForCreate: true },
+  ],
+  bindingFields: [
+    { key: "mailbox", type: "text", label: "Mailbox", defaultValue: "INBOX" },
+  ],
+};
 
-const createFixture = ({ mockFetch, demoMode = false } = {}) => {
+const createMockDocsProvider = (state) => ({
+  manifest: {
+    id: "mock-docs",
+    category: "docs",
+    name: "Mock Docs",
+    description: "Universal bidirectional document provider for route tests.",
+    runtimes: ["cloudflare", "docker", "desktop"],
+    capabilities: ["browse", "pull", "push"],
+    credentialFields: [
+      { key: "apiToken", type: "secret", label: "API Token", requiredForCreate: true },
+    ],
+    bindingFields: [
+      { key: "folderId", type: "text", label: "Folder ID" },
+      { key: "documentIds", type: "text", label: "Document IDs" },
+    ],
+    pushTargetFields: [
+      { key: "folderId", type: "text", label: "Target Folder" },
+    ],
+  },
+  async testConnection() {
+    return { ok: true, accountLabel: state.accountLabel ?? "My Integration (Team)" };
+  },
+  async browse() {
+    return {
+      items: state.docs.map((doc) => ({
+        id: doc.externalId,
+        title: doc.title,
+        kind: "document",
+        url: doc.externalUrl,
+        updatedAt: doc.updatedAt,
+      })),
+      nextCursor: null,
+    };
+  },
+  async pull(_ctx, params) {
+    const selected = params.selectedExternalIds ? new Set(params.selectedExternalIds) : null;
+    const docs = state.docs.filter((doc) => {
+      if (selected && !selected.has(doc.externalId)) return false;
+      if (params.cursor && !selected && doc.revision <= params.cursor) return false;
+      return true;
+    });
+    const nextCursor = state.docs.reduce((acc, doc) => (doc.revision > acc ? doc.revision : acc), params.cursor ?? "");
+    return {
+      documents: docs.map((doc) => ({ ...doc })),
+      nextCursor: nextCursor || null,
+    };
+  },
+  async push(_ctx, params) {
+    state.pushCalls.push(params);
+    if (params.targetExternalId) {
+      const existing = state.docs.find((doc) => doc.externalId === params.targetExternalId);
+      if (!existing) {
+        throw new ConnectorError("connector_not_found", "Remote doc not found", 404);
+      }
+      if (!params.force && params.expectedRevision && existing.revision !== params.expectedRevision) {
+        throw new ConnectorError("connector_push_conflict", "Remote document changed since last sync.", 409, {
+          remoteRevision: existing.revision,
+        });
+      }
+      existing.markdown = params.markdown;
+      existing.title = params.title;
+      existing.revision = state.nextRevision();
+      return {
+        externalId: existing.externalId,
+        externalUrl: existing.externalUrl,
+        revision: existing.revision,
+        created: false,
+      };
+    }
+
+    const createdId = `doc_new_${state.pushCalls.length}`;
+    const revision = state.nextRevision();
+    const createdDoc = {
+      externalId: createdId,
+      externalUrl: `https://docs.example.com/${createdId}`,
+      title: params.title,
+      markdown: params.markdown,
+      revision,
+      updatedAt: "2026-12-05T12:00:00.000Z",
+    };
+    state.docs.push(createdDoc);
+    return {
+      externalId: createdDoc.externalId,
+      externalUrl: createdDoc.externalUrl,
+      revision: createdDoc.revision,
+      created: true,
+    };
+  },
+});
+
+const createFixture = ({ registry, demoMode = false } = {}) => {
   const sqlite = new Database(":memory:");
   for (const migration of globSync("migrations/*.sql").sort()) {
     sqlite.exec(readFileSync(migration, "utf8"));
@@ -64,7 +168,7 @@ const createFixture = ({ mockFetch, demoMode = false } = {}) => {
   });
   registerConnectorRoutes(app, {
     isDemoMode: () => demoMode,
-    fetch: mockFetch,
+    ...(registry ? { registry } : {}),
   });
 
   return {
@@ -79,79 +183,66 @@ const createFixture = ({ mockFetch, demoMode = false } = {}) => {
 };
 
 describe("connector routes", () => {
-  test("lists providers, encrypts credentials, runs Notion pull/dedup/update and push with conflict protection", async () => {
-    let remoteEditedTime = "2026-12-05T08:00:00.000Z";
-    let remoteMarkdown = "# Weekly Plan\n\nInitial version.";
-    const mockFetch = async (url, init) => {
-      const pathname = new URL(url).pathname;
-      if (pathname === "/v1/users/me") {
-        return jsonResponse({ name: "My Integration", bot: { workspace_name: "Team" } });
-      }
-      if (pathname === "/v1/search") {
-        return jsonResponse({
-          results: [{
-            id: "page_abc",
-            object: "page",
-            url: "https://notion.so/page_abc",
-            created_time: "2026-12-01T00:00:00.000Z",
-            last_edited_time: remoteEditedTime,
-            properties: { title: { type: "title", title: [{ plain_text: "Weekly Plan" }] } },
-          }],
-          has_more: false,
-        });
-      }
-      if (pathname === "/v1/pages/page_abc/markdown" && (init?.method ?? "GET") === "GET") {
-        return jsonResponse({ markdown: remoteMarkdown });
-      }
-      if (pathname === "/v1/pages/page_abc" && (init?.method ?? "GET") === "GET") {
-        return jsonResponse({
-          id: "page_abc",
-          object: "page",
-          url: "https://notion.so/page_abc",
-          last_edited_time: remoteEditedTime,
-        });
-      }
-      if (pathname === "/v1/pages/page_abc/markdown" && init?.method === "PATCH") {
-        remoteEditedTime = "2026-12-05T11:00:00.000Z";
-        return jsonResponse({
-          id: "page_abc",
-          object: "page",
-          url: "https://notion.so/page_abc",
-          last_edited_time: remoteEditedTime,
-        });
-      }
-      return jsonResponse({ message: "Not found" }, 404);
-    };
+  test("default open-source registry returns an empty provider list", async () => {
+    const { app, environment } = createFixture();
+    const providersRes = await app.request("/api/v1/connectors/providers", {}, environment);
+    expect(providersRes.status).toBe(200);
+    const payload = await providersRes.json();
+    expect(payload.providers).toEqual([]);
+    expect(payload.encryptionConfigured).toBe(true);
+  });
 
-    const { app, sqlite, environment } = createFixture({ mockFetch });
+  test("lists providers, encrypts credentials, runs pull/dedup/update and push with conflict protection", async () => {
+    let revCounter = 0;
+    const state = {
+      docs: [{
+        externalId: "page_abc",
+        externalUrl: "https://docs.example.com/page_abc",
+        title: "Weekly Plan",
+        markdown: "# Weekly Plan\n\nInitial version.",
+        revision: "2026-12-05T08:00:00.000Z",
+        updatedAt: "2026-12-05T08:00:00.000Z",
+      }],
+      pushCalls: [],
+      nextRevision: () => {
+        revCounter += 1;
+        return revCounter === 1 ? "2026-12-05T11:00:00.000Z" : `2026-12-05T11:0${revCounter}:00.000Z`;
+      },
+    };
+    const registry = createUniversalConnectorRegistry({
+      providers: [createMockDocsProvider(state)],
+      manifests: [mockDesktopMailManifest],
+    });
+
+    const { app, sqlite, environment } = createFixture({ registry });
 
     // 1. List providers
     const providersRes = await app.request("/api/v1/connectors/providers", {}, environment);
     expect(providersRes.status).toBe(200);
     const providersPayload = await providersRes.json();
-    expect(providersPayload.providers.map((item) => item.id)).toEqual(["notion", "feishu-docs", "email-imap"]);
+    expect(providersPayload.providers.map((item) => item.id)).toEqual(["mock-desktop-mail", "mock-docs"]);
     expect(providersPayload.encryptionConfigured).toBe(true);
 
-    // 2. Create Notion connector
+    // 2. Create docs connector
     const createdRes = await app.request("/api/v1/connectors", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        providerId: "notion",
-        name: "My Notion",
+        providerId: "mock-docs",
+        name: "My Docs",
         config: {},
-        secrets: { integrationToken: "ntn_live_secret_token" },
+        secrets: { apiToken: "tok_live_secret_token" },
       }),
     }, environment);
     expect(createdRes.status).toBe(201);
     const { connector } = await createdRes.json();
-    expect(connector.configuredSecretKeys).toEqual(["integrationToken"]);
-    expect(JSON.stringify(connector)).not.toContain("ntn_live_secret_token");
+    expect(connector.configuredSecretKeys).toEqual(["apiToken"]);
+    expect(JSON.stringify(connector)).not.toContain("tok_live_secret_token");
 
     // Verify encrypted at rest in SQLite
     const rawRow = sqlite.query("SELECT secrets_encrypted FROM connectors WHERE id = ?").get(connector.id);
     expect(rawRow.secrets_encrypted).toStartWith("v1.");
-    expect(rawRow.secrets_encrypted).not.toContain("ntn_live_secret_token");
+    expect(rawRow.secrets_encrypted).not.toContain("tok_live_secret_token");
 
     // 3. Test connection
     const testRes = await app.request(`/api/v1/connectors/${connector.id}/test`, { method: "POST" }, environment);
@@ -165,7 +256,7 @@ describe("connector routes", () => {
       body: JSON.stringify({
         name: "Sync All Pages",
         notebookId: "nb_connectors_inbox",
-        defaultTags: ["notion"],
+        defaultTags: ["docs"],
         scheduleCron: "0 */6 * * *",
         scheduleTimezone: "Asia/Shanghai",
         executorDeviceId: "desktop-device-1234567890",
@@ -186,7 +277,7 @@ describe("connector routes", () => {
     expect(firstRun.skippedCount).toBe(0);
     const memoId = firstRun.createdMemoIds[0];
 
-    // 6. Run pull again with no changes: 0 fetched or skipped, no duplicate memo
+    // 6. Run pull again with no changes: no duplicate memo
     const secondRunRes = await app.request(`/api/v1/connectors/${connector.id}/bindings/${binding.id}/run`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -205,7 +296,7 @@ describe("connector routes", () => {
     expect(links[0].externalId).toBe("page_abc");
 
     // 8. Push conflict if remote changed since sync, force succeeds
-    remoteEditedTime = "2026-12-05T09:30:00.000Z";
+    state.docs[0].revision = "2026-12-05T09:30:00.000Z";
     const conflictRes = await app.request(`/api/v1/memos/${memoId}/connectors/${connector.id}/push`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -223,22 +314,22 @@ describe("connector routes", () => {
     expect(forcePayload.link.remoteRevision).toBe("2026-12-05T11:00:00.000Z");
   });
 
-  test("desktop IMAP connector rejects server-side test on both cloudflare and docker and supports atomic claim + ingest", async () => {
-    const { app, environment } = createFixture();
+  test("desktop-only connector rejects server-side test on both cloudflare and docker and supports atomic claim + ingest", async () => {
+    const registry = createUniversalConnectorRegistry({ manifests: [mockDesktopMailManifest] });
+    const { app, environment } = createFixture({ registry });
     const createdRes = await app.request("/api/v1/connectors", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        providerId: "email-imap",
-        name: "My QQ Mail",
-        config: { host: "imap.qq.com", port: 993, tls: true, username: "user@qq.com" },
-        secrets: { password: "qq-auth-code" },
+        providerId: "mock-desktop-mail",
+        name: "My Mail",
+        config: { host: "mail.example.com", port: 993, tls: true, username: "user@example.com" },
+        secrets: { password: "mail-auth-code" },
       }),
     }, environment);
     expect(createdRes.status).toBe(201);
     const { connector } = await createdRes.json();
 
-    // Server-side test on cloudflare and docker returns the same clear runtime error
     for (const runtimeEnv of [
       environment,
       { ...environment, EDGE_EVER_RUNTIME: "self-hosted-bun" },
@@ -248,11 +339,10 @@ describe("connector routes", () => {
       expect((await testRes.json()).error.code).toBe("connector_runtime_unsupported");
     }
 
-    // Desktop credentials endpoint decrypts securely for authenticated user
     const credRes = await app.request(`/api/v1/connectors/${connector.id}/desktop-credentials`, { method: "POST" }, environment);
     expect(credRes.status).toBe(200);
     const creds = await credRes.json();
-    expect(creds.secrets.password).toBe("qq-auth-code");
+    expect(creds.secrets.password).toBe("mail-auth-code");
 
     const bindingRes = await app.request(`/api/v1/connectors/${connector.id}/bindings`, {
       method: "POST",
@@ -269,7 +359,6 @@ describe("connector routes", () => {
     }, environment);
     const { binding } = await bindingRes.json();
 
-    // Atomic claim succeeds once, second duplicate claim returns 409
     const scheduledFor = "2026-12-05T12:00:00.000Z";
     const claim1 = await app.request(`/api/v1/connectors/${connector.id}/bindings/${binding.id}/claim`, {
       method: "POST",
@@ -286,7 +375,6 @@ describe("connector routes", () => {
     }, environment);
     expect(claim2.status).toBe(409);
 
-    // Desktop posts normalized emails to ingest endpoint
     const ingestRes = await app.request(`/api/v1/connectors/${connector.id}/bindings/${binding.id}/ingest`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -295,9 +383,9 @@ describe("connector routes", () => {
         triggerType: "scheduled",
         executorDeviceId: "desktop-device-1234567890",
         documents: [{
-          externalId: "imap:EdgeEver:<mail-1@example.com>",
+          externalId: "mail:EdgeEver:<mail-1@example.com>",
           title: "Newsletter #1",
-          markdown: "## Hello\n\nSynced from IMAP.",
+          markdown: "## Hello\n\nSynced from desktop mail.",
           revision: "42",
         }],
         nextCursor: "EdgeEver:42",
@@ -311,95 +399,58 @@ describe("connector routes", () => {
   });
 
   test("blocks connector mutations in demo mode", async () => {
-    const { app, environment } = createFixture({ demoMode: true });
+    const state = { docs: [], pushCalls: [], nextRevision: () => "1" };
+    const registry = createUniversalConnectorRegistry({ providers: [createMockDocsProvider(state)] });
+    const { app, environment } = createFixture({ registry, demoMode: true });
     const res = await app.request("/api/v1/connectors", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        providerId: "notion",
+        providerId: "mock-docs",
         name: "Demo",
-        secrets: { integrationToken: "ntn_demo" },
+        secrets: { apiToken: "tok_demo" },
       }),
     }, environment);
     expect(res.status).toBe(403);
   });
 
   test("bidirectional sync handles four-state baseline diff, conflict guard, new local push, and conflict resolution", async () => {
-    let remoteTitle = "Feishu Spec";
-    let remoteMarkdown = "# Feishu Spec\n\nInitial remote content.";
     let remoteRevision = 1;
-    let pushedPayloads = [];
-
-    const mockFetch = async (url, init) => {
-      const parsed = new URL(url);
-      const method = init?.method ?? "GET";
-      if (parsed.pathname === "/open-apis/auth/v3/tenant_access_token/internal") {
-        return jsonResponse({ code: 0, tenant_access_token: "t_token", expire: 7200 });
-      }
-      if (parsed.pathname === "/open-apis/drive/v1/files" && method === "GET") {
-        return jsonResponse({ code: 0, data: { files: [], has_more: false } });
-      }
-      if (parsed.pathname === "/open-apis/docx/v1/documents/doxcn_bi_1" && method === "GET") {
-        return jsonResponse({
-          code: 0,
-          data: { document: { document_id: "doxcn_bi_1", title: remoteTitle, revision_id: remoteRevision } },
-        });
-      }
-      if (parsed.pathname === "/open-apis/docs/v1/content" && method === "GET") {
-        return jsonResponse({ code: 0, data: { content: remoteMarkdown } });
-      }
-      if (parsed.pathname === "/open-apis/docx/v1/documents/doxcn_bi_1/blocks/doxcn_bi_1" && method === "GET") {
-        return jsonResponse({ code: 0, data: { block: { children: ["blk_1"] } } });
-      }
-      if (parsed.pathname.endsWith("/children/batch_delete") && method === "DELETE") {
-        return jsonResponse({ code: 0, data: {} });
-      }
-      if (parsed.pathname === "/open-apis/docx/v1/documents" && method === "POST") {
-        const body = JSON.parse(init.body);
-        pushedPayloads.push({ kind: "create", title: body.title, folderToken: body.folder_token });
-        return jsonResponse({ code: 0, data: { document: { document_id: "doxcn_new_1", revision_id: 1 } } });
-      }
-      if (parsed.pathname === "/open-apis/docx/v1/documents/doxcn_new_1" && method === "GET") {
-        return jsonResponse({
-          code: 0,
-          data: { document: { document_id: "doxcn_new_1", title: "Local Draft", revision_id: 2 } },
-        });
-      }
-      if (parsed.pathname === "/open-apis/docx/v1/documents/blocks/convert" && method === "POST") {
-        const body = JSON.parse(init.body);
-        pushedPayloads.push({ kind: "convert", markdown: body.content });
-        remoteMarkdown = body.content;
+    const state = {
+      docs: [{
+        externalId: "doc_bi_1",
+        externalUrl: "https://docs.example.com/doc_bi_1",
+        title: "Remote Spec",
+        markdown: "# Remote Spec\n\nInitial remote content.",
+        revision: String(remoteRevision),
+        updatedAt: "2026-12-05T08:00:00.000Z",
+      }],
+      pushCalls: [],
+      nextRevision: () => {
         remoteRevision += 1;
-        return jsonResponse({
-          code: 0,
-          data: {
-            first_level_block_ids: ["b1"],
-            blocks: [{ block_id: "b1", block_type: 2, text: { elements: [{ text_run: { content: body.content } }] } }],
-          },
-        });
-      }
-      if (parsed.pathname.endsWith("/descendant") && method === "POST") {
-        return jsonResponse({ code: 0, data: {} });
-      }
-      return jsonResponse({ code: 404, msg: `Unexpected ${method} ${parsed.pathname}` }, 404);
+        return String(remoteRevision);
+      },
     };
-
-    const { app, sqlite, environment } = createFixture({ mockFetch });
+    const registry = createUniversalConnectorRegistry({
+      providers: [createMockDocsProvider(state)],
+      manifests: [mockDesktopMailManifest],
+    });
+    const { app, sqlite, environment } = createFixture({ registry });
     const db = environment.storage.db;
 
-    // 1. Email IMAP rejects bidirectional binding
-    const imapRes = await app.request("/api/v1/connectors", {
+    // 1. Pull-only provider rejects bidirectional binding
+    const mailRes = await app.request("/api/v1/connectors", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        providerId: "email-imap",
+        providerId: "mock-desktop-mail",
         name: "Mail",
-        config: { host: "imap.qq.com", port: 993, tls: true, username: "u@qq.com" },
+        config: { host: "mail.example.com", port: 993, tls: true, username: "u@example.com" },
         secrets: { password: "pw" },
       }),
     }, environment);
-    const { connector: imapConnector } = await imapRes.json();
-    const invalidDirRes = await app.request(`/api/v1/connectors/${imapConnector.id}/bindings`, {
+    const { connector: mailConnector } = await mailRes.json();
+    const invalidDirRes = await app.request(`/api/v1/connectors/${mailConnector.id}/bindings`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -412,28 +463,28 @@ describe("connector routes", () => {
     expect(invalidDirRes.status).toBe(400);
     expect((await invalidDirRes.json()).error.code).toBe("connector_capability_unsupported");
 
-    // 2. Feishu connector + bidirectional binding
-    const feishuRes = await app.request("/api/v1/connectors", {
+    // 2. Docs connector + bidirectional binding
+    const docsRes = await app.request("/api/v1/connectors", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        providerId: "feishu-docs",
-        name: "Feishu Bi",
-        config: { appId: "cli_test" },
-        secrets: { appSecret: "sec_test" },
+        providerId: "mock-docs",
+        name: "Docs Bi",
+        config: {},
+        secrets: { apiToken: "sec_test" },
       }),
     }, environment);
-    expect(feishuRes.status).toBe(201);
-    const { connector } = await feishuRes.json();
+    expect(docsRes.status).toBe(201);
+    const { connector } = await docsRes.json();
 
     const bindingRes = await app.request(`/api/v1/connectors/${connector.id}/bindings`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        name: "Two-way Feishu",
+        name: "Two-way Docs",
         direction: "bidirectional",
         notebookId: "nb_connectors_inbox",
-        config: { documentIds: "doxcn_bi_1", folderToken: "fldcn_1", pushNewLocalMemos: true },
+        config: { documentIds: "doc_bi_1", folderId: "fld_1", pushNewLocalMemos: true },
         scheduleCron: "*/30 * * * *",
         scheduleTimezone: "Asia/Shanghai",
       }),
@@ -456,18 +507,16 @@ describe("connector routes", () => {
     expect(run1.conflictedMemoIds).toHaveLength(0);
     const memoId = run1.createdMemoIds[0];
 
-    // Check links report hasLocalChanges = false and syncState = synced
     const links1Res = await app.request(`/api/v1/memos/${memoId}/connector-links`, {}, environment);
     const links1 = await links1Res.json();
     expect(links1.links[0].syncState).toBe("synced");
     expect(links1.links[0].hasLocalChanges).toBe(false);
 
-    // Edit local memo ONLY -> Run 2 auto-pushes local changes to Feishu
+    // Edit local memo ONLY -> Run 2 auto-pushes local changes
     await db.prepare(`UPDATE memo_contents SET content_markdown = ? WHERE memo_id = ?`)
-      .bind("# Feishu Spec\n\nEdited locally in EdgeEver.", memoId)
+      .bind("# Remote Spec\n\nEdited locally in EdgeEver.", memoId)
       .run();
 
-    // Also create a brand new local memo in the same notebook to test pushNewLocalMemos
     const newMemoId = "memo_local_draft_1";
     const nowIso = new Date().toISOString();
     sqlite.query(
@@ -493,14 +542,14 @@ describe("connector routes", () => {
     expect(run2.pushedMemoIds).toContain(newMemoId);
     expect(run2.run.itemsPushed).toBe(2);
     expect(run2.conflictedMemoIds).toHaveLength(0);
-    expect(pushedPayloads.some((p) => p.kind === "create" && p.title === "Local Draft")).toBe(true);
+    expect(state.pushCalls.some((p) => !p.targetExternalId && p.title === "Local Draft")).toBe(true);
 
-    // Now edit BOTH local memo AND remote doc -> Run 3 detects conflict without overwriting either side!
+    // Edit BOTH local memo AND remote doc -> Run 3 detects conflict without overwriting either side
     await db.prepare(`UPDATE memo_contents SET content_markdown = ? WHERE memo_id = ?`)
-      .bind("# Feishu Spec\n\nConflicting local edit.", memoId)
+      .bind("# Remote Spec\n\nConflicting local edit.", memoId)
       .run();
-    remoteMarkdown = "# Feishu Spec\n\nConflicting remote edit.";
-    remoteRevision += 1;
+    state.docs[0].markdown = "# Remote Spec\n\nConflicting remote edit.";
+    state.docs[0].revision = state.nextRevision();
 
     const run3Res = await app.request(`/api/v1/connectors/${connector.id}/bindings/${binding.id}/run`, {
       method: "POST",
@@ -514,13 +563,11 @@ describe("connector routes", () => {
     expect(run3.pushedMemoIds).not.toContain(memoId);
     expect(run3.updatedMemoIds).not.toContain(memoId);
 
-    // Local memo was NOT overwritten
     const memoAfterConflict = await db.prepare(`SELECT content_markdown FROM memo_contents WHERE memo_id = ?`)
       .bind(memoId)
       .first();
-    expect(memoAfterConflict.content_markdown).toBe("# Feishu Spec\n\nConflicting local edit.");
+    expect(memoAfterConflict.content_markdown).toBe("# Remote Spec\n\nConflicting local edit.");
 
-    // Link is marked as conflict
     const linksConflictRes = await app.request(`/api/v1/memos/${memoId}/connector-links`, {}, environment);
     const linksConflict = await linksConflictRes.json();
     expect(linksConflict.links[0].syncState).toBe("conflict");
@@ -541,11 +588,11 @@ describe("connector routes", () => {
     const memoAfterResolve = await db.prepare(`SELECT content_markdown FROM memo_contents WHERE memo_id = ?`)
       .bind(memoId)
       .first();
-    expect(memoAfterResolve.content_markdown).toBe("Conflicting remote edit.");
+    expect(memoAfterResolve.content_markdown).toBe("# Remote Spec\n\nConflicting remote edit.");
 
-    // Verify desktop 2-phase bidirectional endpoints: claim -> ingest(keepOpen) -> push-candidates -> push-results
+    // Desktop 2-phase bidirectional endpoints: claim -> ingest(keepOpen) -> push-candidates -> push-results
     await db.prepare(`UPDATE memo_contents SET content_markdown = ? WHERE memo_id = ?`)
-      .bind("# Feishu Spec\n\nDesktop local edit.", memoId)
+      .bind("# Remote Spec\n\nDesktop local edit.", memoId)
       .run();
     const claimRes = await app.request(`/api/v1/connectors/${connector.id}/bindings/${binding.id}/claim`, {
       method: "POST",
@@ -566,9 +613,9 @@ describe("connector routes", () => {
         triggerType: "scheduled",
         executorDeviceId: "desktop-device-bi-12345678",
         documents: [{
-          externalId: "doxcn_bi_1",
-          title: remoteTitle,
-          markdown: remoteMarkdown,
+          externalId: "doc_bi_1",
+          title: state.docs[0].title,
+          markdown: state.docs[0].markdown,
           revision: String(remoteRevision),
         }],
         keepOpen: true,
@@ -581,7 +628,7 @@ describe("connector routes", () => {
     const candRes = await app.request(`/api/v1/connectors/${connector.id}/bindings/${binding.id}/push-candidates`, {}, environment);
     expect(candRes.status).toBe(200);
     const { candidates } = await candRes.json();
-    expect(candidates.some((c) => c.memoId === memoId && c.externalId === "doxcn_bi_1" && !c.isNew)).toBe(true);
+    expect(candidates.some((c) => c.memoId === memoId && c.externalId === "doc_bi_1" && !c.isNew)).toBe(true);
 
     const phase2Res = await app.request(`/api/v1/connectors/${connector.id}/bindings/${binding.id}/push-results`, {
       method: "POST",
@@ -592,8 +639,8 @@ describe("connector routes", () => {
         executorDeviceId: "desktop-device-bi-12345678",
         results: [{
           memoId,
-          externalId: "doxcn_bi_1",
-          externalUrl: "https://feishu.cn/docx/doxcn_bi_1",
+          externalId: "doc_bi_1",
+          externalUrl: "https://docs.example.com/doc_bi_1",
           revision: String(remoteRevision + 1),
           created: false,
           status: "pushed",
@@ -613,42 +660,21 @@ describe("connector routes", () => {
   });
 
   test("pullOnly runs safe pull-only initial sync on bidirectional bindings without pushing existing local notes and rejects push-only bindings", async () => {
-    let pushRequests = 0;
-    const mockFetch = async (url, init) => {
-      const pathname = new URL(url).pathname;
-      const method = init?.method ?? "GET";
-      if (pathname === "/v1/search" && method === "POST") {
-        return jsonResponse({
-          results: [{
-            id: "page_initial_1",
-            object: "page",
-            url: "https://notion.so/page_initial_1",
-            created_time: "2026-12-01T00:00:00.000Z",
-            last_edited_time: "2026-12-05T10:00:00.000Z",
-            parent: { type: "page_id", page_id: "01234567-89ab-cdef-0123-456789abcdef" },
-            properties: { title: { type: "title", title: [{ plain_text: "Remote Welcome" }] } },
-          }],
-          has_more: false,
-        });
-      }
-      if (pathname === "/v1/pages/page_initial_1/markdown" && method === "GET") {
-        return jsonResponse({ markdown: "# Remote Welcome\n\nPulled safely." });
-      }
-      if (pathname === "/v1/pages" && method === "POST") {
-        pushRequests += 1;
-        return jsonResponse({
-          id: "page_pushed_unexpected",
-          object: "page",
-          url: "https://notion.so/page_pushed_unexpected",
-          last_edited_time: "2026-12-05T12:00:00.000Z",
-        });
-      }
-      throw new Error(`Unexpected fetch ${method} ${url}`);
+    const state = {
+      docs: [{
+        externalId: "page_initial_1",
+        externalUrl: "https://docs.example.com/page_initial_1",
+        title: "Remote Welcome",
+        markdown: "# Remote Welcome\n\nPulled safely.",
+        revision: "2026-12-05T10:00:00.000Z",
+        updatedAt: "2026-12-05T10:00:00.000Z",
+      }],
+      pushCalls: [],
+      nextRevision: () => "2026-12-05T12:00:00.000Z",
     };
-
-    const { app, sqlite, environment } = createFixture({ mockFetch });
+    const registry = createUniversalConnectorRegistry({ providers: [createMockDocsProvider(state)] });
+    const { app, sqlite, environment } = createFixture({ registry });
     const now = new Date().toISOString();
-    // Seed an existing local note in the target notebook before binding creation.
     sqlite.query(
       `INSERT INTO memos (id, workspace_id, notebook_id, title, excerpt, tags_json, is_deleted, is_archived, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, '[]', 0, 0, ?, ?)`,
@@ -662,15 +688,14 @@ describe("connector routes", () => {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        providerId: "notion",
-        name: "My Notion",
-        secrets: { integrationToken: "ntn_safe_initial_token" },
+        providerId: "mock-docs",
+        name: "My Docs",
+        secrets: { apiToken: "tok_safe_initial_token" },
       }),
     }, environment);
     expect(connRes.status).toBe(201);
     const { connector } = await connRes.json();
 
-    // Bidirectional binding with pushNewLocalMemos enabled
     const biBindingRes = await app.request(`/api/v1/connectors/${connector.id}/bindings`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -679,7 +704,7 @@ describe("connector routes", () => {
         direction: "bidirectional",
         notebookId: "nb_connectors_inbox",
         config: {
-          parentPageId: "0123456789abcdef0123456789abcdef",
+          folderId: "fld_initial",
           pushNewLocalMemos: true,
         },
       }),
@@ -698,9 +723,8 @@ describe("connector routes", () => {
     expect(safeInitial.createdMemoIds.length).toBe(1);
     expect(safeInitial.pushedMemoIds).toEqual([]);
     expect(safeInitial.run.itemsPushed).toBe(0);
-    expect(pushRequests).toBe(0);
+    expect(state.pushCalls).toHaveLength(0);
 
-    // Retry with ignoreCursor: true still finds the remote doc (deduplicated as skipped, not 0 fetched)
     const ignoreCursorRes = await app.request(`/api/v1/connectors/${connector.id}/bindings/${biBinding.id}/run`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -711,9 +735,8 @@ describe("connector routes", () => {
     expect(ignoreCursor.run.itemsFetched).toBe(1);
     expect(ignoreCursor.skippedCount).toBe(1);
     expect(ignoreCursor.pushedMemoIds).toEqual([]);
-    expect(pushRequests).toBe(0);
+    expect(state.pushCalls).toHaveLength(0);
 
-    // Push-only binding must reject pullOnly runs without pushing any local notes
     const pushBindingRes = await app.request(`/api/v1/connectors/${connector.id}/bindings`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -722,7 +745,7 @@ describe("connector routes", () => {
         direction: "push",
         notebookId: "nb_connectors_inbox",
         config: {
-          parentPageId: "0123456789abcdef0123456789abcdef",
+          folderId: "fld_initial",
           pushNewLocalMemos: true,
         },
       }),
@@ -736,6 +759,6 @@ describe("connector routes", () => {
       body: JSON.stringify({ pullOnly: true }),
     }, environment);
     expect(rejectedRes.status).toBe(400);
-    expect(pushRequests).toBe(0);
+    expect(state.pushCalls).toHaveLength(0);
   });
 });

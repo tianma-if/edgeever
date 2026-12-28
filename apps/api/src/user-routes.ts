@@ -7,7 +7,8 @@ import { hashPassword } from "./auth-crypto";
 import { hashPasswordForUser } from "./auth-totp";
 import { isProtectedDemoAccount } from "./demo-mode";
 import { createId, isoNow } from "./entity-utils";
-import { badRequest, conflict, forbidden, notFound, unauthorized } from "./http-errors";
+import { apiError, badRequest, conflict, forbidden, notFound, unauthorized } from "./http-errors";
+import { getMaxUsers, isManagedCloudEdition } from "./instance-policy";
 import { deleteStoredObjects } from "./object-storage";
 import { requireOwner } from "./request-auth";
 import { mapResourceStorageSummary, type ResourceStatsRow } from "./resource-service";
@@ -25,6 +26,7 @@ export type InstanceUserRow = {
   username: string;
   password_hash: string;
   display_name: string | null;
+  avatar_url?: string | null;
   is_disabled: number;
   last_login_at: string | null;
   created_at: string;
@@ -40,6 +42,7 @@ export const mapInstanceUser = (row: InstanceUserRow): InstanceUser => ({
   id: row.id,
   username: row.username,
   displayName: row.display_name,
+  avatarUrl: row.avatar_url ?? null,
   role: row.role,
   isDisabled: Boolean(row.is_disabled),
   lastLoginAt: row.last_login_at,
@@ -55,6 +58,16 @@ const requireOwnerRequest = async (
   context.set("auth", auth);
   return requireOwner(context);
 };
+
+const rejectUserManagementInManagedCloud = (context: AppContext) =>
+  isManagedCloudEdition(context.env)
+    ? apiError(
+        context,
+        "user_management_disabled",
+        "Member management is not available in EdgeEver Cloud.",
+        403,
+      )
+    : null;
 
 export const registerUserRoutes = (
   app: Hono<AppEnv>,
@@ -98,9 +111,11 @@ export const registerUserRoutes = (
   app.get("/api/v1/users", async (context) => {
     const denied = await requireOwnerRequest(context, dependencies.authenticateRequest);
     if (denied) return denied;
+    const cloudDenied = rejectUserManagementInManagedCloud(context);
+    if (cloudDenied) return cloudDenied;
 
     const rows = await context.env.storage.db.prepare(
-      `SELECT u.id, u.username, u.password_hash, u.display_name, u.is_disabled,
+      `SELECT u.id, u.username, u.password_hash, u.display_name, u.avatar_url, u.is_disabled,
               u.last_login_at, u.created_at, wm.role
        FROM users u
        INNER JOIN workspace_members wm ON wm.user_id = u.id
@@ -113,8 +128,24 @@ export const registerUserRoutes = (
   app.post("/api/v1/users", zValidator("json", UserCreateSchema), async (context) => {
     const denied = await requireOwnerRequest(context, dependencies.authenticateRequest);
     if (denied) return denied;
+    const cloudDenied = rejectUserManagementInManagedCloud(context);
+    if (cloudDenied) return cloudDenied;
 
     const input = context.req.valid("json");
+    const maxUsers = getMaxUsers(context.env);
+    if (maxUsers !== null) {
+      const userCount = await context.env.storage.db
+        .prepare(`SELECT COUNT(*) AS count FROM users`)
+        .first<{ count: number }>();
+      if ((userCount?.count ?? 0) >= maxUsers) {
+        return apiError(
+          context,
+          "max_users_exceeded",
+          `This instance has reached its maximum limit of ${maxUsers} user(s).`,
+          403,
+        );
+      }
+    }
     const existing = await context.env.storage.db.prepare(`SELECT id FROM users WHERE username = ?`)
       .bind(input.username)
       .first();
@@ -158,6 +189,8 @@ export const registerUserRoutes = (
   app.patch("/api/v1/users/:id", zValidator("json", UserUpdateSchema), async (context) => {
     const denied = await requireOwnerRequest(context, dependencies.authenticateRequest);
     if (denied) return denied;
+    const cloudDenied = rejectUserManagementInManagedCloud(context);
+    if (cloudDenied) return cloudDenied;
 
     const userId = context.req.param("id");
     const input = context.req.valid("json");
@@ -216,6 +249,8 @@ export const registerUserRoutes = (
   app.delete("/api/v1/users/:id", async (context) => {
     const denied = await requireOwnerRequest(context, dependencies.authenticateRequest);
     if (denied) return denied;
+    const cloudDenied = rejectUserManagementInManagedCloud(context);
+    if (cloudDenied) return cloudDenied;
 
     const userId = context.req.param("id");
     const db = context.env.storage.db;

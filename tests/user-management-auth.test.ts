@@ -65,6 +65,7 @@ describe("member management authentication", () => {
           id: owner.id,
           username: owner.username,
           displayName: owner.display_name,
+          avatarUrl: null,
           role: owner.role,
           isDisabled: false,
           lastLoginAt: owner.last_login_at,

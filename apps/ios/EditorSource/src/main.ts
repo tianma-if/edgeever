@@ -3,7 +3,6 @@ import "katex/dist/katex.min.css";
 import { Graph } from "@antv/x6";
 import { Editor } from "@tiptap/core";
 import Placeholder from "@tiptap/extension-placeholder";
-import CodeBlock from "@tiptap/extension-code-block";
 import {
   createEdgeEverDocumentExtensions,
   createNativeUnsupportedContentExtensions,
@@ -40,6 +39,10 @@ import {
   groupUploadedImages,
   NATIVE_IMAGE_GALLERY_CSS,
 } from "@edgeever/shared/native-image-gallery";
+import {
+  createNativeVideoPreviewExtension,
+  NATIVE_VIDEO_PREVIEW_CSS,
+} from "@edgeever/shared/native-video-preview";
 import { installPhoneImageFillStyle, NEW_IMAGE_WIDTH_PERCENT } from "@edgeever/shared/image-display";
 import { createIosImageGallery } from "./document-nodes";
 import {
@@ -74,6 +77,10 @@ installPhoneImageFillStyle();
 const detailsStyle = document.createElement("style");
 detailsStyle.textContent = DETAILS_EDITOR_CSS;
 document.head.append(detailsStyle);
+
+const videoPreviewStyle = document.createElement("style");
+videoPreviewStyle.textContent = NATIVE_VIDEO_PREVIEW_CSS;
+document.head.append(videoPreviewStyle);
 
 Graph.registerConnector(MIND_MAP_CONNECTOR_NAME, mindMapConnector, true);
 
@@ -144,7 +151,12 @@ let activeSlashTrigger: MobileSlashTrigger | null = null;
 let dismissedSlashFrom: number | null = null;
 let slashSelectedIndex = 0;
 
-const { requestResource, resolveResource, hydrateProtectedImages } = createResourceLoader(post);
+const {
+  requestResource,
+  requestVideoThumbnail,
+  resolveResource,
+  hydrateProtectedImages,
+} = createResourceLoader(post);
 const diagramController = createViewerDiagramController(editorEl, () => locale);
 const { handleResourcePointer } = createResourceInteractionHandlers({
   editorEl,
@@ -182,8 +194,14 @@ function buildExtensions(placeholder: string) {
       markdown: true,
     }),
     NativeAttachmentMetadata,
-    CodeBlock.configure({
-      languageClassPrefix: "language-",
+    createNativeVideoPreviewExtension({
+      loadThumbnail: requestVideoThumbnail,
+      onPlay: (targetJson) => post({ type: "videoPreview", targetJson }),
+      onContextAction: (targetJson) => post({ type: "resourcePress", targetJson }),
+      getPlayLabel: (filename) =>
+        locale === "zh-CN" || locale === "zh-TW"
+          ? `播放视频：${filename}`
+          : `Play video: ${filename}`,
     }),
     ...createNativeUnsupportedContentExtensions(),
     Placeholder.configure({

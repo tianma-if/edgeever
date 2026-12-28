@@ -1,7 +1,7 @@
 import { Suspense, useContext, useEffect, useRef, useState } from "react";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronsDownUp, ChevronsUpDown, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal } from "lucide-react";
+import { Check, ChevronsDownUp, ChevronsUpDown, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { MERMAID_THEME_PALETTES, useMermaidTheme } from "./ThemeProvider";
 import {
   DropdownMenu,
@@ -10,12 +10,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
+import { FRONT_MATTER_LANGUAGE, normalizeCodeBlockTitle } from "@edgeever/shared";
+import { CodeBlockHeading } from "./CodeBlockHeading";
 import { isAppleShortcutPlatform } from "@/lib/app-helpers";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { useCodeBlockCollapsePreference } from "@/lib/code-block-collapse-preference";
 import { AllCodeBlocksCollapseContext } from "@/lib/all-code-blocks-collapse";
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
-import { getCodeBlockLanguageValue, syncNoteCodeBlockLanguages } from "@/lib/code-block";
+import { deleteCodeBlockAt, getCodeBlockLanguageValue, insertBlankLineBetweenCodeBlocks, rememberCodeBlockLanguage, syncNoteCodeBlockLanguages } from "@/lib/code-block";
 import { mermaidDisplayScale } from "@/lib/mermaid-svg";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
@@ -23,17 +26,104 @@ const MermaidViewer = lazyWithRetry(() =>
   import("./MermaidViewer").then((module) => ({ default: module.MermaidViewer })),
 );
 
-export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
+const CodeBlockGapButton = ({ label, onInsert }: { label: string; onInsert: () => void }) => {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const onInsertRef = useRef(onInsert);
+  onInsertRef.current = onInsert;
+
+  useEffect(() => {
+    const button = buttonRef.current;
+    if (!button) return;
+    // ProseMirror listens on the editor root and would turn Enter into a newline
+    // inside the code block before the button receives its synthetic click.
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") {
+        event.stopPropagation();
+        return;
+      }
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      onInsertRef.current();
+    };
+    button.addEventListener("keydown", handleKeyDown);
+    return () => button.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  return (
+    <div className="edgeever-code-block-gap" contentEditable={false}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="edgeever-code-block-gap-button"
+        aria-label={label}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onInsert();
+        }}
+        onMouseDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      >
+        <Plus aria-hidden="true" />
+      </button>
+    </div>
+  );
+};
+
+export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: NodeViewProps) => {
   const { t } = useTranslation();
   const { mermaidTheme } = useMermaidTheme();
-  const language = getCodeBlockLanguageValue(node.attrs.language);
+  const rawLanguage = typeof node.attrs.language === "string" ? node.attrs.language : null;
+  const language = getCodeBlockLanguageValue(rawLanguage);
+  const title = normalizeCodeBlockTitle(node.attrs.title);
   const source = node.textContent.trim();
   const isMermaid = language === "mermaid";
+  const changeLanguage = (nextLanguage: string) => {
+    rememberCodeBlockLanguage(nextLanguage);
+    updateAttributes({ language: nextLanguage });
+  };
+  const changeTitle = (nextTitle: string | null) => updateAttributes({ title: nextTitle });
+  const [deleteTarget, setDeleteTarget] = useState<{ position: number; node: NodeViewProps["node"] } | null>(null);
+  const requestDeleteBlock = () => {
+    if (typeof getPos !== "function") return;
+    const position = getPos();
+    if (typeof position !== "number") return;
+    setDeleteTarget({ position, node });
+  };
+  const confirmDeleteBlock = () => {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    if (!target) return;
+    const position = typeof getPos === "function" ? getPos() : target.position;
+    if (typeof position !== "number") return;
+    const current = editor.state.doc.nodeAt(position);
+    if (!current || current.type.name !== "codeBlock" || !current.eq(target.node)) return;
+    deleteCodeBlockAt(editor, position);
+  };
   // setEditable() does not re-render React node views, so reading editor.isEditable during
   // render leaves these controls stuck on the value captured when the view was created.
   const isEditable = useEditorState({
     editor,
     selector: ({ editor: activeEditor }) => activeEditor?.isEditable ?? false,
+  });
+  const canInsertBlankLineAfter = useEditorState({
+    editor,
+    selector: ({ editor: activeEditor }) => {
+      if (!activeEditor?.isEditable) return false;
+      const position = typeof getPos === "function" ? getPos() : null;
+      if (typeof position !== "number") return false;
+      const current = activeEditor.state.doc.nodeAt(position);
+      if (current?.type.name !== "codeBlock" || current.attrs.language === FRONT_MATTER_LANGUAGE) return false;
+      const boundary = position + current.nodeSize;
+      if (boundary >= activeEditor.state.doc.content.size) return false;
+      const $boundary = activeEditor.state.doc.resolve(boundary);
+      return $boundary.nodeBefore === current
+        && $boundary.nodeAfter?.type.name === "codeBlock"
+        && $boundary.nodeAfter.attrs.language !== FRONT_MATTER_LANGUAGE;
+    },
   });
   const [svg, setSvg] = useState("");
   const [sourceVisible, setSourceVisible] = useState(false);
@@ -155,6 +245,14 @@ export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
     const copied = await copyTextToClipboard(node.textContent);
     setCopyState(copied ? "copied" : "error");
   };
+  const insertBlankLineAfterBlock = () => {
+    if (typeof getPos !== "function") return;
+    const position = getPos();
+    if (typeof position !== "number") return;
+    if (insertBlankLineBetweenCodeBlocks(editor, position)) {
+      editor.view.focus();
+    }
+  };
 
   // The hidden style drops the source from the DOM, and ProseMirror can no longer map
   // a caret inside it to a DOM position, so the next keystroke falls back to the start
@@ -251,75 +349,106 @@ export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
     >
       {isMermaid ? (
         <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-          <div className="edgeever-mermaid-toolbar" contentEditable={false}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="edgeever-mermaid-tool-button"
-                  data-state={copyState}
-                  aria-label={t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode")}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    void handleCopy();
-                  }}
-                  onMouseDown={(event) => event.preventDefault()}
-                >
-                  {copyState === "copied"
-                    ? <Check aria-hidden="true" />
-                    : copyState === "error"
-                      ? <CircleAlert aria-hidden="true" />
-                      : <Copy aria-hidden="true" />}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode")}
-              </TooltipContent>
-            </Tooltip>
-            {isEditable && (
+          <div className="edgeever-mermaid-header" contentEditable={false}>
+            <CodeBlockHeading
+              language={rawLanguage}
+              description={title}
+              editable={isEditable}
+              onLanguageChange={changeLanguage}
+              onTitleChange={changeTitle}
+            />
+            <div className="edgeever-mermaid-toolbar">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
                     className="edgeever-mermaid-tool-button"
-                    aria-label={t(sourceVisible ? "editorToolbar.mermaidHideSource" : "editorToolbar.mermaidShowSource")}
-                    aria-pressed={sourceVisible}
+                    data-state={copyState}
+                    aria-label={t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode")}
                     onClick={(event) => {
                       event.preventDefault();
                       event.stopPropagation();
-                      setSourceVisible((visible) => !visible);
+                      void handleCopy();
                     }}
                     onMouseDown={(event) => event.preventDefault()}
                   >
-                    <Code2 aria-hidden="true" />
+                    {copyState === "copied"
+                      ? <Check aria-hidden="true" />
+                      : copyState === "error"
+                        ? <CircleAlert aria-hidden="true" />
+                        : <Copy aria-hidden="true" />}
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                  {t(sourceVisible ? "editorToolbar.mermaidHideSource" : "editorToolbar.mermaidShowSource")}
+                  {t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode")}
                 </TooltipContent>
               </Tooltip>
-            )}
-            {svg && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className="edgeever-mermaid-tool-button"
-                    aria-label={t("editorToolbar.mermaidOpenViewer")}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setViewerOpen(true);
-                    }}
-                    onMouseDown={(event) => event.preventDefault()}
-                  >
-                    <Maximize2 aria-hidden="true" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{t("editorToolbar.mermaidOpenViewer")}</TooltipContent>
-              </Tooltip>
-            )}
+              {isEditable && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="edgeever-mermaid-tool-button"
+                      aria-label={t(sourceVisible ? "editorToolbar.mermaidHideSource" : "editorToolbar.mermaidShowSource")}
+                      aria-pressed={sourceVisible}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setSourceVisible((visible) => !visible);
+                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                    >
+                      <Code2 aria-hidden="true" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t(sourceVisible ? "editorToolbar.mermaidHideSource" : "editorToolbar.mermaidShowSource")}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+              {svg && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="edgeever-mermaid-tool-button"
+                      aria-label={t("editorToolbar.mermaidOpenViewer")}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setViewerOpen(true);
+                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                    >
+                      <Maximize2 aria-hidden="true" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t("editorToolbar.mermaidOpenViewer")}</TooltipContent>
+                </Tooltip>
+              )}
+              {isEditable && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="edgeever-mermaid-tool-button"
+                      aria-label={t("editorToolbar.deleteCodeBlock")}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        requestDeleteBlock();
+                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t("editorToolbar.deleteCodeBlock")}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </div>
           </div>
         </TooltipProvider>
       ) : (
@@ -327,7 +456,13 @@ export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
           {/* Same bar the notebook site renders: the language plus the actions. It is
               what keeps a collapsed block on screen, so it never collapses itself. */}
           <div className="edgeever-code-header" contentEditable={false}>
-            <span aria-label={t("notebookSite.language")}>{language}</span>
+            <CodeBlockHeading
+              language={rawLanguage}
+              description={title}
+              editable={isEditable}
+              onLanguageChange={changeLanguage}
+              onTitleChange={changeTitle}
+            />
             <div className="edgeever-code-actions">
               {collapsible && (
                 <Tooltip>
@@ -415,6 +550,13 @@ export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
                     >
                       {t("editorToolbar.syncCodeLanguagePlaintext")}
                     </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="gap-2 text-destructive focus:text-destructive"
+                      onSelect={requestDeleteBlock}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t("editorToolbar.deleteCodeBlock")}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -459,6 +601,12 @@ export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
         aria-multiline="true"
         aria-readonly={!isEditable}
       />
+      {isEditable && canInsertBlankLineAfter && (
+        <CodeBlockGapButton
+          label={t("editorToolbar.insertBlankLineBetweenCodeBlocks")}
+          onInsert={insertBlankLineAfterBlock}
+        />
+      )}
       {isMermaid && svg && viewerOpen && (
         <Suspense fallback={null}>
           <MermaidViewer
@@ -473,6 +621,16 @@ export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
             onClose={() => setViewerOpen(false)}
           />
         </Suspense>
+      )}
+      {deleteTarget && (
+        <AppConfirmDialog
+          title={t("editorToolbar.deleteCodeBlockConfirmTitle")}
+          description={t("editorToolbar.deleteCodeBlockConfirmDescription")}
+          confirmLabel={t("common.delete")}
+          tone="danger"
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={confirmDeleteBlock}
+        />
       )}
     </NodeViewWrapper>
   );

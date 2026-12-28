@@ -1,16 +1,26 @@
 import type { ExtensionManifest } from "@edgeever/plugin-api";
 import type { PluginHostSnapshot, RegisteredPluginAction } from "./plugin-host";
 
-export type PluginDetailPage = "overview" | "settings";
+export type PluginDetailPage = "overview" | "settings" | "logs";
 
 export const hasPluginSettings = (manifest: ExtensionManifest) =>
   manifest.type === "plugin" && (manifest.settings?.fields.length ?? 0) > 0;
 
-export const getPluginDetailPath = (pluginId: string, page: PluginDetailPage = "overview") =>
-  `/plugins/${encodeURIComponent(pluginId)}${page === "settings" ? "?view=settings" : ""}`;
+export const hasPluginLogs = (manifest: ExtensionManifest) =>
+  manifest.type === "plugin";
 
-export const getPluginDetailPage = (manifest: ExtensionManifest, requestedPage: string | null): PluginDetailPage =>
-  requestedPage === "settings" && hasPluginSettings(manifest) ? "settings" : "overview";
+export const getPluginDetailPath = (pluginId: string, page: PluginDetailPage = "overview") => {
+  const encoded = encodeURIComponent(pluginId);
+  if (page === "settings") return `/plugins/${encoded}?view=settings`;
+  if (page === "logs") return `/plugins/${encoded}?view=logs`;
+  return `/plugins/${encoded}`;
+};
+
+export const getPluginDetailPage = (manifest: ExtensionManifest, requestedPage: string | null): PluginDetailPage => {
+  if (requestedPage === "settings" && hasPluginSettings(manifest)) return "settings";
+  if (requestedPage === "logs" && hasPluginLogs(manifest)) return "logs";
+  return "overview";
+};
 
 /** Marketplace and manager cards list launcher commands; editor-context commands stay in the toolbar menu. */
 export const isPluginCardCommand = (command: { listed?: boolean }) => command.listed !== false;

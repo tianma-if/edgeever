@@ -1,4 +1,3 @@
-import { isWorkspaceNavigation } from "./src/lib/workspace-route.ts";
 import { automaticPosterThumbnails } from "./poster-thumbnails.ts";
 import { pdfjsWasmAssets } from "./pdfjs-wasm.ts";
 import react from "@vitejs/plugin-react";
@@ -6,10 +5,9 @@ import tailwindcss from "@tailwindcss/vite";
 import { resolveDeploymentBuildMetadata } from "@edgeever/shared/deployment-metadata";
 import { POSTER_RENDER_EVENTS_PATH } from "@edgeever/shared/poster-render-events";
 import { execSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig, type Plugin } from "vite";
-import { VitePWA } from "vite-plugin-pwa";
 import { localDevelopmentAuth } from "./local-dev-auth";
 import { publicShareMarkdownDev } from "./share-markdown-dev";
 import { resolveAppVersion, resolveReleaseTimestamp } from "./build-metadata";
@@ -96,28 +94,6 @@ const OPTIONAL_CHUNK_WARNING_LIMIT_KB = 1_700;
 const TARGET_VENDOR_CHUNK_BYTES = 450 * 1024;
 const releaseTimestamp = resolveReleaseTimestamp(process.env.EDGE_EVER_RELEASED_AT) || readLatestReleaseCommitTimestamp();
 const deploymentMetadata = resolveDeploymentBuildMetadata(process.env);
-// Walk static imports, including chunks omitted from HTML modulepreload hints.
-// Dynamic editors remain on demand. Only the workspace entry is warmed.
-const shellAssets = new Set<string>();
-const collectShellAssets: Plugin = {
-  name: "edgeever-shell-assets",
-  apply: "build",
-  generateBundle(_, bundle) {
-    shellAssets.clear();
-    const visit = (file: string) => {
-      const chunk = bundle[file];
-      if (!chunk || chunk.type !== "chunk" || shellAssets.has(file)) return;
-      shellAssets.add(file);
-      for (const css of chunk.viteMetadata?.importedCss ?? []) shellAssets.add(css);
-      for (const dependency of chunk.imports) visit(dependency);
-    };
-    for (const chunk of Object.values(bundle)) {
-      if (chunk.type !== "chunk") continue;
-      if (chunk.isEntry && chunk.name === "app") visit(chunk.fileName);
-      if (chunk.name === "WorkspaceApp") shellAssets.add(chunk.fileName);
-    }
-  },
-};
 
 const isDesktopBuild = process.env.EDGE_EVER_DESKTOP_BUILD === "1";
 // All supported browsers and Electron runtimes support WOFF2. Drop KaTeX's
@@ -191,122 +167,6 @@ export default defineConfig({
     publicShareMarkdownDev(),
     developmentServiceWorkerReset,
     react(),
-    collectShellAssets,
-    VitePWA({
-      registerType: "autoUpdate",
-      includeAssets: [],
-      includeManifestIcons: false,
-      manifest: {
-        name: "EdgeEver",
-        short_name: "EdgeEver",
-        description: "EdgeEver：基于 Cloudflare 与 Docker 自托管的现代化开源笔记与 AI 个人知识库。",
-        start_url: "/",
-        scope: "/",
-        display: "standalone",
-        background_color: "#0f172a",
-        theme_color: "#0f172a",
-        lang: "zh-CN",
-        categories: ["productivity", "utilities"],
-        icons: [
-          {
-            src: "/pwa-192x192.png",
-            sizes: "192x192",
-            type: "image/png",
-          },
-          {
-            src: "/pwa-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-          },
-          {
-            src: "/maskable-icon-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-        ],
-      },
-      workbox: {
-        // Precache only fingerprinted assets plus the web manifest. Keep optional editors
-        // and the large workspace dependency tree out of the install path.
-        globPatterns: [],
-        manifestTransforms: [async (entries) => ({
-          manifest: [
-            ...entries,
-            ...Array.from(shellAssets).sort().map(url => ({
-              url,
-              revision: null, // Vite fingerprints each file.
-              size: statSync(new URL("./dist/" + url, import.meta.url)).size,
-            })),
-          ],
-          warnings: [],
-        })],
-        cleanupOutdatedCaches: true,
-        navigateFallback: null,
-        navigationPreload: true,
-        runtimeCaching: [
-          {
-            urlPattern: isWorkspaceNavigation,
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "edgeever-app-shell",
-              cacheableResponse: { statuses: [200] },
-            },
-          },
-          {
-            urlPattern: ({ url }) => /^\/api\/v1\/resources\/[^/]+\/blob$/.test(url.pathname),
-            handler: "CacheFirst",
-            options: {
-              cacheName: "edgeever-resource-blobs",
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-              expiration: {
-                maxEntries: 500,
-                maxAgeSeconds: 60 * 60 * 24 * 90,
-              },
-            },
-          },
-          {
-            urlPattern: ({ url }) => /\/assets\/i18n-(?:en-US|ja|pl|ru|zh-TW|es|de|fr)-/.test(url.pathname),
-            handler: "CacheFirst",
-            options: {
-              cacheName: "edgeever-optional-locales",
-              expiration: {
-                maxEntries: 8,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
-              },
-            },
-          },
-          {
-            urlPattern: ({ url }) => /\/assets\/(?:.*beautiful-mermaid|vendor-mermaid|.*mermaid\.core|.*Diagram-|vendor-x6|vendor-excalidraw|vendor-codemirror)/.test(url.pathname),
-            handler: "CacheFirst",
-            options: {
-              cacheName: "edgeever-optional-diagrams",
-              expiration: {
-                maxEntries: 120,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
-              },
-            },
-          },
-          {
-            urlPattern: ({ url }) => /\/assets\/(?:vendor~pdf-|pdf\.worker\.min-)|\/pdfjs-wasm\/(?:jbig2\.wasm|jbig2_nowasm_fallback\.js)$/.test(url.pathname),
-            handler: "CacheFirst",
-            options: {
-              cacheName: "edgeever-optional-pdf",
-              expiration: {
-                maxEntries: 8,
-                maxAgeSeconds: 30 * 24 * 60 * 60,
-              },
-            },
-          },
-          {
-            urlPattern: ({ url }) => url.pathname.startsWith("/api/") || url.pathname.startsWith("/mcp/"),
-            handler: "NetworkOnly",
-          },
-        ],
-      },
-    }),
   ],
   resolve: {
     alias: {
@@ -327,6 +187,10 @@ export default defineConfig({
         changeOrigin: true,
       },
       "/mcp": {
+        target: "http://127.0.0.1:8787",
+        changeOrigin: true,
+      },
+      "/.well-known": {
         target: "http://127.0.0.1:8787",
         changeOrigin: true,
       },
@@ -532,7 +396,7 @@ export default defineConfig({
             },
             {
               name: "vendor-storage",
-              test: /node_modules[\\/](dexie|workbox-window)[\\/]/,
+              test: /node_modules[\\/]dexie[\\/]/,
               priority: 20,
             },
             {

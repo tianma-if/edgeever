@@ -13,7 +13,7 @@ import {
   type Notebook,
 } from "@edgeever/shared";
 import type { MemoView } from "@/lib/app-helpers";
-import type { MemoListQueryData } from "@/lib/memo-list-cache";
+import { updateMemoSummaryInLists, type MemoListQueryData } from "@/lib/memo-list-cache";
 
 export type ListNotebooksQueryData = {
   notebooks: Notebook[];
@@ -138,22 +138,8 @@ export const restoreTrashClearCache = (queryClient: QueryClient, snapshot: Trash
   }
 };
 
-export const decrementNotebookMemoCounts = (queryClient: QueryClient, removedMemos: MemoSummary[]) => {
-  if (removedMemos.length === 0) {
-    return;
-  }
-
-  const countsByNotebook = new Map<string, number>();
-
-  for (const memo of removedMemos) {
-    if (memo.isDeleted) {
-      continue;
-    }
-
-    countsByNotebook.set(memo.notebookId, (countsByNotebook.get(memo.notebookId) ?? 0) + 1);
-  }
-
-  if (countsByNotebook.size === 0) {
+const adjustNotebookMemoCounts = (queryClient: QueryClient, deltasByNotebook: ReadonlyMap<string, number>) => {
+  if (deltasByNotebook.size === 0) {
     return;
   }
 
@@ -161,13 +147,94 @@ export const decrementNotebookMemoCounts = (queryClient: QueryClient, removedMem
     current
       ? {
           notebooks: current.notebooks.map((notebook) => {
-            const removedCount = countsByNotebook.get(notebook.id) ?? 0;
-            return removedCount > 0 ? { ...notebook, memoCount: Math.max(0, notebook.memoCount - removedCount) } : notebook;
+            const delta = deltasByNotebook.get(notebook.id) ?? 0;
+            return delta !== 0 ? { ...notebook, memoCount: Math.max(0, notebook.memoCount + delta) } : notebook;
           }),
         }
       : current
   );
 };
+
+export const decrementNotebookMemoCounts = (queryClient: QueryClient, removedMemos: MemoSummary[]) => {
+  if (removedMemos.length === 0) {
+    return;
+  }
+
+  const deltasByNotebook = new Map<string, number>();
+
+  for (const memo of removedMemos) {
+    if (memo.isDeleted) {
+      continue;
+    }
+
+    deltasByNotebook.set(memo.notebookId, (deltasByNotebook.get(memo.notebookId) ?? 0) - 1);
+  }
+
+  adjustNotebookMemoCounts(queryClient, deltasByNotebook);
+};
+
+/** Optimistically shifts notebook memo counts when an active note moves between notebooks. */
+export const moveNotebookMemoCount = (queryClient: QueryClient, fromNotebookId: string, toNotebookId: string) => {
+  if (!fromNotebookId || !toNotebookId || fromNotebookId === toNotebookId) {
+    return;
+  }
+
+  adjustNotebookMemoCounts(
+    queryClient,
+    new Map([
+      [fromNotebookId, -1],
+      [toNotebookId, 1],
+    ]),
+  );
+};
+
+/** Updates cached detail, list summaries, and sidebar notebook counts after saving a note in an editor. */
+export const applySavedMemoToWorkspaceCache = ({
+  queryClient,
+  memo,
+  previousMemo,
+  memoView,
+  onNotebookMoved,
+}: {
+  queryClient: QueryClient;
+  memo: MemoDetail;
+  previousMemo: Pick<MemoDetail, "id" | "notebookId"> | null;
+  memoView: MemoView;
+  onNotebookMoved?: (moved: { id: string; notebookId: string }) => void;
+}) => {
+  const movedNotebook = Boolean(
+    previousMemo && memo.id === previousMemo.id && memo.notebookId !== previousMemo.notebookId,
+  );
+  cacheMemoDetail(queryClient, memo, memoView);
+  updateMemoSummaryInLists(queryClient, memoToSummary(memo));
+  if (movedNotebook && previousMemo) {
+    if (!memo.isDeleted) {
+      moveNotebookMemoCount(queryClient, previousMemo.notebookId, memo.notebookId);
+    }
+    onNotebookMoved?.({ id: memo.id, notebookId: memo.notebookId });
+  }
+  return movedNotebook;
+};
+
+/** Invalidates list and notebook queries after a note save, refetching active notebooks when moved. */
+export const invalidateSavedMemoWorkspaceQueries = (
+  queryClient: QueryClient,
+  {
+    movedNotebook,
+    extraInvalidations = [],
+  }: {
+    movedNotebook: boolean;
+    extraInvalidations?: Array<Promise<unknown>>;
+  },
+) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
+    queryClient.invalidateQueries({
+      queryKey: ["notebooks"],
+      refetchType: movedNotebook ? "active" : "inactive",
+    }),
+    ...extraInvalidations,
+  ]);
 
 export const snapshotMemoRemovalCache = (
   queryClient: QueryClient,

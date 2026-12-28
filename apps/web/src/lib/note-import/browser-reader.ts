@@ -1,4 +1,4 @@
-import type { ImportDocument, ImportFile, ImportFormat, ImportIndex, ImportNote, ImportOptions, ImportReader, ImportResource, ImportSummary } from "@edgeever/shared/note-import/types";
+import type { ImportDocument, ImportFile, ImportFormat, ImportSourceFormat, ImportIndex, ImportNote, ImportOptions, ImportReader, ImportResource, ImportSummary } from "@edgeever/shared/note-import/types";
 
 import type { SheetChange, SpreadsheetSummary } from "./spreadsheet-session";
 
@@ -9,7 +9,7 @@ export class BrowserImportReader implements ImportReader {
   private closed = false;
   private failure?: Error;
   private closing?: Promise<void>;
-  constructor(readonly id: string, readonly format: ImportFormat, readonly index: ImportIndex, private progress: (path: string) => void) {
+  constructor(readonly id: string, private source: ImportSourceFormat, readonly index: ImportIndex, private progress: (path: string) => void) {
     this.worker.onmessage = ({ data }) => {
       if (data.progress !== undefined) { this.progress(data.progress); return; }
       const request = this.pending.get(data.requestId);
@@ -25,6 +25,7 @@ export class BrowserImportReader implements ImportReader {
       this.pending.clear();
     };
   }
+  get format(): ImportFormat { return this.source === "yuque" ? "markdown" : this.source; }
   private request<T>(method: string, args?: unknown): Promise<T> {
     if (this.closed && method !== "close") return Promise.reject(new Error("importClosed"));
     if (this.failure) return Promise.reject(this.failure);
@@ -34,7 +35,7 @@ export class BrowserImportReader implements ImportReader {
       this.worker.postMessage({ requestId, method, args });
     });
   }
-  scan(files: ImportFile[], options: ImportOptions = {}) { return this.request<ImportSummary & Partial<Pick<SpreadsheetSummary, "spreadsheet">>>("scan", { id: this.id, format: this.format, files, options }); }
+  scan(files: ImportFile[], options: ImportOptions & { selectedSheets?: string[] } = {}) { return this.request<ImportSummary & Partial<Pick<SpreadsheetSummary, "spreadsheet">> & { yuque?: import("./yuque").YuquePreview }>("scan", { id: this.id, format: this.source, files, options }); }
   configureSheet(change: SheetChange) { return this.request<SpreadsheetSummary>("configureSheet", change); }
   reset() { return this.request<void>("reset"); }
   abort() { if (!this.closed) this.worker.postMessage({ method: "abort" }); }

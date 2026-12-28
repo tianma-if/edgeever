@@ -1,13 +1,13 @@
 export * from "./index";
-export { MinimalImapClient, type ImapConnectionConfig, type ImapFetchedMessage } from "./providers/email-imap/imap-client";
-export { createEmailImapProvider, emailImapProvider, type EmailImapProviderOptions } from "./providers/email-imap/index";
 
-import { createUniversalConnectorRegistry } from "./index";
+import { createUniversalConnectorRegistry, type CreateConnectorRegistryOptions } from "./index";
 import type { ConnectorRegistry } from "./registry";
-import { emailImapProvider } from "./providers/email-imap/index";
 
 /**
- * Desktop (Electron/Node) connector registry including TCP-capable providers such as Email IMAP.
+ * Desktop (Electron/Node) connector registry factory.
+ * Ships empty in the open-source core; desktop extensions or commercial packs
+ * register TCP/Node-capable providers via options or ConnectorRegistry methods.
  */
-export const createNodeConnectorRegistry = (): ConnectorRegistry =>
-  createUniversalConnectorRegistry().registerProvider(emailImapProvider);
+export const createNodeConnectorRegistry = (
+  options: CreateConnectorRegistryOptions = {},
+): ConnectorRegistry => createUniversalConnectorRegistry(options);

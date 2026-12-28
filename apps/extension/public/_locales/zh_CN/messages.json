@@ -14,6 +14,15 @@
   "platformZhihu": {
     "message": "知乎"
   },
+  "saveBookmark": {
+    "message": "保存书签"
+  },
+  "defaultCaptureMode": {
+    "message": "默认收藏方式"
+  },
+  "savingBookmark": {
+    "message": "正在保存书签…"
+  },
   "saveCurrentPage": {
     "message": "剪藏当前网页"
   },
@@ -112,6 +121,12 @@
   },
   "projectAndSource": {
     "message": "GitHub 项目与源码"
+  },
+  "agplLicense": {
+    "message": "AGPL-3.0 协议"
+  },
+  "legalNotice": {
+    "message": "Copyright © 2026 EdgeEver Contributors · 基于 AGPL-3.0 开源发布，按原样提供且无任何担保。"
   },
   "reportIssue": {
     "message": "提个 Issue"
@@ -861,5 +876,50 @@
   },
   "clipEditorFailed": {
     "message": "无法打开剪藏编辑窗口。"
+  },
+  "quickSignInTitle": {
+    "message": "快捷登录"
+  },
+  "quickSignInDescription": {
+    "message": "授权后自动填入实例地址与凭证，无需手动复制 API Token。"
+  },
+  "continueWithGoogle": {
+    "message": "使用 Google 账号继续"
+  },
+  "continueWithApple": {
+    "message": "使用 Apple ID 继续"
+  },
+  "continueWithGitHub": {
+    "message": "使用 GitHub 账号继续"
+  },
+  "orSelfHosted": {
+    "message": "或手动配置自托管实例"
+  },
+  "quickSignInFailed": {
+    "message": "登录未完成，请稍后重试。"
+  },
+  "cloudConnected": {
+    "message": "已连接 EdgeEver Cloud"
+  },
+  "disconnectCloud": {
+    "message": "退出登录"
+  },
+  "cloudDisconnected": {
+    "message": "已退出 EdgeEver Cloud。"
+  },
+  "openSettingsToSignIn": {
+    "message": "前往设置登录"
+  },
+  "sessionExpiredSignInAgain": {
+    "message": "登录状态已失效，请前往设置重新登录。"
+  },
+  "workspaceSuspendedError": {
+    "message": "当前工作区已暂停，请检查 EdgeEver Cloud 账号状态。"
+  },
+  "workspaceReadOnlyError": {
+    "message": "当前工作区处于只读模式，暂不可保存新剪藏。"
+  },
+  "storageQuotaExceededError": {
+    "message": "云端存储空间已达上限，请清理回收站或升级方案。"
   }
 }

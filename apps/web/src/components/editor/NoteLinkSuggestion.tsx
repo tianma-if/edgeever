@@ -1,6 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Extension, type Editor, type Range } from "@tiptap/core";
-import { ReactRenderer } from "@tiptap/react";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import { ChevronRight, Link2 } from "lucide-react";
@@ -14,6 +13,7 @@ import {
   COMMAND_ITEM_STRONG_SELECTED_CLASS_NAME,
 } from "@/components/ui/command";
 import {
+  createSuggestionPopupRenderer,
   useCommandSuggestionMenu,
   type CommandSuggestionMenuHandle,
 } from "./command-menu-scroll";
@@ -352,27 +352,10 @@ export const createNoteLinkSuggestionExtension = ({
           });
         });
       },
-      render: () => {
-        let renderer: ReactRenderer<NoteLinkSuggestionHandle, NoteLinkSuggestionProps> | null = null;
-        let unmount: (() => void) | null = null;
-        return {
-          onStart: (props) => {
-            renderer = new ReactRenderer(NoteLinkSuggestion, {
-              editor: props.editor,
-              props: { ...props, labels: getLabels(), onLoadHeadings: loadTargetHeadings },
-            });
-            unmount = props.mount(renderer.element);
-          },
-          onUpdate: (props) => renderer?.updateProps({ ...props, labels: getLabels(), onLoadHeadings: loadTargetHeadings }),
-          onKeyDown: (props) => renderer?.ref?.onKeyDown(props) ?? false,
-          onExit: () => {
-            unmount?.();
-            renderer?.destroy();
-            unmount = null;
-            renderer = null;
-          },
-        };
-      },
+      render: createSuggestionPopupRenderer(NoteLinkSuggestion, () => ({
+        labels: getLabels(),
+        onLoadHeadings: loadTargetHeadings,
+      })),
     })];
   },
 });

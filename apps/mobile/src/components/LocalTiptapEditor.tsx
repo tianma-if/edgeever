@@ -36,6 +36,7 @@ import {
 } from "@edgeever/shared/mobile-editor";
 import { useDOMImperativeHandle } from "expo/dom";
 import { createNativeImageGalleryView } from "@edgeever/shared/native-image-gallery";
+import { createNativeVideoPreviewExtension } from "@edgeever/shared/native-video-preview";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveMobileAttachmentContent } from "../lib/mobile-attachment-content";
 import { getMobileAudioRecorderActionLabel } from "../lib/mobile-audio-recorder";
@@ -105,9 +106,10 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   const pendingImageSelectionRef = useRef<{ from: number; to: number } | null>(null);
   const onChangeRef = useRef(props.mode === "viewer" ? undefined : props.onChange);
   const onLoadResourceRef = useRef(props.onLoadResource);
+  const onLoadVideoThumbnailRef = useRef(props.onLoadVideoThumbnail);
   const onResourcePressRef = useRef(props.onResourcePress);
   const onImagePreviewRef = useRef(props.mode === "viewer" ? props.onImagePreview : undefined);
-  const onVideoPreviewRef = useRef(props.mode === "viewer" ? props.onVideoPreview : undefined);
+  const onVideoPreviewRef = useRef(props.onVideoPreview);
   const onDoublePressRef = useRef(props.mode === "viewer" ? props.onDoublePress : undefined);
   const onTapPressRef = useRef(props.mode === "viewer" ? props.onTapPress : undefined);
   const tapToEditRef = useRef(props.mode === "viewer" && Boolean(props.tapToEdit));
@@ -125,9 +127,10 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
 
   onChangeRef.current = props.mode === "viewer" ? undefined : props.onChange;
   onLoadResourceRef.current = props.onLoadResource;
+  onLoadVideoThumbnailRef.current = props.onLoadVideoThumbnail;
   onResourcePressRef.current = props.onResourcePress;
   onImagePreviewRef.current = props.mode === "viewer" ? props.onImagePreview : undefined;
-  onVideoPreviewRef.current = props.mode === "viewer" ? props.onVideoPreview : undefined;
+  onVideoPreviewRef.current = props.onVideoPreview;
   onDoublePressRef.current = props.mode === "viewer" ? props.onDoublePress : undefined;
   onTapPressRef.current = props.mode === "viewer" ? props.onTapPress : undefined;
   tapToEditRef.current = props.mode === "viewer" && Boolean(props.tapToEdit);
@@ -166,6 +169,23 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     () => createMobileCodeBlockExtension(props.locale, props.theme, diagramViewer),
     [diagramViewer, props.locale, props.theme],
   );
+  const videoPreviewExtension = useMemo(
+    () => createNativeVideoPreviewExtension({
+      loadThumbnail: (targetJson) => onLoadVideoThumbnailRef.current?.(targetJson) ?? Promise.resolve(null),
+      onPlay: (targetJson) => {
+        if (onVideoPreviewRef.current) {
+          return onVideoPreviewRef.current(targetJson);
+        }
+        return onResourcePressRef.current?.(targetJson);
+      },
+      onContextAction: (targetJson) => onResourcePressRef.current?.(targetJson),
+      getPlayLabel: (filename) =>
+        props.locale === "zh-CN" || props.locale === "zh-TW"
+          ? `播放视频：${filename}`
+          : `Play video: ${filename}`,
+    }),
+    [props.locale],
+  );
   const searchHighlightExtension = useMemo(
     () => Extension.create({
       name: "edgeeverMobileNoteSearchHighlight",
@@ -188,6 +208,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       ...createEdgeEverDocumentExtensions({
         mathematics: createEdgeEverMathematics(),
         starterKit: { codeBlock: false, link: false },
+        codeBlock: false,
         image: protectedImageExtension,
         gallery: ImageGallery.extend({
           addNodeView() { return createNativeImageGalleryView(() => props.locale); },
@@ -199,6 +220,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       }),
       EdgeEverLink.configure({ openOnClick: false }),
       NativeAttachmentMetadata,
+      videoPreviewExtension,
       mermaidCodeBlockExtension,
       searchHighlightExtension,
       ...createNativeUnsupportedContentExtensions(),

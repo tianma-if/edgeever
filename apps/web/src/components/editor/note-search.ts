@@ -82,7 +82,70 @@ export const shouldDiscardPluginNoteSearchRequest = (
   selectedMemoId: string | null | undefined,
 ) => request != null && request.noteId !== selectedMemoId;
 
-export const NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY = new PluginKey("edgeever-note-search-highlight");
+export const NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY = new PluginKey<NoteSearchHighlightState>("edgeever-note-search-highlight");
+
+export type NoteSearchHighlightMeta = {
+  query?: string;
+  activeIndex?: number;
+  regexEnabled?: boolean;
+};
+
+export type NoteSearchHighlightState = {
+  query: string;
+  activeIndex: number;
+  regexEnabled: boolean;
+  matches: NoteSearchMatch[];
+  decorations: DecorationSet;
+};
+
+const EMPTY_HIGHLIGHT_STATE: NoteSearchHighlightState = {
+  query: "",
+  activeIndex: 0,
+  regexEnabled: false,
+  matches: [],
+  decorations: DecorationSet.empty,
+};
+
+const buildNoteSearchDecorations = (
+  doc: Editor["state"]["doc"],
+  matches: NoteSearchMatch[],
+  activeIndex: number,
+): DecorationSet => {
+  if (matches.length === 0) return DecorationSet.empty;
+  return DecorationSet.create(
+    doc,
+    matches.map((match, index) => Decoration.inline(match.from, match.to, {
+      class: index === activeIndex
+        ? "edgeever-search-match edgeever-search-match-active"
+        : "edgeever-search-match",
+    })),
+  );
+};
+
+const computeNoteSearchHighlightState = (
+  doc: Editor["state"]["doc"],
+  query: string,
+  activeIndex: number,
+  regexEnabled: boolean,
+): NoteSearchHighlightState => {
+  if (!query) {
+    return {
+      query: "",
+      activeIndex,
+      regexEnabled,
+      matches: [],
+      decorations: DecorationSet.empty,
+    };
+  }
+  const matches = getSearchMatchesFromDocument(doc, query, { regex: regexEnabled });
+  return {
+    query,
+    activeIndex,
+    regexEnabled,
+    matches,
+    decorations: buildNoteSearchDecorations(doc, matches, activeIndex),
+  };
+};
 
 export const getSearchMatchesFromDocument = (
   doc: Editor["state"]["doc"],
@@ -157,28 +220,63 @@ export const getSearchMatchesFromDocument = (
   return matches;
 };
 
-export const createNoteSearchHighlightPlugin = (options: {
-  getQuery: () => string;
-  getActiveIndex: () => number;
+export const createNoteSearchHighlightPlugin = (options?: {
+  getQuery?: () => string;
+  getActiveIndex?: () => number;
   getRegexEnabled?: () => boolean;
-}) => new Plugin({
+}) => new Plugin<NoteSearchHighlightState>({
   key: NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY,
-  props: {
-    decorations: (state) => {
-      const matches = getSearchMatchesFromDocument(state.doc, options.getQuery(), {
-        regex: options.getRegexEnabled?.() ?? false,
-      });
-      if (matches.length === 0) return DecorationSet.empty;
-      const activeIndex = options.getActiveIndex();
-      return DecorationSet.create(
-        state.doc,
-        matches.map((match, index) => Decoration.inline(match.from, match.to, {
-          class: index === activeIndex
-            ? "edgeever-search-match edgeever-search-match-active"
-            : "edgeever-search-match",
-        })),
-      );
+  state: {
+    init: (_config, state) => {
+      const query = options?.getQuery?.() ?? "";
+      const activeIndex = options?.getActiveIndex?.() ?? 0;
+      const regexEnabled = options?.getRegexEnabled?.() ?? false;
+      if (!query && activeIndex === 0 && !regexEnabled) {
+        return EMPTY_HIGHLIGHT_STATE;
+      }
+      return computeNoteSearchHighlightState(state.doc, query, activeIndex, regexEnabled);
     },
+    apply: (tr, previous, _oldState, newState) => {
+      const meta = tr.getMeta(NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY) as NoteSearchHighlightMeta | undefined;
+      if (!meta && !tr.docChanged) {
+        return previous;
+      }
+
+      const nextQuery = meta?.query !== undefined ? meta.query : previous.query;
+      const nextActiveIndex = meta?.activeIndex !== undefined ? meta.activeIndex : previous.activeIndex;
+      const nextRegexEnabled = meta?.regexEnabled !== undefined ? meta.regexEnabled : previous.regexEnabled;
+
+      if (!nextQuery) {
+        if (!previous.query && previous.activeIndex === nextActiveIndex && previous.regexEnabled === nextRegexEnabled) {
+          return previous;
+        }
+        return {
+          query: "",
+          activeIndex: nextActiveIndex,
+          regexEnabled: nextRegexEnabled,
+          matches: [],
+          decorations: DecorationSet.empty,
+        };
+      }
+
+      const queryChanged = nextQuery !== previous.query || nextRegexEnabled !== previous.regexEnabled;
+      if (tr.docChanged || queryChanged) {
+        return computeNoteSearchHighlightState(newState.doc, nextQuery, nextActiveIndex, nextRegexEnabled);
+      }
+
+      if (nextActiveIndex !== previous.activeIndex) {
+        return {
+          ...previous,
+          activeIndex: nextActiveIndex,
+          decorations: buildNoteSearchDecorations(newState.doc, previous.matches, nextActiveIndex),
+        };
+      }
+
+      return previous;
+    },
+  },
+  props: {
+    decorations: (state) => NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY.getState(state)?.decorations ?? DecorationSet.empty,
   },
 });
 

@@ -1406,6 +1406,24 @@ describe("web repository note reads and writes", () => {
     }
   });
 
+  test("a stale temporary editor preserves its concurrency base once the remote revision advances", async () => {
+    const network = installNetwork({ online: true });
+    try {
+      const repository = createWebRepository(SCOPE);
+      const temporary = remoteMemoFixture("local_previous", { revision: 0, contentHash: "local-base" });
+      const canonical = remoteMemoFixture("canonical", { revision: 4, contentHash: "newer-base" });
+      await putLocalMemo(SCOPE, canonical);
+      await localDb.idMappings.put({ scope: SCOPE, temporaryId: temporary.id, remoteId: canonical.id, createdAt: temporary.createdAt });
+      await repository.updateMemo(temporary, { title: "Late edit", contentJson: temporary.contentJson, tags: [],
+        expectedRevision: 0, expectedContentHash: temporary.contentHash, editSessionId: "late" });
+      const item = await localDb.syncQueue.get(`memo.update:${canonical.id}`);
+      expect(item?.payload).toMatchObject({ memoId: canonical.id, expectedRevision: 0, expectedContentHash: "local-base" });
+      expect(await getLocalMemo(SCOPE, temporary.id)).toBeNull();
+    } finally {
+      network();
+    }
+  });
+
   test("reads a remapped temporary note id through its server id", async () => {
     const restoreNetwork = installNetwork({ online: true });
     await localDb.idMappings.put({ scope: SCOPE, temporaryId: "local_temp", remoteId: "memo-server", createdAt: "2026-01-01" });

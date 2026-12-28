@@ -93,6 +93,7 @@ describe("user route contracts", () => {
         id: "usr_member",
         username: "writer",
         displayName: "Writer",
+        avatarUrl: null,
         role: "member",
         isDisabled: false,
         lastLoginAt: null,
@@ -254,6 +255,7 @@ describe("instance user management with a real database", () => {
       id: expect.stringMatching(/^usr_/),
       username: "writer",
       displayName: "Writer",
+      avatarUrl: null,
       role: "member",
       isDisabled: false,
       lastLoginAt: null,
@@ -287,7 +289,13 @@ describe("instance user management with a real database", () => {
 
     const memberLogin = await instance.login("writer", "writer-password");
     expect(memberLogin.status).toBe(200);
-    expect(memberLogin.body.user).toEqual({ id: user.id, username: "writer", displayName: "Writer", role: "member" });
+    expect(memberLogin.body.user).toEqual({
+      id: user.id,
+      username: "writer",
+      displayName: "Writer",
+      avatarUrl: null,
+      role: "member",
+    });
 
     const listing = await instance.request("/api/v1/users", { token: instance.ownerToken });
     expect(listing.status).toBe(200);

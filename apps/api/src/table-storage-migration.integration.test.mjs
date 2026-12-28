@@ -1,3 +1,5 @@
+import { executeWorkspaceTool } from "./mcp-tool-executor";
+import { readMcpTablePage } from "./mcp-table-records";
 import { fixtureDatabase, meterD1 } from "./test-fixtures/metered-d1.mjs";
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
@@ -8,7 +10,7 @@ import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  addTableRecord, clearTableDocumentHistory, setTableHistoryTracking, tableFieldHistory, updateTableCell,
+  addTableRecord, applyTableView, clearTableDocumentHistory, setTableHistoryTracking, tableFieldHistory, updateTableCell,
   DEFAULT_MEMO_TITLE,
   docToText,
   getTablePageField,
@@ -24,6 +26,8 @@ import {
   emptyTrashMemosRecord,
   getMemoDetail,
   getMemoDetailRow,
+  getSharedMemoWriteState,
+  getTableMemoSource,
   mapMemoDetail,
   mergeMemosRecord,
   updateMemoRecord,
@@ -1710,13 +1714,14 @@ for (const storage of ["legacy", "shared"]) {
 test("0116 upgrades active tables, opens a row once and restores the same note through the default ZIP", async () => {
   const source = await seededInstallation("migrations/0116");
   const target = await seededInstallation();
+  const json = await seededInstallation();
   try {
     const id = "legacy_pages";
     const longTitle = "长".repeat(161);
     await seedLegacyMemo(source.db, { ...tables[1], records: [
       { ...records[0], cells: { name: longTitle, files: [] } }, records[1],
     ] }, id);
-    for (const { db } of [source, target]) {
+    for (const { db } of [source, target, json]) {
       const migration = new SharedTableMigration(db);
       await migration.start();
       while ((await migration.advance()).phase === "copying") {}
@@ -1724,6 +1729,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     }
     const before = await getMemoDetail(source.db, workspace, id);
     source.sqlite.exec(readFileSync("migrations/0116_table_row_pages.sql", "utf8"));
+    source.sqlite.exec(readFileSync("migrations/0124_table_page_notebook.sql", "utf8"));
     source.sqlite.close();
     Object.assign(source, source.open());
     const { db, sqlite } = source;
@@ -1761,7 +1767,19 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     const start = count();
     await expect(client.openTablePage(id, table.records[0].id)).rejects.toMatchObject({ code: "row_page_title_invalid" });
     expect(count()).toBe(start);
+    expect(await client.getTablePageNotebook(id)).toEqual({ notebookId: null });
+    await expect(client.setTablePageNotebook(id, "absent")).rejects.toMatchObject({ code: "row_page_notebook_unavailable" });
+    sqlite.query("INSERT INTO notebooks(id, name, workspace_id) VALUES ('row_book', 'Row notes', ?)").run(workspace);
+    await client.setTablePageNotebook(id, "row_book");
+    sqlite.exec("UPDATE notebooks SET is_deleted = 1 WHERE id = 'row_book'");
+    await expect(open()).rejects.toMatchObject({ code: "row_page_notebook_unavailable" });
+    expect(count()).toBe(start);
+    sqlite.exec("UPDATE notebooks SET is_deleted = 0 WHERE id = 'row_book'");
     const [first, second] = await Promise.all([open(), open()]);
+    expect(first.memo.notebookId).toBe("row_book");
+    await client.setTablePageNotebook(id, null);
+    expect((await open()).memo.id).toBe(first.memo.id);
+    await client.setTablePageNotebook(id, "row_book");
     expect(first.memo.id).toBe(second.memo.id);
     expect(count()).toBe(start + 1);
     expect(first.memo.rowPage).toEqual({ tableId: id, recordId: record.id });
@@ -1779,6 +1797,17 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     expect((await client.getJsonBackupPage()).memos.find(memo => memo.id === first.memo.id).rowPage).toEqual(first.memo.rowPage);
     const version = await client.getJsonBackupState();
     const read = query => client.getJsonBackupData(version, query);
+    const page = await client.getJsonBackupPage(0, 50);
+    const exported = page.memos.filter(memo => memo.id === id || memo.id === first.memo.id);
+    expect(exported.find(memo => memo.id === id).pageNotebookId).toBe("row_book");
+    const jsonClient = makeClient(json.db);
+    await jsonClient.restoreJsonNotebooks((await read({ kind: "notebooks" })).notebooks.filter(book => book.id === "row_book"));
+    await jsonClient.restoreJsonMemos(exported.map(memo => ({
+      memo, revisions: page.revisions.filter(item => item.memoId === memo.id),
+      resources: page.resources.filter(item => item.memoId === memo.id),
+    })));
+    expect(await jsonClient.getTablePageNotebook(id)).toEqual({ notebookId: "row_book" });
+    expect((await jsonClient.openTablePage(id, record.id)).memo.id).toBe(first.memo.id);
     const archive = await createEdgeEverZip({
       listNotebooks: () => read({ kind: "notebooks" }),
       listPrompts: () => read({ kind: "prompts" }),
@@ -1796,6 +1825,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
       restorePrompts: destination.restoreJsonAiPrompts,
       tableRestore: destination.jsonTableRestore,
     });
+    expect(await destination.getTablePageNotebook(id)).toEqual({ notebookId: "row_book" });
     const restored = (await destination.openTablePage(id, record.id)).memo;
     expect(restored.id).toBe(first.memo.id);
     expect(restored.contentText).toBe("Independent body");
@@ -1804,6 +1834,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     delete renamed.fields[0].page;
     renamed.records[1].cells.name = "After restore";
     await updateMemoRecord(target.db, workspace, id, { contentMarkdown: serializeTableDocument(renamed) }, actor, "test");
+    expect(await destination.getTablePageNotebook(id)).toEqual({ notebookId: "row_book" });
     const reopened = (await destination.openTablePage(id, record.id)).memo;
     expect(reopened.title).toBe("After restore");
     expect((await getTable(target.db)).fields[0].page).toBe(true);
@@ -1820,7 +1851,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     expect(detached.contentText).toBe("Independent body");
     expect(target.sqlite.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
-    for (const installation of [source, target]) {
+    for (const installation of [source, target, json]) {
       installation.sqlite.close();
       installation.cleanup();
     }
@@ -2008,6 +2039,127 @@ async function meteredD1Fixture(d1Databases) {
     dispose: () => worker.dispose(),
   };
 }
+
+test("MCP shared pages detect concurrent changes, handle position gaps and retain history semantics", async () => {
+  const fixture = await seededInstallation();
+  const { db } = fixture;
+  try {
+    const tracked = setTableHistoryTracking({ ...tables[1], fields: [fields[0]], records: [] }, "name", true);
+    const historyMemo = await seedLegacyMemo(db, addTableRecord(tracked, "task", { name: "before" }), "mcp_history");
+    const migration = new SharedTableMigration(db);
+    let state = await migration.start();
+    while (state.phase === "copying") state = await migration.advance();
+    await migration.activate();
+    const { id } = fixture.memos[0];
+    const store = new SharedTableStore(db);
+    const page = { recordId: null, viewId: null, offset: 1, limit: 2, includeHistory: false };
+    let changed = false;
+    const readers = { clampNumber, getTableMemoSource, getSharedMemoWriteState: async (...args) => {
+      const head = await getSharedMemoWriteState(...args);
+      if (!changed) {
+        changed = true;
+        await store.apply(workspace, id, { expectedRevision: head.shared_table_revision, deletes: [records[0].id], puts: [] });
+      }
+      return head;
+    } };
+    await expect(readMcpTablePage(db, workspace, id, page, () => {}, readers)).rejects.toMatchObject({ code: "revision_conflict" });
+    const sparse = await readMcpTablePage(db, workspace, id, page, () => {}, readers);
+    expect(sparse.totalRecords).toBe(records.length - 1);
+    expect(sparse.pageRecords).toEqual(records.slice(2, 4));
+    const auth = { ...actor, kind: "user", workspaceId: workspace, scopes: ["read:memos", "write:memos"], role: "owner" };
+    const call = (tool, args) => executeWorkspaceTool(
+      { env: { storage: { db } }, get: key => key === "auth" ? auth : undefined }, auth, tool,
+      { memoId: historyMemo.id, recordId: "task", ...args },
+    );
+    const saved = await call("update_table_record", { expectedRevision: 0, cells: { name: "after" } });
+    const withHistory = await call("get_table_records", { includeHistory: true });
+    expect(withHistory.history.totalEvents).toBe(2);
+    expect(withHistory.records).toEqual([saved.record]);
+    expect((await call("get_table_records", {})).records).toEqual(withHistory.records);
+  } finally {
+    fixture.sqlite.close();
+    fixture.cleanup();
+  }
+});
+
+test("MCP shared record lookups, paging, saved-view polls and updates bound cumulative D1 reads", async () => {
+  const fixture = await meteredD1Fixture(["SMALL", "LARGE"]);
+  try {
+    for (const [binding, count] of [["SMALL", 250], ["LARGE", 500]]) {
+      const { db, report, reset } = await fixture.open(binding);
+      const pending = { id: "pending", name: "Pending", match: "all", filters: [{ fieldId: "name", operator: "empty" }], sorts: [] };
+      const sorted = { ...pending, name: "Sorted", id: "sorted", filters: [{ fieldId: "score", operator: "gte", value: 2 }],
+        sorts: [{ fieldId: "name", direction: "asc" }] };
+      const table = { schemaVersion: 2, fields: [fields[0], { id: "score", name: "Score", type: "number" }], views: [pending, sorted],
+        records: Array.from({ length: count }, (_, i) => ({ id: `row_${i}`, cells: { name: ["é", "B", "a", "中"][i % 4], score: i } })) };
+      const { id: memoId } = await seedLegacyMemo(db, table, "mcp_budget");
+      const migration = new SharedTableMigration(db);
+      let state = await migration.start();
+      while (state.phase === "copying") state = await migration.advance();
+      await migration.activate();
+      const auth = { kind: "agent", actorId: "tok_test", actorType: "agent", username: "test", workspaceId: workspace, scopes: ["read:memos", "write:memos"] };
+      const call = (tool, args, token = auth) => executeWorkspaceTool(
+        { env: { storage: { db } }, get: key => key === "auth" ? token : undefined }, token, tool, { memoId, ...args },
+      );
+      const read = args => call("get_table_records", args);
+      reset();
+      const one = await read({ recordId: "row_7", viewId: "pending" });
+      expect(one.records).toEqual([table.records[7]]);
+      expect(one.totalRecords).toBe(1);
+      expect(report().readRows).toBeLessThan(40);
+      reset();
+      const last = await read({ offset: count - 5, limit: 10 });
+      expect(last.records).toEqual(table.records.slice(-5));
+      expect(last.totalRecords).toBe(count);
+      expect(report().readRows).toBeLessThan(50);
+      reset();
+      const expected = applyTableView(table, table.records, sorted);
+      for (let offset = 0; offset < count; offset += 50) {
+        const page = await read({ viewId: "sorted", offset, limit: 50 });
+        expect(page.records).toEqual(expected.slice(offset, offset + 50));
+        expect(page.totalRecords).toBe(expected.length);
+      }
+      expect(report().readRows).toBeLessThan(7 * count);
+      reset();
+      expect((await read({ viewId: "pending" })).totalRecords).toBe(0);
+      expect(report().readRows).toBeLessThan(count + 40);
+      reset();
+      for (let i = 0; i < 8; i++) expect((await read({ viewId: "pending" })).records).toEqual([]);
+      expect(report().readRows).toBeLessThan(8 * 30);
+      await expect(call("get_table_records", { viewId: "pending" }, { ...auth, notebookAccess: [] })).rejects.toMatchObject({ status: 403 });
+      await expect(read({ viewId: "removed", recordId: "row_7" })).rejects.toMatchObject({ status: 404 });
+      await expect(read({ recordId: "missing" })).rejects.toMatchObject({ status: 404 });
+      reset();
+      const updated = await call("batch_table_records", { expectedRevision: one.revision, operations: [
+        { op: "update_record", recordId: "row_7", cells: { name: "" } },
+        { op: "update_record", recordId: "row_8", cells: { score: 1000 } },
+      ] });
+      expect(report().readRows).toBeLessThan(120);
+      const changed = await read({ viewId: "pending" });
+      expect(changed.revision).toBe(updated.revision);
+      expect(changed.records.map(row => row.id)).toEqual(["row_7"]);
+      expect((await read({ recordId: "row_8" })).records[0].cells.score).toBe(1000);
+      expect((await read({ offset: count + 20 })).offset).toBe(count);
+      const edit = { recordId: "row_7", expectedRevision: updated.revision, cells: { name: "done" } };
+      reset();
+      await expect(call("update_table_record", edit, { ...auth, notebookAccess: [] })).rejects.toMatchObject({ status: 403 });
+      await expect(call("update_table_record", { ...edit, expectedRevision: one.revision })).rejects.toMatchObject({ code: "revision_conflict" });
+      await expect(call("batch_table_records", { expectedRevision: updated.revision, operations: [
+        { op: "update_record", recordId: "row_7", cells: edit.cells },
+        { op: "update_record", recordId: "missing", cells: edit.cells },
+      ] })).rejects.toMatchObject({ status: 404 });
+      expect((await read({ viewId: "pending" })).totalRecords).toBe(1);
+      expect(report().writeRows).toBe(0);
+      reset();
+      const saved = await call("update_table_record", edit);
+      expect(saved.record.cells).toEqual({ name: "done", score: 7 });
+      expect(report().readRows).toBeLessThan(100);
+      expect((await read({ viewId: "pending" })).records).toEqual([]);
+    }
+  } finally {
+    await fixture.dispose();
+  }
+}, 60_000);
 
 test("local D1 meters cumulative migration, saved-view pages, deltas and backups as rows and history grow", async () => {
   const fixture = await meteredD1Fixture(["SMALL", "LARGE"]);

@@ -21,7 +21,8 @@ const FENCE_LINE = /^[ ]{0,3}(`{3,}|~{3,})(.*)$/;
 const FENCE_CLOSE = /^[ ]{0,3}(`{3,}|~{3,})[ ]*$/;
 const LIST_LINE = /^[ ]{0,3}(?:[-*+]|\d{1,9}[.)])([ \t]|$)/;
 const QUOTE_LINE = /^[ ]{0,3}>/;
-const INDENTED_LINE = /^(?:[ ]{4}|\t)\S/;
+const INDENTED_LINE = /^[ \t]/;
+const INDENTED_CODE_LINE = /^(?:[ ]{4}|[ ]{0,3}\t)/;
 const TABLE_LINE = /^[ ]{0,3}\|/;
 const TOP_LEVEL_TABLE_LINE = /^\|/;
 const TOP_LEVEL_HEADING_LINE = /^#{1,6}(?:[ \t]|$)/;
@@ -33,12 +34,15 @@ type ChunkBoundary = { omitStart: number; resume: number };
 
 const isBlankLine = (line: string) => line.trim() === "";
 
-/** A line that can sit on either side of a chunk boundary without joining a container. */
-const isChunkAnchor = (line: string) =>
+/**
+ * A line that can sit on either side of a chunk boundary without joining a container.
+ * After a list, any indented line can still belong to one of its items.
+ */
+const isChunkAnchor = (line: string, inList: boolean) =>
   !isBlankLine(line)
   && !LIST_LINE.test(line)
   && !QUOTE_LINE.test(line)
-  && !INDENTED_LINE.test(line)
+  && !(inList ? INDENTED_LINE : INDENTED_CODE_LINE).test(line)
   && !TABLE_LINE.test(line)
   && !REFERENCE_DEFINITION.test(line);
 
@@ -47,13 +51,13 @@ const isChunkAnchor = (line: string) =>
  * after a column-0 GFM table row (when the next block is not a container or
  * reference definition), or between a list and a column-0 table.
  */
-const canSplitAtBlankLine = (previous: string, next: string) =>
+const canSplitAtBlankLine = (previous: string, next: string, inList: boolean) =>
   !isBlankLine(previous)
   && !isBlankLine(next)
   && (
-    (isChunkAnchor(previous) && isChunkAnchor(next))
+    (isChunkAnchor(previous, inList) && isChunkAnchor(next, inList))
     || TOP_LEVEL_HEADING_LINE.test(next)
-    || (TOP_LEVEL_TABLE_LINE.test(previous) && (isChunkAnchor(next) || TOP_LEVEL_TABLE_LINE.test(next)))
+    || (TOP_LEVEL_TABLE_LINE.test(previous) && (isChunkAnchor(next, inList) || TOP_LEVEL_TABLE_LINE.test(next)))
     || (LIST_LINE.test(previous) && TOP_LEVEL_TABLE_LINE.test(next))
   );
 
@@ -83,6 +87,7 @@ const paragraphChunkBoundaries = (markdown: string): ChunkBoundary[] => {
   let gallery = false;
   let details = 0;
   let tables = 0;
+  let inList = false;
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]?.text ?? "";
@@ -95,7 +100,7 @@ const paragraphChunkBoundaries = (markdown: string): ChunkBoundary[] => {
         while (runEnd + 1 < lines.length && isBlankLine(lines[runEnd + 1]?.text ?? "")) runEnd += 1;
         const next = lines[runEnd + 1]?.text ?? "";
         const omitStart = lines[index - 1]?.newline ?? -1;
-        if (canSplitAtBlankLine(previous, next) && omitStart >= 0) {
+        if (canSplitAtBlankLine(previous, next, inList) && omitStart >= 0) {
           // Drop the first newline. The rest of the run stays with the next
           // piece, which keeps the same empty paragraphs as one parse.
           boundaries.push({ omitStart, resume: omitStart + 1 });
@@ -118,6 +123,10 @@ const paragraphChunkBoundaries = (markdown: string): ChunkBoundary[] => {
       continue;
     }
     if (isBlankLine(line)) continue;
+
+    // Only an unindented line after a blank line ends the list.
+    if (LIST_LINE.test(line)) inList = true;
+    else if (!INDENTED_LINE.test(line) && isBlankLine(lines[index - 1]?.text ?? "")) inList = false;
 
     const openedFence = FENCE_LINE.exec(line);
     if (openedFence?.[1]) {

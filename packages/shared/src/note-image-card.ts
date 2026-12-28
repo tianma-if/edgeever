@@ -2,9 +2,48 @@ import { CATALOG_FONT_STACKS, type RemoteNoteImageFont } from "./font-catalog";
 export { prepareNoteImageContent } from "./note-image-content";
 
 export type NoteImageFormat = "jpeg" | "png";
-export const NOTE_IMAGE_THEME_OPTIONS = ["glass", "quote", "book", "memo", "bento", "black-sun", "frame", "handwritten", "code"] as const;
-export type NoteImageActiveTheme = (typeof NOTE_IMAGE_THEME_OPTIONS)[number];
-type LegacyNoteImageTheme = "gradient" | "paper" | "press" | "highlight" | "slate" | "aurora" | "sunset" | "midnight" | "editorial" | "terminal" | "film" | "mint" | "lavender";
+export type NoteImageTemplateTier = "free" | "pro";
+export type NoteImageTemplateDefinition<Id extends string = NoteImageActiveTheme> = {
+  readonly id: Id;
+  readonly tier: NoteImageTemplateTier;
+};
+
+/** Ordered catalog of selectable templates; future Pro-exclusive templates register here with `tier: "pro"`. */
+export const NOTE_IMAGE_TEMPLATES = [
+  { id: "glass", tier: "free" },
+  { id: "quote", tier: "free" },
+  { id: "book", tier: "free" },
+  { id: "memo", tier: "free" },
+  { id: "black-sun", tier: "free" },
+  { id: "code", tier: "free" },
+] as const satisfies readonly NoteImageTemplateDefinition<string>[];
+
+export type NoteImageActiveTheme = (typeof NOTE_IMAGE_TEMPLATES)[number]["id"];
+export const DEFAULT_NOTE_IMAGE_THEME: NoteImageActiveTheme = "glass";
+export const NOTE_IMAGE_THEME_OPTIONS = NOTE_IMAGE_TEMPLATES.map(
+  (template) => template.id,
+) as readonly NoteImageActiveTheme[];
+export const NOTE_IMAGE_TEMPLATE_TIERS = Object.fromEntries(
+  NOTE_IMAGE_TEMPLATES.map((template) => [template.id, template.tier]),
+) as Record<NoteImageActiveTheme, NoteImageTemplateTier>;
+
+type LegacyNoteImageTheme =
+  | "bento"
+  | "frame"
+  | "handwritten"
+  | "gradient"
+  | "paper"
+  | "press"
+  | "highlight"
+  | "slate"
+  | "aurora"
+  | "sunset"
+  | "midnight"
+  | "editorial"
+  | "terminal"
+  | "film"
+  | "mint"
+  | "lavender";
 export type NoteImageTheme = NoteImageActiveTheme | LegacyNoteImageTheme;
 export type NoteImageBackground = NoteImageTheme | "warm" | "notepad" | "xuan" | "polaroid";
 export type NoteImageFontStyle = "auto" | "sans" | "serif" | "mono" | "kai" | RemoteNoteImageFont;
@@ -35,19 +74,82 @@ export const planNativeNoteImageRender = (width: number, height: number) => {
 };
 
 const LEGACY_THEMES: Record<Exclude<NoteImageBackground, NoteImageActiveTheme>, NoteImageActiveTheme> = {
-  paper: "handwritten", press: "book", highlight: "memo", slate: "frame", aurora: "glass", gradient: "glass",
-  sunset: "glass", midnight: "black-sun", editorial: "frame", terminal: "code", film: "book",
-  mint: "quote", lavender: "glass", warm: "glass", notepad: "memo", xuan: "handwritten", polaroid: "frame",
+  bento: "glass",
+  frame: "memo",
+  handwritten: "book",
+  paper: "book",
+  press: "book",
+  highlight: "memo",
+  slate: "memo",
+  aurora: "glass",
+  gradient: "glass",
+  sunset: "glass",
+  midnight: "black-sun",
+  editorial: "book",
+  terminal: "code",
+  film: "book",
+  mint: "quote",
+  lavender: "glass",
+  warm: "glass",
+  notepad: "memo",
+  xuan: "book",
+  polaroid: "memo",
 };
 
-export const resolveTheme = (background?: NoteImageBackground, theme?: NoteImageTheme): NoteImageActiveTheme => {
+const isActiveTheme = (candidate: string): candidate is NoteImageActiveTheme =>
+  (NOTE_IMAGE_THEME_OPTIONS as readonly string[]).includes(candidate);
+
+export const filterNoteImageTemplates = <T extends NoteImageTemplateDefinition<string>>(
+  templates: readonly T[],
+  options: { includePro?: boolean } = {},
+): readonly T[] => (
+  options.includePro ? templates : templates.filter((template) => template.tier === "free")
+);
+
+export const getNoteImageTemplates = (
+  options: { includePro?: boolean } = {},
+): readonly NoteImageTemplateDefinition[] => filterNoteImageTemplates(NOTE_IMAGE_TEMPLATES, options);
+
+export const getNoteImageThemeOptions = (
+  options: { includePro?: boolean } = {},
+): readonly NoteImageActiveTheme[] => getNoteImageTemplates(options).map((template) => template.id);
+
+export const resolveStoredTheme = (
+  candidate: unknown,
+  options: { allowPro?: boolean } = {},
+): NoteImageActiveTheme | undefined => {
+  if (typeof candidate !== "string") return undefined;
+  let resolved: NoteImageActiveTheme | undefined;
+  if (isActiveTheme(candidate)) {
+    resolved = candidate;
+  } else if (Object.hasOwn(LEGACY_THEMES, candidate)) {
+    resolved = LEGACY_THEMES[candidate as keyof typeof LEGACY_THEMES];
+  }
+  if (!resolved) return undefined;
+  if (options.allowPro === false && NOTE_IMAGE_TEMPLATE_TIERS[resolved] === "pro") {
+    return DEFAULT_NOTE_IMAGE_THEME;
+  }
+  return resolved;
+};
+
+export const resolveTheme = (
+  background?: NoteImageBackground,
+  theme?: NoteImageTheme,
+  options: { allowPro?: boolean } = {},
+): NoteImageActiveTheme => {
   for (const candidate of [theme, background]) {
     if (!candidate) continue;
-    if ((NOTE_IMAGE_THEME_OPTIONS as readonly string[]).includes(candidate)) return candidate as NoteImageActiveTheme;
-    if (Object.hasOwn(LEGACY_THEMES, candidate)) return LEGACY_THEMES[candidate as keyof typeof LEGACY_THEMES];
+    const resolved = resolveStoredTheme(candidate, options);
+    if (resolved) return resolved;
   }
-  return "glass";
+  return DEFAULT_NOTE_IMAGE_THEME;
 };
+
+export const getNoteImageTemplateTier = (theme: NoteImageTheme): NoteImageTemplateTier =>
+  NOTE_IMAGE_TEMPLATE_TIERS[resolveTheme(undefined, theme)];
+
+export const isProNoteImageTheme = (theme: NoteImageTheme): boolean =>
+  getNoteImageTemplateTier(theme) === "pro";
 
 export type ThemeStyleConfig = {
   canvasBg: string; cardBg: string; cardBorder: string; cardShadow: string;
@@ -77,10 +179,7 @@ const ACTIVE_THEMES: Record<NoteImageActiveTheme, ThemeStyleConfig> = {
   quote: palette({ canvasBg: "#ffffff", cardBg: "transparent", textColor: "#0a7c07", metaColor: "#497447", accentColor: "#0a7c07" }),
   book: palette({ canvasBg: "#f8f3e8", cardBg: "transparent", textColor: "#302b24", metaColor: "#786c5c", accentColor: "#66513a" }),
   memo: palette({ canvasBg: "#ffffff", cardBg: "#ffffff", textColor: "#353535", metaColor: "#737377", accentColor: "#e5ae00" }),
-  bento: palette({ canvasBg: "linear-gradient(45deg, #5797f9, #6cd5c4)", cardBg: "#f5f4f7", textColor: "#000000", headingColor: "#5797f9", cardShadow: "0 6px 18px rgba(0,0,0,0.15), 0 21px 68px rgba(0,0,0,0.1)" }),
   "black-sun": palette({ canvasBg: "#101010", cardBg: "#020410", textColor: "#ffffff", metaColor: "#9392a4", cardBorder: "1px solid #777681", cardShadow: "0 0 22px rgba(216,213,255,0.65)", isDark: true }),
-  frame: palette({ canvasBg: "#ffffff", cardBg: "#ffffff", textColor: "#000000", cardBorder: "2px solid #000000", cardShadow: "7px 7px 0 #000000" }),
-  handwritten: palette({ canvasBg: "#e3dfd4", cardBg: "transparent", textColor: "#000000", metaColor: "#000000", accentColor: "#000000" }),
   code: palette({ canvasBg: "linear-gradient(45deg, #5797f9, #6cd5c4)", cardBg: "#151718", textColor: "#d4d4d4", headingColor: "#f1f1f1", metaColor: "#949898", codeBg: "#151718", isDark: true }),
 };
 
@@ -91,7 +190,7 @@ export const NOTE_IMAGE_THEMES: Record<NoteImageTheme, ThemeStyleConfig> = {
 
 const CANVAS_COLORS: Record<NoteImageActiveTheme, string> = {
   glass: "#5797f9", quote: "#ffffff", book: "#f8f3e8", memo: "#ffffff",
-  bento: "#5797f9", "black-sun": "#101010", frame: "#ffffff", handwritten: "#e3dfd4", code: "#5797f9",
+  "black-sun": "#101010", code: "#5797f9",
 };
 export const NOTE_IMAGE_BACKGROUND_COLORS = {
   ...CANVAS_COLORS,
@@ -128,10 +227,7 @@ export const NOTE_IMAGE_TEMPLATE_TYPOGRAPHY = {
   quote: { body: ["mincho"], heading: ["mincho"], headingWeight: 700 },
   book: { body: ["song"], heading: ["song"], headingWeight: 700 },
   memo: { body: ["misans"], heading: ["misans"], headingWeight: 700 },
-  bento: { body: ["misans"], heading: ["song"], headingWeight: 600 },
   "black-sun": { body: ["geist", "misans"], heading: ["geist", "misans"], headingWeight: 700 },
-  frame: { body: ["song"], heading: ["song"], headingWeight: 600 },
-  handwritten: { body: ["longcang"], heading: ["longcang"], headingWeight: 400 },
   code: { body: ["geist"], heading: ["geist"], headingWeight: 700 },
 } as const satisfies Record<NoteImageActiveTheme, TemplateTypography>;
 
@@ -146,7 +242,7 @@ export const resolveNoteImageTypography = (theme: NoteImageTheme, fontStyle: Not
   return {
     bodyFamily: fontStyle === "auto" ? templateFontStack(preset.body) : NOTE_IMAGE_FONT_FAMILIES[fontStyle],
     headingFamily: fontStyle === "auto" ? templateFontStack(preset.heading) : NOTE_IMAGE_FONT_FAMILIES[fontStyle],
-    headingWeight: fontStyle === "auto" ? preset.headingWeight : active === "handwritten" ? 400 : 700,
+    headingWeight: fontStyle === "auto" ? preset.headingWeight : 700,
     lineHeightAdjustment: 0,
   };
 };
@@ -220,7 +316,7 @@ export const buildNoteImageCardMarkup = ({
     ? `<div class="edgeever-terminal-header">${dots}<span class="edgeever-terminal-name">note.md</span></div>`
     : active === "memo"
     ? `<div class="edgeever-memo-toolbar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span></span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7 12h.01M12 12h.01M17 12h.01"/></svg><svg viewBox="0 0 24 24"><path d="M12 16V2m-5 5 5-5 5 5M5 10v11h14V10"/></svg></div>`
-    : active === "frame" ? `<div class="edgeever-frame-toolbar">${dots}</div>` : "";
+    : "";
   const brandBadgeHtml = `<div class="edgeever-brand-badge">
         <svg class="edgeever-brand-logo" viewBox="0 0 1024 1024" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
           <defs>
@@ -267,17 +363,17 @@ export const generateCardCss = ({ theme = "glass", fontStyle = "auto", fontSize 
   const typography = resolveNoteImageTypography(active, fontStyle);
   const size = NOTE_IMAGE_FONT_SIZES[fontSize] || NOTE_IMAGE_FONT_SIZES.lg;
   const width = NOTE_IMAGE_CARD_WIDTH_PIXELS[cardWidth] || 800;
-  const scale = width / (["handwritten", "quote"].includes(active) ? 400 : 440);
+  const scale = width / (active === "quote" ? 400 : 440);
   const px = (n: number) => `${Number((n * scale).toFixed(3))}px`;
   const scaledCss = (value: string) => value.replace(/([\d.]+)px/g, (_, n: string) => px(Number(n)));
   const textScale = parseFloat(size.base) / 17.6;
   const bodySize = active === "book" ? 20 : active === "code" ? 15 : active === "quote" ? 14.4 : 17.6;
   // Keep the note title above every heading in its body, across font-size choices.
   const titleSize = active === "quote" ? 28.8 : active === "memo" ? 32 : bodySize * 1.6;
-  const inset = ["book", "quote", "memo", "handwritten"].includes(active) ? 0 : 30;
-  const padding = active === "handwritten" ? "50px" : active === "bento" ? "14px" : active === "frame" ? "16px" : active === "code" ? "16px" : active === "memo" ? "0px 32px 32px" : active === "book" || active === "quote" ? "30px" : "32px 28px";
+  const inset = ["book", "quote", "memo"].includes(active) ? 0 : 30;
+  const padding = active === "code" ? "16px" : active === "memo" ? "0px 32px 32px" : active === "book" || active === "quote" ? "30px" : "32px 28px";
   const scaledPadding = padding.replace(/([\d.]+)px/g, (_, n: string) => px(Number(n)));
-  const radius = ["book", "quote", "memo", "handwritten"].includes(active) ? 0 : active === "code" ? 5 : active === "frame" ? 12 : 15;
+  const radius = ["book", "quote", "memo"].includes(active) ? 0 : active === "code" ? 5 : 15;
   return `
 .edgeever-image-wrapper[data-theme="${active}"] {
   --ee-canvas-bg: ${cfg.canvasBg}; --ee-card-bg: ${cfg.cardBg}; --ee-card-border: ${scaledCss(cfg.cardBorder)};
@@ -432,41 +528,9 @@ ${active === "memo" ? `
 .edgeever-image-card { min-height: 0; }
 .edgeever-brand-badge { border: 0; justify-content: center; }
 ` : ""}
-${active === "bento" ? `
-.edgeever-card-header { display: grid; gap: ${px(8)}; margin-bottom: ${px(8)}; padding: ${px(16)} ${px(20)}; background: #ffffff; border-radius: ${px(12)}; }
-.edgeever-card-date, .edgeever-card-title { margin: 0; }
-.edgeever-card-body { padding: ${px(16)} ${px(20)}; background: #ffffff; border-radius: ${px(12)}; }
-.edgeever-card-footer { margin-top: ${px(8)}; padding: ${px(12)} ${px(20)}; background: #ffffff; border-radius: ${px(12)}; }
-.edgeever-brand-badge { border: 0; padding: 0; }
-` : ""}
 ${active === "black-sun" ? `
 .edgeever-image-card { padding: ${px(30)}; border: 0; background: #000410; box-shadow: 0 -${px(12)} ${px(34)} rgba(255,255,255,0.1), 0 -${px(10)} ${px(15)} rgba(255,255,255,0.4), 0 -${px(1)} ${px(3)} rgba(255,255,255,0.8), 0 -${px(10)} ${px(40)} rgba(92,84,175,0.5); }
 .edgeever-card-title { line-height: 1.4; text-shadow: 0 0 ${px(6)} rgba(175,160,255,0.6); }
-.edgeever-brand-badge { justify-content: center; border: 0; }
-` : ""}
-${active === "frame" ? `
-.edgeever-image-card { padding-top: 0; border-radius: ${px(10)}; }
-.edgeever-frame-toolbar { display: flex; align-items: center; justify-content: space-between; gap: ${px(12)}; padding: ${px(16)} ${px(8)}; margin-bottom: ${px(20)}; border-bottom: ${px(2)} solid #000000; }
-.edgeever-frame-toolbar .edgeever-window-dots { margin-left: auto; }
-.edgeever-frame-toolbar .edgeever-window-dots i { border: ${px(1.5)} solid #000000; width: ${px(12)}; height: ${px(12)}; background: transparent; }
-.edgeever-frame-toolbar .edgeever-window-dots i:nth-child(2) { background: #000000; }
-.edgeever-card-title { line-height: 1.625; }
-.edgeever-card-title, .edgeever-card-body { padding-left: ${px(8)}; padding-right: ${px(8)}; }
-.edgeever-card-date { padding-left: ${px(8)}; padding-right: ${px(8)}; }
-.edgeever-card-footer { border-top: 1px solid var(--ee-line); padding: ${px(12)} ${px(8)} 0; }
-.edgeever-brand-badge { border: 0; padding: 0; }
-` : ""}
-${active === "handwritten" ? `
-.edgeever-image-wrapper::before, .edgeever-image-wrapper::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
-.edgeever-image-wrapper::before { background: var(--ee-paper) no-repeat center / cover; z-index: 2; }
-.edgeever-image-wrapper::after { background: var(--ee-paper-grain) repeat; filter: blur(${px(3)}); z-index: 3; }
-.edgeever-image-card { overflow: visible; }
-.edgeever-card-header, .edgeever-card-body, .edgeever-card-footer { position: relative; z-index: 4; }
-.edgeever-card-title { font-weight: 400; }
-.edgeever-card-date, .edgeever-card-footer { color: #746d60; line-height: 1.6; }
-.edgeever-card-header { display: flex; flex-direction: column; }
-.edgeever-card-meta, .edgeever-footer-author { justify-content: flex-end; }
-.edgeever-card-meta, .edgeever-brand-badge { color: inherit; }
 .edgeever-brand-badge { justify-content: center; border: 0; }
 ` : ""}
 ${active === "code" ? `

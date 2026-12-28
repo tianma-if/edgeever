@@ -60,6 +60,8 @@
 	<string>EdgeEver only uses the microphone if content inside a note explicitly requests it.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>EdgeEver needs photo library access to insert images into notes.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>EdgeEver needs permission to save downloaded images and videos to your Photos library.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIRequiresFullScreen</key>

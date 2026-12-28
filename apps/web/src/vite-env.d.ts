@@ -1,5 +1,4 @@
 /// <reference types="vite/client" />
-/// <reference types="vite-plugin-pwa/client" />
 
 declare const __EDGEEVER_BUILD_ID__: string;
 declare const __EDGEEVER_BUILD_LABEL__: string;
@@ -85,6 +84,7 @@ interface EdgeEverDesktopBridge {
   backup<A extends keyof import("@edgeever/shared").DesktopBackupActions>(action: A, input?: import("@edgeever/shared").DesktopBackupActions[A]["input"]): Promise<import("@edgeever/shared").DesktopBackupActions[A]["output"]>;
   onBackupStatus(callback: (status: import("@edgeever/shared").DesktopBackupStatus | null) => void): () => void;
   isAvailable: boolean;
+  platform?: string;
   canClearLocalData: boolean;
   recoveredAfterAbnormalExit: boolean;
   apiBaseUrl: string;
@@ -97,6 +97,15 @@ interface EdgeEverDesktopBridge {
   readClipboard?(): Promise<{ html: string; text: string; images: Uint8Array[] }>;
   setSessionToken(value: string): Promise<{ stored: boolean }>;
   clearSessionToken(): Promise<{ stored: false }>;
+  startCloudOAuth?(input?: {
+    provider?: "google" | "apple" | "github";
+    locale?: string;
+  }): Promise<
+    | { ok: true; instanceUrl: string; sessionToken: string }
+    | { ok: false; code: string; message?: string }
+  >;
+  reopenCloudOAuth?(): Promise<{ ok: boolean }>;
+  cancelCloudOAuth?(): Promise<{ ok: boolean }>;
   testPicGoConnection(input: { endpoint: string; serverKey?: string }): Promise<boolean>;
   uploadPicGoImage(input: {
     endpoint: string; serverKey?: string; bytes: Uint8Array; filename: string; mimeType: string;
@@ -174,6 +183,10 @@ interface EdgeEverDesktopBridge {
     transparentBackground?: boolean;
     appearance?: "light" | "dark";
   } | null): Promise<import("@edgeever/plugin-api").PluginWindowMaterialResult>;
+  listAgentSessionSources?(): Promise<import("@edgeever/plugin-api").PluginAgentSessionSourceStatus[]>;
+  scanAgentSessions?(
+    input?: import("@edgeever/plugin-api").PluginAgentSessionScanInput,
+  ): Promise<import("@edgeever/plugin-api").PluginAgentSessionScanResult>;
   captureGlobalShortcut(capturing: boolean): Promise<boolean>;
   setAccountScope(accountId: string | null): Promise<{ ready: true; scope: string }>;
   updateStatus(): Promise<DesktopUpdateStatus>;

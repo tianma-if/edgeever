@@ -32,6 +32,9 @@ test("keeps All notes selected when the demo notebook loads late", async ({ page
     const allNotes = page.getByRole("button", { name: "全部笔记", exact: true });
     await allNotes.click();
     await page.getByPlaceholder("搜索笔记").fill(title);
+    // The new memo is already visible before the debounced search commits. Wait
+    // for the filtered result so the row cannot unmount before measuring it.
+    await expect(page.getByRole("status").filter({ hasText: "1 条结果" })).toBeVisible();
     const row = page.locator(`article[data-memo-id="${memo.id}"]`);
     await expect(row).toBeVisible();
     expect(await row.boundingBox()).not.toBeNull();

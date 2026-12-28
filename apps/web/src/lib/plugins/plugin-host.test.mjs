@@ -1389,4 +1389,117 @@ describe("EdgeEverPluginHost revocation enforcement", () => {
     expect(host.getSnapshot().sidebarItems[0]?.active).toBe(false);
     await host.dispose();
   });
+
+  test("registers, opens, mounts, and cleans up custom plugin sidebar views", async () => {
+    const repository = {
+      getMemo: async (id) => ({ memo: { id, notebookId: "nb-1", isDeleted: false } }),
+    };
+    const host = new EdgeEverPluginHost({ repository, scope: "test-sidebar-view-scope" });
+    const events = [];
+    const openedNotes = [];
+    host.setSidebarViewAdapter({
+      openSidebarView: (pluginId, viewId) => {
+        events.push({ type: "open", pluginId, viewId });
+      },
+      closeSidebarView: () => {
+        events.push({ type: "close" });
+      },
+    });
+    host.setNavigationAdapter({
+      openNote: (noteId, notebookId, options) => {
+        openedNotes.push({ noteId, notebookId, options });
+      },
+    });
+
+    const disposers = [];
+    const context = host.createContext({
+      type: "plugin",
+      id: "org.edgeever.project-hub",
+      name: "Project Hub",
+      version: "1.0.0",
+      apiVersion: "2",
+      settingsUi: "host",
+      entry: "./main.js",
+      permissions: ["ui:navigation", "ui:panels"],
+    }, disposers);
+
+    let mountedCount = 0;
+    let cleanedUpCount = 0;
+    let closedFromMount = 0;
+    const disposeView = context.ui.sidebar.registerView({
+      id: "workbench",
+      title: "Project Hub",
+      icon: "layout-grid",
+      mount(container, ctx) {
+        mountedCount += 1;
+        container.textContent = "sidebar-mounted";
+        ctx.close();
+        return () => {
+          cleanedUpCount += 1;
+        };
+      },
+    });
+
+    expect(host.getSnapshot().sidebarViews).toEqual([{
+      pluginId: "org.edgeever.project-hub",
+      id: "workbench",
+      title: "Project Hub",
+      icon: "layout-grid",
+      layout: "two-column",
+    }]);
+
+    expect(() => context.ui.sidebar.registerView({
+      id: "second",
+      title: "Second",
+      mount() {},
+    })).toThrow(/at most 1/);
+
+    await context.ui.sidebar.openView("workbench");
+    await context.ui.sidebar.closeView();
+    expect(events).toEqual([
+      { type: "open", pluginId: "org.edgeever.project-hub", viewId: "workbench" },
+      { type: "close" },
+    ]);
+
+    const fakeContainer = { textContent: "" };
+    const unmount = await host.mountSidebarView(
+      "org.edgeever.project-hub",
+      "workbench",
+      fakeContainer,
+      () => { closedFromMount += 1; },
+    );
+    expect(mountedCount).toBe(1);
+    expect(fakeContainer.textContent).toBe("sidebar-mounted");
+    expect(closedFromMount).toBe(1);
+
+    await context.ui.openNote("memo-1");
+    await context.ui.openNote("memo-1", { search: "gantt", exitSidebarView: true });
+    expect(openedNotes).toEqual([
+      { noteId: "memo-1", notebookId: "nb-1", options: undefined },
+      { noteId: "memo-1", notebookId: "nb-1", options: { search: "gantt", exitSidebarView: true } },
+    ]);
+
+    disposeView();
+    expect(cleanedUpCount).toBe(1);
+    expect(host.getSnapshot().sidebarViews).toEqual([]);
+    unmount();
+
+    const disposeThreeCol = context.ui.sidebar.registerView({
+      id: "three-col",
+      title: "Three Column",
+      layout: "three-column",
+      mount() {},
+    });
+    expect(host.getSnapshot().sidebarViews[0]?.layout).toBe("three-column");
+    disposeThreeCol();
+
+    expect(() => context.ui.sidebar.registerView({
+      id: "bad-layout",
+      title: "Bad Layout",
+      layout: "four-column",
+      mount() {},
+    })).toThrow(/Unsupported plugin sidebar view layout/);
+
+    await host.dispose();
+  });
 });

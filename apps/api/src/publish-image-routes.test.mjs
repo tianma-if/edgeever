@@ -169,4 +169,55 @@ describe("publication images across schema upgrade", () => {
     const blockedServe = await app.request(first.url, {}, demoEnv);
     expect(blockedServe.status).toBe(404);
   });
+
+  test("blocks uploading and serving public publish images when public sharing is disabled", async () => {
+    const { app, env, upload } = await fixture();
+    const first = await (await upload()).json();
+    const disabledEnv = { ...env, EDGE_EVER_PUBLIC_SHARING_ENABLED: "false" };
+
+    const blockedUpload = await app.request("/api/v1/publish-images", {
+      method: "POST",
+      headers: { "Content-Type": "image/png", "X-Test-Workspace": "ws_publish" },
+      body: png,
+    }, disabledEnv);
+    expect(blockedUpload.status).toBe(403);
+    expect((await blockedUpload.json()).error.code).toBe("public_sharing_disabled");
+
+    const blockedServe = await app.request(first.url, {}, disabledEnv);
+    expect(blockedServe.status).toBe(403);
+    expect((await blockedServe.json()).error.code).toBe("public_sharing_disabled");
+  });
+
+  test("enforces instance storage quota across resources and publish images", async () => {
+    const { app, env } = await fixture();
+    const gif = new Uint8Array(readFileSync("tests/fixtures/publish-animation/two-frames.gif"));
+    const quotaEnv = { ...env, EDGE_EVER_STORAGE_QUOTA_BYTES: String(png.byteLength + 10) };
+
+    // First small PNG fits within quota
+    const firstRes = await app.request("/api/v1/publish-images", {
+      method: "POST",
+      headers: { "Content-Type": "image/png", "X-Test-Workspace": "ws_publish" },
+      body: png,
+    }, quotaEnv);
+    expect(firstRes.status).toBe(200);
+    const firstJson = await firstRes.json();
+
+    // Duplicate upload deduplicates without triggering quota failure
+    const dupRes = await app.request("/api/v1/publish-images", {
+      method: "POST",
+      headers: { "Content-Type": "image/png", "X-Test-Workspace": "ws_publish" },
+      body: png,
+    }, quotaEnv);
+    expect(dupRes.status).toBe(200);
+    expect(await dupRes.json()).toEqual(firstJson);
+
+    // Next distinct image exceeds quota (counting the previously stored publish image)
+    const overQuotaRes = await app.request("/api/v1/publish-images", {
+      method: "POST",
+      headers: { "Content-Type": "image/gif", "X-Test-Workspace": "ws_publish" },
+      body: gif,
+    }, quotaEnv);
+    expect(overQuotaRes.status).toBe(413);
+    expect((await overQuotaRes.json()).error.code).toBe("storage_quota_exceeded");
+  });
 });

@@ -18,6 +18,7 @@ export const README_CONTRIBUTOR_SECTIONS = [
   { file: "docs/readme/README.pl-PL.md", heading: "## Współtwórcy" },
   { file: "docs/readme/README.ru.md", heading: "## Авторы проекта" },
   { file: "docs/readme/README.vi.md", heading: "## Người đóng góp" },
+  { file: "docs/readme/README.ar.md", heading: "## المساهمون" },
 ];
 
 const isBotLogin = (login) =>

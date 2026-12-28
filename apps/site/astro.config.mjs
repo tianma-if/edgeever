@@ -5,6 +5,7 @@ import sitemap from "@astrojs/sitemap";
 import icon from "astro-icon";
 
 import react from "@astrojs/react";
+import { repoDocLinksIntegration } from "./src/utils/repo-doc-links.mjs";
 
 const nonCanonicalFallbackPattern =
   /^https:\/\/edgeever\.org\/(zh-tw|es|de|fr|ja|pl|ru)\/(blog\/[^/]+\/?|(docker-deploy|manual-deploy)\/?)$/;
@@ -43,6 +44,7 @@ export default defineConfig({
     }),
     icon(),
     react(),
+    repoDocLinksIntegration(),
   ],
   redirects: {
     "/guides/evernote-migration": "/blog/note-migration-guide/",

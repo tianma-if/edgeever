@@ -12,6 +12,7 @@ import {
   makePosterGradient,
   posterElementFromObject,
   posterObject,
+  shouldSplitPosterTextByGrapheme,
 } from "@/lib/poster-canvas";
 import { posterImageSlot, posterPrimitiveFromObject } from "@/lib/poster-design/templates";
 import { posterImageReplacementTarget } from "@/lib/poster-image-replacement";
@@ -244,6 +245,14 @@ export function usePosterCanvasController({
     instance.on("text:changed", ({ target }) => {
       if (!(target instanceof Textbox)) return;
       const text = target.text;
+      const nextSplitByGrapheme = shouldSplitPosterTextByGrapheme(text);
+      if (target.splitByGrapheme !== nextSplitByGrapheme) {
+        target.set({ splitByGrapheme: nextSplitByGrapheme });
+        target.initDimensions();
+        target.setCoords();
+        target.dirty = true;
+        instance.requestRenderAll();
+      }
       const family = target.fontFamily;
       const refresh = () => {
         if (

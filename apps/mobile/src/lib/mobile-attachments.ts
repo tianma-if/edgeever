@@ -1,29 +1,30 @@
 import type { createMobileEdgeEverClient } from "@edgeever/client/mobile";
+import type { MobileResourceTarget } from "./mobile-attachment-doc";
 import {
-  docToMarkdown,
-  FILE_ATTACHMENT_NODE_TYPE,
-  getResourceIdFromUrl,
-  PDF_ATTACHMENT_NODE_TYPE,
-  resourceUrlsReferToSameAttachment,
-  type TiptapDoc,
-} from "@edgeever/shared/mobile-native";
-import {
+  resolveEffectiveResourceMimeType,
   resolveExportFilename,
   resolveResourceMimeType,
   safeCacheFilename,
 } from "./mobile-attachment-mime";
-export { resolveExportFilename, resolveResourceMimeType };
-
-export type MobileResourceTarget = {
-  filename: string;
-  href: string;
-  kind: "attachment" | "image";
-  mimeType?: string;
-  resourceId: string;
-};
-
-export type MobileAttachmentTarget = MobileResourceTarget & { kind: "attachment" };
-export type MobileImageTarget = MobileResourceTarget & { kind: "image" };
+export type {
+  MobileAttachmentTarget,
+  MobileImageTarget,
+  MobileResourceTarget,
+} from "./mobile-attachment-doc";
+export {
+  deleteMobileAttachmentFromDoc,
+  deleteMobileResourceFromDoc,
+  getMobileAttachmentTarget,
+  getMobileAttachmentUpdatePayload,
+  getMobileImageTarget,
+  getMobileResourceUpdatePayload,
+  getParagraphAttachmentTarget,
+  parseMobileAttachmentTargetJson,
+  parseMobileResourceTargetJson,
+  renameMobileAttachmentInDoc,
+  renameMobileResourceInDoc,
+} from "./mobile-attachment-doc";
+export { resolveEffectiveResourceMimeType, resolveExportFilename, resolveResourceMimeType };
 
 export type AttachmentClient = Pick<ReturnType<typeof createMobileEdgeEverClient>, "getResourceBlob"> & {
   getResourceMetadata?: ReturnType<typeof createMobileEdgeEverClient>["getResourceMetadata"];
@@ -65,183 +66,6 @@ export const readBlobAsUint8Array = async (blob: Blob): Promise<Uint8Array> => {
   });
 };
 
-type MarkdownNodeLike = {
-  attributes?: Record<string, unknown>;
-  children?: MarkdownNodeLike[];
-  content?: string;
-  type?: string;
-};
-
-const normalizeAttachmentFilename = (label: string, resourceId: string) => {
-  const withoutPrefix = label.replace(/^\s*(?:附件[：:]|Attachment:)\s*/i, "").trim();
-  const colonParts = withoutPrefix.split(/[：:]\s*/).filter(Boolean);
-  const candidate = (colonParts.at(-1) || withoutPrefix)
-    .replace(/^[\uFE0F\s📎📄📦📊🗃🗂]+/u, "")
-    .trim();
-  return candidate || resourceId;
-};
-
-export const getMobileAttachmentTarget = (href: string, label: string): MobileAttachmentTarget | null => {
-  const resourceId = getResourceIdFromUrl(href);
-  if (!resourceId) return null;
-  return {
-    filename: normalizeAttachmentFilename(label, resourceId),
-    href,
-    kind: "attachment",
-    resourceId,
-  };
-};
-
-export const getMobileImageTarget = (href: string, label: string): MobileImageTarget | null => {
-  const resourceId = getResourceIdFromUrl(href);
-  if (!resourceId) return null;
-  return {
-    filename: label.trim() || `image-${resourceId}`,
-    href,
-    kind: "image",
-    resourceId,
-  };
-};
-
-export const parseMobileResourceTargetJson = (value: string): MobileResourceTarget | null => {
-  try {
-    const parsed = JSON.parse(value) as Partial<MobileResourceTarget>;
-    if (typeof parsed.href !== "string" || typeof parsed.filename !== "string") return null;
-    if (parsed.kind !== "attachment" && parsed.kind !== "image") return null;
-    const resourceId = getResourceIdFromUrl(parsed.href);
-    if (!resourceId || (parsed.resourceId && parsed.resourceId !== resourceId)) return null;
-    const mimeType = typeof parsed.mimeType === "string" && parsed.mimeType.trim()
-      ? parsed.mimeType.trim()
-      : undefined;
-    return {
-      filename: parsed.filename,
-      href: parsed.href,
-      kind: parsed.kind,
-      ...(mimeType ? { mimeType } : {}),
-      resourceId,
-    };
-  } catch {
-    return null;
-  }
-};
-
-export const parseMobileAttachmentTargetJson = (value: string): MobileAttachmentTarget | null => {
-  const target = parseMobileResourceTargetJson(value);
-  return target?.kind === "attachment" ? { ...target, kind: "attachment" } : null;
-};
-
-const getMarkdownNodeText = (node: MarkdownNodeLike): string =>
-  typeof node.content === "string"
-    ? node.content
-    : (node.children ?? []).map(getMarkdownNodeText).join("");
-
-export const getParagraphAttachmentTarget = (node: MarkdownNodeLike): MobileAttachmentTarget | null => {
-  if (node.type !== "paragraph") return null;
-  const children = node.children ?? [];
-  const links = children.filter((child) => child.type === "link");
-  if (links.length !== 1) return null;
-
-  const nonLinkText = children
-    .filter((child) => child.type !== "link")
-    .map(getMarkdownNodeText)
-    .join("")
-    .trim();
-  if (nonLinkText && !/^(?:附件[：:]?|Attachment:?)$/i.test(nonLinkText)) return null;
-
-  const link = links[0];
-  const href = typeof link.attributes?.href === "string" ? link.attributes.href : "";
-  return getMobileAttachmentTarget(href, getMarkdownNodeText(link));
-};
-
-const hasResourceLinkMark = (value: unknown, resourceId: string) =>
-  Array.isArray(value) && value.some((mark) => {
-    if (!mark || typeof mark !== "object") return false;
-    const candidate = mark as { attrs?: { href?: unknown }; type?: unknown };
-    return candidate.type === "link" &&
-      typeof candidate.attrs?.href === "string" &&
-      getResourceIdFromUrl(candidate.attrs.href) === resourceId;
-  });
-
-const updateResourceDoc = (
-  doc: TiptapDoc,
-  target: MobileResourceTarget,
-  action: { type: "delete" } | { type: "rename"; filename: string; labelPrefix: string }
-): TiptapDoc => {
-  const visit = (value: unknown): unknown => {
-    if (Array.isArray(value)) {
-      return value.map(visit).filter((child) => child !== null);
-    }
-    if (!value || typeof value !== "object") return value;
-
-    const node = value as Record<string, unknown>;
-    if (target.kind === "image" && node.type === "image") {
-      const attrs = node.attrs && typeof node.attrs === "object" ? node.attrs as Record<string, unknown> : {};
-      const source = typeof attrs.src === "string" ? attrs.src : "";
-      if (getResourceIdFromUrl(source) === target.resourceId) {
-        if (action.type === "delete") return null;
-        return { ...node, attrs: { ...attrs, alt: action.filename, title: action.filename } };
-      }
-    }
-    if (target.kind === "attachment" && node.type === "text" && hasResourceLinkMark(node.marks, target.resourceId)) {
-      if (action.type === "delete") return null;
-      return { ...node, text: `${action.labelPrefix}${action.filename}` };
-    }
-    if (
-      target.kind === "attachment"
-      && (node.type === FILE_ATTACHMENT_NODE_TYPE || node.type === PDF_ATTACHMENT_NODE_TYPE)
-    ) {
-      const attrs = node.attrs && typeof node.attrs === "object" ? node.attrs as Record<string, unknown> : {};
-      const url = typeof attrs.url === "string" ? attrs.url : "";
-      if (getResourceIdFromUrl(url) === target.resourceId || resourceUrlsReferToSameAttachment(url, target.href)) {
-        if (action.type === "delete") return null;
-        return { ...node, attrs: { ...attrs, filename: action.filename, label: `${action.labelPrefix}${action.filename}` } };
-      }
-    }
-
-    const next = Object.fromEntries(Object.entries(node).map(([key, child]) => [key, key === "content" ? visit(child) : child]));
-    if (target.kind === "attachment" && action.type === "delete" && next.type === "paragraph" && Array.isArray(next.content)) {
-      const remainingText = next.content
-        .map((child) => child && typeof child === "object" && "text" in child ? String(child.text ?? "") : "")
-        .join("")
-        .trim();
-      if (next.content.length === 0 || /^(?:附件[：:]?|Attachment:?)$/i.test(remainingText)) return null;
-    }
-    return next;
-  };
-
-  const updated = visit(doc) as TiptapDoc;
-  return Array.isArray(updated.content) && updated.content.length > 0
-    ? updated
-    : { type: "doc", content: [{ type: "paragraph" }] };
-};
-
-export const renameMobileAttachmentInDoc = (
-  doc: TiptapDoc,
-  target: MobileAttachmentTarget,
-  filename: string,
-  labelPrefix: string
-) => updateResourceDoc(doc, target, { type: "rename", filename, labelPrefix });
-
-export const deleteMobileAttachmentFromDoc = (doc: TiptapDoc, target: MobileAttachmentTarget) =>
-  updateResourceDoc(doc, target, { type: "delete" });
-
-export const renameMobileResourceInDoc = (
-  doc: TiptapDoc,
-  target: MobileResourceTarget,
-  filename: string,
-  labelPrefix: string
-) => updateResourceDoc(doc, target, { type: "rename", filename, labelPrefix });
-
-export const deleteMobileResourceFromDoc = (doc: TiptapDoc, target: MobileResourceTarget) =>
-  updateResourceDoc(doc, target, { type: "delete" });
-
-export const getMobileAttachmentUpdatePayload = (contentJson: TiptapDoc) => ({
-  contentJson,
-  contentMarkdown: docToMarkdown(contentJson),
-});
-
-export const getMobileResourceUpdatePayload = getMobileAttachmentUpdatePayload;
-
 export const MOBILE_ATTACHMENT_CACHE_DIRECTORY = "edgeever-attachments";
 export const MOBILE_ATTACHMENT_CACHE_INDEX_FILENAME = "cache-index.json";
 export const MOBILE_ATTACHMENT_CACHE_MAX_BYTES = 500 * 1024 * 1024;
@@ -265,6 +89,7 @@ export type MobileAttachmentCacheEntry = {
   byteSize: number;
   updatedAt: string | null;
   etag: string | null;
+  contentType?: string | null;
   lastAccessedAt: number;
 };
 
@@ -272,6 +97,7 @@ export type MobileAttachmentCacheDownloadResult = {
   status: number;
   byteSize: number | null;
   etag: string | null;
+  contentType?: string | null;
 };
 
 export type MobileAttachmentCacheStorage = {
@@ -387,6 +213,9 @@ const parseAttachmentCacheIndex = (raw: string): MobileAttachmentCacheEntry[] =>
         byteSize: candidate.byteSize,
         updatedAt: typeof candidate.updatedAt === "string" ? candidate.updatedAt : null,
         etag: typeof candidate.etag === "string" ? candidate.etag : null,
+        ...(typeof candidate.contentType === "string" && candidate.contentType.trim()
+          ? { contentType: candidate.contentType.trim() }
+          : {}),
         lastAccessedAt: candidate.lastAccessedAt,
       }];
     });
@@ -506,6 +335,7 @@ const createExpoAttachmentCacheStorage = async (): Promise<MobileAttachmentCache
           status: result.status,
           byteSize: sizeFromDisk ?? (Number.isFinite(parsedContentLength) && parsedContentLength >= 0 ? parsedContentLength : null),
           etag: readResponseHeaderCaseInsensitive(result.headers, "etag"),
+          contentType: readResponseHeaderCaseInsensitive(result.headers, "content-type"),
         };
       } catch (error) {
         if (cancelled) {
@@ -601,6 +431,7 @@ export const findCachedMobileResource = async (
 ): Promise<{
   kind: "hit";
   fileUri: string;
+  contentType: string | null;
   storage: MobileAttachmentCacheStorage;
   desiredFileName: string;
 } | {
@@ -648,7 +479,13 @@ export const findCachedMobileResource = async (
       );
       const trimmed = await evictCacheEntries(storage, refreshed, target.resourceId, maxBytes);
       await storage.writeIndex(trimmed);
-      return { kind: "hit", fileUri: storage.getFileUri(activeFileName), storage, desiredFileName };
+      return {
+        kind: "hit",
+        fileUri: storage.getFileUri(activeFileName),
+        contentType: existingEntry.contentType ?? null,
+        storage,
+        desiredFileName,
+      };
     }
   }
 
@@ -678,7 +515,11 @@ export const ensureCachedMobileResource = async (
   const metadataTimeoutMs = deps?.metadataTimeoutMs ?? MOBILE_ATTACHMENT_METADATA_TIMEOUT_MS;
   const existing = await findCachedMobileResource(client, target, deps);
   if (existing.kind === "hit") {
-    return { fileUri: existing.fileUri, fromCache: true as const };
+    return {
+      fileUri: existing.fileUri,
+      fromCache: true as const,
+      ...(existing.contentType ? { contentType: existing.contentType } : {}),
+    };
   }
   const { storage, desiredFileName, prunedIndex: index } = existing;
 
@@ -734,12 +575,16 @@ export const ensureCachedMobileResource = async (
 
   try {
     await storage.renameFile(partFileName, desiredFileName);
+    const resolvedContentType = typeof downloadResult.contentType === "string" && downloadResult.contentType.trim()
+      ? downloadResult.contentType.trim()
+      : null;
     const nextEntry: MobileAttachmentCacheEntry = {
       resourceId: target.resourceId,
       fileName: desiredFileName,
       byteSize: diskPartSize,
       updatedAt: metadata?.updatedAt ?? null,
       etag: downloadResult.etag,
+      ...(resolvedContentType ? { contentType: resolvedContentType } : {}),
       lastAccessedAt: now(),
     };
     const nextEntries = [
@@ -748,7 +593,11 @@ export const ensureCachedMobileResource = async (
     ];
     const trimmed = await evictCacheEntries(storage, nextEntries, target.resourceId, maxBytes);
     await storage.writeIndex(trimmed);
-    return { fileUri: storage.getFileUri(desiredFileName), fromCache: false as const };
+    return {
+      fileUri: storage.getFileUri(desiredFileName),
+      fromCache: false as const,
+      ...(resolvedContentType ? { contentType: resolvedContentType } : {}),
+    };
   } catch (error) {
     await storage.deleteFile(partFileName).catch(() => undefined);
     if (error instanceof MobileResourceCancelledError || error instanceof MobileResourceDownloadError) {
@@ -822,9 +671,9 @@ export const openMobileResource = async (
   options: MobileResourceDownloadOptions,
   hooks?: MobileResourceTransferHooks,
 ) => {
-  const { fileUri } = await ensureCachedMobileResource(client, target, options, hooks);
+  const { fileUri, contentType } = await ensureCachedMobileResource(client, target, options, hooks);
   await hooks?.beforeSystemUi?.();
-  const mimeType = resolveResourceMimeType(target.filename);
+  const mimeType = resolveEffectiveResourceMimeType(target.filename, contentType, target.mimeType);
   return shareCachedResource(fileUri, {
     dialogTitle: target.filename,
     mimeType,
@@ -838,14 +687,14 @@ export const openMobileResourceWithApp = async (
   hooks?: MobileResourceTransferHooks,
   deps?: MobileOpenWithDeps,
 ) => {
-  const { fileUri } = await ensureCachedMobileResource(client, target, options, hooks, {
+  const { fileUri, contentType } = await ensureCachedMobileResource(client, target, options, hooks, {
     storage: deps?.storage,
     now: deps?.now,
     maxBytes: deps?.maxBytes,
     metadataTimeoutMs: deps?.metadataTimeoutMs,
   });
   await hooks?.beforeSystemUi?.();
-  const mimeType = resolveResourceMimeType(target.filename);
+  const mimeType = resolveEffectiveResourceMimeType(target.filename, contentType, target.mimeType);
   const platformOs = deps?.platformOs ?? (await import("react-native")).Platform.OS;
 
   if (platformOs === "android") {
@@ -876,57 +725,120 @@ export const openMobileResourceWithApp = async (
   });
 };
 
+export type MobileSaveAsResult =
+  | { kind: "downloads"; uri: string; filename: string; displayPath: string }
+  | { kind: "saf"; uri: string; filename: string; displayPath?: string }
+  | { kind: "share"; uri: string; filename: string };
+
+export type MobileSaveAsDeps = {
+  platformOs?: string;
+  storage?: MobileAttachmentCacheStorage;
+  now?: () => number;
+  maxBytes?: number;
+  metadataTimeoutMs?: number;
+  saveToAndroidDownloads?: (
+    sourceUri: string,
+    filename: string,
+    mimeType: string,
+  ) => Promise<{ uri: string; filename: string; displayPath: string } | null>;
+  saveWithSaf?: (
+    fileUri: string,
+    exportName: string,
+    mimeType: string,
+  ) => Promise<{ uri: string; filename: string }>;
+  shareFile?: (fileUri: string, options: { dialogTitle: string; mimeType: string }) => Promise<string>;
+};
+
+const defaultSaveWithAndroidSaf = async (
+  fileUri: string,
+  exportName: string,
+  mimeType: string,
+): Promise<{ uri: string; filename: string }> => {
+  const { File } = await import("expo-file-system");
+  const FileSystem = await import("expo-file-system/legacy");
+  const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+  if (!permission.granted) {
+    // Do not return null — callers treated that as success and closed the sheet.
+    throw new MobileResourceCancelledError("已取消下载");
+  }
+  const destination = await FileSystem.StorageAccessFramework.createFileAsync(
+    permission.directoryUri,
+    exportName,
+    mimeType,
+  );
+  await new File(fileUri).copy(new File(destination), { overwrite: true });
+  return { uri: destination, filename: exportName };
+};
+
 /**
- * Download resource to a user-chosen folder (Android SAF) or the system share sheet.
- * Android: the action sheet Modal must be closed first — SAF needs a free activity
- * result channel; otherwise the folder picker never appears and it looks like a no-op.
+ * Download resource to Android's public media/download folders via MediaStore on Android 10+
+ * (`DCIM/EdgeEver/` for images and videos so Google Photos main timeline and galleries pick them
+ * up immediately, with `Pictures/EdgeEver/` / `Movies/EdgeEver/` and `Download/EdgeEver/`
+ * fallbacks; static WebP/AVIF images are transcoded to JPG/PNG for WeChat picker compatibility),
+ * falling back to SAF / system share sheet when unavailable or on other platforms.
+ * Android: the action sheet Modal must be closed before launching system UI (SAF / share sheet /
+ * completion Alert) so Android's activity-result channel is free and alerts aren't occluded.
  */
 export const saveMobileResourceAs = async (
   client: AttachmentClient,
   target: MobileResourceTarget,
   options: MobileResourceDownloadOptions,
   hooks?: MobileResourceTransferHooks,
-) => {
-  const { Platform } = await import("react-native");
-  const { File } = await import("expo-file-system");
-  const { fileUri } = await ensureCachedMobileResource(client, target, options, hooks);
-  await hooks?.beforeSystemUi?.();
-  const mimeType = resolveResourceMimeType(target.filename);
+  deps?: MobileSaveAsDeps,
+): Promise<MobileSaveAsResult> => {
+  const { fileUri, contentType } = await ensureCachedMobileResource(client, target, options, hooks, {
+    storage: deps?.storage,
+    now: deps?.now,
+    maxBytes: deps?.maxBytes,
+    metadataTimeoutMs: deps?.metadataTimeoutMs,
+  });
+  const mimeType = resolveEffectiveResourceMimeType(target.filename, contentType, target.mimeType);
   const exportName = resolveExportFilename(target.filename, mimeType);
+  const platformOs = deps?.platformOs ?? (await import("react-native")).Platform.OS;
+  const shareFile = deps?.shareFile ?? shareCachedResource;
 
-  if (Platform.OS === "android") {
+  if (platformOs === "android") {
+    const saveToDownloads = deps?.saveToAndroidDownloads
+      ?? (await import("../../modules/edgeever-downloads")).saveFileToAndroidDownloads;
     try {
-      const FileSystem = await import("expo-file-system/legacy");
-      const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
-      if (!permission.granted) {
-        // Do not return null — callers treated that as success and closed the sheet.
-        throw new MobileResourceCancelledError("已取消下载");
+      const saved = await saveToDownloads(fileUri, exportName, mimeType);
+      if (saved) {
+        await hooks?.beforeSystemUi?.();
+        return {
+          kind: "downloads",
+          uri: saved.uri,
+          filename: saved.filename,
+          displayPath: saved.displayPath,
+        };
       }
-      const destination = await FileSystem.StorageAccessFramework.createFileAsync(
-        permission.directoryUri,
-        exportName,
-        mimeType
-      );
-      await new File(fileUri).copy(new File(destination), { overwrite: true });
-      return { kind: "saf" as const, uri: destination, filename: exportName };
+    } catch (error) {
+      console.warn("[EdgeEverDownloads] MediaStore save failed, falling back to SAF:", error);
+    }
+
+    await hooks?.beforeSystemUi?.();
+    const saveWithSaf = deps?.saveWithSaf ?? defaultSaveWithAndroidSaf;
+    try {
+      const safResult = await saveWithSaf(fileUri, exportName, mimeType);
+      return { kind: "saf", uri: safResult.uri, filename: safResult.filename };
     } catch (error) {
       if (error instanceof MobileResourceCancelledError) {
         throw error;
       }
       // SAF is flaky on some OEM builds — fall back to the share sheet so download still works.
-      await shareCachedResource(fileUri, {
+      await shareFile(fileUri, {
         dialogTitle: `下载 ${exportName}`,
         mimeType,
       });
-      return { kind: "share" as const, uri: fileUri, filename: exportName };
+      return { kind: "share", uri: fileUri, filename: exportName };
     }
   }
 
-  await shareCachedResource(fileUri, {
+  await hooks?.beforeSystemUi?.();
+  await shareFile(fileUri, {
     dialogTitle: `下载 ${exportName}`,
     mimeType,
   });
-  return { kind: "share" as const, uri: fileUri, filename: exportName };
+  return { kind: "share", uri: fileUri, filename: exportName };
 };
 
 export const openMobileAttachment = openMobileResource;

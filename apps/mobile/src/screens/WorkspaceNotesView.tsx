@@ -4,10 +4,31 @@ import { DEFAULT_MEMO_TITLE, getMemoListTimestamp, getNotebookDescendantMemoCoun
 import { toggleMobileMemoFilterMode } from "@edgeever/shared/mobile-ui";
 import { FlatList, Platform, RefreshControl, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, MouseButton, PointerType } from "react-native-gesture-handler";
-import { ActivityIndicator, Check, ChevronDown, ChevronLeft, LayoutTemplate, MoreHorizontal, Plus, RotateCcw, Search, Sparkles, Tag, X } from "../components/icons";
+import {
+  ActivityIndicator,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  GitBranch,
+  Image as ImageIcon,
+  Layers,
+  LayoutTemplate,
+  MoreHorizontal,
+  PenTool,
+  PieChart,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Table2,
+  Tag,
+  Workflow,
+  X,
+} from "../components/icons";
 import { NotebookAppearanceBadge } from "../components/NotebookAppearanceBadge";
 import { Pressable, Text, TextInput } from "../components/LocalizedText";
 import { resolveMobileNotebookPresentation } from "../lib/mobile-notebook-appearance";
+import { resolveMobileMemoTypePresentation, type MobileMemoTypeKind } from "../lib/mobile-memo-type";
 import type { MobileBootstrapProgress } from "../lib/local-mirror";
 import { useMobileLocale, getMobileCatalog } from "../lib/mobile-locale";
 import { useMobileTheme } from "../lib/mobile-theme";
@@ -19,6 +40,7 @@ type MemoView = "notebook" | "trash";
 
 export const NotesView = ({
   activeNotebook,
+  detectedClipboardUrl = null,
   error,
   initialSyncProgress,
   isError,
@@ -35,6 +57,8 @@ export const NotesView = ({
   onCreateFromTemplate,
   onClearTag,
   onClearSelection,
+  onClipDetectedClipboardUrl,
+  onDismissDetectedClipboardUrl,
   onFilterModeChange,
   canSwipeOpenNotebookDrawer = false,
   onNotebookDrawerDragEnd,
@@ -58,6 +82,7 @@ export const NotesView = ({
   selectionMode,
 }: {
   activeNotebook: Notebook | null;
+  detectedClipboardUrl?: string | null;
   error: unknown;
   initialSyncProgress: MobileBootstrapProgress | null;
   isError: boolean;
@@ -74,6 +99,8 @@ export const NotesView = ({
   onCreateFromTemplate?: () => void;
   onClearTag: () => void;
   onClearSelection: () => void;
+  onClipDetectedClipboardUrl?: (url: string) => void;
+  onDismissDetectedClipboardUrl?: (url: string) => void;
   onFilterModeChange: (filterMode: MemoFilterMode) => void;
   canSwipeOpenNotebookDrawer?: boolean;
   onNotebookDrawerDragEnd?: (translationX: number, velocityX: number) => void;
@@ -262,6 +289,32 @@ export const NotesView = ({
               </Pressable>
             </View>
           ) : null}
+          {detectedClipboardUrl && memoView === "notebook" && !selectionMode && onClipDetectedClipboardUrl && onDismissDetectedClipboardUrl ? (
+            <View accessibilityLiveRegion="polite" style={styles.clipboardPromptBanner}>
+              <View style={styles.clipboardPromptCopy}>
+                <Text style={styles.clipboardPromptTitle}>检测到剪贴板链接</Text>
+                <Text numberOfLines={1} style={styles.clipboardPromptUrl}>{detectedClipboardUrl}</Text>
+              </View>
+              <View style={styles.clipboardPromptActions}>
+                <Pressable
+                  accessibilityLabel="剪藏"
+                  accessibilityRole="button"
+                  onPress={() => onClipDetectedClipboardUrl(detectedClipboardUrl)}
+                  style={styles.clipboardPromptButton}
+                >
+                  <Text style={styles.clipboardPromptButtonText}>剪藏</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityLabel="忽略"
+                  accessibilityRole="button"
+                  onPress={() => onDismissDetectedClipboardUrl(detectedClipboardUrl)}
+                  style={styles.clipboardPromptDismissButton}
+                >
+                  <Text style={styles.clipboardPromptDismissText}>忽略</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
         </>
       </View>
 
@@ -379,7 +432,7 @@ const MemoList = ({
       <View style={styles.memoListStateWrap}>
         <View style={styles.memoListErrorCard}>
           <Text style={styles.memoListErrorTitle}>暂时没有拉到笔记</Text>
-          <Text style={styles.memoListErrorDescription}>网络或 PWA 后台恢复可能短暂中断了同步。这里不会把它当作空笔记本。</Text>
+          <Text style={styles.memoListErrorDescription}>网络波动或应用从后台恢复可能短暂中断了同步。这里不会把它当作空笔记本。</Text>
         {onRetry ? (
           <Pressable accessibilityLabel="重试加载" accessibilityRole="button" onPress={onRetry} style={styles.memoListRetryButton}>
             <RotateCcw color="#92400e" size={17} />
@@ -493,6 +546,26 @@ const MobileFilterButton = ({ active, icon, label, onPress }: { active: boolean;
   </Pressable>
 );
 
+const renderMemoTypeIcon = (kind: MobileMemoTypeKind) => {
+  const iconProps = { color: "#475569", size: 11 };
+  switch (kind) {
+    case "mind-map":
+      return <GitBranch {...iconProps} />;
+    case "flowchart":
+      return <Workflow {...iconProps} />;
+    case "architecture":
+      return <Layers {...iconProps} />;
+    case "table":
+      return <Table2 {...iconProps} />;
+    case "poster":
+      return <ImageIcon {...iconProps} />;
+    case "whiteboard":
+      return <PenTool {...iconProps} />;
+    case "infographic":
+      return <PieChart {...iconProps} />;
+  }
+};
+
 const MemoCard = memo(function MemoCard({
   listDensity,
   memo,
@@ -512,6 +585,7 @@ const MemoCard = memo(function MemoCard({
 }) {
   const { preference: localePreference, resolvedLocale } = useMobileLocale();
   const memoTitle = memo.title?.trim() || DEFAULT_MEMO_TITLE;
+  const memoType = resolveMobileMemoTypePresentation(memo, resolvedLocale);
   const listTimestamp = getMemoListTimestamp(memo, sortMode);
   const listTimestampLabel = formatMemoPreviewDate(listTimestamp.value, localePreference);
   const listTimestampKind = listTimestamp.field === "createdAt"
@@ -548,7 +622,7 @@ const MemoCard = memo(function MemoCard({
         ) : null}
         <Pressable
           accessibilityHint={selectionMode ? undefined : getMobileCatalog(resolvedLocale).mobile.notes.selectHint}
-          accessibilityLabel={memoTitle}
+          accessibilityLabel={memoType ? `${memoTitle}, ${memoType.label}` : memoTitle}
           accessibilityRole="button"
           delayLongPress={520}
           onLongPress={onLongPress ? () => {
@@ -571,11 +645,38 @@ const MemoCard = memo(function MemoCard({
             <Text numberOfLines={1} style={styles.memoTitle}>
               {memoTitle}
             </Text>
+            {memoType ? (
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.memoTypeBadge}>
+                {renderMemoTypeIcon(memoType.kind)}
+                <Text numberOfLines={1} style={styles.memoTypeBadgeText}>
+                  {memoType.label}
+                </Text>
+              </View>
+            ) : null}
           </View>
           {listDensity === "preview" ? (
-            <Text numberOfLines={2} style={styles.memoExcerpt}>
-              {memo.excerpt || "空笔记"}
-            </Text>
+            memoType ? (
+              memoType.countsText ? (
+                <View style={styles.memoStructuredPreview}>
+                  <Text numberOfLines={1} style={styles.memoStructuredPreviewMeta}>
+                    {memoType.countsText}
+                  </Text>
+                  {memoType.detailText ? (
+                    <Text numberOfLines={1} style={styles.memoStructuredPreviewDetail}>
+                      {memoType.detailText}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : (
+                <Text numberOfLines={2} style={styles.memoExcerpt}>
+                  {memoType.fallbackPreviewText}
+                </Text>
+              )
+            ) : (
+              <Text numberOfLines={2} style={styles.memoExcerpt}>
+                {memo.excerpt || "空笔记"}
+              </Text>
+            )
           ) : null}
           <View style={[styles.memoMeta, listDensity === "compact" && styles.memoMetaCompact]}>
             <Text style={styles.memoDate}>{listTimestampKind} {listTimestampLabel}</Text>

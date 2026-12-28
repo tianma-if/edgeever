@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Clock3, Loader2, ScrollText } from "lucide-r
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { guardedPollInterval } from "@/lib/poll-guard";
 import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
 import { ExecutionHistoryItemCard, type ExecutionHistoryItem } from "./ExecutionHistoryItemCard";
 
@@ -22,7 +23,7 @@ export const ExecutionCenterPane = ({
   const historyQuery = useQuery({
     queryKey: ["scheduled-task-run-history", page],
     queryFn: () => api.listScheduledTaskRunHistory(offset, PAGE_SIZE),
-    refetchInterval: 15_000,
+    refetchInterval: (query) => guardedPollInterval(15_000, query.state.error),
   });
   const totalCount = historyQuery.data?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));

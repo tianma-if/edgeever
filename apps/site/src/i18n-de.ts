@@ -237,7 +237,7 @@ export const deSiteCopy = {
       },
       {
         title: "Plattformübergreifende Apps & Multigeräte-Synchronisierung",
-        summary: "Verfügbar für macOS, Windows, iOS, Android, Browser-Web-Clipper und Web/PWA – ganz ohne künstliche Gerätelimits.",
+        summary: "Verfügbar für macOS, Windows, iOS, Android, Browser-Web-Clipper und Web – ganz ohne künstliche Gerätelimits.",
         points: [
           "Unbegrenzte Geräte: Ihre eigene API beseitigt Einschränkungen wie die kommerzielle «Zwei-Geräte-Grenze».",
           "macOS Desktop-App: Electron + Rust Sidecar + SQLite für maximale lokale Geschwindigkeit, ACP-Synergie und Offline-Sync.",

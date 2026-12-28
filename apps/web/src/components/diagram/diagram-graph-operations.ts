@@ -247,7 +247,7 @@ export const applyGraphPalette = (
       refreshNodeLabel(node, data?.label ?? "", structure);
       const flowchartStyle = kind === "flowchart" ? flowchartNodeVisual(shape, appearance, node.getSize(), theme) : null;
       const architectureStyle = kind === "architecture"
-        ? architectureNodeVisual(shape, appearance, node.getSize(), data?.resourceIcon)
+        ? architectureNodeVisual(shape, appearance, node.getSize(), data?.resourceIcon, data?.color)
         : null;
       const attrs = flowchartStyle
         ?? (architectureStyle ? { body: architectureStyle.body, label: architectureStyle.label } : null)

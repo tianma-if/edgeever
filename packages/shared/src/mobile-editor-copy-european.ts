@@ -122,6 +122,7 @@ export const MOBILE_EDITOR_COPY_EUROPEAN = {
     },
     image: {
       loadFailed: "Nie udało się wczytać obrazu",
+      loadFailedRetry: "Nie udało się wczytać obrazu. Dotknij, aby ponowić",
       uploading: "Przesyłanie obrazu…",
       actions: "Działania na obrazie",
     },
@@ -249,6 +250,7 @@ export const MOBILE_EDITOR_COPY_EUROPEAN = {
     },
     image: {
       loadFailed: "Не удалось загрузить изображение",
+      loadFailedRetry: "Не удалось загрузить изображение. Нажмите, чтобы повторить",
       uploading: "Загрузка изображения…",
       actions: "Действия с изображением",
     },
@@ -376,6 +378,7 @@ export const MOBILE_EDITOR_COPY_EUROPEAN = {
     },
     image: {
       loadFailed: "No se pudo cargar la imagen",
+      loadFailedRetry: "No se pudo cargar la imagen. Toca para reintentar",
       uploading: "Subiendo imagen...",
       actions: "Acciones de imagen",
     },
@@ -503,6 +506,7 @@ export const MOBILE_EDITOR_COPY_EUROPEAN = {
     },
     image: {
       loadFailed: "Bild konnte nicht geladen werden",
+      loadFailedRetry: "Bild konnte nicht geladen werden. Zum Wiederholen tippen",
       uploading: "Bild wird hochgeladen...",
       actions: "Bildaktionen",
     },
@@ -630,6 +634,7 @@ export const MOBILE_EDITOR_COPY_EUROPEAN = {
     },
     image: {
       loadFailed: "Impossible de charger l'image",
+      loadFailedRetry: "Impossible de charger l'image. Appuyez pour réessayer",
       uploading: "Téléversement de l'image...",
       actions: "Actions sur l'image",
     },

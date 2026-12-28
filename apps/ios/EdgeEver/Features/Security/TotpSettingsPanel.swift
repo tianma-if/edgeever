@@ -10,43 +10,56 @@ struct TotpSettingsPanel: View {
     @State private var notice: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header
+        VStack(alignment: .leading, spacing: 0) {
+            sectionHeader
+
+            VStack(spacing: 0) {
+                if let status {
+                    cardContent(status)
+                } else if let loadError {
+                    VStack(alignment: .leading, spacing: 10) {
+                        TotpErrorText(message: loadError)
+                        Button {
+                            Task { await load() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: 12, weight: .semibold))
+                                Text(env.preferences.t("重试", en: "Retry", ja: "再試行", pl: "Ponów"))
+                                    .font(.system(size: 12, weight: .semibold))
+                            }
+                            .foregroundStyle(AppTheme.meta)
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .background(AppTheme.searchFill)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(loading)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                        Spacer()
+                    }
+                    .frame(minHeight: 56)
+                }
+            }
+            .background(AppTheme.card)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(AppTheme.border, lineWidth: 1)
+            )
+            .shadow(color: Color.black.opacity(0.04), radius: 3, x: 0, y: 1)
 
             if let status {
-                content(status)
-            } else if let loadError {
-                TotpErrorText(message: loadError)
-                TotpActionButton(
-                    title: env.preferences.t("重试", en: "Retry", ja: "再試行", pl: "Ponów"),
-                    role: .secondary,
-                    busy: loading
-                ) {
-                    Task { await load() }
-                }
-            } else {
-                HStack {
-                    Spacer()
-                    ProgressView()
-                    Spacer()
-                }
-                .frame(minHeight: 48)
-            }
-
-            if let notice {
-                Text(notice)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(AppTheme.accentStrong)
-                    .fixedSize(horizontal: false, vertical: true)
+                sectionFootnote(status)
             }
         }
-        .padding(16)
-        .background(AppTheme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(AppTheme.border, lineWidth: 1)
-        )
         .task { await load() }
         .sheet(item: $activeFlow) { mode in
             TotpManageSheet(mode: mode) { message in
@@ -56,100 +69,164 @@ struct TotpSettingsPanel: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "lock.shield.fill")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(AppTheme.accentStrong)
-                .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(env.preferences.t(
-                    "二次验证（TOTP）",
-                    en: "Two-factor authentication (TOTP)",
-                    ja: "二要素認証（TOTP）",
-                    pl: "Uwierzytelnianie dwuskładnikowe (TOTP)"
-                ))
-                .font(.system(size: 16, weight: .heavy))
-                .foregroundStyle(AppTheme.title)
-                .fixedSize(horizontal: false, vertical: true)
-            }
+    private var sectionHeader: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Text(env.preferences.t(
+                "二次验证（TOTP）",
+                en: "Two-factor authentication (TOTP)",
+                ja: "二要素認証（TOTP）",
+                pl: "Uwierzytelnianie dwuskładnikowe (TOTP)"
+            ))
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(AppTheme.secondary)
             Spacer(minLength: 8)
             if let status {
-                badge(enabled: status.enabled)
+                if status.enabled {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(AppTheme.meta)
+                            .frame(width: 6, height: 6)
+                        Text(env.preferences.t("已开启", en: "On", ja: "オン", pl: "Włączone"))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(AppTheme.meta)
+                    }
+                } else {
+                    Text(env.preferences.t("未开启", en: "Off", ja: "オフ", pl: "Wyłączone"))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(AppTheme.muted)
+                }
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.bottom, 8)
+    }
+
+    @ViewBuilder
+    private func cardContent(_ status: TotpStatus) -> some View {
+        if !status.available {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(AppTheme.searchFill)
+                        .frame(width: 32, height: 32)
+                    Image(systemName: "lock.shield")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(AppTheme.meta)
+                }
+                Text(TotpUI.unavailableMessage(reason: status.unavailableReason, prefs: env.preferences))
+                    .font(.system(size: 13))
+                    .foregroundStyle(AppTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(minHeight: 56)
+        } else if status.enabled {
+            actionRow(
+                icon: "arrow.triangle.2.circlepath",
+                title: env.preferences.totpModeTitle(.rebind),
+                showTopBorder: false
+            ) { open(.rebind) }
+            actionRow(
+                icon: "arrow.counterclockwise",
+                title: env.preferences.totpModeTitle(.regenerate),
+                showTopBorder: true
+            ) { open(.regenerate) }
+            actionRow(
+                icon: "xmark",
+                title: env.preferences.totpModeTitle(.disable),
+                danger: true,
+                showTopBorder: true
+            ) { open(.disable) }
+        } else {
+            actionRow(
+                icon: "lock.shield",
+                title: env.preferences.totpModeTitle(.enable),
+                showTopBorder: false
+            ) { open(.enable) }
+        }
+    }
+
+    private func actionRow(
+        icon: String,
+        title: String,
+        danger: Bool = false,
+        showTopBorder: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(danger ? AppTheme.dangerSurface : AppTheme.searchFill)
+                        .frame(width: 32, height: 32)
+                    Image(systemName: icon)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(danger ? AppTheme.danger : AppTheme.meta)
+                }
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(danger ? AppTheme.danger : AppTheme.title)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AppTheme.muted)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .top) {
+            if showTopBorder {
+                Rectangle()
+                    .fill(AppTheme.cardBorder)
+                    .frame(height: 1)
+                    .padding(.leading, 60)
             }
         }
     }
 
-    private func badge(enabled: Bool) -> some View {
-        Text(enabled
-            ? env.preferences.t("已开启", en: "On", ja: "オン", pl: "Włączone")
-            : env.preferences.t("未开启", en: "Off", ja: "オフ", pl: "Wyłączone"))
-            .font(.system(size: 11, weight: .heavy))
-            .foregroundStyle(enabled ? AppTheme.accentText : AppTheme.secondary)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background(enabled ? AppTheme.accentSoft : AppTheme.searchFill)
-            .clipShape(Capsule())
-    }
-
     @ViewBuilder
-    private func content(_ status: TotpStatus) -> some View {
-        if status.enabled {
-            Text(enabledSummary(status))
-                .font(.system(size: 12))
-                .foregroundStyle(AppTheme.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if status.available {
-                VStack(spacing: 10) {
-                    TotpActionButton(
-                        title: env.preferences.totpModeTitle(.rebind),
-                        role: .secondary
-                    ) { open(.rebind) }
-                    TotpActionButton(
-                        title: env.preferences.totpModeTitle(.regenerate),
-                        role: .secondary
-                    ) { open(.regenerate) }
-                    TotpActionButton(
-                        title: env.preferences.totpModeTitle(.disable),
-                        role: .danger
-                    ) { open(.disable) }
-                }
-            } else {
-                unavailableNote(status.unavailableReason)
-            }
+    private func sectionFootnote(_ status: TotpStatus) -> some View {
+        let baseCopy: String? = if !status.available {
+            nil
+        } else if status.enabled {
+            enabledSummary(status)
         } else {
-            Text(env.preferences.t(
+            env.preferences.t(
                 "登录时除密码外，还需要输入身份验证器 App 生成的 6 位验证码。开启后会生成 10 个一次性恢复码；已登录的设备保持登录，下次登录时才需要验证码。已有 API Token 不受影响。",
                 en: "At sign-in, enter a 6-digit code from an authenticator app in addition to your password. Turning it on creates 10 one-time recovery codes. Devices that are already signed in stay signed in and are asked for a code at their next sign-in. Existing API tokens are not affected.",
                 ja: "サインイン時に、パスワードに加えて認証アプリの 6 桁のコードを入力します。オンにすると 10 個の使い捨てリカバリーコードが作成されます。サインイン済みのデバイスはそのままで、次回のサインイン時からコードが必要になります。既存の API トークンには影響しません。",
                 pl: "Przy logowaniu oprócz hasła wpisujesz 6-cyfrowy kod z aplikacji uwierzytelniającej. Włączenie tworzy 10 jednorazowych kodów odzyskiwania. Zalogowane urządzenia pozostają zalogowane i poproszą o kod przy następnym logowaniu. Istniejące tokeny API nie są zmieniane."
-            ))
-            .font(.system(size: 12))
-            .foregroundStyle(AppTheme.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            if status.available {
-                TotpActionButton(
-                    title: env.preferences.totpModeTitle(.enable)
-                ) { open(.enable) }
-            } else {
-                unavailableNote(status.unavailableReason)
-            }
+            )
         }
-    }
 
-    private func unavailableNote(_ reason: String?) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "info.circle")
-                .foregroundStyle(AppTheme.infoText)
-            Text(TotpUI.unavailableMessage(reason: reason, prefs: env.preferences))
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AppTheme.infoText)
-                .fixedSize(horizontal: false, vertical: true)
+        if notice != nil || baseCopy != nil {
+            Group {
+                if let notice, let baseCopy {
+                    Text(notice + " · ")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppTheme.meta)
+                    + Text(baseCopy)
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppTheme.muted)
+                } else if let notice {
+                    Text(notice)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppTheme.meta)
+                } else if let baseCopy {
+                    Text(baseCopy)
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppTheme.muted)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 6)
+            .padding(.top, 8)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppTheme.infoSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func enabledSummary(_ status: TotpStatus) -> String {

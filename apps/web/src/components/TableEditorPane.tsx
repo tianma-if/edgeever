@@ -127,7 +127,8 @@ export const TableEditorPane = ({
     dirty,
     saving,
     savingRef,
-    saveError,
+    saveError: documentSaveError,
+    pageNotebook,
     setSaveError,
     editError,
     setEditError,
@@ -339,7 +340,8 @@ export const TableEditorPane = ({
   const countLabel = filtered
     ? t("structuredTable.recordCountFiltered", { count: visibleRecords.length, total: document.records.length })
     : t("structuredTable.recordCount", { count: document.records.length });
-  const saveLabel = saveError ? saveError : saving ? t("structuredTable.saving") : dirty ? t("structuredTable.unsaved") : !readOnly && document ? t("structuredTable.saved") : "";
+  const saveError = documentSaveError ?? pageNotebook.error;
+  const saveLabel = saveError ? saveError : saving || pageNotebook.saving ? t("structuredTable.saving") : dirty ? t("structuredTable.unsaved") : !readOnly && document ? t("structuredTable.saved") : "";
   const recordLimitReached = document.records.length >= TABLE_RECORD_LIMIT;
 
   const renderRecordCell = (field: TableField, record: TableRecord) => (
@@ -853,7 +855,7 @@ export const TableEditorPane = ({
               onActivity={setActivityRow}
               onDelete={deleteOneRecord}
               onCellKeyDown={handleTableCellTab}
-              renderHeader={(field) => <TableFieldHeader document={document} field={field} readOnly={readOnly} commit={columnActions.commitField} />}
+              renderHeader={(field) => <TableFieldHeader pageNotebook={{ ...pageNotebook, options: notebookOptions }} document={document} field={field} readOnly={readOnly} commit={columnActions.commitField} />}
               renderAddFieldHeader={!readOnly ? () => <TableFieldHeader document={document} readOnly={readOnly} commit={columnActions.commitField} iconOnly /> : undefined}
               renderResizeHandle={(field, width, preview, commit) => (
                 <ColumnResizeHandle key={memo.id} name={field.name} width={width} preview={preview} commit={commit} />

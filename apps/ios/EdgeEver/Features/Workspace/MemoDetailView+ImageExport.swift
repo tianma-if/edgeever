@@ -11,7 +11,7 @@ extension MemoDetailView {
     func exportMemoImage(
         _ memo: MemoDetail,
         format: String,
-        theme: String = "mint",
+        theme: String = "glass",
         fontStyle: String = "auto",
         fontSize: String = "lg",
         cardWidth: String = "wide",
@@ -212,15 +212,9 @@ struct MemoImageShareOptionsSheet: View {
                             preferences.noteImageShare = share
                         }
                     )) {
-                        Text(preferences.t("透明", en: "Glass", pl: "Szkło")).tag("glass")
-                        Text(preferences.t("金句", en: "Quote", pl: "Cytat")).tag("quote")
-                        Text(preferences.t("书摘", en: "Book excerpt", pl: "Fragment książki")).tag("book")
-                        Text(preferences.t("备忘录", en: "Memo", pl: "Notatka")).tag("memo")
-                        Text(preferences.t("便当", en: "Bento", pl: "Bento")).tag("bento")
-                        Text(preferences.t("黑日", en: "Black Sun", pl: "Czarne słońce")).tag("black-sun")
-                        Text(preferences.t("框界", en: "Frame", pl: "Ramka")).tag("frame")
-                        Text(preferences.t("手写", en: "Handwritten", pl: "Pismo odręczne")).tag("handwritten")
-                        Text(preferences.t("代码", en: "Code", pl: "Kod")).tag("code")
+                        ForEach(NoteImageSharePreferences.selectableTemplates(includePro: false), id: \.id) { template in
+                            Text(templateLabel(for: template.id)).tag(template.id)
+                        }
                     }
                     .pickerStyle(.menu)
                 }
@@ -286,6 +280,18 @@ struct MemoImageShareOptionsSheet: View {
                         .disabled(!canGenerate)
                 }
             }
+        }
+    }
+
+    private func templateLabel(for id: String) -> String {
+        switch id {
+        case "glass": return preferences.t("透明", en: "Glass", pl: "Szkło")
+        case "quote": return preferences.t("金句", en: "Quote", pl: "Cytat")
+        case "book": return preferences.t("书摘", en: "Book excerpt", pl: "Fragment książki")
+        case "memo": return preferences.t("备忘录", en: "Memo", pl: "Notatka")
+        case "black-sun": return preferences.t("黑日", en: "Black Sun", pl: "Czarne słońce")
+        case "code": return preferences.t("代码", en: "Code", pl: "Kod")
+        default: return id
         }
     }
 }

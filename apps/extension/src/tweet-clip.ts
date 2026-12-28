@@ -12,6 +12,7 @@ const TWEET_HOSTS = new Set([
 
 export type CapturedTweet = {
   ok: true;
+  articleTitle?: string;
   displayName: string;
   handle: string;
   text: string;
@@ -25,7 +26,7 @@ export type CapturedTweet = {
 
 export type CapturedTweetFailure = {
   ok: false;
-  reason: "not-found" | "needs-listener";
+  reason: "not-found" | "needs-listener" | "article-unreadable";
 };
 
 export type TweetNoteImage = {
@@ -117,6 +118,7 @@ export const isCapturedTweet = (value: unknown): value is CapturedTweet | Captur
   if (!value || typeof value !== "object") return false;
   const record = value as {
     ok?: unknown;
+    articleTitle?: unknown;
     reason?: unknown;
     displayName?: unknown;
     handle?: unknown;
@@ -128,7 +130,8 @@ export const isCapturedTweet = (value: unknown): value is CapturedTweet | Captur
     statusUrl?: unknown;
     images?: unknown;
   };
-  if (record.ok === false) return record.reason === "not-found" || record.reason === "needs-listener";
+  if (record.ok === false) return record.reason === "not-found" || record.reason === "needs-listener" || record.reason === "article-unreadable";
+  if (record.articleTitle !== undefined && (typeof record.articleTitle !== "string" || !record.articleTitle.trim())) return false;
   if (record.ok !== true) return false;
   if (!Array.isArray(record.images)) return false;
   return typeof record.displayName === "string"

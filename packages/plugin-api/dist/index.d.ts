@@ -4,7 +4,7 @@ import type { PluginThemeState } from "./theme";
 import type { PluginJsonValue, PluginPanel, PluginPanelActionVariant, PluginPanelOpenOptions } from "./panel-chrome";
 export * from "./structured-notes";
 export type { ExtensionPlatform, LocalizedExtensionMetadata, ExtensionLocales, } from "./extension-common";
-export { PLUGIN_API_VERSION, PLUGIN_PERMISSIONS, parseExtensionManifest, type PluginPermission, type PluginManifest, type PluginSettingListItem, type PluginSettingList, type PluginSettingField, type PluginSettingsSchema, type PluginSettingValue, type ExtensionManifest, } from "./manifest";
+export { PLUGIN_API_VERSION, PLUGIN_PERMISSIONS, PLUGIN_SETTING_ICONS, parseExtensionManifest, type PluginPermission, type PluginManifest, type PluginSettingIcon, type PluginSettingGroup, type PluginSettingListItem, type PluginSettingList, type PluginSettingField, type PluginSettingsSchema, type PluginSettingValue, type ExtensionManifest, } from "./manifest";
 export { THEME_API_VERSION, THEME_TOKEN_NAMES, defineTheme, resolveThemeTokens, getThemeContrastWarnings, type ThemeTokenName, type ThemeTokens, type ThemeManifest, type PluginThemeState, type ThemeContrastWarning, type ParseExtensionManifestOptions, } from "./theme";
 export { MARKETPLACE_REGISTRY_VERSION, isReservedMarketplacePluginId, parseMarketplaceRegistry, mergeCommunityMarketplace, rememberMarketplaceRevocations, type MarketplaceEntry, type MarketplaceRevocation, type MarketplaceRegistry, } from "./marketplace";
 export { normalizePluginPanelChrome, type PluginJsonValue, type PluginPanelPresentation, type PluginPanelPurpose, type PluginPanelOpenOptions, type PluginPanelActionVariant, type PluginPanelAction, type PluginPanelSelectOption, type PluginPanelToolbarItem, type PluginPanelEmptyState, type PluginPanelChrome, type PluginPanelShell, type PluginPanelMountContext, type PluginPanelCloseDecision, type PluginPanel, } from "./panel-chrome";
@@ -28,6 +28,51 @@ export interface PluginWindowMaterialResult {
     applied: boolean;
     material: PluginWindowMaterial;
     transparentBackground: boolean;
+}
+export declare const PLUGIN_AGENT_SESSION_SOURCES: readonly ["claude-code", "codex", "antigravity", "hermes-agent", "workbuddy", "deepseek-harness"];
+export type PluginAgentSessionSource = (typeof PLUGIN_AGENT_SESSION_SOURCES)[number];
+export interface PluginAgentSessionSourceStatus {
+    source: PluginAgentSessionSource;
+    available: boolean;
+    rootPath: string | null;
+    sessionCount: number;
+    latestUpdatedAt: string | null;
+}
+export interface PluginAgentSessionMessage {
+    role: "user" | "assistant";
+    text: string;
+    timestamp: string | null;
+}
+export interface PluginAgentSessionRecord {
+    source: PluginAgentSessionSource;
+    sessionId: string;
+    title: string | null;
+    workspacePath: string | null;
+    startedAt: string | null;
+    updatedAt: string;
+    messageCount: number;
+    truncated: boolean;
+    messages: PluginAgentSessionMessage[];
+}
+export interface PluginAgentSessionScanInput {
+    sources?: PluginAgentSessionSource[];
+    /** ISO-8601 timestamp; only sessions/messages updated after this point are included. */
+    since?: string;
+    /** Maximum number of sessions returned (default 40, max 200). */
+    maxSessions?: number;
+    /** Maximum number of messages kept per session (default 40, max 200). */
+    maxMessagesPerSession?: number;
+    /** Maximum characters kept per message (default 2000, max 8000). */
+    maxCharsPerMessage?: number;
+    /** Maximum total characters across all returned messages (default 120000, max 500000). */
+    maxTotalChars?: number;
+}
+export interface PluginAgentSessionScanResult {
+    scannedAt: string;
+    sessions: PluginAgentSessionRecord[];
+    skippedCount: number;
+    truncated: boolean;
+    warnings: string[];
 }
 export declare const PLUGIN_API_ERROR_CODES: readonly ["NOTE_CONFLICT", "RESOURCE_CONFLICT", "INVALID_MARKDOWN_EDIT", "STRUCTURED_NOTE_REQUIRED", "INVALID_STRUCTURED_EDIT", "NOTE_TYPE_MISMATCH", "TABLE_DATA_CHANGES_REQUIRED", "HOST_UPGRADE_REQUIRED"];
 export type PluginApiErrorCode = (typeof PLUGIN_API_ERROR_CODES)[number];
@@ -245,6 +290,12 @@ export interface PluginEditorDocument {
 export interface PluginOpenNoteOptions {
     /** Opens in-note search and reveals the first exact text match. */
     search?: string;
+    /**
+     * When true, exits any active plugin sidebar view and returns to the
+     * built-in notebooks sidebar before opening the note.
+     * Defaults to false so notes open alongside the active plugin sidebar view.
+     */
+    exitSidebarView?: boolean;
 }
 export interface PluginEmbedInput {
     type: string;
@@ -287,6 +338,22 @@ export interface PluginSidebarItemHandle {
     update(patch: PluginSidebarItemUpdate): void;
     dispose(): void;
 }
+export type PluginSidebarViewLayout = "two-column" | "three-column";
+export interface PluginSidebarViewMountContext {
+    /** Switches the sidebar back to EdgeEver's built-in notebooks view. */
+    close(): void;
+}
+export interface PluginSidebarView {
+    id: string;
+    title: string;
+    icon?: PluginSidebarIcon;
+    /**
+     * Layout used when an EdgeEver native note is open while this sidebar view is active.
+     * Defaults to "two-column" (hides the middle note list so the custom sidebar sits next to the full-width editor).
+     */
+    layout?: PluginSidebarViewLayout;
+    mount(container: HTMLElement, context: PluginSidebarViewMountContext): void | (() => void) | Promise<void | (() => void)>;
+}
 export type PluginNotificationPermission = "granted" | "denied" | "default" | "unsupported";
 export interface PluginNotificationAction {
     id: string;
@@ -327,8 +394,36 @@ export interface PluginInlineFieldAction {
     keys: string[];
     onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void>;
 }
+export interface PluginProgressUpdate {
+    /** Current step or status message. */
+    message?: string;
+    /** Optional determinate completion percentage in the range 0-100. Pass null to switch back to indeterminate. */
+    percent?: number | null;
+}
+export interface PluginProgressReporter {
+    report(update: PluginProgressUpdate): void;
+}
+export interface PluginProgressOptions {
+    /** Short title describing the running operation. */
+    title: string;
+    /** Optional initial step message. */
+    message?: string;
+    /** Optional initial completion percentage (0-100). */
+    percent?: number | null;
+    /** When true, shows a Cancel button wired to the AbortSignal passed to the task. Defaults to false. */
+    cancellable?: boolean;
+}
+export declare const PLUGIN_LOG_LEVELS: readonly ["debug", "info", "warn", "error"];
+export type PluginLogLevel = (typeof PLUGIN_LOG_LEVELS)[number];
+export interface PluginLogger {
+    debug(message: string, detail?: unknown): void;
+    info(message: string, detail?: unknown): void;
+    warn(message: string, detail?: unknown): void;
+    error(message: string, detail?: unknown): void;
+}
 export interface PluginContext {
     pluginId: string;
+    logger: PluginLogger;
     ai: {
         status(): Promise<{
             configured: boolean;
@@ -352,6 +447,12 @@ export interface PluginContext {
         }): Promise<{
             text: string;
         }>;
+    };
+    agentSessions: {
+        /** Lists supported local AI agent session stores detected on this desktop device. Desktop only. */
+        listSources(): Promise<PluginAgentSessionSourceStatus[]>;
+        /** Scans local AI agent sessions read-only with built-in secret redaction and size bounds. Desktop only. */
+        scan(input?: PluginAgentSessionScanInput): Promise<PluginAgentSessionScanResult>;
     };
     notes: {
         query(input?: PluginNoteQuery): Promise<PluginNoteQueryResult>;
@@ -550,11 +651,15 @@ export interface PluginContext {
     };
     ui: {
         showNotice(message: string): void;
+        withProgress<T>(options: PluginProgressOptions, task: (progress: PluginProgressReporter, signal: AbortSignal) => Promise<T> | T): Promise<T>;
         openNote(noteId: string, options?: PluginOpenNoteOptions): Promise<void>;
         openNotebook(notebookId: string): Promise<void>;
         openTag(tag: string): Promise<void>;
         sidebar: {
             registerItem(item: PluginSidebarItemInput): PluginSidebarItemHandle;
+            registerView(view: PluginSidebarView): () => void;
+            openView(viewId: string): Promise<void>;
+            closeView(): Promise<void>;
         };
         notifications: {
             permission(): Promise<PluginNotificationPermission>;

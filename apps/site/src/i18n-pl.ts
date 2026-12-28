@@ -237,7 +237,7 @@ export const plSiteCopy = {
       },
       {
         title: "Aplikacje na wszystkie platformy i synchronizacja wielu urządzeń",
-        summary: "Dostępny na macOS, Windows, iOS, Android, w przeglądarkowym Web Clipper i jako Web/PWA – bez komercyjnych limitów urządzeń.",
+        summary: "Dostępny na macOS, Windows, iOS, Android, w przeglądarkowym Web Clipper i w wersji Web – bez komercyjnych limitów urządzeń.",
         points: [
           "Bez limitu urządzeń: samodzielnie hostowane API eliminuje ograniczenia typu „logowanie na maksymalnie 2 urządzeniach”.",
           "Aplikacja na macOS: Electron + Rust sidecar + SQLite – błyskawiczne działanie lokalne, współpraca przez ACP i synchronizacja offline.",

@@ -1,10 +1,14 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "bun:test";
 import {
+  WINDOWS_SHARE_SUPPORTED_EXTENSIONS,
   registerWindowsShareMenu,
   shareFilePathsFromCommandLine,
+  windowsApplicationsKey,
+  windowsSendToShortcutPath,
   windowsShareCommand,
   windowsShareMenuCommands,
   windowsShareMenuLabel,
@@ -24,35 +28,70 @@ describe("Windows share menu", () => {
     expect(windowsShareMenuLabel("ru-RU")).toBe("Отправить в EdgeEver");
   });
 
-  test("passes one quoted path to the installed executable", () => {
+  test("passes one or more quoted paths after --share-file", () => {
     expect(windowsShareCommand(exePath)).toBe(`"${exePath}" --share-file "%1"`);
     expect(shareFilePathsFromCommandLine([
       exePath,
       "--share-file",
       "D:\\Notes\\功能梳理表.xlsx",
     ])).toEqual(["D:\\Notes\\功能梳理表.xlsx"]);
+    expect(shareFilePathsFromCommandLine([
+      exePath,
+      "--share-file",
+      "D:\\Notes\\a.pdf",
+      "D:\\Notes\\b.png",
+      "--other",
+      "ignored",
+    ])).toEqual(["D:\\Notes\\a.pdf", "D:\\Notes\\b.png"]);
     expect(shareFilePathsFromCommandLine(["--share-file"])).toEqual([]);
     expect(shareFilePathsFromCommandLine(["--share-file", "--flag"])).toEqual([]);
   });
 
-  test("registers a per-user verb that can open several selected files", async () => {
+  test("registers Explorer verb, SupportedTypes, and SendTo shortcut for packaged Windows app", async () => {
     const calls = [];
-    const result = await registerWindowsShareMenu({
-      platform: "win32",
-      packaged: true,
-      exePath,
-      locale: "zh-CN",
-      regPath: "C:\\Windows\\System32\\reg.exe",
-      execFile: (command, args, _options, callback) => {
-        calls.push({ command, args });
-        callback(null);
-      },
-    });
-    expect(result).toEqual({ registered: true });
-    expect(calls.map((call) => call.command)).toEqual(Array(4).fill("C:\\Windows\\System32\\reg.exe"));
-    expect(calls.map((call) => call.args)).toEqual(windowsShareMenuCommands(exePath, "zh-CN"));
-    expect(calls[2].args).toContain("Document");
-    expect(calls[3].args.at(-2)).toBe(`"${exePath}" --share-file "%1"`);
+    const shortcutCalls = [];
+    const sendToDir = mkdtempSync(join(tmpdir(), "edgeever-sendto-"));
+    try {
+      const result = await registerWindowsShareMenu({
+        platform: "win32",
+        packaged: true,
+        exePath,
+        locale: "zh-CN",
+        regPath: "C:\\Windows\\System32\\reg.exe",
+        sendToDir,
+        writeShortcutLink: (shortcutPath, operation, options) => {
+          shortcutCalls.push({ shortcutPath, operation, options });
+          return true;
+        },
+        execFile: (command, args, _options, callback) => {
+          calls.push({ command, args });
+          callback(null);
+        },
+      });
+      const expectedCommands = windowsShareMenuCommands(exePath, "zh-CN");
+      expect(result).toEqual({ registered: true, sendToRegistered: true });
+      expect(calls.map((call) => call.command)).toEqual(Array(expectedCommands.length).fill("C:\\Windows\\System32\\reg.exe"));
+      expect(calls.map((call) => call.args)).toEqual(expectedCommands);
+      expect(calls[2].args).toContain("Document");
+      expect(calls[3].args.at(-2)).toBe(`"${exePath}" --share-file "%1"`);
+      const appKey = windowsApplicationsKey(exePath);
+      expect(expectedCommands).toContainEqual(["add", appKey, "/v", "FriendlyAppName", "/d", "EdgeEver", "/f"]);
+      expect(expectedCommands).toContainEqual(["add", `${appKey}\\shell\\open\\command`, "/ve", "/d", `"${exePath}" --share-file "%1"`, "/f"]);
+      for (const ext of WINDOWS_SHARE_SUPPORTED_EXTENSIONS) {
+        expect(expectedCommands).toContainEqual(["add", `${appKey}\\SupportedTypes`, "/v", ext, "/d", "", "/f"]);
+      }
+      expect(shortcutCalls).toEqual([{
+        shortcutPath: windowsSendToShortcutPath(sendToDir),
+        operation: "create",
+        options: {
+          target: exePath,
+          args: "--share-file",
+          description: "发送到 EdgeEver",
+        },
+      }]);
+    } finally {
+      rmSync(sendToDir, { recursive: true, force: true });
+    }
   });
 
   test("skips registration away from a packaged Windows app", async () => {
@@ -63,14 +102,14 @@ describe("Windows share menu", () => {
       exePath,
       locale: "zh-CN",
       execFile,
-    })).toEqual({ registered: false });
+    })).toEqual({ registered: false, sendToRegistered: false });
     expect(await registerWindowsShareMenu({
       platform: "win32",
       packaged: false,
       exePath,
       locale: "zh-CN",
       execFile,
-    })).toEqual({ registered: false });
+    })).toEqual({ registered: false, sendToRegistered: false });
   });
 
   test("installer adds the verb and uninstall removes it", () => {

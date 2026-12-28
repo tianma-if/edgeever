@@ -680,6 +680,9 @@ struct MemoEditView: View {
                         onResourcePress: { target in
                             resourceTarget = target
                         },
+                        onVideoPreview: { target in
+                            videoPreviewTarget = target
+                        },
                         onImagePreview: nil,
                         onPickImage: {
                             guard !isUploading else { return }

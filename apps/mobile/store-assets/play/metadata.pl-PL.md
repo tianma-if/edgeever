@@ -27,6 +27,6 @@ Połącz aplikację bezpośrednio z własną instancją EdgeEver i zachowaj kont
 • Przeglądaj historię wersji notatek i zarządzaj obszarem roboczym
 • Korzystaj z przejrzystego interfejsu mobilnego spójnego z wersją webową EdgeEver
 
-EdgeEver nie zawiera reklam, analityki, śledzenia ani telemetrii. Aplikacja łączy się bezpośrednio z wybraną przez Ciebie instancją; twórcy projektu nie prowadzą serwera pośredniczącego, który odbierałby lub przechowywał Twoje notatki.
+EdgeEver nie zawiera reklam ani śledzenia użytkowników (wysyła wyłącznie anonimowy dzienny licznik wersji/OS/języka bez PII, IP, kont i notatek). Aplikacja łączy się bezpośrednio z wybraną przez Ciebie instancją; twórcy projektu nie prowadzą serwera pośredniczącego, który odbierałby lub przechowywał Twoje notatki.
 
 Wymagana jest samodzielnie hostowana instancja EdgeEver. Więcej informacji i instrukcję wdrożenia znajdziesz na edgeever.org.

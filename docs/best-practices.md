@@ -61,6 +61,8 @@ Select messages in WeChat, tap "Combine and Forward" (合并转发), and choose 
 
 On Mac, if you haven’t chosen whether to enable the sharing extension, the desktop app shows a one-time setup prompt in the foreground. Select **Open System Settings** and turn on EdgeEver under **Sharing** to start forwarding directly from WeChat. If you dismiss the prompt, the guide is also available under **Settings → Backup & Import → Import from WeChat**.
 
+On Windows, WeChat’s "Forward to Other Apps" panel only lists apps with an MSIX ShareTarget identity. Save the shared file or exported WeChat chat `.zip` archive locally and drag it directly into the EdgeEver window, or right-click the file in File Explorer and choose **Send to → EdgeEver** or **Open with → EdgeEver**.
+
 - **Format Parsing**: Parses senders, timestamps, emojis, and links into clean layouts.
 - **Media Preservation**: Images are embedded inline; documents and media files are saved as attachments with full-text search support.
 
@@ -321,12 +323,12 @@ Select **"Copy as Rich Text"** from the note menu to copy your note with its for
 
 ### 19. Open Plugin API & Custom Plugin Development
 
-EdgeEver features an extension manager supporting one-click installation from the marketplace or GitHub repositories, with settings synced across Web and Desktop.
+EdgeEver features a built-in official plugin marketplace with one-click installation from the marketplace, GitHub repositories, or Manifest URLs, automatically syncing installed plugins and enabled state across Web and Desktop via your workspace.
 
 - **Core Capabilities**: Extend note reading/writing, add custom UI panels, and invoke workspace-configured AI models directly.
 - **Official Open-Source Reference Implementations**:
   - **Task Aggregation ([EdgeEver Tasks](https://github.com/tianma-if/edgeever-tasks))**: Aggregates Markdown todo items across all notes with status filtering and two-way navigation.
-  - **AI RSS Feed Assistant ([EdgeEver AI RSS](https://github.com/tianma-if/edgeever-ai-rss))**: Automatically captures RSS/Atom feeds and uses AI to generate structured daily digest notes.
+  - **Cross-AI Long-Term Memory ([EdgeEver AI Memory](https://github.com/tianma-if/edgeever-ai-memory))**: Automatically distills preferences, project decisions, and lessons across AI tools into editable, synced EdgeEver notes that can be shared with any AI.
 - For complete API documentation and development workflows, refer to the [EdgeEver Plugin Development Guide](plugin-development.md).
 
 | 1. Extension & Plugin Management Center |

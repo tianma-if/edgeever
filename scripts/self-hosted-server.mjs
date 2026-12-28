@@ -1,8 +1,10 @@
+import { migratePlaintextApiTokensBatch } from "../apps/api/src/api-token-encryption.ts";
 import { backfillMemoTitleFeed } from "../apps/api/src/memo-title-backfill.ts";
 import { runOnlineTableMigration } from "../apps/api/src/table-storage-migration.ts";
 import { backfillSearchDocumentsBatch } from "../apps/api/src/memo-search-index.ts";
 import { readSharedMemoMarkdown } from "../apps/api/src/table-memo-storage.ts";
 import { Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,6 +76,25 @@ if (
 
 await ensureSelfHostedCredentialSecrets(dataDirectory, runtimeEnvironment, { generateIfMissing: true });
 
+const detectedDeploymentRuntime =
+  runtimeEnvironment.EDGE_EVER_DEPLOYMENT_RUNTIME?.trim()
+  || (runtimeEnvironment.EDGE_EVER_CONTAINER_IMAGE?.trim() || existsSync("/.dockerenv") || dataDirectory === "/data"
+    ? "docker"
+    : "bun");
+runtimeEnvironment.EDGE_EVER_DEPLOYMENT_RUNTIME = detectedDeploymentRuntime;
+
+let selfHostedAppVersion = runtimeEnvironment.EDGE_EVER_APP_VERSION?.trim() || "";
+if (!selfHostedAppVersion) {
+  try {
+    const pkg = JSON.parse(await readFile(join(projectRoot, "package.json"), "utf8"));
+    if (typeof pkg?.version === "string" && pkg.version.trim()) {
+      selfHostedAppVersion = pkg.version.trim();
+    }
+  } catch {
+    // Packaged binary may omit package.json.
+  }
+}
+
 const storage = config.storageBackend === "s3"
   ? (
       await import("../apps/api/src/s3-compatible-storage-adapter.ts")
@@ -86,6 +107,7 @@ const storage = config.storageBackend === "s3"
         forcePathStyle: runtimeEnvironment.EDGE_EVER_S3_FORCE_PATH_STYLE
           ? runtimeEnvironment.EDGE_EVER_S3_FORCE_PATH_STYLE === "true"
           : undefined,
+        keyPrefix: runtimeEnvironment.EDGE_EVER_S3_KEY_PREFIX,
       })
   : createSelfHostedStorageAdapter(sqlite, resourcesDirectory);
 const env = {
@@ -93,6 +115,8 @@ const env = {
   publicNetworkFetch: nodePublicFetch,
   EDGE_EVER_AUTH_USERNAME: runtimeEnvironment.EDGE_EVER_AUTH_USERNAME ?? "admin",
   EDGE_EVER_RUNTIME: "self-hosted-bun",
+  EDGE_EVER_DEPLOYMENT_RUNTIME: detectedDeploymentRuntime,
+  EDGE_EVER_APP_VERSION: selfHostedAppVersion || undefined,
   EDGE_EVER_CONTAINER_IMAGE: runtimeEnvironment.EDGE_EVER_CONTAINER_IMAGE,
   EDGE_EVER_DEPLOYMENT_TRIGGER: runtimeEnvironment.EDGE_EVER_DEPLOYMENT_TRIGGER,
   EDGE_EVER_DEPLOYMENT_METHOD: runtimeEnvironment.EDGE_EVER_DEPLOYMENT_METHOD,
@@ -115,6 +139,14 @@ const env = {
   EDGE_EVER_DEMO_MODE: runtimeEnvironment.EDGE_EVER_DEMO_MODE,
   EDGE_EVER_ALLOW_UNAUTHENTICATED: runtimeEnvironment.EDGE_EVER_ALLOW_UNAUTHENTICATED,
   EDGE_EVER_COMMUNITY_REGISTRY_URL: runtimeEnvironment.EDGE_EVER_COMMUNITY_REGISTRY_URL,
+  EDGE_EVER_PUBLIC_SHARE_ORIGIN: runtimeEnvironment.EDGE_EVER_PUBLIC_SHARE_ORIGIN,
+  EDGE_EVER_PUBLIC_SHARING_ENABLED: runtimeEnvironment.EDGE_EVER_PUBLIC_SHARING_ENABLED,
+  EDGE_EVER_PUBLIC_SHARE_REPORT_URL: runtimeEnvironment.EDGE_EVER_PUBLIC_SHARE_REPORT_URL,
+  EDGE_EVER_STORAGE_QUOTA_BYTES: runtimeEnvironment.EDGE_EVER_STORAGE_QUOTA_BYTES,
+  EDGE_EVER_MAX_UPLOAD_BYTES: runtimeEnvironment.EDGE_EVER_MAX_UPLOAD_BYTES,
+  EDGE_EVER_MAX_USERS: runtimeEnvironment.EDGE_EVER_MAX_USERS,
+  EDGE_EVER_READ_ONLY: runtimeEnvironment.EDGE_EVER_READ_ONLY,
+  EDGE_EVER_ALLOW_EXTERNAL_OBJECT_STORAGE: runtimeEnvironment.EDGE_EVER_ALLOW_EXTERNAL_OBJECT_STORAGE,
 };
 
 const executionContext = {
@@ -134,11 +166,17 @@ const server = Bun.serve({
     const pathname = new URL(request.url).pathname;
     const loadAppShell = () => serveSelfHostedStatic(new Request(new URL("/index.html", request.url)), webDirectory);
     const demoMode = isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE);
+    const sharePageOptions = {
+      demoMode,
+      publicShareOrigin: env.EDGE_EVER_PUBLIC_SHARE_ORIGIN,
+      publicSharingEnabled: env.EDGE_EVER_PUBLIC_SHARING_ENABLED?.trim().toLowerCase() !== "false",
+      reportAbuseUrl: env.EDGE_EVER_PUBLIC_SHARE_REPORT_URL,
+    };
     if (isNotebookSitePagePath(pathname)) {
-      return renderNotebookSitePage(request, storage.db, loadAppShell, { demoMode });
+      return renderNotebookSitePage(request, storage.db, loadAppShell, sharePageOptions);
     }
     if (isPublicMemoSharePagePath(pathname)) {
-      const page = await renderPublicMemoSharePage(request, storage.db, loadAppShell, readSharedMemoMarkdown, { demoMode });
+      const page = await renderPublicMemoSharePage(request, storage.db, loadAppShell, readSharedMemoMarkdown, sharePageOptions);
       if (page) return page;
     }
     if (isEdgeEverAppPath(pathname)) {
@@ -177,8 +215,12 @@ const migrateTables = () => {
   );
 };
 const backfillSearchIndex = () => {
-  searchBackfillTick = Promise.all([backfillSearchDocumentsBatch(storage.db), backfillMemoTitleFeed(storage.db)]).then(
-    ([state, pendingTitles]) => { if (!shuttingDown && (state.remaining || pendingTitles)) searchBackfillTimer = setTimeout(backfillSearchIndex, 1000); },
+  searchBackfillTick = Promise.all([
+    backfillSearchDocumentsBatch(storage.db),
+    backfillMemoTitleFeed(storage.db),
+    migratePlaintextApiTokensBatch(storage.db, env),
+  ]).then(
+    ([state, pendingTitles, pendingTokens]) => { if (!shuttingDown && (state.remaining || pendingTitles || pendingTokens)) searchBackfillTimer = setTimeout(backfillSearchIndex, 1000); },
     (error) => {
       console.warn("[self-hosted] search segmentation backfill paused", error);
       if (!shuttingDown) searchBackfillTimer = setTimeout(backfillSearchIndex, 60_000);

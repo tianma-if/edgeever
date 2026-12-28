@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
   getRecentNotebookUpdate,
   getStartupNotebookTarget,
@@ -7,6 +7,7 @@ import {
   type StartupNotebookPreference,
 } from "@edgeever/shared/mobile-native";
 import {
+  readMobileClipboardUrlDetectionEnabled,
   readMobileImageCompressionEnabled,
   readMobileMemoListDensity,
   readMobileShowDescendantNotes,
@@ -14,14 +15,13 @@ import {
   readMobileTapBodyToEdit,
   rememberMobileNotebook,
   saveMobileShowDescendantNotes,
+  writeMobileClipboardUrlDetectionEnabled,
   writeMobileImageCompressionEnabled,
   writeMobileMemoListDensity,
   writeMobileStartupNotebookPreference,
   writeMobileTapBodyToEdit,
   type MobileMemoListDensity,
 } from "../../lib/preferences";
-import type { MobileLocaleMode } from "../WorkspaceSettingsView";
-import { isEnglishMobileLocale } from "../workspace-utils";
 
 export const ALL_NOTES_ID = "all";
 
@@ -30,7 +30,6 @@ export function useWorkspacePreferences({
   activeNotebookId,
   dataScope,
   isInitialNotebookRefreshPending,
-  localePreference,
   memoView,
   notebooks,
   notebooksQueryIsError,
@@ -43,7 +42,6 @@ export function useWorkspacePreferences({
   activeNotebookId: string;
   dataScope: string;
   isInitialNotebookRefreshPending: boolean;
-  localePreference: MobileLocaleMode;
   memoView: "notebook" | "trash";
   notebooks: Notebook[];
   notebooksQueryIsError: boolean;
@@ -59,7 +57,6 @@ export function useWorkspacePreferences({
   const [startupNotebookPending, setStartupNotebookPending] = useState(true);
   const [startupNotebookSaving, setStartupNotebookSaving] = useState(false);
   const [startupNotebookSaveFailed, setStartupNotebookSaveFailed] = useState(false);
-  const autoSelectedDemoNotebookRef = useRef(false);
 
   const [memoListDensity, setMemoListDensity] = useState<MobileMemoListDensity>("preview");
   const [imageCompressionEnabled, setImageCompressionEnabled] = useState(true);
@@ -67,6 +64,8 @@ export function useWorkspacePreferences({
   const [showDescendantNotes, setShowDescendantNotes] = useState<boolean | null>(null);
   const [showDescendantNotesSaveFailed, setShowDescendantNotesSaveFailed] = useState(false);
   const [tapBodyToEditEnabled, setTapBodyToEditEnabled] = useState(false);
+  const [clipboardUrlDetectionEnabled, setClipboardUrlDetectionEnabled] = useState(false);
+  const [clipboardUrlDetectionLoaded, setClipboardUrlDetectionLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -119,35 +118,6 @@ export function useWorkspacePreferences({
   ]);
 
   useEffect(() => {
-    if (initialStartupNotebookState?.preference.mode !== "all") return;
-    const english = isEnglishMobileLocale(localePreference);
-    const notebookIdForSlug = (slug: string, fallbackId: string) =>
-      notebooks.find((notebook) => notebook.slug === slug)?.id ?? fallbackId;
-    const preferredNotebookId = notebookIdForSlug(
-      english ? "feature-demos" : "demo-features",
-      english ? "nb_demo_features_en" : "nb_demo_features",
-    );
-    const alternateNotebookId = notebookIdForSlug(
-      english ? "demo-features" : "feature-demos",
-      english ? "nb_demo_features" : "nb_demo_features_en",
-    );
-
-    if (!notebooks.some((notebook) => notebook.id === preferredNotebookId)) {
-      return;
-    }
-
-    if (!autoSelectedDemoNotebookRef.current && activeNotebookId === ALL_NOTES_ID && !selectedTag) {
-      autoSelectedDemoNotebookRef.current = true;
-      setActiveNotebookId(preferredNotebookId);
-      return;
-    }
-
-    if (activeNotebookId === alternateNotebookId) {
-      setActiveNotebookId(preferredNotebookId);
-    }
-  }, [activeNotebookId, initialStartupNotebookState, localePreference, notebooks, selectedTag, setActiveNotebookId]);
-
-  useEffect(() => {
     if (notebooksQueryIsSuccess && !notebooksQueryIsFetching && activeNotebookId !== ALL_NOTES_ID && !activeNotebook) {
       setActiveNotebookId(ALL_NOTES_ID);
     }
@@ -178,6 +148,12 @@ export function useWorkspacePreferences({
         setMemoListDensity(density);
       }
     });
+    readMobileClipboardUrlDetectionEnabled().then((enabled) => {
+      if (mounted) {
+        setClipboardUrlDetectionEnabled(enabled);
+        setClipboardUrlDetectionLoaded(true);
+      }
+    });
 
     return () => {
       mounted = false;
@@ -205,8 +181,12 @@ export function useWorkspacePreferences({
     void writeMobileTapBodyToEdit(enabled).catch(() => undefined);
   };
 
+  const handleClipboardUrlDetectionChange = (enabled: boolean) => {
+    setClipboardUrlDetectionEnabled(enabled);
+    void writeMobileClipboardUrlDetectionEnabled(enabled).catch(() => undefined);
+  };
+
   return {
-    autoSelectedDemoNotebookRef,
     startupNotebookPreference,
     startupNotebookPending,
     setStartupNotebookPending,
@@ -218,9 +198,12 @@ export function useWorkspacePreferences({
     showDescendantNotes,
     showDescendantNotesSaveFailed,
     tapBodyToEditEnabled,
+    clipboardUrlDetectionEnabled,
+    clipboardUrlDetectionLoaded,
     handleMemoListDensityChange,
     handleImageCompressionChange,
     handleShowDescendantNotesChange,
     handleTapBodyToEditChange,
+    handleClipboardUrlDetectionChange,
   };
 }

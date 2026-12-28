@@ -491,7 +491,7 @@ export const getTableMemoSource = async (db: DatabaseAdapter, workspaceId: strin
 
 export const getSharedMemoWriteState = (db: DatabaseAdapter, workspaceId: string, memoId: string) => db.prepare(
   `SELECT m.id, m.notebook_id, m.title, m.tags_json, c.revision, c.content_hash,
-          h.revision AS shared_table_revision, c.shared_table_revision AS memo_shared_revision, h.header_json, h.row_count
+          h.revision AS shared_table_revision, c.shared_table_revision AS memo_shared_revision, h.header_json, h.row_count, h.max_position
    FROM ee_table_activation a JOIN ee_table_heads h ON h.migration_run_id = a.run_id
    JOIN memos m ON m.id = h.table_id AND m.workspace_id = h.workspace_id
    JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = h.workspace_id
@@ -500,7 +500,7 @@ export const getSharedMemoWriteState = (db: DatabaseAdapter, workspaceId: string
      AND (c.shared_table_revision IS NOT NULL OR EXISTS (SELECT 1 FROM ee_table_marked_memos t WHERE t.memo_id = c.memo_id))`,
 ).bind(workspaceId, memoId).first<{
   id: string; notebook_id: string; title: string | null; tags_json: string; revision: number; content_hash: string;
-  shared_table_revision: number; memo_shared_revision: number | null; header_json: string; row_count: number;
+  shared_table_revision: number; memo_shared_revision: number | null; header_json: string; row_count: number; max_position: number;
 }>();
 
 export const readPageRow = async (db: DatabaseAdapter, workspaceId: string, tableId: string, recordId: string) => {

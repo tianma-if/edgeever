@@ -1,13 +1,33 @@
 import { describe, expect, test } from "bun:test";
-import { emailImapManifest, feishuDocsManifest, notionManifest } from "@edgeever/connectors";
 import { enUS } from "../i18n/resources/en-US.ts";
 import { zhCN } from "../i18n/resources/zh-CN.ts";
 import {
   classifySyncOutcome,
   getInitialSyncPolicy,
   getZeroResultTroubleshootingKeys,
-  hasFeishuPullScope,
 } from "./connector-setup.ts";
+
+const mockUniversalManifest = {
+  id: "mock-docs",
+  category: "docs",
+  name: "Mock Docs",
+  description: "Universal docs connector manifest.",
+  runtimes: ["cloudflare", "docker", "desktop"],
+  capabilities: ["browse", "pull", "push"],
+  credentialFields: [],
+  bindingFields: [],
+};
+
+const mockDesktopOnlyManifest = {
+  id: "mock-desktop-mail",
+  category: "email",
+  name: "Mock Desktop Mail",
+  description: "Desktop-only mail connector manifest.",
+  runtimes: ["desktop"],
+  capabilities: ["browse", "pull"],
+  credentialFields: [],
+  bindingFields: [],
+};
 
 const resolveKey = (catalog, path) =>
   path.split(".").reduce((acc, part) => (acc && typeof acc === "object" ? acc[part] : undefined), catalog);
@@ -43,49 +63,41 @@ const makeIngestResponse = (overrides = {}) => ({
 
 describe("connector first-time setup policies and outcome classification", () => {
   test("initial sync policy enforces safe pull-only on bidirectional, skips push-only, and handles desktop-only connectors", () => {
-    expect(getInitialSyncPolicy(notionManifest, "pull", { executableHere: true })).toEqual({
+    expect(getInitialSyncPolicy(mockUniversalManifest, "pull", { executableHere: true })).toEqual({
       canAutoSync: true,
       pullOnly: true,
       reason: "ready",
     });
 
-    expect(getInitialSyncPolicy(notionManifest, "bidirectional", { executableHere: true })).toEqual({
+    expect(getInitialSyncPolicy(mockUniversalManifest, "bidirectional", { executableHere: true })).toEqual({
       canAutoSync: true,
       pullOnly: true,
       reason: "safe-pull-only",
     });
 
-    expect(getInitialSyncPolicy(notionManifest, "push", { executableHere: true })).toEqual({
+    expect(getInitialSyncPolicy(mockUniversalManifest, "push", { executableHere: true })).toEqual({
       canAutoSync: false,
       pullOnly: false,
       reason: "push-only",
     });
 
-    expect(getInitialSyncPolicy(notionManifest, "pull", { bindingEnabled: false, executableHere: true })).toEqual({
+    expect(getInitialSyncPolicy(mockUniversalManifest, "pull", { bindingEnabled: false, executableHere: true })).toEqual({
       canAutoSync: false,
       pullOnly: true,
       reason: "disabled",
     });
 
-    expect(getInitialSyncPolicy(emailImapManifest, "pull", { executableHere: false })).toEqual({
+    expect(getInitialSyncPolicy(mockDesktopOnlyManifest, "pull", { executableHere: false })).toEqual({
       canAutoSync: false,
       pullOnly: true,
       reason: "desktop-required",
     });
 
-    expect(getInitialSyncPolicy(emailImapManifest, "pull", { executableHere: true })).toEqual({
+    expect(getInitialSyncPolicy(mockDesktopOnlyManifest, "pull", { executableHere: true })).toEqual({
       canAutoSync: true,
       pullOnly: true,
       reason: "ready",
     });
-  });
-
-  test("detects Feishu pull scope configuration", () => {
-    expect(hasFeishuPullScope({})).toBe(false);
-    expect(hasFeishuPullScope({ folderToken: "  ", wikiSpaceId: "", documentIds: "" })).toBe(false);
-    expect(hasFeishuPullScope({ folderToken: "fldcn123" })).toBe(true);
-    expect(hasFeishuPullScope({ wikiSpaceId: "7123456" })).toBe(true);
-    expect(hasFeishuPullScope({ documentIds: "https://foo.feishu.cn/docx/doxcn1" })).toBe(true);
   });
 
   test("classifies imported, empty, unchanged, pushed, and conflict outcomes accurately", () => {
@@ -126,34 +138,16 @@ describe("connector first-time setup policies and outcome classification", () =>
     expect(conflict.primaryMemoId).toBe("memo_conflict");
   });
 
-  test("returns provider-specific troubleshooting keys that exist in both zh-CN and en-US catalogs", () => {
-    const cases = [
-      getZeroResultTroubleshootingKeys(notionManifest.id, {}),
-      getZeroResultTroubleshootingKeys(notionManifest.id, { query: "roadmap" }),
-      getZeroResultTroubleshootingKeys(feishuDocsManifest.id, {}),
-      getZeroResultTroubleshootingKeys(feishuDocsManifest.id, { folderToken: "fldcn123" }),
-      getZeroResultTroubleshootingKeys(emailImapManifest.id, { mailbox: "INBOX" }),
-      getZeroResultTroubleshootingKeys(emailImapManifest.id, { mailbox: "INBOX", senderFilter: "@substack.com" }),
-      getZeroResultTroubleshootingKeys("custom-provider", {}),
-    ];
+  test("returns generic troubleshooting keys that exist in both zh-CN and en-US catalogs", () => {
+    const keys = getZeroResultTroubleshootingKeys("custom-provider", {});
+    expect(keys).toEqual([
+      "connectors.troubleshooting.generic.checkPermissions",
+      "connectors.troubleshooting.generic.checkFilters",
+    ]);
 
-    expect(cases[0]).toContain("connectors.troubleshooting.notion.sharePages");
-    expect(cases[0]).not.toContain("connectors.troubleshooting.notion.checkFilters");
-    expect(cases[1]).toContain("connectors.troubleshooting.notion.checkFilters");
-
-    expect(cases[2][0]).toBe("connectors.troubleshooting.feishu.missingScope");
-    expect(cases[3]).not.toContain("connectors.troubleshooting.feishu.missingScope");
-
-    expect(cases[4]).toContain("connectors.troubleshooting.imap.checkFolder");
-    expect(cases[4]).not.toContain("connectors.troubleshooting.imap.checkFilters");
-    expect(cases[5]).toContain("connectors.troubleshooting.imap.checkFilters");
-
-    for (const keys of cases) {
-      expect(keys.length).toBeGreaterThan(0);
-      for (const key of keys) {
-        expect(typeof resolveKey(zhCN, key)).toBe("string");
-        expect(typeof resolveKey(enUS, key)).toBe("string");
-      }
+    for (const key of keys) {
+      expect(typeof resolveKey(zhCN, key)).toBe("string");
+      expect(typeof resolveKey(enUS, key)).toBe("string");
     }
   });
 });

@@ -88,7 +88,7 @@ describe("README contributors wall sync", () => {
     expect(calls).toContain("api users/fresh-user");
   });
 
-  test("appends and idempotently updates the contributors section across all nine READMEs", () => {
+  test("appends and idempotently updates the contributors section across all eleven READMEs", () => {
     const tempRoot = mkdtempSync(join(tmpdir(), "edgeever-readme-contributors-"));
     try {
       for (const { file } of README_CONTRIBUTOR_SECTIONS) {

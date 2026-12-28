@@ -122,6 +122,15 @@ describe("NotebookPane sidebar collapse", () => {
     expect(source).toContain("<ChevronsRight");
     expect(profileRow).toContain("<SidebarCollapseButton");
     expect(profileRow.indexOf('t("notebookPane.profile")')).toBeLessThan(profileRow.indexOf("<SidebarCollapseButton"));
+    expect(profileRow).toContain('data-cloud-badge="true"');
+    expect(profileRow).toContain('data-cloud-tier={cloudTier}');
+    expect(profileRow).toContain("{profileIcon}");
+    expect(source).toContain("resolveSafeAvatarUrl(user?.avatarUrl)");
+    expect(source).toContain("resolveAvatarInitials(user, 1)");
+    expect(source).toContain('data-profile-avatar="true"');
+    expect(source).toContain('data-profile-avatar-initials="true"');
+    expect(source).toContain('referrerPolicy="no-referrer"');
+    expect(source).toContain("icon={profileIcon}");
   });
 
   test("renders an icon rail of primary destinations while the notebook tree is collapsed", () => {
@@ -156,7 +165,7 @@ describe("NotebookPane sidebar collapse", () => {
 
 describe("NotebookPane tree expansion persistence", () => {
   test("stores collapsed branches outside individual tree items", () => {
-    const treeItemSource = readFileSync(new URL("./NotebookTreeItem.tsx", import.meta.url), "utf8");
+    const treeItemSource = readFileSync(new URL("./NotebookTreeItem.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
     expect(source).toContain("readNotebookTreeCollapsedIdsPreference");
     expect(source).toContain("writeNotebookTreeCollapsedIdsPreference(collapsedNotebookIds)");
@@ -225,7 +234,7 @@ const CLICK_GUARD = `                      aria-disabled="true"
 
 describe("NotebookTreeItem inbox delete affordance", () => {
   test("explains why the starter Inbox notebook has no working delete action", () => {
-    const treeItemSource = readFileSync(new URL("./NotebookTreeItem.tsx", import.meta.url), "utf8");
+    const treeItemSource = readFileSync(new URL("./NotebookTreeItem.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const catalogs = ["en-US", "zh-CN", "ja", "pl"].map((locale) =>
       readFileSync(new URL(`../../../../packages/shared/src/i18n/${locale}.ts`, import.meta.url), "utf8"),
     );
@@ -272,5 +281,30 @@ describe("Shared-with-me sidebar visibility", () => {
     expect(workspace).toContain("Boolean(sharedWithMeSummaryQuery.data?.hasShared) || memoView === \"shared\"");
     expect(workspace).toContain("showSharedWithMe={queries.showSharedWithMeEntry}");
     expect(workspace).toContain('queryClient.invalidateQueries({ queryKey: ["shared-with-me-summary"] })');
+  });
+});
+
+describe("Cloud trial sidebar entry", () => {
+  test("places a clickable underlined charcoal trial link in the bottom-left footer and marks native handling", () => {
+    const sidebarWrapper = readFileSync(new URL("./workspace/WorkspaceSidebarAndList.tsx", import.meta.url), "utf8");
+    const catalogs = ["en-US", "zh-CN", "zh-TW", "ja", "de", "es", "fr", "pl", "ru"].map((locale) =>
+      readFileSync(new URL(`../../../../packages/shared/src/i18n/${locale}.ts`, import.meta.url), "utf8"),
+    );
+
+    expect(source).toContain('data-cloud-trial-entry="true"');
+    expect(source).toContain('t("accountInfo.cloudTrialDaysLeft"');
+    expect(source).toContain('t("accountInfo.cloudTrialBuy")');
+    expect(source).toContain("text-slate-900 underline decoration-slate-900/45 underline-offset-[3px]");
+    expect(source).toContain("{cloud && cloudTier && !showSidebarTrialLink ? (");
+    expect(sidebarWrapper).toContain('data-cloud-trial-handled={cloud?.isTrial && cloud?.billingUrl ? "true" : undefined}');
+
+    const trialBlock = source.split('data-cloud-trial-entry="true"')[1]?.split("</a>")[0] ?? "";
+    expect(trialBlock).not.toContain("emerald");
+    expect(trialBlock).not.toContain("green");
+
+    for (const catalog of catalogs) {
+      expect(catalog).toContain("cloudTrialDaysLeft");
+      expect(catalog).toContain("cloudTrialBuy");
+    }
   });
 });

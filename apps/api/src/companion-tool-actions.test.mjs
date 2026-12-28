@@ -4,6 +4,7 @@ import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Hono } from "hono";
 import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
+import { registerSharedTableRoutes } from "./shared-table-routes.ts";
 import { registerCompanionRoutes } from "./companion-routes.ts";
 import { beginCompanionTurn, checkpointCompanionTurn, clearCompanionHistory, saveCompanionMemory } from "./companion-service.ts";
 import { createPosterDocument, serializePosterDocument, parsePosterDocument, createDefaultTableDocument, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeTableDocument } from "@edgeever/shared";
@@ -856,12 +857,23 @@ describe("shared companion MCP adapter", () => {
     const f = await setup();
     const doc = createDefaultTableDocument();
     doc.fields[0].page = true;
+    doc.records.push({ ...doc.records[0], id: "http_first" });
     const table = await createMemoRecord(f.db, scope.workspaceId, {
       notebookId: "ideas",
       title: "Topics",
       contentMarkdown: serializeTableDocument(doc),
     }, actor, "owner");
     const recordId = doc.records[0].id;
+    const app = new Hono();
+    app.use("*", async (c, next) => { c.set("auth", f.context.get("auth")); await next(); });
+    registerSharedTableRoutes(app);
+    const request = (suffix, method, body) => app.request(`/api/v1/memos/${table.id}/table/page${suffix}`, {
+      method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }, f.context.env);
+    const openHttp = recordId => request("", "POST", { recordId });
+    expect((await request("-notebook", "PUT", { notebookId: "target" })).status).toBe(200);
+    const first = await openHttp("http_first");
+    expect(first.status).toBe(201);
     const sources = [];
     const run = { tools: [], todos: [], questions: [] };
     const tools = createCompanionTools({
@@ -877,7 +889,7 @@ describe("shared companion MCP adapter", () => {
     expect(created).toMatchObject({
       applied: true,
       created: true,
-      notebookId: "ideas",
+      notebookId: "target",
       rowPage: { tableId: table.id, recordId },
       content: "",
       truncated: false,
@@ -906,5 +918,12 @@ describe("shared companion MCP adapter", () => {
     // get_table_records exposes the linked rowMemoId.
     const tableRead = await tools.get_table_records.execute({ memoId: table.id, recordId });
     expect(tableRead.records[0].rowMemoId).toBe(created.id);
+
+    expect(await tools.open_table_row_memo.execute({ memoId: table.id, recordId: "http_first" })).toMatchObject({
+      created: false, id: (await first.json()).memo.id, notebookId: "target",
+    });
+    const response = await openHttp(recordId);
+    expect(response.status).toBe(200);
+    expect((await response.json()).memo).toMatchObject({ id: created.id, notebookId: "target" });
   });
 });

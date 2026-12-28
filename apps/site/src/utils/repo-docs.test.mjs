@@ -1,4 +1,10 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, test } from "bun:test";
+import {
+  REPO_ROOT,
+  wrapMarkdownProcessorForRepoDocs,
+} from "./repo-doc-links.mjs";
 import {
   buildAiPluginPrompt,
   postProcessDocHtml,
@@ -105,5 +111,50 @@ describe("repo-docs single-source pipeline", () => {
   test("builds localized AI plugin prompts referencing raw markdown endpoints", () => {
     expect(buildAiPluginPrompt("zh-CN")).toContain("https://edgeever.org/docs/plugins.md");
     expect(buildAiPluginPrompt("en-US")).toContain("https://edgeever.org/en/docs/plugins.md");
+  });
+
+  test("rewrites relative markdown links in Astro-imported docs/ files via wrapped markdown processor", async () => {
+    const renderedCalls = [];
+    const baseProcessor = {
+      name: "mock-satteri",
+      async createRenderer() {
+        return {
+          render(content, renderOptions) {
+            renderedCalls.push({ content, renderOptions });
+            return { code: content, metadata: {} };
+          },
+        };
+      },
+    };
+
+    const wrapped = wrapMarkdownProcessorForRepoDocs(baseProcessor);
+    const renderer = await wrapped.createRenderer({});
+
+    const manualDoc = [
+      "普通用户请使用[从 Fork 在线部署](deploy-cloudflare-button.zh-CN.md)，",
+      "AI Agent 请使用[AI Agent 在线部署](agent-deploy-cloudflare.zh-CN.md#steps)，",
+      "或查看[英文手册](manual-deploy.md)与[Workers Builds](cloudflare-workers-builds.zh-CN.md)。",
+    ].join("");
+
+    const manualResult = await renderer.render(manualDoc, {
+      fileURL: pathToFileURL(path.join(REPO_ROOT, "docs", "manual-deploy.zh-CN.md")),
+    });
+
+    expect(manualResult.code).toContain(
+      "](https://github.com/tianma-if/edgeever/blob/main/docs/deploy-cloudflare-button.zh-CN.md)",
+    );
+    expect(manualResult.code).toContain(
+      "](https://github.com/tianma-if/edgeever/blob/main/docs/agent-deploy-cloudflare.zh-CN.md#steps)",
+    );
+    expect(manualResult.code).toContain("](/en/manual-deploy/)");
+    expect(manualResult.code).toContain(
+      "](https://github.com/tianma-if/edgeever/blob/main/docs/cloudflare-workers-builds.zh-CN.md)",
+    );
+
+    const blogResult = await renderer.render("See [post](relative-blog-link.md)", {
+      fileURL: pathToFileURL(path.join(REPO_ROOT, "apps", "site", "src", "content", "blog", "post.md")),
+    });
+    expect(blogResult.code).toBe("See [post](relative-blog-link.md)");
+    expect(renderedCalls).toHaveLength(2);
   });
 });

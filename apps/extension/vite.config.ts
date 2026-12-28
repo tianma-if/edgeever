@@ -30,7 +30,7 @@ export default defineConfig({
 
         // chrome.scripting.executeScript({ files }) loads classic scripts, so
         // capture must not inherit Vite's shared ESM chunks.
-        for (const name of ["capture", "capture-platform", "social-target"]) {
+        for (const name of ["capture", "capture-platform", "capture-tweet", "social-target"]) {
           const capture = await buildStandaloneScript({
             entryPoints: [fileURLToPath(new URL(`./src/${name}.ts`, import.meta.url))],
             outfile: `${name}.js`,
@@ -105,7 +105,6 @@ export default defineConfig({
         "zhihu-save": fileURLToPath(new URL("./zhihu-save.html", import.meta.url)),
         background: fileURLToPath(new URL("./src/background.ts", import.meta.url)),
         "capture-image": fileURLToPath(new URL("./src/capture-image.ts", import.meta.url)),
-        "capture-tweet": fileURLToPath(new URL("./src/capture-tweet.ts", import.meta.url)),
         "capture-github": fileURLToPath(new URL("./src/capture-github.ts", import.meta.url)),
         "capture-xhs": fileURLToPath(new URL("./src/capture-xhs.ts", import.meta.url)),
         "capture-zhihu": fileURLToPath(new URL("./src/capture-zhihu.ts", import.meta.url)),

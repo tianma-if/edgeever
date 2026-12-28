@@ -79,7 +79,10 @@ fn reset_sync_mirror(database: &Connection) -> Result<(), String> {
          WHERE id NOT IN (SELECT id FROM _edgeever_bootstrap_preserved_notebooks);
          DELETE FROM _edgeever_sidecar_meta
          WHERE key IN ('sync.cursor', 'sync.identity', 'sync.last_synced_at')
-            OR key LIKE 'memo.remap-base:%';
+            OR key LIKE 'memo.remap-base:%'
+            OR key LIKE 'memo.remap:%'
+            OR key LIKE 'notebook.remap:%'
+            OR key LIKE 'template.remap:%';
          INSERT INTO _edgeever_sidecar_meta (key, value, updated_at)
          VALUES ('sync.bootstrap.reset_pending', '1', strftime('%Y-%m-%dT%H:%M:%fZ','now'))
          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;",

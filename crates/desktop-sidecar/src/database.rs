@@ -153,6 +153,171 @@ fn ensure_sidecar_schema(connection: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+fn ensure_sidecar_search_schema(connection: &Connection) -> rusqlite::Result<()> {
+    connection.execute_batch(
+        "CREATE TABLE IF NOT EXISTS _edgeever_sidecar_search_docs (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           memo_id TEXT NOT NULL UNIQUE,
+           haystack TEXT NOT NULL DEFAULT '',
+           bigrams TEXT NOT NULL DEFAULT '',
+           dirty INTEGER NOT NULL DEFAULT 1
+         );
+         CREATE INDEX IF NOT EXISTS idx_sidecar_search_docs_dirty
+           ON _edgeever_sidecar_search_docs(dirty) WHERE dirty = 1;
+         CREATE VIRTUAL TABLE IF NOT EXISTS _edgeever_sidecar_fts_trigram USING fts5(
+           memo_id UNINDEXED,
+           haystack,
+           content = '_edgeever_sidecar_search_docs',
+           content_rowid = 'id',
+           tokenize = 'trigram'
+         );
+         CREATE VIRTUAL TABLE IF NOT EXISTS _edgeever_sidecar_fts_bigrams USING fts5(
+           memo_id UNINDEXED,
+           bigrams,
+           content = '_edgeever_sidecar_search_docs',
+           content_rowid = 'id',
+           tokenize = 'unicode61 remove_diacritics 0 tokenchars ''_'''
+         );
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_search_docs_ai
+         AFTER INSERT ON _edgeever_sidecar_search_docs BEGIN
+           INSERT INTO _edgeever_sidecar_fts_trigram(rowid, memo_id, haystack)
+           VALUES (NEW.id, NEW.memo_id, NEW.haystack);
+           INSERT INTO _edgeever_sidecar_fts_bigrams(rowid, memo_id, bigrams)
+           VALUES (NEW.id, NEW.memo_id, NEW.bigrams);
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_search_docs_ad
+         AFTER DELETE ON _edgeever_sidecar_search_docs BEGIN
+           INSERT INTO _edgeever_sidecar_fts_trigram(_edgeever_sidecar_fts_trigram, rowid, memo_id, haystack)
+           VALUES ('delete', OLD.id, OLD.memo_id, OLD.haystack);
+           INSERT INTO _edgeever_sidecar_fts_bigrams(_edgeever_sidecar_fts_bigrams, rowid, memo_id, bigrams)
+           VALUES ('delete', OLD.id, OLD.memo_id, OLD.bigrams);
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_search_docs_au_haystack
+         AFTER UPDATE OF haystack ON _edgeever_sidecar_search_docs
+         WHEN OLD.haystack <> NEW.haystack BEGIN
+           INSERT INTO _edgeever_sidecar_fts_trigram(_edgeever_sidecar_fts_trigram, rowid, memo_id, haystack)
+           VALUES ('delete', OLD.id, OLD.memo_id, OLD.haystack);
+           INSERT INTO _edgeever_sidecar_fts_trigram(rowid, memo_id, haystack)
+           VALUES (NEW.id, NEW.memo_id, NEW.haystack);
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_search_docs_au_bigrams
+         AFTER UPDATE OF bigrams ON _edgeever_sidecar_search_docs
+         WHEN OLD.bigrams <> NEW.bigrams BEGIN
+           INSERT INTO _edgeever_sidecar_fts_bigrams(_edgeever_sidecar_fts_bigrams, rowid, memo_id, bigrams)
+           VALUES ('delete', OLD.id, OLD.memo_id, OLD.bigrams);
+           INSERT INTO _edgeever_sidecar_fts_bigrams(rowid, memo_id, bigrams)
+           VALUES (NEW.id, NEW.memo_id, NEW.bigrams);
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_memos_ai
+         AFTER INSERT ON memos BEGIN
+           INSERT INTO _edgeever_sidecar_search_docs (memo_id, haystack, bigrams, dirty)
+           SELECT m.id,
+                  lower(COALESCE(NULLIF(m.title, ''), '无标题笔记') || ' ' || m.excerpt || ' ' || c.content_text || ' ' || m.tags_json),
+                  '',
+                  1
+           FROM memos m
+           JOIN memo_contents c ON c.memo_id = m.id
+           WHERE m.id = NEW.id
+           ON CONFLICT(memo_id) DO UPDATE SET
+             haystack = excluded.haystack,
+             dirty = CASE WHEN _edgeever_sidecar_search_docs.haystack = excluded.haystack THEN _edgeever_sidecar_search_docs.dirty ELSE 1 END;
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_memos_au_fields
+         AFTER UPDATE OF title, excerpt, tags_json ON memos
+         WHEN OLD.title IS NOT NEW.title OR OLD.excerpt IS NOT NEW.excerpt OR OLD.tags_json IS NOT NEW.tags_json BEGIN
+           INSERT INTO _edgeever_sidecar_search_docs (memo_id, haystack, bigrams, dirty)
+           SELECT m.id,
+                  lower(COALESCE(NULLIF(m.title, ''), '无标题笔记') || ' ' || m.excerpt || ' ' || c.content_text || ' ' || m.tags_json),
+                  '',
+                  1
+           FROM memos m
+           JOIN memo_contents c ON c.memo_id = m.id
+           WHERE m.id = NEW.id
+           ON CONFLICT(memo_id) DO UPDATE SET
+             haystack = excluded.haystack,
+             dirty = CASE WHEN _edgeever_sidecar_search_docs.haystack = excluded.haystack THEN _edgeever_sidecar_search_docs.dirty ELSE 1 END;
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_memos_au_id
+         AFTER UPDATE OF id ON memos
+         WHEN OLD.id <> NEW.id BEGIN
+           DELETE FROM _edgeever_sidecar_search_docs WHERE memo_id = OLD.id;
+           INSERT INTO _edgeever_sidecar_search_docs (memo_id, haystack, bigrams, dirty)
+           SELECT m.id,
+                  lower(COALESCE(NULLIF(m.title, ''), '无标题笔记') || ' ' || m.excerpt || ' ' || c.content_text || ' ' || m.tags_json),
+                  '',
+                  1
+           FROM memos m
+           JOIN memo_contents c ON c.memo_id = m.id
+           WHERE m.id = NEW.id
+           ON CONFLICT(memo_id) DO UPDATE SET
+             haystack = excluded.haystack,
+             dirty = CASE WHEN _edgeever_sidecar_search_docs.haystack = excluded.haystack THEN _edgeever_sidecar_search_docs.dirty ELSE 1 END;
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_memos_ad
+         AFTER DELETE ON memos BEGIN
+           DELETE FROM _edgeever_sidecar_search_docs WHERE memo_id = OLD.id;
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_memo_contents_ai
+         AFTER INSERT ON memo_contents BEGIN
+           INSERT INTO _edgeever_sidecar_search_docs (memo_id, haystack, bigrams, dirty)
+           SELECT m.id,
+                  lower(COALESCE(NULLIF(m.title, ''), '无标题笔记') || ' ' || m.excerpt || ' ' || c.content_text || ' ' || m.tags_json),
+                  '',
+                  1
+           FROM memos m
+           JOIN memo_contents c ON c.memo_id = m.id
+           WHERE m.id = NEW.memo_id
+           ON CONFLICT(memo_id) DO UPDATE SET
+             haystack = excluded.haystack,
+             dirty = CASE WHEN _edgeever_sidecar_search_docs.haystack = excluded.haystack THEN _edgeever_sidecar_search_docs.dirty ELSE 1 END;
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_memo_contents_au
+         AFTER UPDATE OF content_text ON memo_contents
+         WHEN OLD.content_text IS NOT NEW.content_text BEGIN
+           INSERT INTO _edgeever_sidecar_search_docs (memo_id, haystack, bigrams, dirty)
+           SELECT m.id,
+                  lower(COALESCE(NULLIF(m.title, ''), '无标题笔记') || ' ' || m.excerpt || ' ' || c.content_text || ' ' || m.tags_json),
+                  '',
+                  1
+           FROM memos m
+           JOIN memo_contents c ON c.memo_id = m.id
+           WHERE m.id = NEW.memo_id
+           ON CONFLICT(memo_id) DO UPDATE SET
+             haystack = excluded.haystack,
+             dirty = CASE WHEN _edgeever_sidecar_search_docs.haystack = excluded.haystack THEN _edgeever_sidecar_search_docs.dirty ELSE 1 END;
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_memo_contents_au_id
+         AFTER UPDATE OF memo_id ON memo_contents
+         WHEN OLD.memo_id <> NEW.memo_id BEGIN
+           DELETE FROM _edgeever_sidecar_search_docs WHERE memo_id = OLD.memo_id;
+           INSERT INTO _edgeever_sidecar_search_docs (memo_id, haystack, bigrams, dirty)
+           SELECT m.id,
+                  lower(COALESCE(NULLIF(m.title, ''), '无标题笔记') || ' ' || m.excerpt || ' ' || c.content_text || ' ' || m.tags_json),
+                  '',
+                  1
+           FROM memos m
+           JOIN memo_contents c ON c.memo_id = m.id
+           WHERE m.id = NEW.memo_id
+           ON CONFLICT(memo_id) DO UPDATE SET
+             haystack = excluded.haystack,
+             dirty = CASE WHEN _edgeever_sidecar_search_docs.haystack = excluded.haystack THEN _edgeever_sidecar_search_docs.dirty ELSE 1 END;
+         END;
+         CREATE TRIGGER IF NOT EXISTS trg_sidecar_memo_contents_ad
+         AFTER DELETE ON memo_contents BEGIN
+           DELETE FROM _edgeever_sidecar_search_docs WHERE memo_id = OLD.memo_id;
+         END;
+         INSERT OR IGNORE INTO _edgeever_sidecar_search_docs (memo_id, haystack, bigrams, dirty)
+         SELECT m.id,
+                lower(COALESCE(NULLIF(m.title, ''), '无标题笔记') || ' ' || m.excerpt || ' ' || c.content_text || ' ' || m.tags_json),
+                '',
+                1
+         FROM memos m
+         JOIN memo_contents c ON c.memo_id = m.id;",
+    )?;
+    crate::memo::sync_dirty_bigrams(connection)?;
+    Ok(())
+}
+
 fn copy_directory(source: &Path, destination: &Path) -> io::Result<()> {
     if !source.exists() {
         return Ok(());
@@ -302,6 +467,7 @@ pub(crate) fn restore_database(
     fs::remove_file(&source_copy).map_err(|error| error.to_string())?;
     apply_migrations(database, migrations).map_err(|error| error.to_string())?;
     ensure_sidecar_schema(database).map_err(|error| error.to_string())?;
+    ensure_sidecar_search_schema(database).map_err(|error| error.to_string())?;
     let resource_source = if resource_restore_source.is_dir() {
         resource_restore_source.as_path()
     } else {
@@ -332,6 +498,7 @@ pub(crate) fn open_database(root: &Path, migrations: &Path) -> rusqlite::Result<
         backup_database(&connection, root)?;
     }
     apply_migrations(&connection, migrations)?;
+    ensure_sidecar_search_schema(&connection)?;
     for path in [
         root.join("edgeever.sqlite"),
         root.join("edgeever.sqlite-wal"),

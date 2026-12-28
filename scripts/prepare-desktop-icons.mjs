@@ -67,7 +67,6 @@ const renderIconPng = async (sourceBuffer, size, destination) => {
     .toFile(destination);
 };
 
-const TRAY_TEMPLATE_ALPHA_THRESHOLD = 80;
 const TRAY_MARK_CENTER = { x: 627, y: 580 };
 // 22pt matches other macOS menu-bar extras. A round stroke adds ink so the
 // open cat face keeps up with filled marks like Notion and WeChat.
@@ -148,11 +147,12 @@ export const prepareTrayIcons = async ({
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
+    // Preserve anti-aliased edge alpha for crisp Retina menu-bar curves while
+    // normalizing RGB to pure black so macOS Template tinting stays clean.
     for (let offset = 0; offset < data.length; offset += 4) {
       data[offset] = 0;
       data[offset + 1] = 0;
       data[offset + 2] = 0;
-      data[offset + 3] = data[offset + 3] >= TRAY_TEMPLATE_ALPHA_THRESHOLD ? 255 : 0;
     }
     await sharp(data, {
       raw: { width: info.width, height: info.height, channels: 4 },

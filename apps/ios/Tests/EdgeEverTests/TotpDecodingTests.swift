@@ -160,11 +160,11 @@ final class TotpDecodingTests: XCTestCase {
 
     // MARK: - Formatting
 
-    func testCodeSanitizerAndSecretGrouping() {
+    func testCodeSanitizerAndSecretNormalization() {
         XCTAssertEqual(TotpFormat.sanitizeCode("12 34-5678"), "123456")
         XCTAssertEqual(TotpFormat.sanitizeCode("abc"), "")
-        XCTAssertEqual(TotpFormat.groupedSecret("jbswy3dpehpk3pxp"), "JBSW Y3DP EHPK 3PXP")
-        XCTAssertEqual(TotpFormat.groupedSecret("ABCDEF"), "ABCD EF")
+        XCTAssertEqual(TotpFormat.normalizedSecret("jbsw y3dp ehpk 3pxp"), "JBSWY3DPEHPK3PXP")
+        XCTAssertEqual(TotpFormat.normalizedSecret("ABCDEF"), "ABCDEF")
     }
 
     func testQRCodeImageIsGenerated() {

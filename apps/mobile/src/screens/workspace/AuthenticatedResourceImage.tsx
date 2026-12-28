@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Image as RNImage, Platform, StyleSheet, View, type ImageStyle, type StyleProp } from "react-native";
 import { SvgXml } from "react-native-svg";
 import { ActivityIndicator } from "../../components/icons";
-import { Alert } from "../../components/LocalizedText";
+import { Alert, Pressable, Text } from "../../components/LocalizedText";
 import type { ImageSize } from "../../lib/mobile-image-zoom";
-import { formatMobileCopy, getMobileCatalog, type MobileLocale } from "../../lib/mobile-locale";
+import { formatMobileCopy, getMobileCatalog, useMobileLocale, type MobileLocale } from "../../lib/mobile-locale";
 import {
   isProtectedResourceSource,
   loadProtectedResourceDataUrl,
@@ -134,6 +134,7 @@ export const AuthenticatedResourceImage = ({
   session: SessionLike;
   style: StyleProp<ImageStyle>;
 }) => {
+  const { resolvedLocale } = useMobileLocale();
   const headerSource = useMemo(() => getAuthenticatedResourceSource(href, session), [href, session]);
   const isProtected = isProtectedResourceSource(href, session);
   // Protected images: wait for the data URL so we never paint a failed first frame.
@@ -143,6 +144,7 @@ export const AuthenticatedResourceImage = ({
   const [aspectRatio, setAspectRatio] = useState(16 / 9);
   const [svgXml, setSvgXml] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const svgRequestStartedRef = useRef(false);
   const svgSourceKeyRef = useRef("");
   const svgSourceKey = displaySource ? getAuthenticatedSvgCacheKey(displaySource) : "";
@@ -176,7 +178,7 @@ export const AuthenticatedResourceImage = ({
     return () => {
       cancelled = true;
     };
-  }, [headerSource, href, loadResourceBlob, onLoadFailure, session]);
+  }, [headerSource, href, loadResourceBlob, onLoadFailure, retryNonce, session]);
 
   useEffect(() => {
     svgSourceKeyRef.current = svgSourceKey;
@@ -228,13 +230,27 @@ export const AuthenticatedResourceImage = ({
   }
 
   if (!displaySource || loadFailed) {
+    if (loadFailed) {
+      return (
+        <Pressable
+          accessibilityLabel={getMobileCatalog(resolvedLocale).mobile.common.imageLoadFailed}
+          accessibilityRole="button"
+          onPress={() => setRetryNonce((value) => value + 1)}
+          style={[imageStyle, resourceImageStyles.previewPlaceholder]}
+        >
+          <Text style={resourceImageStyles.previewFailedText}>
+            {getMobileCatalog(resolvedLocale).mobile.common.imageLoadFailed}
+          </Text>
+        </Pressable>
+      );
+    }
     return (
       <View
         accessibilityLabel={alt || undefined}
         accessible={Boolean(alt)}
         style={[imageStyle, resourceImageStyles.previewPlaceholder]}
       >
-        {loadFailed ? null : <ActivityIndicator color="#94a3b8" />}
+        <ActivityIndicator color="#94a3b8" />
       </View>
     );
   }
@@ -270,16 +286,28 @@ export const resourceImageStyles = StyleSheet.create({
     justifyContent: "center",
     padding: 16,
   },
-  previewClose: {
-    alignItems: "center",
-    backgroundColor: "rgba(15,23,42,0.78)",
-    borderRadius: 999,
-    height: 46,
-    justifyContent: "center",
+  previewTopActions: {
+    flexDirection: "row",
+    gap: 10,
     position: "absolute",
     right: 18,
     top: 54,
-    width: 46,
+  },
+  previewActionButton: {
+    alignItems: "center",
+    backgroundColor: "rgba(15,23,42,0.72)",
+    borderRadius: 999,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  previewClose: {
+    alignItems: "center",
+    backgroundColor: "rgba(15,23,42,0.72)",
+    borderRadius: 999,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
   },
   previewImage: {
     height: "100%",
@@ -288,5 +316,12 @@ export const resourceImageStyles = StyleSheet.create({
   previewPlaceholder: {
     alignItems: "center",
     justifyContent: "center",
+  },
+  previewFailedText: {
+    color: "#94a3b8",
+    fontSize: 14,
+    fontWeight: "600",
+    paddingHorizontal: 16,
+    textAlign: "center",
   },
 });

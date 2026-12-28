@@ -1,15 +1,31 @@
 import { ApiRequestError } from "@edgeever/client/mobile";
 import { useMutation } from "@tanstack/react-query";
-import { KeyRound } from "../components/icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   StyleSheet,
   View,
 } from "react-native";
+import { ActivityIndicator, ChevronRight, KeyRound, X } from "../components/icons";
 import { Pressable, Text, TextInput } from "../components/LocalizedText";
+import { getMobileCatalog, useMobileLocale, type MobileLocale } from "../lib/mobile-locale";
 import { resolveMobileThemeStyles, useMobileTheme, type MobileResolvedTheme } from "../lib/mobile-theme";
 import { useSession } from "../lib/session";
 import { TotpSettingsPanel } from "./TotpSettingsPanel";
+
+const SECURITY_SECTION_LABEL: Record<MobileLocale, string> = {
+  "zh-CN": "登录安全",
+  "zh-TW": "登入安全",
+  "en-US": "Sign-in security",
+  ja: "ログインセキュリティ",
+  es: "Seguridad de acceso",
+  de: "Anmeldesicherheit",
+  fr: "Sécurité de connexion",
+  pl: "Bezpieczeństwo logowania",
+  ru: "Безопасность входа",
+};
 
 export const AccountSecurityPanel = ({
   active,
@@ -18,115 +34,389 @@ export const AccountSecurityPanel = ({
 }) => {
   const { resolvedTheme } = useMobileTheme();
   refreshAccountSecurityThemeStyles(resolvedTheme);
+  const { resolvedLocale } = useMobileLocale();
+  const catalog = getMobileCatalog(resolvedLocale);
+  const copy = catalog.password;
+  const cancelLabel = catalog.common.cancel;
+  const sectionLabel = SECURITY_SECTION_LABEL[resolvedLocale] ?? SECURITY_SECTION_LABEL["en-US"];
   const { client } = useSession();
+
+  const [modalOpen, setModalOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordChanged, setPasswordChanged] = useState(false);
+
+  const newPasswordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const confirmPasswordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const passwordMutation = useMutation({
     mutationFn: async () => {
       if (!client) throw new Error("Client is not ready");
-      if (newPassword.length < 8) throw new Error("新密码至少需要 8 个字符。");
-      if (newPassword !== confirmPassword) throw new Error("两次输入的新密码不一致。");
+      if (newPassword.length < 8) throw new Error(copy.newPasswordTooShort);
+      if (newPassword !== confirmPassword) throw new Error(copy.passwordMismatch);
       return client.changePassword({ currentPassword, newPassword, confirmPassword });
     },
     onSuccess: () => {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      setModalOpen(false);
+      setPasswordChanged(true);
     },
   });
 
+  const closeModal = () => {
+    if (passwordMutation.isPending) return;
+    setModalOpen(false);
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    passwordMutation.reset();
+  };
+
+  const openModal = () => {
+    setPasswordChanged(false);
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    passwordMutation.reset();
+    setModalOpen(true);
+  };
+
   useEffect(() => {
     if (!active) {
+      setModalOpen(false);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordChanged(false);
       passwordMutation.reset();
     }
   }, [active]);
 
   const errorMessage = (error: unknown) => {
-    if (error instanceof ApiRequestError && error.code === "invalid_current_password") return "当前密码不正确。";
-    return error instanceof Error ? error.message : "操作失败，请稍后再试";
+    if (error instanceof ApiRequestError && error.code === "invalid_current_password") {
+      return copy.currentPasswordIncorrect;
+    }
+    return error instanceof Error ? error.message : copy.changeFailed;
   };
 
+  const iconColor = resolvedTheme === "dark" ? "#e2e8f0" : "#334155";
+  const canSubmit = Boolean(currentPassword && newPassword && confirmPassword) && !passwordMutation.isPending;
+
   return (
-    <View>
-    <View style={styles.content}>
-      <View style={styles.hero}>
-        <KeyRound color="#15803d" size={22} />
-        <View style={styles.flex}>
-          <Text style={styles.cardTitle}>修改密码</Text>
-          <Text style={styles.help}>修改后会保留当前设备登录，并退出其他设备上的登录会话。</Text>
+    <View style={styles.root}>
+      <View style={styles.sectionBlock}>
+        <Text style={styles.sectionEyebrow}>{sectionLabel}</Text>
+        <View style={styles.groupedCard}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={openModal}
+            style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}
+          >
+            <View style={styles.rowLeft}>
+              <View style={styles.iconTile}>
+                <KeyRound color={iconColor} size={16} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle}>{copy.title}</Text>
+                <Text numberOfLines={1} style={styles.rowSubtitle}>{copy.description}</Text>
+              </View>
+            </View>
+            <ChevronRight color="#94a3b8" size={17} />
+          </Pressable>
         </View>
+        {passwordChanged ? (
+          <Text accessibilityLiveRegion="polite" style={styles.sectionFeedback}>
+            {copy.changed}
+          </Text>
+        ) : null}
       </View>
-      <Field label="当前密码" onChangeText={setCurrentPassword} value={currentPassword} />
-      <Field label="新密码" onChangeText={setNewPassword} value={newPassword} />
-      <Field label="确认新密码" onChangeText={setConfirmPassword} value={confirmPassword} />
-      {passwordMutation.error ? <Text style={styles.error}>{errorMessage(passwordMutation.error)}</Text> : null}
-      {passwordMutation.isSuccess ? <Text accessibilityLiveRegion="polite" style={styles.success}>密码已修改成功。</Text> : null}
-      <PrimaryButton
-        disabled={passwordMutation.isPending}
-        label={passwordMutation.isPending ? "修改中..." : "修改密码"}
-        onPress={() => passwordMutation.mutate()}
-      />
-    </View>
-    <View style={styles.divider} />
-    <TotpSettingsPanel active={active} />
+
+      <TotpSettingsPanel active={active} />
+
+      <Modal
+        animationType="fade"
+        onRequestClose={closeModal}
+        statusBarTranslucent
+        transparent
+        visible={modalOpen}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={styles.modalTitle}>{copy.title}</Text>
+              <Pressable
+                accessibilityLabel={cancelLabel}
+                accessibilityRole="button"
+                disabled={passwordMutation.isPending}
+                hitSlop={8}
+                onPress={closeModal}
+                style={({ pressed }) => [
+                  styles.modalCloseButton,
+                  passwordMutation.isPending && styles.disabled,
+                  pressed && !passwordMutation.isPending ? styles.pressed : null,
+                ]}
+              >
+                <X color="#64748b" size={18} />
+              </Pressable>
+            </View>
+            <Text style={styles.modalDescription}>
+              修改后会保留当前设备登录，并退出其他设备上的登录会话。
+            </Text>
+
+            <View style={styles.fieldGroup}>
+              <View style={styles.field}>
+                <Text style={styles.label}>{copy.currentPassword}</Text>
+                <TextInput
+                  accessibilityLabel={copy.currentPassword}
+                  autoCapitalize="none"
+                  autoComplete="current-password"
+                  autoCorrect={false}
+                  blurOnSubmit={false}
+                  editable={!passwordMutation.isPending}
+                  onChangeText={(value) => {
+                    setCurrentPassword(value);
+                    if (passwordMutation.error) passwordMutation.reset();
+                  }}
+                  onSubmitEditing={() => newPasswordRef.current?.focus()}
+                  placeholder="••••••••"
+                  placeholderTextColor="#94a3b8"
+                  returnKeyType="next"
+                  secureTextEntry
+                  style={styles.modalInput}
+                  textContentType="password"
+                  value={currentPassword}
+                />
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.label}>{copy.newPassword}</Text>
+                <TextInput
+                  accessibilityLabel={copy.newPassword}
+                  autoCapitalize="none"
+                  autoComplete="new-password"
+                  autoCorrect={false}
+                  blurOnSubmit={false}
+                  editable={!passwordMutation.isPending}
+                  onChangeText={(value) => {
+                    setNewPassword(value);
+                    if (passwordMutation.error) passwordMutation.reset();
+                  }}
+                  onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+                  placeholder="••••••••"
+                  placeholderTextColor="#94a3b8"
+                  ref={newPasswordRef}
+                  returnKeyType="next"
+                  secureTextEntry
+                  style={styles.modalInput}
+                  textContentType="newPassword"
+                  value={newPassword}
+                />
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.label}>{copy.confirmPassword}</Text>
+                <TextInput
+                  accessibilityLabel={copy.confirmPassword}
+                  autoCapitalize="none"
+                  autoComplete="new-password"
+                  autoCorrect={false}
+                  editable={!passwordMutation.isPending}
+                  onChangeText={(value) => {
+                    setConfirmPassword(value);
+                    if (passwordMutation.error) passwordMutation.reset();
+                  }}
+                  onSubmitEditing={() => {
+                    if (canSubmit) passwordMutation.mutate();
+                  }}
+                  placeholder="••••••••"
+                  placeholderTextColor="#94a3b8"
+                  ref={confirmPasswordRef}
+                  returnKeyType="done"
+                  secureTextEntry
+                  style={styles.modalInput}
+                  textContentType="newPassword"
+                  value={confirmPassword}
+                />
+              </View>
+            </View>
+
+            {passwordMutation.error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {errorMessage(passwordMutation.error)}
+              </Text>
+            ) : null}
+
+            <View style={styles.modalActions}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={passwordMutation.isPending}
+                onPress={closeModal}
+                style={({ pressed }) => [
+                  styles.modalCancelButton,
+                  passwordMutation.isPending && styles.disabled,
+                  pressed && !passwordMutation.isPending ? styles.pressed : null,
+                ]}
+              >
+                <Text style={styles.modalCancelText}>{cancelLabel}</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !canSubmit, busy: passwordMutation.isPending }}
+                disabled={!canSubmit}
+                onPress={() => passwordMutation.mutate()}
+                style={({ pressed }) => [
+                  styles.modalConfirmButton,
+                  !canSubmit && styles.disabled,
+                  pressed && canSubmit ? styles.pressed : null,
+                ]}
+              >
+                {passwordMutation.isPending ? (
+                  <ActivityIndicator color="#ffffff" size="small" />
+                ) : null}
+                <Text style={styles.modalConfirmText}>
+                  {passwordMutation.isPending ? copy.changing : copy.change}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 };
 
-const Field = ({ help, label, onChangeText, placeholder, secure = true, value }: {
-  help?: string;
-  label: string;
-  onChangeText: (value: string) => void;
-  placeholder?: string;
-  secure?: boolean;
-  value: string;
-}) => (
-  <View style={styles.field}>
-    <Text style={styles.label}>{label}</Text>
-    <TextInput
-      autoCapitalize="none"
-      autoCorrect={false}
-      onChangeText={onChangeText}
-      placeholder={placeholder}
-      placeholderTextColor="#94a3b8"
-      secureTextEntry={secure}
-      style={styles.input}
-      value={value}
-    />
-    {help ? <Text style={styles.help}>{help}</Text> : null}
-  </View>
-);
-
-const PrimaryButton = ({ disabled, label, onPress }: { disabled: boolean; label: string; onPress: () => void }) => (
-  <Pressable
-    accessibilityRole="button"
-    accessibilityState={{ disabled }}
-    disabled={disabled}
-    onPress={onPress}
-    style={({ pressed }) => [styles.primaryButton, disabled && styles.disabled, pressed && !disabled ? styles.pressed : null]}
-  >
-    <Text style={styles.primaryButtonText}>{label}</Text>
-  </Pressable>
-);
-
 const baseAccountSecurityStyles = StyleSheet.create({
-  content: { gap: 14, padding: 16, paddingBottom: 24 },
-  divider: { backgroundColor: "#dce7dd", height: StyleSheet.hairlineWidth, marginHorizontal: 16 },
-  hero: { alignItems: "flex-start", backgroundColor: "transparent", flexDirection: "row", gap: 10 },
-  flex: { flex: 1 },
-  cardTitle: { color: "#17211a", fontSize: 16, fontWeight: "800" },
-  help: { color: "#64748b", fontSize: 12, lineHeight: 18, marginTop: 3 },
-  field: { gap: 7 },
-  label: { color: "#334155", fontSize: 13, fontWeight: "700" },
-  input: { backgroundColor: "#ffffff", borderColor: "#cad8cc", borderRadius: 10, borderWidth: 1, color: "#17211a", minHeight: 48, paddingHorizontal: 13 },
-  primaryButton: { alignItems: "center", backgroundColor: "#15803d", borderRadius: 10, minHeight: 48, justifyContent: "center", paddingHorizontal: 16 },
-  primaryButtonText: { color: "#ffffff", fontSize: 14, fontWeight: "800" },
-  disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.82 },
-  error: { color: "#be123c", fontSize: 13, lineHeight: 19 },
-  success: { color: "#15803d", fontSize: 13, fontWeight: "700", lineHeight: 19 },
+  root: { gap: 20 },
+  sectionBlock: { gap: 0 },
+  sectionEyebrow: {
+    color: "#64748b",
+    fontSize: 12,
+    fontWeight: "600",
+    marginBottom: 8,
+    paddingHorizontal: 6,
+  },
+  groupedCard: {
+    backgroundColor: "#ffffff",
+    borderColor: "#e2e8f0",
+    borderRadius: 16,
+    borderWidth: 1,
+    elevation: 1,
+    overflow: "hidden",
+    shadowColor: "#0f172a",
+    shadowOffset: { height: 1, width: 0 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+  },
+  listRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between",
+    minHeight: 60,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  rowLeft: { alignItems: "center", flex: 1, flexDirection: "row", gap: 12, minWidth: 0 },
+  flex: { flex: 1, minWidth: 0 },
+  iconTile: {
+    alignItems: "center",
+    backgroundColor: "#f1f5f9",
+    borderRadius: 10,
+    height: 32,
+    justifyContent: "center",
+    width: 32,
+  },
+  rowTitle: { color: "#0f172a", fontSize: 14, fontWeight: "600" },
+  rowSubtitle: { color: "#64748b", fontSize: 12, marginTop: 2 },
+  sectionFeedback: {
+    color: "#334155",
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 17,
+    marginTop: 8,
+    paddingHorizontal: 6,
+  },
+  modalBackdrop: {
+    alignItems: "center",
+    backgroundColor: "rgba(15, 23, 42, 0.46)",
+    flex: 1,
+    justifyContent: "center",
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: "#ffffff",
+    borderColor: "#e2e8f0",
+    borderRadius: 20,
+    borderWidth: 1,
+    gap: 14,
+    maxWidth: 420,
+    padding: 20,
+    width: "100%",
+  },
+  modalHeaderRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  modalTitle: { color: "#0f172a", fontSize: 16, fontWeight: "700" },
+  modalCloseButton: {
+    alignItems: "center",
+    borderRadius: 999,
+    height: 30,
+    justifyContent: "center",
+    width: 30,
+  },
+  modalDescription: { color: "#64748b", fontSize: 13, lineHeight: 19, marginTop: -6 },
+  fieldGroup: { gap: 12 },
+  field: { gap: 6 },
+  label: { color: "#334155", fontSize: 13, fontWeight: "600" },
+  modalInput: {
+    backgroundColor: "#f8fafc",
+    borderColor: "#cbd5e1",
+    borderRadius: 12,
+    borderWidth: 1,
+    color: "#0f172a",
+    fontSize: 14,
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
+  error: { color: "#dc2626", fontSize: 13, lineHeight: 19 },
+  modalActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 2,
+  },
+  modalCancelButton: {
+    alignItems: "center",
+    backgroundColor: "#f1f5f9",
+    borderRadius: 12,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
+  modalCancelText: { color: "#334155", fontSize: 14, fontWeight: "600" },
+  modalConfirmButton: {
+    alignItems: "center",
+    backgroundColor: "#334155",
+    borderRadius: 12,
+    flex: 1,
+    flexDirection: "row",
+    gap: 6,
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
+  modalConfirmText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
+  disabled: { opacity: 0.42 },
+  pressed: { opacity: 0.72 },
 });
 
 let styles = baseAccountSecurityStyles;

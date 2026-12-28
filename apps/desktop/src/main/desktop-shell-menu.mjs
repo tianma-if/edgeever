@@ -3,6 +3,16 @@ import { desktopMenuCopy } from "./desktop-menu.mjs";
 import { formatGlobalShortcutForHumans } from "./global-shortcut.mjs";
 import { trayIconPath } from "./tray-icon.mjs";
 
+export const DESKTOP_ABOUT_PANEL_OPTIONS = Object.freeze({
+  applicationName: "EdgeEver",
+  copyright: "Copyright © 2026 EdgeEver Contributors",
+  website: "https://github.com/tianma-if/edgeever",
+  credits:
+    "Licensed under GNU Affero General Public License v3.0 (AGPL-3.0) with ABSOLUTELY NO WARRANTY.\n"
+    + "License: https://github.com/tianma-if/edgeever/blob/main/LICENSE\n"
+    + "Source code: https://github.com/tianma-if/edgeever",
+});
+
 export const createDesktopShellMenuController = ({
   app,
   BrowserWindow,
@@ -67,6 +77,11 @@ export const createDesktopShellMenuController = ({
           { label: copy.cut, role: "cut" },
           { label: copy.copy, role: "copy" },
           { label: copy.paste, role: "paste" },
+          ...(platform === "darwin" ? [{
+            label: copy.pasteAsPlainText,
+            role: "pasteAndMatchStyle",
+            accelerator: "Alt+Shift+Command+V",
+          }] : []),
           { label: copy.selectAll, role: "selectAll" },
         ],
       },
@@ -92,6 +107,10 @@ export const createDesktopShellMenuController = ({
       },
     ];
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+    app.setAboutPanelOptions?.({
+      ...DESKTOP_ABOUT_PANEL_OPTIONS,
+      ...(typeof app.getVersion === "function" ? { applicationVersion: app.getVersion() } : {}),
+    });
     applyMenuBarPreferences?.();
   };
 

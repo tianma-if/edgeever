@@ -179,7 +179,8 @@ export const diagramNodePresentation = (
   if (node.shape === "boundary") return { ...size, text: node.label };
   const fontSize = kind === "architecture" ? ARCHITECTURE_NODE_FONT_SIZE : 13;
   const lineHeight = kind === "architecture" ? ARCHITECTURE_NODE_LINE_HEIGHT : 18;
-  const text = Dom.breakText(node.label, { width: size.width - (kind === "architecture" ? 66 : 24), height: 10000 }, {
+  const textWidth = kind === "architecture" ? Math.max(40, size.width - 66) : size.width - 24;
+  const text = Dom.breakText(node.label, { width: textWidth, height: 10000 }, {
     fontSize, "font-size": fontSize, "font-weight": kind === "architecture" ? ARCHITECTURE_NODE_FONT_WEIGHT : !node.parentId ? 650 : 500,
     lineHeight,
   });
@@ -187,7 +188,7 @@ export const diagramNodePresentation = (
   return {
     ...size,
     height: kind === "architecture"
-      ? architectureNodeHeight(node.shape, lineCount)
+      ? architectureNodeHeight(node.shape, lineCount, node.height)
       : Math.max(size.height, lineCount * lineHeight + 16),
     text,
   };
@@ -213,6 +214,9 @@ export const refreshNodeLabel = (node: Node, label: string, structure?: DiagramS
   }
   node.attr("label/text", presentation.text);
   if (kind === "architecture") {
+    const bodyVisual = architectureNodeVisual(shape, "light", { width: presentation.width, height: presentation.height }, data?.resourceIcon, data?.color).body;
+    node.attr("body/rx", bodyVisual.rx);
+    node.attr("body/ry", bodyVisual.ry);
     const iconY = architectureIconOffset(presentation.height);
     node.attr("iconFrame/y", iconY);
     for (const selector of Object.keys(node.getAttrs()).filter((name) => name.startsWith("architectureIcon"))) {
@@ -280,7 +284,7 @@ export const nodeMetadata = (
     : null;
   const flowchartStyle = kind === "flowchart" ? flowchartNodeVisual(node.shape, appearance, size, theme) : null;
   const architectureStyle = kind === "architecture"
-    ? architectureNodeVisual(node.shape, appearance, size, node.resourceIcon)
+    ? architectureNodeVisual(node.shape, appearance, size, node.resourceIcon, node.color)
     : null;
   const visualAttrs = mindStyle
     ? mindStyle.visual
@@ -305,6 +309,8 @@ export const nodeMetadata = (
       label: node.label,
       shape: node.shape,
       ...(node.parentId ? { parentId: node.parentId } : {}),
+      ...(node.groupId ? { groupId: node.groupId } : {}),
+      ...(node.color ? { color: node.color } : {}),
       ...(node.resourceIcon ? { resourceIcon: node.resourceIcon } : {}),
       ...(node.imageResourceId ? {
         imageResourceId: node.imageResourceId,
@@ -516,6 +522,7 @@ export const graphToDocument = (
     const data = node.getData<NodeData>();
     const position = node.getPosition();
     const size = node.getSize();
+    const parentId = node.getParentId() || data?.parentId;
     return {
       id: node.id,
       label: data?.label ?? String(node.attr("label/text") ?? ""),
@@ -524,7 +531,9 @@ export const graphToDocument = (
       width: Math.round(size.width),
       height: Math.round(size.height),
       shape: data?.shape ?? "process",
-      ...(data?.parentId && graph.getCellById(data.parentId)?.isNode() ? { parentId: data.parentId } : {}),
+      ...(parentId && graph.getCellById(parentId)?.isNode() ? { parentId } : {}),
+      ...(data?.groupId ? { groupId: data.groupId } : {}),
+      ...(data?.color ? { color: data.color } : {}),
       ...(data?.resourceIcon ? { resourceIcon: data.resourceIcon } : {}),
       ...(kind === "mind-map" && data?.imageResourceId ? {
         imageResourceId: data.imageResourceId,

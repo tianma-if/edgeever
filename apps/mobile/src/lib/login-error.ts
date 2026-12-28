@@ -179,6 +179,20 @@ export const formatMobileLoginError = (error: unknown, locale: MobileLoginLocale
         diagnosticOptions,
       );
     }
+    if (error.status === 402 || error.code === "tenant_suspended") {
+      return appendDiagnostics(
+        translateMobileText("当前工作区已暂停，请查收发送至注册邮箱的通知以了解账号状态。", locale),
+        "tenant_suspended",
+        diagnosticOptions,
+      );
+    }
+    if (error.status === 410 || error.code === "tenant_deleted") {
+      return appendDiagnostics(
+        translateMobileText("当前工作区不可用。", locale),
+        "tenant_deleted",
+        diagnosticOptions,
+      );
+    }
     if (error.status === 403) {
       const isEdgeEverApiError = error.responseDiagnostics?.isEdgeEverApiError;
       return appendDiagnostics(

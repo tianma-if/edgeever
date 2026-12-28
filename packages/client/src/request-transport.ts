@@ -16,6 +16,7 @@ export class ApiRequestError extends Error {
   code?: string;
   details?: unknown;
   responseDiagnostics?: ApiResponseDiagnostics;
+  retryAfterSeconds?: number;
 
   constructor(
     message: string,
@@ -23,6 +24,7 @@ export class ApiRequestError extends Error {
     code?: string,
     details?: unknown,
     responseDiagnostics?: ApiResponseDiagnostics,
+    retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "ApiRequestError";
@@ -30,8 +32,24 @@ export class ApiRequestError extends Error {
     this.code = code;
     this.details = details;
     this.responseDiagnostics = responseDiagnostics;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
+
+const parseRetryAfterSeconds = (headerValue: string | null): number | undefined => {
+  const trimmed = headerValue?.trim();
+  if (!trimmed) return undefined;
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    const deltaSeconds = Math.ceil((dateMs - Date.now()) / 1000);
+    return deltaSeconds > 0 ? deltaSeconds : undefined;
+  }
+  return undefined;
+};
 
 const normalizeBaseUrl = (value?: string) => {
   if (!value) {
@@ -106,6 +124,8 @@ export const createRequestTransport = (options: EdgeEverClientOptions) => {
       ...(rayId ? { rayId } : {}),
     };
 
+    const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
+
     if (response.status === 401) {
       void options.onUnauthorized?.(context);
     }
@@ -116,6 +136,7 @@ export const createRequestTransport = (options: EdgeEverClientOptions) => {
       error?.code,
       error?.details,
       responseDiagnostics,
+      retryAfterSeconds,
     );
   };
 

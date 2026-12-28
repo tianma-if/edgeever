@@ -21,6 +21,7 @@ import {
   createResourceProtocolHandler,
   createStagedResourceProtocolHandler,
 } from "./resource-protocol.mjs";
+import { createResourceErrorReporter } from "./resource-error-reporter.mjs";
 import { resourceRequestHeaders } from "./resource-request.mjs";
 import { SidecarRpcClient } from "./rpc.mjs";
 import {
@@ -158,6 +159,9 @@ export const createSidecarAndStorageController = ({
   };
 
   const resourceCacheWrites = createResourceCacheWrites();
+  const reportResourceError = createResourceErrorReporter(
+    (resourceId, error) => writeDiagnostic("resource.cache-failed", { resourceId, message: error.message }),
+  );
   const handleResourceProtocolRequest = createResourceProtocolHandler({
     cacheWrites: resourceCacheWrites,
     getDirectory: resourceCacheDirectory,
@@ -169,7 +173,8 @@ export const createSidecarAndStorageController = ({
       return resourceRequestHeaders({ cookies, sessionToken });
     },
     fetch: (url, init) => net.fetch(url, init),
-    onError: (resourceId, error) => writeDiagnostic("resource.cache-failed", { resourceId, message: error.message }),
+    onError: reportResourceError,
+    onSuccess: (resourceId) => reportResourceError.success(resourceId),
   });
 
   const handleStagedResourceProtocolRequest = createStagedResourceProtocolHandler({
@@ -295,7 +300,14 @@ export const createSidecarAndStorageController = ({
       sidecar = null;
       if (spawnedSuccessfully) scheduleSidecarRestart();
     });
-    await waitForChildProcessSpawn(spawnedProcess);
+    try {
+      await waitForChildProcessSpawn(spawnedProcess);
+    } catch (error) {
+      if (error && typeof error === "object" && !("sidecarPath" in error)) {
+        error.sidecarPath = sidecarPath;
+      }
+      throw error;
+    }
     spawnedSuccessfully = true;
     if (spawnedProcess.exitCode !== null || sidecarProcess !== spawnedProcess) {
       throw new Error(`EdgeEver sidecar exited during startup (${spawnedProcess.exitCode ?? "unknown"})`);

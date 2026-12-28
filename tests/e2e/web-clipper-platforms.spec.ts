@@ -248,14 +248,7 @@ test("platform clips persist through the extension and local API; archived image
         }
       }
       const preview = await context.newPage();
-      const verifyWarmOffline=platform.realCdn && !!builtInstanceUrl;
-      const webUrl=verifyWarmOffline ? instanceUrl!.replace("127.0.0.1","clipper.localhost") : instanceUrl!;
-      await preview.goto(webUrl);
-      if(verifyWarmOffline) {
-        // The default Vite development server intentionally disables the PWA.
-        // A configured built instance must register its actual Service Worker.
-        await expect.poll(()=>preview.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
-      }
+      await preview.goto(instanceUrl!);
       await preview.getByRole("button", { name: "全部笔记", exact: true }).click();
       await preview.getByPlaceholder("搜索笔记").fill(platform.title);
       await preview.locator(`[data-memo-id="${note!.id}"]`).locator("button").first().click();
@@ -310,42 +303,6 @@ test("platform clips persist through the extension and local API; archived image
           await image.evaluate((element) => element.scrollIntoView({block:"center"}));
           await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0)).toBe(true);
         }
-      }
-      if(verifyWarmOffline) {
-        const paths=[...memo.contentMarkdown.matchAll(/!\[[^\]]*\]\((\/api\/v1\/resources\/[^/)]+\/blob)\)/g)].map((match:any)=>match[1]);
-        await expect.poll(()=>preview.evaluate(async paths=>{
-          const cache=await caches.open("edgeever-resource-blobs");
-          return Promise.all(paths.map(path=>cache.match(path).then(Boolean)));
-        },paths)).toEqual(paths.map(()=>true));
-        const mirrored=await preview.evaluate(id=>new Promise<boolean>((resolve,reject)=>{
-          const open=indexedDB.open("edgeever-local");open.onerror=()=>reject(open.error);
-          open.onsuccess=()=>{const db=open.result,get=db.transaction("memos").objectStore("memos").getAll();
-            get.onsuccess=()=>{resolve(get.result.some((memo:any)=>memo.id===id));db.close();};get.onerror=()=>reject(get.error);};
-        }),note!.id);
-        expect(mirrored).toBe(true);
-        // Prepare the cached all-notes list online; searching is a separate
-        // query lifecycle, while this case verifies reopening a cached note.
-        await preview.getByPlaceholder("搜索笔记").fill("");
-        // The current note list virtualizes rows; verify the two rows needed
-        // for switching away and back rather than counting the whole dataset.
-        await expect(preview.locator(`[data-memo-id="${note!.id}"]`)).toHaveCount(1);
-        await expect(preview.locator(`[data-memo-id]:not([data-memo-id="${note!.id}"])`).first()).toBeVisible();
-        await context.setOffline(true);
-        try {
-          expect(await preview.evaluate(()=>navigator.onLine)).toBe(false);
-          expect(await preview.evaluate(async()=>{try{await fetch("/api/v1/auth/session");return false;}catch{return true;}})).toBe(true);
-          await preview.locator(`[data-memo-id]:not([data-memo-id="${note!.id}"])`).first().locator("button").first().click();
-          await expect.poll(()=>editor.evaluateAll((nodes,text)=>nodes.some(node=>node.textContent?.includes(text)),platform.text)).toBe(false);
-          await preview.locator(`[data-memo-id="${note!.id}"]`).locator("button").first().click();
-          await expect(editor).toContainText(platform.text);
-          const images=editor.locator("img:not(.ProseMirror-separator)");await expect(images).toHaveCount(platform.imageCount);
-          await expect.poll(()=>images.first().evaluate(img=>(img as HTMLImageElement).naturalWidth > 0)).toBe(true);
-          await preview.getByPlaceholder("搜索笔记").fill('6ace942f756bbb66581c3f96');
-          await expect(preview.locator('[data-memo-id]')).toHaveCount(1);
-          await preview.locator(`[data-memo-id="${note!.id}"]`).locator("button").first().click();
-          await expect(editor).toContainText(platform.text);
-          console.log("Verified real CDN archival and warm Web offline reopen",platform.name);
-        } finally {await context.setOffline(false);}
       }
       await preview.close();
       sourceBlocked = false;

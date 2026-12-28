@@ -102,4 +102,18 @@ describe("unified plugin catalog cards", () => {
     expect(source).toContain("readCachedPluginMarketplaceStats");
     expect(source).toContain("marketplaceQuery.isLoading || (snapshot.catalogErrors.length > 0 && catalogItems.length === 0)");
   });
+
+  test("shows a mild platform availability notice instead of red errors for unsupported-platform extensions", async () => {
+    const { getUnsupportedExtensionPlatformNoticeKey, isPlatformMismatchErrorMessage } = await import("../../lib/plugins/plugin-host-helpers.ts");
+    expect(catalogCard).toContain("getUnsupportedExtensionPlatformNoticeKey");
+    expect(catalogCard).toContain("isPlatformMismatchErrorMessage");
+    expect(source).toContain("getUnsupportedExtensionPlatformNoticeKey");
+    expect(source).toContain("isPlatformMismatchErrorMessage");
+    expect(getUnsupportedExtensionPlatformNoticeKey({ platforms: ["desktop"] }, "web")).toBe("plugins.platform.desktopOnly");
+    expect(getUnsupportedExtensionPlatformNoticeKey({ platforms: ["desktop"] }, "desktop")).toBeNull();
+    expect(getUnsupportedExtensionPlatformNoticeKey({ platforms: ["android"] }, "web")).toBe("plugins.platform.unsupported");
+    expect(getUnsupportedExtensionPlatformNoticeKey({}, "web")).toBeNull();
+    expect(isPlatformMismatchErrorMessage("EdgeEver AI Memory does not support the web platform.")).toBe(true);
+    expect(isPlatformMismatchErrorMessage("Network timeout")).toBe(false);
+  });
 });

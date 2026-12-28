@@ -33,9 +33,9 @@ export const architectureEdgeRouter = (
 ) => ({
   name: "manhattan" as const,
   args: {
-    padding: 8,
+    padding: 10,
     step: 8,
-    maxLoopCount: 5000,
+    maxLoopCount: 10000,
     // Boundaries are visual containers; components and endpoints are the obstacles.
     // Per-edge exclusions also keep X6's shared obstacle map specific to this edge.
     excludeNodes: [...new Set([sourceId, targetId, ...boundaryIds])],
@@ -49,8 +49,10 @@ export const architectureEdgePorts = (
 ): { source: ArchitectureEdgePortName; target: ArchitectureEdgePortName } => {
   const sourceRight = source.x + source.width;
   const targetRight = target.x + target.width;
-  const verticalGapAbove = source.y - (target.y + target.height);
-  const verticalGapBelow = target.y - (source.y + source.height);
+  const sourceBottom = source.y + source.height;
+  const targetBottom = target.y + target.height;
+  const verticalGapAbove = source.y - targetBottom;
+  const verticalGapBelow = target.y - sourceBottom;
   if (target.x >= sourceRight) {
     // A narrow side corridor cannot accommodate a horizontal approach when
     // the target is several rows away; enter from its nearer vertical side.
@@ -64,8 +66,16 @@ export const architectureEdgePorts = (
     return { source: "left", target: "right" };
   }
 
+  const verticalOverlap = Math.min(sourceBottom, targetBottom) - Math.max(source.y, target.y);
+  const sourceCenterX = source.x + source.width / 2;
+  const targetCenterX = target.x + target.width / 2;
   const sourceCenterY = source.y + source.height / 2;
   const targetCenterY = target.y + target.height / 2;
+  if (verticalOverlap > 0 && Math.abs(targetCenterX - sourceCenterX) > Math.abs(targetCenterY - sourceCenterY)) {
+    return targetCenterX >= sourceCenterX
+      ? { source: "right", target: "left" }
+      : { source: "left", target: "right" };
+  }
   return targetCenterY >= sourceCenterY
     ? { source: "bottom", target: "top" }
     : { source: "top", target: "bottom" };
@@ -243,7 +253,98 @@ export const ARCHITECTURE_SURFACES: Record<ArchitectureAppearance, ArchitectureS
 export const resolveArchitectureSurface = (appearance: ArchitectureAppearance = "light") =>
   ARCHITECTURE_SURFACES[appearance];
 
-export const architectureShapePaint = (shape: DiagramNodeShape, appearance: ArchitectureAppearance) => {
+export const ARCHITECTURE_NODE_COLOR_PRESETS = [
+  "#2563EB",
+  "#4F46E5",
+  "#7C3AED",
+  "#0891B2",
+  "#D97706",
+  "#EA580C",
+  "#E11D48",
+  "#475569",
+] as const;
+
+const parseHexRgb = (hex: string): [number, number, number] | null => {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return null;
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+  ];
+};
+
+const mixHex = (sourceHex: string, targetHex: string, targetWeight: number) => {
+  const source = parseHexRgb(sourceHex);
+  const target = parseHexRgb(targetHex);
+  if (!source || !target) return sourceHex;
+  const weight = Math.min(1, Math.max(0, targetWeight));
+  const channels = source.map((channel, index) => (
+    Math.round(channel * (1 - weight) + target[index] * weight)
+      .toString(16)
+      .padStart(2, "0")
+  ));
+  return `#${channels.join("")}`.toUpperCase();
+};
+
+const hexToRgba = (hex: string, alpha: number) => {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return hex;
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+};
+
+export const architectureCustomShapePaint = (
+  customColor: string,
+  appearance: ArchitectureAppearance,
+  isBoundary = false,
+): ArchitectureShapePaint | null => {
+  if (!parseHexRgb(customColor)) return null;
+  if (isBoundary) {
+    if (appearance === "dark") {
+      const stroke = mixHex(customColor, "#FFFFFF", 0.24);
+      return {
+        fill: hexToRgba(customColor, 0.14),
+        stroke,
+        text: mixHex(customColor, "#F8FAFC", 0.8),
+        accent: stroke,
+        iconFrame: "transparent",
+      };
+    }
+    return {
+      fill: hexToRgba(customColor, 0.06),
+      stroke: customColor.toUpperCase(),
+      text: mixHex(customColor, "#0F172A", 0.56),
+      accent: customColor.toUpperCase(),
+      iconFrame: "transparent",
+    };
+  }
+  if (appearance === "dark") {
+    const stroke = mixHex(customColor, "#FFFFFF", 0.26);
+    return {
+      fill: mixHex(customColor, "#0F172A", 0.72),
+      stroke,
+      text: mixHex(customColor, "#F8FAFC", 0.82),
+      accent: stroke,
+      iconFrame: mixHex(customColor, "#0F172A", 0.58),
+    };
+  }
+  return {
+    fill: mixHex(customColor, "#FFFFFF", 0.88),
+    stroke: mixHex(customColor, "#0F172A", 0.12),
+    text: mixHex(customColor, "#0F172A", 0.58),
+    accent: customColor.toUpperCase(),
+    iconFrame: mixHex(customColor, "#FFFFFF", 0.78),
+  };
+};
+
+export const architectureShapePaint = (
+  shape: DiagramNodeShape,
+  appearance: ArchitectureAppearance,
+  customColor?: string,
+) => {
+  if (customColor) {
+    const customPaint = architectureCustomShapePaint(customColor, appearance, shape === "boundary");
+    if (customPaint) return customPaint;
+  }
   const surface = resolveArchitectureSurface(appearance);
   if (shape === "boundary") {
     return {
@@ -315,9 +416,10 @@ export const architectureNodeVisual = (
   appearance: ArchitectureAppearance,
   size: { width: number; height: number },
   resourceIcon?: ArchitectureResourceIcon,
+  customColor?: string,
 ) => {
   const surface = resolveArchitectureSurface(appearance);
-  const paint = architectureShapePaint(shape, appearance);
+  const paint = architectureShapePaint(shape, appearance, customColor);
   const boundary = shape === "boundary";
   const radius = architectureBodyRadius(shape, size.height);
   const iconY = architectureIconOffset(size.height);
@@ -362,7 +464,7 @@ export const architectureNodeVisual = (
         refX: -8,
         refY: -3,
         fill: surface.boundaryBadgeFill,
-        stroke: surface.boundaryBadgeStroke,
+        stroke: customColor ? hexToRgba(paint.stroke, 0.45) : surface.boundaryBadgeStroke,
         strokeWidth: 1,
         rx: 4,
         ry: 4,

@@ -1,11 +1,17 @@
 import { getMemoDisplayTitle } from "@edgeever/shared/memo-title";
-import { isValidMemoShareSlug } from "@edgeever/shared/share-slug";
+import { publicShareMarkdown } from "@edgeever/shared/public-share-markdown";
+import {
+  isLegacyShareToken,
+  isResolvableMemoShareSegment,
+  publicNoteRawSharePath,
+  publicNoteSharePath,
+} from "@edgeever/shared/share-address";
 import { PUBLIC_PAGE_HEADERS, PUBLIC_PAGE_ROBOTS } from "@edgeever/shared/public-page-headers";
 import { isMemoShareExpired, recordMemoShareView } from "./memo-share-access";
+import { buildPublicShareReportHref, normalizeHttpOrigin } from "./instance-policy";
 import type { DatabaseAdapter } from "./storage-contract";
 
-const SHARE_PAGE_PATH = /^\/share\/([^/]+?)(\.md)?\/?$/;
-const SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+const SHARE_PAGE_PATH = /^\/share\/(?:(note)\/)?([^/]+?)(\/raw|\.md)?\/?$/;
 
 type SharePageRow = {
   title: string | null;
@@ -23,6 +29,7 @@ type SharePageRow = {
 export type PublicMemoSharePageTarget = {
   /** The random token, or a custom address already lowercased. */
   segment: string;
+  /** True for `/raw` and the legacy `.md` content alias. */
   markdown: boolean;
 };
 
@@ -41,22 +48,22 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => ({
  */
 export const normalizeMemoSharePathSegment = (value: string) => {
   const segment = value.trim();
-  if (SHARE_TOKEN_PATTERN.test(segment)) return segment;
+  if (isLegacyShareToken(segment)) return segment;
   const slug = segment.toLowerCase();
-  return isValidMemoShareSlug(slug) ? slug : null;
+  return isResolvableMemoShareSegment(slug) ? slug : null;
 };
 
 /** Resolves a public link segment to the share token, or null when nothing matches. */
 export const resolveMemoShareToken = async (db: DatabaseAdapter, value: string) => {
   const segment = normalizeMemoSharePathSegment(value);
-  if (!segment || SHARE_TOKEN_PATTERN.test(segment)) return segment;
+  if (!segment || isLegacyShareToken(segment)) return segment;
   const row = await db.prepare(
     `SELECT token FROM memo_shares WHERE slug = ? LIMIT 1`,
   ).bind(segment).first<{ token: string }>();
   return row?.token ?? null;
 };
 
-/** Single-note public links. Notebook sites stay on their own renderer. */
+/** Canonical `/share/note/...` links, `/raw` content links, and legacy note aliases. */
 export const parsePublicMemoSharePagePath = (pathname: string): PublicMemoSharePageTarget | null => {
   let path = pathname;
   try {
@@ -65,17 +72,19 @@ export const parsePublicMemoSharePagePath = (pathname: string): PublicMemoShareP
     return null;
   }
   const match = SHARE_PAGE_PATH.exec(path);
-  const segment = match?.[1] ? normalizeMemoSharePathSegment(match[1]) : null;
+  const segment = match?.[2] ? normalizeMemoSharePathSegment(match[2]) : null;
   if (!segment) return null;
-  return { segment, markdown: match![2] === ".md" };
+  return { segment, markdown: Boolean(match?.[3]) };
 };
 
 export const isPublicMemoSharePagePath = (pathname: string) => parsePublicMemoSharePagePath(pathname) !== null;
 
-const prefersMarkdown = (accept: string | null, markdownPath: boolean) => {
-  if (markdownPath) return true;
+const acceptsHtml = (accept: string | null) => Boolean(accept && /\btext\/html\b/i.test(accept));
+
+const prefersMarkdown = (accept: string | null, markdownPath: boolean, locked: boolean) => {
+  if (markdownPath) return !(locked && acceptsHtml(accept));
   if (!accept || !/text\/markdown/i.test(accept)) return false;
-  return !/text\/html/i.test(accept);
+  return !acceptsHtml(accept);
 };
 
 const describeNote = (markdown: string) => {
@@ -87,16 +96,6 @@ const describeNote = (markdown: string) => {
 export const PUBLIC_SHARE_MARKDOWN_NOT_FOUND = "Shared note not found\n";
 export const PUBLIC_SHARE_MARKDOWN_PASSWORD = "This shared note requires a password.\n";
 export const PUBLIC_SHARE_MARKDOWN_EXPIRED = "This shared link has expired.\n";
-
-/** Markdown body for a public note. A title already used as the first heading is kept once. */
-export const publicShareMarkdown = (title: string | null, body: string) => {
-  // The stored zh-CN default title means "untitled"; it is not a heading.
-  const heading = getMemoDisplayTitle(title, "").replace(/[\r\n]+/g, " ").trim();
-  if (!heading) return body;
-  const firstLine = body.split(/\r?\n/, 1)[0] ?? "";
-  if (firstLine.replace(/^#\s+/, "").trim() === heading) return body;
-  return body ? `# ${heading}\n\n${body}` : `# ${heading}\n`;
-};
 
 const loadShare = (db: DatabaseAdapter, token: string) => db.prepare(
   `SELECT m.title, m.id AS memo_id, ms.workspace_id, mc.content_markdown,
@@ -132,20 +131,32 @@ const injectArticle = (html: string, article: string) => {
 /**
  * The share URL is what people paste to an assistant. Browsers still receive
  * the app shell and replace `#root`. A fetch that does not run JavaScript
- * reads the note from this first response, or from the `.md` alternate.
- * Password-protected notes stay out of both representations.
+ * reads the note from this first response, or from the `/raw` or `.md` alternate.
+ * A browser opening a locked raw-content link receives the shell so it can unlock it in place.
  */
 export const renderPublicMemoSharePage = async (
   request: Request,
   db: DatabaseAdapter,
   loadTemplate: () => Promise<Response>,
   readSharedMarkdown?: (db: DatabaseAdapter, workspaceId: string, memoId: string, revision: number) => Promise<string>,
-  options?: { demoMode?: boolean },
+  options?: {
+    demoMode?: boolean;
+    publicShareOrigin?: string | null;
+    publicSharingEnabled?: boolean;
+    reportAbuseUrl?: string | null;
+  },
 ): Promise<Response | null> => {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const url = new URL(request.url);
   const target = parsePublicMemoSharePagePath(url.pathname);
   if (!target) return null;
+  if (options?.publicSharingEnabled === false) {
+    const headers = pageHeaders("application/json; charset=utf-8");
+    return new Response(
+      request.method === "HEAD" ? null : JSON.stringify({ error: { code: "public_sharing_disabled", message: "Public sharing is disabled on this instance." } }),
+      { status: 403, headers },
+    );
+  }
 
   const token = options?.demoMode ? null : await resolveMemoShareToken(db, target.segment);
   const row = token ? await loadShare(db, token) : null;
@@ -156,10 +167,11 @@ export const renderPublicMemoSharePage = async (
   if (row && readable && row.shared_table_revision != null && readSharedMarkdown) {
     body = await readSharedMarkdown(db, row.workspace_id, row.memo_id, row.shared_table_revision);
   }
-  const markdownUrl = `${url.origin}/share/${encodeURIComponent(target.segment)}.md`;
-  const canonical = `${url.origin}/share/${encodeURIComponent(target.segment)}`;
+  const shareOrigin = normalizeHttpOrigin(options?.publicShareOrigin) ?? url.origin;
+  const rawUrl = `${shareOrigin}${publicNoteRawSharePath(target.segment)}`;
+  const canonical = `${shareOrigin}${publicNoteSharePath(target.segment)}`;
 
-  if (prefersMarkdown(request.headers.get("accept"), target.markdown)) {
+  if (prefersMarkdown(request.headers.get("accept"), target.markdown, locked)) {
     const headers = pageHeaders("text/markdown; charset=utf-8");
     if (!row) {
       return new Response(request.method === "HEAD" ? null : PUBLIC_SHARE_MARKDOWN_NOT_FOUND, { status: 404, headers });
@@ -188,8 +200,23 @@ export const renderPublicMemoSharePage = async (
   const updatedTime = readable && row && row.show_updated_at !== 0
     ? `<p lang="en" style="font-size:.75rem;color:#64748b">Updated <time datetime="${escapeHtml(row.updated_at)}">${escapeHtml(new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(row.updated_at)))} UTC</time></p>`
     : "";
-  const branding = readable && row && row.show_branding !== 0
-    ? `<footer lang="en" style="margin-top:2rem;font-size:.75rem;text-align:center;color:#64748b"><a href="https://edgeever.org/" style="color:inherit">Powered by EdgeEver</a> · Content is hosted independently by this site</footer>`
+  const reportHref = buildPublicShareReportHref(options?.reportAbuseUrl, canonical);
+  const footerParts: string[] = [];
+  if (readable && row) {
+    if (row.show_branding !== 0) {
+      footerParts.push(`<a href="https://edgeever.org/" style="color:inherit">Powered by EdgeEver</a>`);
+    }
+    if (reportHref) {
+      footerParts.push("User-published content, not endorsed by EdgeEver");
+      footerParts.push(
+        `<a href="${escapeHtml(reportHref)}" rel="nofollow noopener noreferrer" style="color:inherit">Report abuse</a>`,
+      );
+    } else if (row.show_branding !== 0) {
+      footerParts.push("Content is hosted independently by this site");
+    }
+  }
+  const branding = footerParts.length > 0
+    ? `<footer lang="en" style="margin-top:2rem;font-size:.75rem;text-align:center;color:#64748b">${footerParts.join(" · ")}</footer>`
     : "";
   // The page inherits the app shell's language, which says nothing about the note.
   // The note's own title and body are marked as unknown; text generated here is English.
@@ -200,7 +227,7 @@ export const renderPublicMemoSharePage = async (
 <meta name="description" content="${escapeHtml(description)}">
 <meta name="robots" content="${PUBLIC_PAGE_ROBOTS}">
 <link rel="canonical" href="${escapeHtml(canonical)}">
-${readable ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(markdownUrl)}">` : ""}
+${readable ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(rawUrl)}">` : ""}
 <meta property="og:type" content="article">
 <meta property="og:title" content="${escapeHtml(title)}">
 <meta property="og:description" content="${escapeHtml(description)}">
@@ -230,6 +257,6 @@ ${readable ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(mark
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Vary", "Accept");
   headers.set("X-Content-Type-Options", "nosniff");
-  if (readable) headers.set("Link", `<${markdownUrl}>; rel="alternate"; type="text/markdown"`);
+  if (readable) headers.set("Link", `<${rawUrl}>; rel="alternate"; type="text/markdown"`);
   return new Response(request.method === "HEAD" ? null : html, { status: 200, headers });
 };

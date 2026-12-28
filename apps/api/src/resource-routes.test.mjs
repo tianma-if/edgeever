@@ -146,6 +146,69 @@ describe("resource route contracts", () => {
     expect(await response.json()).toMatchObject({ resource: { id: "res_1" } });
   });
 
+  test("honors explicit UTF-8 filename and mimeType fields on multipart memo resource uploads", async () => {
+    const form = new FormData();
+    // Simulate expo/fetch percent-encoding non-ASCII part filenames and omitting MIME type.
+    form.append("file", new File([Uint8Array.of(0xff, 0xd8, 0xff)], "%E5%BE%AE%E4%BF%A1%E5%9B%BE%E7%89%87_1.jpg", {
+      type: "application/octet-stream",
+    }));
+    form.append("filename", "微信图片_1.jpg");
+    form.append("mimeType", "image/jpeg");
+    let uploaded = null;
+    const response = await createApp(
+      { ...agentAuth, scopes: ["write:memos"] },
+      async () => null,
+      {
+        getMemoDetail: async () => ({ id: "memo_1" }),
+        createImageResource: async (_context, input) => {
+          uploaded = input;
+          return { id: "res_wechat_1", kind: "image", mimeType: input.mimeType, filename: input.filename };
+        },
+      },
+    ).request(
+      "/api/v1/memos/memo_1/resources",
+      { method: "POST", body: form },
+      createEnvironment(),
+    );
+
+    expect(response.status).toBe(201);
+    expect(uploaded).toMatchObject({
+      memoId: "memo_1",
+      filename: "微信图片_1.jpg",
+      mimeType: "image/jpeg",
+    });
+  });
+
+  test("infers image MIME type for legacy uploads whose multipart part omits image Content-Type", async () => {
+    const form = new FormData();
+    form.append("file", new File([Uint8Array.of(0xff, 0xd8, 0xff)], "%E5%BE%AE%E4%BF%A1_1.jpg", {
+      type: "application/octet-stream",
+    }));
+    let uploaded = null;
+    const response = await createApp(
+      { ...agentAuth, scopes: ["write:memos"] },
+      async () => null,
+      {
+        getMemoDetail: async () => ({ id: "memo_1" }),
+        createImageResource: async (_context, input) => {
+          uploaded = input;
+          return { id: "res_legacy_jpg", kind: "image", mimeType: input.mimeType, filename: input.filename };
+        },
+      },
+    ).request(
+      "/api/v1/memos/memo_1/resources",
+      { method: "POST", body: form },
+      createEnvironment(),
+    );
+
+    expect(response.status).toBe(201);
+    expect(uploaded).toMatchObject({
+      memoId: "memo_1",
+      filename: "%E5%BE%AE%E4%BF%A1_1.jpg",
+      mimeType: "image/jpeg",
+    });
+  });
+
   test("replaces resource content with an explicit optimistic-concurrency baseline", async () => {
     let replacement;
     const form = new FormData();

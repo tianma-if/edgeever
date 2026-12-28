@@ -26,6 +26,6 @@ Connect the app directly to your own EdgeEver instance and keep control of where
 • Review note history and manage your workspace
 • Use a clean mobile interface aligned with the EdgeEver web experience
 
-EdgeEver contains no ads, analytics, tracking, or telemetry. The app connects directly to the instance you choose; the project maintainers do not operate a relay that receives or stores your notes.
+EdgeEver contains no ads or user tracking (only a daily zero-PII anonymous version/OS/locale count with no IP, account, or note data). The app connects directly to the instance you choose; the project maintainers do not operate a relay that receives or stores your notes.
 
 An EdgeEver self-hosted instance is required. Learn more and deploy your own workspace at edgeever.org.

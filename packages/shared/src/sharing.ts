@@ -29,6 +29,12 @@ export type MemoShare = {
 };
 
 export { isValidMemoShareSlug, MEMO_SHARE_SLUG_MAX_LENGTH, MEMO_SHARE_SLUG_PATTERN, RESERVED_MEMO_SHARE_SLUGS } from "./share-slug";
+export {
+  isLegacyShareToken,
+  isResolvableMemoShareSegment,
+  publicNoteRawSharePath,
+  publicNoteSharePath,
+} from "./share-address";
 
 /** Path segment for the public link: the custom address when set, otherwise the token. */
 export const memoSharePathSegment = (share: Pick<MemoShare, "slug" | "token">) => share.slug ?? share.token;
@@ -59,6 +65,8 @@ export type PublicNotebookShare = {
   name: string;
   notebooks: Array<{ id: string; parentId: string | null; name: string }>;
   memos: Array<{ id: string; notebookId: string; title: string | null }>;
+  /** Optional abuse-report endpoint configured by the hosting operator (e.g. EdgeEver Cloud). */
+  reportAbuseUrl?: string | null;
 };
 
 export type ShareBodyAccess = {
@@ -94,6 +102,27 @@ export type PublicMemoShare = {
   /** Older servers and notebook shares may omit these; omission means visible. */
   showUpdatedAt?: boolean;
   showBranding?: boolean;
+  /** Optional abuse-report endpoint configured by the hosting operator (e.g. EdgeEver Cloud). */
+  reportAbuseUrl?: string | null;
+};
+
+/** Builds a safe HTTPS/HTTP abuse-report link pre-filled with the current public page URL. */
+export const buildPublicShareReportLink = (
+  reportBaseUrl: string | null | undefined,
+  pageUrl?: string | null,
+): string | null => {
+  const trimmed = reportBaseUrl?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (pageUrl?.trim()) {
+      parsed.searchParams.set("url", pageUrl.trim());
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
 };
 
 const RESOURCE_URL_PATTERN =

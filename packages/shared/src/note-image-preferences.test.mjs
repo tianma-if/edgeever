@@ -11,6 +11,13 @@ test("glass replaces the old default without discarding other saved preferences"
   expect(resolveNoteImagePreferences(saved, { ...DEFAULT_NOTE_IMAGE_PREFERENCES, theme: "book" }).theme).toBe("glass");
 });
 
+test("retired templates migrate to nearby active templates without discarding other saved preferences", () => {
+  const base = { ...DEFAULT_NOTE_IMAGE_PREFERENCES, fontStyle: "serif", showTitle: true, author: "天马" };
+  expect(resolveNoteImagePreferences({ ...base, theme: "bento" })).toEqual({ ...base, theme: "glass" });
+  expect(resolveNoteImagePreferences({ ...base, theme: "frame" })).toEqual({ ...base, theme: "memo" });
+  expect(resolveNoteImagePreferences({ ...base, theme: "handwritten" })).toEqual({ ...base, theme: "book" });
+});
+
 test("selecting any template restores its typography after a custom font", () => {
   const custom = { ...DEFAULT_NOTE_IMAGE_PREFERENCES, fontStyle: "heavy", showAuthor: true, author: "天马" };
   for (const theme of NOTE_IMAGE_THEME_OPTIONS) {

@@ -117,7 +117,6 @@ export interface HomeEditorialCopy {
     links: {
       github: string;
       telegram: string;
-      roadmap: string;
       demo: string;
     };
     techHeading: string;
@@ -138,7 +137,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         { id: "linux", label: "Linux", caption: "x64 AppImage Preview，支持离线镜像与自动更新", cta: "下载 Linux 版" },
         { id: "ios", label: "iOS", caption: "原生 SwiftUI 架构，支持系统分享剪藏与离线编辑", cta: "前往 App Store" },
         { id: "android", label: "Android", caption: "Google Play 与签名 APK，支持离线编辑与微信文章剪藏", cta: "前往 Google Play" },
-        { id: "web", label: "Web", caption: "免安装浏览器工作台，响应式 PWA 随时打开即写", cta: "打开在线演示", badge: "DEMO" },
+        { id: "web", label: "Web", caption: "免安装浏览器工作台，响应式界面随时打开即写", cta: "打开在线演示", badge: "DEMO" },
         { id: "clipper", label: "剪藏插件", caption: "Chrome / Edge / Firefox 全上架，支持 20+ 平台深度解析", cta: "安装浏览器插件" },
       ],
       demoCta: "体验在线演示",
@@ -174,7 +173,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         eyebrow: "MCP + ACP",
         title: "AI 原生，双协议深度协同",
         bullets: [
-          "内置 Remote MCP 与外部连接器（Notion、飞书文档、IMAP 邮件），支持按笔记本白名单精细授权、多维表格公式/自动化读写及附件读取下载。",
+          "内置 Remote MCP 与开放外部连接器协议，支持按笔记本白名单精细授权、多维表格公式/自动化读写及附件读取下载。",
           "桌面端通过 ACP 直连 11 款本机 Agent（Codex、Claude Code、Antigravity、OpenCode、OpenClaw 等），侧边栏即可切换模型与思考强度。",
           "常驻 AI 伴侣侧边栏支持向导式 BYOK（OpenAI、Claude、Gemini 等）与加密自定义请求头，随时总结、润色、翻译与分段续写。",
         ],
@@ -251,8 +250,8 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
           desc: "支持独立 Excalidraw 无限白板与正文内嵌白板块，同时提供原生画布海报笔记与 AI 信息图，双击即改封面配图。",
         },
         plugins: {
-          title: "官方/社区插件市场与无代码主题",
-          desc: "内置官方待办（EdgeEver Tasks）与 AI RSS 订阅插件；通过 @edgeever/plugin-api 扩展侧边栏、任务查询与本地 ACP AI 路由，并用 JSON 主题跨端定制外观。",
+          title: "官方插件市场、自动同步与无代码主题",
+          desc: "内置官方插件市场并支持 GitHub / Manifest 一键安装，已安装插件及启停状态在 Web 与桌面端自动同步（内置 EdgeEver Tasks、EdgeEver AI Memory 等官方插件）；通过 @edgeever/plugin-api 扩展能力并用 JSON 主题定制外观。",
         },
         math: {
           title: "数学公式与代码高亮",
@@ -310,7 +309,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       links: {
         github: "GitHub 仓库",
         telegram: "Telegram 交流群",
-        roadmap: "公开路线图",
         demo: "在线演示",
       },
       techHeading: "基于现代且高效的技术栈构建",
@@ -330,7 +328,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         { id: "linux", label: "Linux", caption: "x64 AppImage Preview，支援離線鏡像與自動更新", cta: "下載 Linux 版" },
         { id: "ios", label: "iOS", caption: "原生 SwiftUI 架構，支援系統分享剪藏與離線編輯", cta: "前往 App Store" },
         { id: "android", label: "Android", caption: "Google Play 與簽名 APK，支援離線編輯與文章剪藏", cta: "前往 Google Play" },
-        { id: "web", label: "Web", caption: "免安裝瀏覽器工作台，響應式 PWA 隨時開啟即寫", cta: "開啟線上演示", badge: "DEMO" },
+        { id: "web", label: "Web", caption: "免安裝瀏覽器工作台，響應式介面隨時開啟即寫", cta: "開啟線上演示", badge: "DEMO" },
         { id: "clipper", label: "剪藏外掛", caption: "Chrome / Edge / Firefox 全上架，支援 20+ 平台深度解析", cta: "安裝瀏覽器外掛" },
       ],
       demoCta: "體驗線上演示",
@@ -366,7 +364,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         eyebrow: "MCP + ACP",
         title: "AI 原生，雙協定深度協同",
         bullets: [
-          "內建 Remote MCP 與外部連接器（Notion、飛書文件、IMAP 郵件），支援依筆記本白名單授權、多維表格公式/自動化讀寫與附件讀取下載。",
+          "內建 Remote MCP 與開放外部連接器協議，支援依筆記本白名單授權、多維表格公式/自動化讀寫與附件讀取下載。",
           "桌面端透過 ACP 直連 11 款本機 Agent（Codex、Claude Code、Antigravity、OpenCode、OpenClaw 等），側邊欄即可切換模型與思考強度。",
           "常駐 AI 伴侶側邊欄支援精靈式 BYOK（OpenAI、Claude、Gemini 等）與加密自訂請求標頭，隨時摘要、潤飾、翻譯與分段續寫。",
         ],
@@ -443,8 +441,8 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
           desc: "支援獨立 Excalidraw 無限白板與內文嵌入白板區塊，另提供原生海報畫布與 AI 資訊圖，雙擊即可編修。",
         },
         plugins: {
-          title: "官方/社群外掛市集與無程式碼主題",
-          desc: "內建官方待辦（EdgeEver Tasks）與 AI RSS 訂閱外掛；透過 @edgeever/plugin-api 擴充側邊欄、任務查詢與本機 ACP AI 路由，並以 JSON 主題跨端同步外觀。",
+          title: "官方外掛市集、自動同步與無程式碼主題",
+          desc: "內建官方外掛市集並支援 GitHub / Manifest 一鍵安裝，已安裝外掛與啟停狀態在 Web 與桌面端自動同步（內建 EdgeEver Tasks、EdgeEver AI Memory 等官方外掛）；透過 @edgeever/plugin-api 擴充能力並以 JSON 主題自訂外觀。",
         },
         math: {
           title: "數學公式與程式碼高亮",
@@ -502,7 +500,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       links: {
         github: "GitHub 儲存庫",
         telegram: "Telegram 交流群",
-        roadmap: "公開路線圖",
         demo: "線上演示",
       },
       techHeading: "基於現代且高效的技術棧構建",
@@ -558,7 +555,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         eyebrow: "MCP + ACP",
         title: "AI-native collaboration",
         bullets: [
-          "Built-in Remote MCP with per-notebook whitelists, table view/formula/automation read/write, attachment downloads, plus Notion, Feishu Docs, and IMAP email connectors.",
+          "Built-in Remote MCP with per-notebook whitelists, table view/formula/automation read/write, attachment downloads, and an open external connector protocol.",
           "Desktop ACP drives 11 local agents—Codex, Claude Code, Antigravity, OpenCode, OpenClaw, and more—with model and thinking-level controls right in the sidebar.",
           "Companion AI sidebar with guided BYOK setup (OpenAI, Anthropic, Gemini & custom endpoints), encrypted custom headers, summaries, edits, and translations.",
         ],
@@ -635,8 +632,8 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
           desc: "Create standalone Excalidraw whiteboards or embed canvas blocks directly inside notes, alongside editable canvas posters and AI infographics.",
         },
         plugins: {
-          title: "Official Plugins & Codeless Themes",
-          desc: "Ships with EdgeEver Tasks and EdgeEver AI RSS; extend sidebars, task queries, and desktop ACP AI routing via @edgeever/plugin-api, or style with JSON themes.",
+          title: "Official Plugin Marketplace, Auto-Sync & Themes",
+          desc: "Built-in official plugin marketplace with one-click GitHub or Manifest install, auto-syncing installed plugins and enabled state across web and desktop (with official plugins like EdgeEver Tasks and EdgeEver AI Memory); extend via @edgeever/plugin-api and JSON themes.",
         },
         math: {
           title: "Math Formulas & Code",
@@ -694,7 +691,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       links: {
         github: "GitHub",
         telegram: "Telegram",
-        roadmap: "Roadmap",
         demo: "Live Demo",
       },
       techHeading: "Built with a modern, efficient technology stack",
@@ -750,7 +746,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         eyebrow: "MCP + ACP",
         title: "Colaboración nativa con IA",
         bullets: [
-          "Remote MCP con permisos por cuaderno, lectura/escritura de fórmulas y automatizaciones de tablas, descarga de adjuntos y conectores Notion, Feishu Docs e IMAP.",
+          "Remote MCP con permisos por cuaderno, lectura/escritura de fórmulas y automatizaciones de tablas, descarga de adjuntos y protocolo abierto de conectores externos.",
           "ACP en escritorio conecta 11 agentes locales (Codex, Claude Code, Antigravity, OpenCode, OpenClaw y más) con selector de modelo y nivel de razonamiento.",
           "Barra lateral de IA BYOK guiada (OpenAI, Claude, Gemini) con encabezados personalizados cifrados para resumir, corregir y traducir.",
         ],
@@ -794,7 +790,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "Web Clipper para 20+ plataformas", desc: "Captura limpia para WeChat, X, Reddit, GitHub, LINUX DO, Appinn Forum, USCardForum, Blizzard, Figma, Shopify, YouTube, Medium, Substack, Feishu y más." },
         tables: { title: "Tablas IA de 6 vistas, fórmulas y formularios", desc: "Tablas con vistas Tabla, Tablero, Calendario, Galería, Lista y Gráfico, fórmulas, automatizaciones, notas de fila, CSV/XLSX y formularios públicos." },
         whiteboard: { title: "Pizarras, lienzos incrustados y pósteres", desc: "Pizarras infinitas Excalidraw independientes o incrustadas en notas, más pósteres editables e infografías IA." },
-        plugins: { title: "Plugins oficiales y temas sin código", desc: "Incluye EdgeEver Tasks y EdgeEver AI RSS; amplía con @edgeever/plugin-api (con enrutamiento ACP en escritorio) y temas JSON." },
+        plugins: { title: "Marketplace oficial, auto-sync y temas sin código", desc: "Marketplace oficial integrado e instalación en un clic desde GitHub o Manifest, sincronizando automáticamente plugins y su estado entre web y escritorio (con EdgeEver Tasks y EdgeEver AI Memory); amplía con @edgeever/plugin-api y temas JSON." },
         math: {
           title: "Fórmulas matemáticas y código",
           desc: "Renderizado nativo KaTeX y resaltado de sintaxis preservando el código fuente.",
@@ -848,7 +844,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Explora 20 casos reales, guías de migración o únete a nuestra comunidad abierta.",
       showcaseCta: "Ver 20 casos reales con capturas",
       comparisonCta: "Comparativa de apps de notas open source",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "Hoja de ruta", demo: "Demo en vivo" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "Demo en vivo" },
       techHeading: "Construido con una pila tecnológica moderna y eficiente",
     },
   },
@@ -902,7 +898,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         eyebrow: "MCP + ACP",
         title: "KI-native Zusammenarbeit",
         bullets: [
-          "Remote MCP mit Notizbuch-Whitelists, Tabellen-Formeln/-Automatisierungen, Anhang-Downloads sowie Konnektoren für Notion, Feishu Docs und IMAP.",
+          "Remote MCP mit Notizbuch-Whitelists, Tabellen-Formeln/-Automatisierungen, Anhang-Downloads sowie einem offenen Protokoll für externe Konnektoren.",
           "Desktop-ACP steuert 11 lokale Agenten (Codex, Claude Code, Antigravity, OpenCode, OpenClaw u. a.) inkl. Modell- und Denkintensitäts-Auswahl.",
           "Begleitende KI-Seitenleiste mit geführtem BYOK-Setup (OpenAI, Claude, Gemini) und verschlüsselten benutzerdefinierten Headern.",
         ],
@@ -946,7 +942,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "Web Clipper für 20+ Plattformen", desc: "Strukturierte Parser für WeChat, X, Reddit, GitHub, LINUX DO, Appinn Forum, USCardForum, Blizzard-Foren, Figma, Shopify, YouTube, Medium, Substack, Feishu u. v. m." },
         tables: { title: "6-Ansichten-KI-Tabellen, Formeln & Formulare", desc: "Tabelle, Kanban, Kalender, Galerie, Liste & Diagramm mit Formeln, Automatisierung, Zeilennotizen, CSV/XLSX-Import/-Export und öffentlichen Formularen." },
         whiteboard: { title: "Whiteboards, Inline-Canvas & Poster", desc: "Eigenständige Excalidraw-Whiteboards oder direkt in Notizen eingebettete Zeichenblöcke plus Poster-Notizen und KI-Infografiken." },
-        plugins: { title: "Offizielle Plugins & No-Code-Themes", desc: "Enthält EdgeEver Tasks & EdgeEver AI RSS; erweiterbar über @edgeever/plugin-api (inkl. Desktop-ACP-Routing) und JSON-Themes." },
+        plugins: { title: "Offizieller Marktplatz, Auto-Sync & Themes", desc: "Integrierter offizieller Plugin-Marktplatz mit 1-Klick-Installation via GitHub/Manifest und automatischem Sync zwischen Web und Desktop (inkl. EdgeEver Tasks & EdgeEver AI Memory); erweiterbar per @edgeever/plugin-api und JSON-Themes." },
         math: {
           title: "Mathematische Formeln & Code",
           desc: "Klare KaTeX-Formeln und Syntax-Highlighting mit vollständig erhaltenem Quelltext.",
@@ -1000,7 +996,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Entdecke 20 echte Praxisbeispiele, Migrationshilfen oder tausche dich auf GitHub und Telegram aus.",
       showcaseCta: "20 echte Praxisbeispiele ansehen",
       comparisonCta: "Vergleich von Open-Source-Notiz-Apps",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "Roadmap", demo: "Live-Demo" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "Live-Demo" },
       techHeading: "Entwickelt mit einem modernen und effizienten Technologie-Stack",
     },
   },
@@ -1054,7 +1050,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         eyebrow: "MCP + ACP",
         title: "Collaboration IA native",
         bullets: [
-          "Remote MCP avec permissions par carnet, formules/automatisations de tableaux, téléchargement de pièces jointes et connecteurs Notion, Feishu Docs et IMAP.",
+          "Remote MCP avec permissions par carnet, formules/automatisations de tableaux, téléchargement de pièces jointes et protocole ouvert de connecteurs externes.",
           "ACP sur bureau pilote 11 agents locaux (Codex, Claude Code, Antigravity, OpenCode, OpenClaw et plus) avec choix du modèle et du niveau de raisonnement.",
           "Barre latérale IA BYOK guidée (OpenAI, Claude, Gemini) avec en-têtes personnalisés chiffrés pour résumer, relire et traduire.",
         ],
@@ -1098,7 +1094,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "Web Clipper 20+ plateformes", desc: "Extracteurs dédiés pour WeChat, X, Reddit, GitHub, LINUX DO, Appinn Forum, USCardForum, Blizzard, Figma, Shopify, YouTube, Medium, Substack, Feishu et plus." },
         tables: { title: "Tableaux IA 6 vues, formules et formulaires", desc: "Tableau, Kanban, Calendrier, Galerie, Liste et Graphique avec formules, automatisations, notes de ligne, CSV/XLSX et formulaires sans connexion." },
         whiteboard: { title: "Tableaux blancs, canevas intégrés et affiches", desc: "Tableaux blancs Excalidraw autonomes ou intégrés dans les notes, plus affiches éditables et infographies IA." },
-        plugins: { title: "Plugins officiels et thèmes sans code", desc: "Inclut EdgeEver Tasks et EdgeEver AI RSS ; extensible via @edgeever/plugin-api (routage ACP sur bureau) et thèmes JSON." },
+        plugins: { title: "Marketplace officielle, auto-sync et thèmes", desc: "Marketplace officielle intégrée avec installation en un clic depuis GitHub ou Manifest et synchronisation automatique entre web et bureau (avec EdgeEver Tasks et EdgeEver AI Memory) ; extensible via @edgeever/plugin-api et thèmes JSON." },
         math: {
           title: "Formules mathématiques et code",
           desc: "Rendu KaTeX net et coloration syntaxique tout en préservant le code source.",
@@ -1152,7 +1148,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Découvrez 20 démonstrations réelles, guides de migration et rejoignez la communauté.",
       showcaseCta: "Voir les 20 démonstrations réelles",
       comparisonCta: "Comparatif des apps de notes open source",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "Feuille de route", demo: "Démo en direct" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "Démo en direct" },
       techHeading: "Conçu avec une pile technologique moderne et performante",
     },
   },
@@ -1206,7 +1202,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         eyebrow: "MCP + ACP",
         title: "AI ネイティブな双方向連携",
         bullets: [
-          "ノートブック単位ホワイトリスト対応 Remote MCP（テーブル数式・自動化・添付取得を含む）と Notion・Feishu Docs・IMAP メール連携を標準装備。",
+          "ノートブック単位ホワイトリスト対応 Remote MCP（テーブル数式・自動化・添付取得を含む）とオープンな外部コネクタプロトコルを標準装備。",
           "デスクトップ ACP で Codex・Claude Code・Antigravity・OpenCode・OpenClaw など 11 種のローカル Agent と直結し、モデルや思考レベルを切替可能。",
           "常駐 AI サイドバー（OpenAI / Claude / Gemini 等ウィザード接続・暗号化カスタムヘッダー対応）で要約・校正・翻訳・分割続筆を即実行。",
         ],
@@ -1250,7 +1246,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "20+ プラットフォーム対応クリッパー", desc: "WeChat・X・Reddit・GitHub・LINUX DO・Appinn・USCardForum・Blizzard・Figma・Shopify・YouTube・Medium・Substack・Feishu などに対応。" },
         tables: { title: "6 ビュー AI テーブル・数式自動化 & フォーム", desc: "テーブル・カンバン・カレンダー・ギャラリー・リスト・チャートの 6 ビューに数式・自動化・行ノート・CSV/XLSX 入出力と公開フォームを搭載。" },
         whiteboard: { title: "ホワイトボード・埋め込みキャンバス & ポスター", desc: "独立 Excalidraw ホワイトボードと本文内埋め込みブロックに加え、編集可能なポスターや AI インフォグラフィックを搭載。" },
-        plugins: { title: "公式プラグイン & コード不要テーマ", desc: "EdgeEver Tasks と EdgeEver AI RSS を収録。@edgeever/plugin-api（ローカル ACP ルーティング対応）と JSON テーマで自由に拡張。" },
+        plugins: { title: "公式プラグインマーケット・自動同期・テーマ", desc: "公式プラグインマーケット内蔵＆GitHub／Manifest からワンクリック導入、導入済みプラグインと有効状態を Web・デスクトップ間で自動同期（EdgeEver Tasks、EdgeEver AI Memory 等を収録）。@edgeever/plugin-api と JSON テーマで自由に拡張。" },
         math: {
           title: "数式レンダリング & コード",
           desc: "KaTeX による美しい数式・化学式表示とシンタックスハイライトをソース保持のまま提供。",
@@ -1304,7 +1300,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "20 の実機ユースケースや移行ガイドを確認し、GitHub や Telegram で交流しましょう。",
       showcaseCta: "20 の実機ユースケースを見る",
       comparisonCta: "オープンソースノートアプリ比較",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "ロードマップ", demo: "ライブデモ" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "ライブデモ" },
       techHeading: "モダンで効率的な技術スタックで構築",
     },
   },
@@ -1358,7 +1354,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         eyebrow: "MCP + ACP",
         title: "Natywna współpraca z AI",
         bullets: [
-          "Wbudowane Remote MCP z uprawnieniami per notatnik, formułami i automatyzacjami tabel, pobieraniem załączników oraz konektorami Notion, Feishu Docs i IMAP.",
+          "Wbudowane Remote MCP z uprawnieniami per notatnik, formułami i automatyzacjami tabel, pobieraniem załączników oraz otwartym protokołem zewnętrznych konektorów.",
           "Desktopowy ACP łączy 11 lokalnych agentów (Codex, Claude Code, Antigravity, OpenCode, OpenClaw i inni) z wyborem modelu i poziomu myślenia.",
           "Panel boczny AI z kreatorem BYOK (OpenAI, Claude, Gemini) i szyfrowanymi nagłówkami własnymi do streszczeń, korekty i tłumaczeń.",
         ],
@@ -1402,7 +1398,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "Web Clipper dla 20+ serwisów", desc: "Dedykowane parsery dla WeChat, X, Reddit, GitHub, LINUX DO, Appinn Forum, USCardForum, Blizzard, Figma, Shopify, YouTube, Medium, Substack, Feishu i innych." },
         tables: { title: "6-widokowe tabele AI, formuły i formularze", desc: "Tabela, Tablica, Kalendarz, Galeria, Lista i Wykres z formułami, automatyzacjami, notatkami wierszy, CSV/XLSX i formularzami bez logowania." },
         whiteboard: { title: "Tablice, płótna osadzone i plakaty", desc: "Niezależne tablice Excalidraw lub bloki tablicy w treści notatek oraz edytowalne plakaty i infografiki AI." },
-        plugins: { title: "Oficjalne wtyczki i motywy bez kodu", desc: "Zawiera EdgeEver Tasks i EdgeEver AI RSS; rozszerzaj przez @edgeever/plugin-api (z routingiem ACP na desktopie) i motywy JSON." },
+        plugins: { title: "Oficjalny marketplace, auto-sync i motywy", desc: "Wbudowany oficjalny marketplace z instalacją jednym kliknięciem z GitHuba lub Manifestu i automatyczną synchronizacją między webem a desktopem (z EdgeEver Tasks i EdgeEver AI Memory); rozszerzaj przez @edgeever/plugin-api i motywy JSON." },
         math: {
           title: "Wzory matematyczne i kod",
           desc: "Czytelne wzory KaTeX i podświetlanie składni z zachowaniem pełnego źródła.",
@@ -1456,7 +1452,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Zobacz 20 przykładów na żywo, instrukcje migracji lub dołącz do nas na GitHubie i Telegramie.",
       showcaseCta: "Zobacz 20 przykładów z ekranami",
       comparisonCta: "Porównanie aplikacji notatek open source",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "Mapa drogowa", demo: "Demo na żywo" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "Demo na żywo" },
       techHeading: "Zbudowany na nowoczesnym, wydajnym stosie technologicznym",
     },
   },
@@ -1510,7 +1506,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         eyebrow: "MCP + ACP",
         title: "Нативная работа с ИИ-агентами",
         bullets: [
-          "Встроенный Remote MCP с правами на уровне блокнотов, формулами и автоматизациями таблиц, скачиванием вложений и коннекторами Notion, Feishu Docs и IMAP.",
+          "Встроенный Remote MCP с правами на уровне блокнотов, формулами и автоматизациями таблиц, скачиванием вложений и открытым протоколом внешних коннекторов.",
           "Десктопный ACP подключает 11 локальных агентов (Codex, Claude Code, Antigravity, OpenCode, OpenClaw и др.) с выбором модели и уровня рассуждения.",
           "Боковая панель ИИ с мастером BYOK (OpenAI, Claude, Gemini) и шифруемыми пользовательскими заголовками для резюме, редактуры и переводов.",
         ],
@@ -1554,7 +1550,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         clipper: { title: "Веб-клиппер для 20+ сайтов", desc: "Точные парсеры для WeChat, X, Reddit, GitHub, LINUX DO, Appinn Forum, USCardForum, Blizzard, Figma, Shopify, YouTube, Medium, Substack, Feishu и др." },
         tables: { title: "ИИ-таблицы (6 видов), формулы и формы", desc: "Таблица, Канбан, Календарь, Галерея, Список и График с формулами, автоматизациями, заметками строк, CSV/XLSX и формами без входа." },
         whiteboard: { title: "Доски, встроенные холсты и постеры", desc: "Отдельные бесконечные доски Excalidraw или блоки доски внутри заметок, редактируемые постеры и ИИ-инфографика." },
-        plugins: { title: "Официальные плагины и темы без кода", desc: "Включает EdgeEver Tasks и EdgeEver AI RSS; расширение через @edgeever/plugin-api (с маршрутизацией ACP на десктопе) и JSON-темы." },
+        plugins: { title: "Официальный маркетплейс, автосинхронизация и темы", desc: "Встроенный официальный маркетплейс с установкой в один клик с GitHub/Manifest и автосинхронизацией между вебом и десктопом (включая EdgeEver Tasks и EdgeEver AI Memory); расширение через @edgeever/plugin-api и JSON-темы." },
         math: {
           title: "Формулы и подсветка кода",
           desc: "Чёткий рендеринг формул KaTeX и подсветка синтаксиса с сохранением исходного текста.",
@@ -1608,7 +1604,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Посмотрите 20 реальных примеров, инструкции по миграции и присоединяйтесь к сообществу.",
       showcaseCta: "Смотреть 20 реальных примеров",
       comparisonCta: "Сравнение open-source заметочников",
-      links: { github: "GitHub", telegram: "Telegram", roadmap: "Дорожная карта", demo: "Онлайн-демо" },
+      links: { github: "GitHub", telegram: "Telegram", demo: "Онлайн-демо" },
       techHeading: "Создан на основе современного и производительного технологического стека",
     },
   },

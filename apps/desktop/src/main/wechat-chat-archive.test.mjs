@@ -111,6 +111,44 @@ describe("WeChat chat archive", () => {
     ]);
   });
 
+  test("binds bare [图片] placeholders to unmatched archive images without stealing named ones", () => {
+    const bareTranscript = [
+      "·Carl",
+      "2026年12月26日 22:52",
+      "[图片]",
+      "[图片] 微信图片_202612262316_2.jpg",
+      "[图片] 微信图片_202612262316_3.jpg",
+      "[图片]",
+      "[图片]",
+    ].join("\n");
+    const archive = zipOf([
+      { name: "聊天记录.txt", data: bareTranscript },
+      { name: "聊天记录内的图片、视频和文件/微信图片_202612262316_1.jpg", data: "img1" },
+      { name: "聊天记录内的图片、视频和文件/微信图片_202612262316_2.jpg", data: "img2" },
+      { name: "聊天记录内的图片、视频和文件/微信图片_202612262316_3.jpg", data: "img3" },
+      { name: "聊天记录内的图片、视频和文件/微信图片_202612262316_4.jpg", data: "img4" },
+    ]);
+    const note = wechatChatNoteFromArchive(archive, "聊天记录_20261226_231628.zip");
+    expect(note.markdown).toBe([
+      "**Carl** · 2026年12月26日 22:52",
+      "![微信图片_202612262316_1.jpg](edgeever-wechat-media://m1)",
+      "![微信图片_202612262316_2.jpg](edgeever-wechat-media://m2)",
+      "![微信图片_202612262316_3.jpg](edgeever-wechat-media://m3)",
+      "![微信图片_202612262316_4.jpg](edgeever-wechat-media://m4)",
+      "\\[图片\\]",
+    ].join("\n\n"));
+  });
+
+  test("recognizes media lines prefixed with a leading dot when WeChat omits the message header", () => {
+    const dottedTranscript = "·[图片] 微信图片_202612262306_1.jpg\n";
+    const archive = zipOf([
+      { name: "聊天记录.txt", data: dottedTranscript },
+      { name: "聊天记录内的图片、视频和文件/微信图片_202612262306_1.jpg", data: "img1" },
+    ]);
+    const note = wechatChatNoteFromArchive(archive, "聊天记录_20261226_230629.zip");
+    expect(note.markdown).toBe("![微信图片_202612262306_1.jpg](edgeever-wechat-media://m1)");
+  });
+
   test("formats quoted replies as markdown blockquotes and maps emoji", () => {
     const quoteTranscript = [
       "·张三",

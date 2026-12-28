@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
+  ArrowRight,
+  ArrowUpRight,
   ChevronLeft,
   ChevronDown,
   Plus,
@@ -37,7 +39,7 @@ import { NotebookTreeItem } from "./NotebookTreeItem";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useShowDescendantNotesPreference } from "@/lib/descendant-notes-preference";
-import type { Notebook, AuthUser, NoteCreateKind } from "@edgeever/shared";
+import type { Notebook, AuthUser, CloudInstanceInfo, NoteCreateKind } from "@edgeever/shared";
 import type { NotebookDropPosition, NotebookSortMode } from "@/lib/app-helpers";
 import type { SyncQueueSummary } from "@/lib/sync-queue";
 import {
@@ -54,6 +56,14 @@ import {
 } from "@/lib/app-helpers";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 import { ClientDownloadLinks } from "./ClientDownloadLinks";
+import { resolveAvatarInitials, resolveSafeAvatarUrl } from "@/lib/avatar";
+import {
+  computeTrialDaysRemaining,
+  getCloudTierBadgeClassName,
+  isMobileAppShell,
+  resolveBillingLink,
+  resolveCloudTierKind,
+} from "@/lib/cloud-tier";
 import { DesktopUpdateNotice } from "./DesktopUpdateNotice";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
 import { PluginToolbarMenu } from "./plugins/PluginToolbarMenu";
@@ -112,6 +122,7 @@ export const NotebookPane = ({
   onSyncQueuedChanges,
   onDiscardConflicts,
   demoMode = false,
+  cloud = null,
   onResetDemo,
   isResettingDemo = false,
   collapsed = false,
@@ -163,6 +174,7 @@ export const NotebookPane = ({
   onLogout: () => void;
   isLoggingOut: boolean;
   demoMode?: boolean;
+  cloud?: CloudInstanceInfo | null;
   onResetDemo?: () => void;
   isResettingDemo?: boolean;
   collapsed?: boolean;
@@ -175,6 +187,49 @@ export const NotebookPane = ({
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
   // Temporarily keep template actions out of the primary workspace navigation.
   const showTemplateEntry = true;
+  const profileAvatarUrl = resolveSafeAvatarUrl(user?.avatarUrl);
+  const profileAvatarInitials = resolveAvatarInitials(user, 1);
+  const [profileAvatarFailed, setProfileAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setProfileAvatarFailed(false);
+  }, [profileAvatarUrl]);
+
+  const profileIcon = profileAvatarUrl && !profileAvatarFailed ? (
+    <img
+      src={profileAvatarUrl}
+      alt={user?.displayName || user?.username || t("notebookPane.profile")}
+      referrerPolicy="no-referrer"
+      data-profile-avatar="true"
+      className="h-[18px] w-[18px] max-w-none shrink-0 rounded-full object-cover ring-1 ring-slate-900/10 dark:ring-white/15"
+      onError={() => setProfileAvatarFailed(true)}
+    />
+  ) : profileAvatarInitials ? (
+    <span
+      data-profile-avatar-initials="true"
+      aria-hidden="true"
+      className="flex h-[18px] w-[18px] shrink-0 select-none items-center justify-center rounded-full bg-gradient-to-b from-[#f1f3f6] to-[#e4e8ee] text-[10px] font-semibold leading-none text-[#2a3037] ring-1 ring-slate-900/10 dark:from-[#3d444d] dark:to-[#2a3037] dark:text-slate-100 dark:ring-white/15"
+    >
+      {profileAvatarInitials}
+    </span>
+  ) : (
+    <CircleUserRound className="h-4 w-4" />
+  );
+  const cloudTier = resolveCloudTierKind(cloud);
+  const desktopClient = typeof window !== "undefined" && window.edgeeverDesktop?.isAvailable === true;
+  const sidebarBillingLink = isMobileAppShell() ? null : resolveBillingLink(cloud?.billingUrl, desktopClient);
+  const trialDaysRemaining = cloudTier === "trial" ? computeTrialDaysRemaining(cloud?.trialEndsAt) : null;
+  const showSidebarTrialLink = cloudTier === "trial" && Boolean(sidebarBillingLink);
+  const trialEndingSoon = trialDaysRemaining !== null && trialDaysRemaining <= 3;
+  const cloudBadgeLabel = cloudTier === "trial"
+    ? t("accountInfo.cloudTierBadge.trial")
+    : cloudTier === "free"
+      ? t("accountInfo.cloudTierBadge.free")
+      : cloudTier === "ultra"
+        ? t("accountInfo.cloudPlans.ultra")
+        : cloudTier === "pro"
+          ? t("accountInfo.cloudPlans.pro")
+          : "Cloud";
   const notebookScrollRef = useRef<HTMLDivElement | null>(null);
   const notebookDragScrollFrameRef = useRef<number | null>(null);
   const [expandSiblingsRequest, setExpandSiblingsRequest] = useState<{ parentId: string | null; token: number } | null>(null);
@@ -629,7 +684,7 @@ export const NotebookPane = ({
               {renderShortcuts(true)}
               <div className="mt-auto flex flex-col items-center gap-1 border-t border-slate-200/80 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
                 <SidebarRailButton
-                  icon={<CircleUserRound className="h-4 w-4" />}
+                  icon={profileIcon}
                   label={t("notebookPane.profile")}
                   notice={deployedUpdateUnseen}
                   onClick={onOpenSettings}
@@ -649,6 +704,34 @@ export const NotebookPane = ({
       />
       <footer className="edgeever-workspace-sidebar-footer border-t border-[var(--workspace-divider)] px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
         <div className="space-y-1">
+          {showSidebarTrialLink && sidebarBillingLink && (
+            <a
+              href={sidebarBillingLink.href}
+              target={sidebarBillingLink.openInNewTab ? "_blank" : undefined}
+              rel={sidebarBillingLink.openInNewTab ? "noopener noreferrer" : undefined}
+              data-cloud-trial-entry="true"
+              className={cn(
+                "group flex h-8 w-full items-center justify-between gap-2 rounded-lg border px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70",
+                trialEndingSoon
+                  ? "border-slate-300 bg-slate-100/90 hover:border-slate-400 hover:bg-slate-100"
+                  : "border-slate-200/90 bg-card/85 hover:border-slate-300 hover:bg-card",
+              )}
+            >
+              <span className="min-w-0 truncate text-slate-600">
+                {trialDaysRemaining !== null
+                  ? t("accountInfo.cloudTrialDaysLeft", { days: trialDaysRemaining })
+                  : t("accountInfo.cloudTrial")}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-slate-900 underline decoration-slate-900/45 underline-offset-[3px] transition-colors group-hover:decoration-slate-900">
+                <span>{t("accountInfo.cloudTrialBuy")}</span>
+                {sidebarBillingLink.openInNewTab ? (
+                  <ArrowUpRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+                ) : (
+                  <ArrowRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                )}
+              </span>
+            </a>
+          )}
           {!window.edgeeverDesktop?.isAvailable && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -681,10 +764,23 @@ export const NotebookPane = ({
               aria-label={t("notebookPane.profile")}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-                <CircleUserRound className="h-4 w-4" />
+                {profileIcon}
                 {deployedUpdateUnseen ? <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-[var(--workspace-sidebar)]" /> : null}
               </span>
               <span className="min-w-0 flex-1 truncate">{t("notebookPane.profile")}</span>
+              {cloud && cloudTier && !showSidebarTrialLink ? (
+                <span
+                  data-cloud-badge="true"
+                  data-cloud-tier={cloudTier}
+                  title={cloudTier === "cloud" ? cloud.name : `${cloud.name} · ${cloudBadgeLabel}`}
+                  className={cn(
+                    "inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-none",
+                    getCloudTierBadgeClassName(cloudTier),
+                  )}
+                >
+                  {cloudBadgeLabel}
+                </span>
+              ) : null}
             </button>
             <DesktopUpdateNotice />
             {onToggleCollapsed ? (

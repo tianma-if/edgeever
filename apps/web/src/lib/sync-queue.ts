@@ -5,6 +5,8 @@ import {
   getMemoSyncBaseConflictDetails,
   getSyncRetryAt,
   isMemoSyncBaseCurrent,
+  isRetryableSyncStatus,
+  isSyncQueueItemAutoRetryable,
   summarizeSyncQueue,
   type MemoDetail,
   type MemoTemplate,
@@ -31,6 +33,7 @@ import {
 import { getMemoSaveConflictInfo, parseMemoSaveConflictDetails } from "@/lib/memo-save-conflict";
 import { getCachedLocalResourceBytes, removeCachedLocalResourceBytes } from "@/lib/local-resource-cache";
 import { isBrowserOffline } from "@/lib/network-status";
+import { replaceLocalMemoId } from "@/lib/local-mirror";
 import { parseTagsText } from "@/lib/utils";
 import { createClientUuid } from "@/lib/client-id";
 import { notebookDeleteIdsFromPayload } from "@/lib/notebook-delete";
@@ -42,6 +45,7 @@ export type SyncQueueResult = MemoDetail | Notebook | MemoTemplate | Resource | 
 export type MemoUpdateAcknowledgement = "completed" | "rebased" | "stale";
 
 export const emptySyncQueueSummary = createEmptySyncQueueSummary;
+export const DELETED_MEMO_CONFLICT = "memo_deleted";
 
 export const getMemoUpdateQueueId = (memoId: string) => `memo.update:${memoId}`;
 export const getMemoCreateQueueId = (temporaryId: string) => `memo.create:${temporaryId}`;
@@ -183,16 +187,16 @@ export const queueMemoRestore = async (scope: string, payload: MemoRestoreSyncPa
   });
 };
 
-const remapQueuedMemoId = async (scope: string, temporaryId: string, remoteMemo: MemoDetail) => {
-  const remoteId = remoteMemo.id;
-  const items = (await localDb.syncQueue.toArray()).filter(
-    (item) => item.scope === scope && item.memoId === temporaryId && item.kind !== "memo.create"
+const remapQueuedMemoId = async (scope: string, temporaryId: string, remoteId: string, remoteMemo?: MemoDetail) => {
+  const items = (await localDb.syncQueue.where("memoId").equals(temporaryId).toArray()).filter(
+    (item) => item.scope === scope && item.kind !== "memo.create"
+      && item.status !== "syncing" && item.lastErrorCode !== DELETED_MEMO_CONFLICT,
   );
   await localDb.transaction("rw", [localDb.syncQueue, localDb.drafts], async () => {
     for (const item of items) {
       const payload = { ...item.payload } as Record<string, unknown>;
       if ("memoId" in payload) payload.memoId = remoteId;
-      if (item.kind === "memo.update") {
+      if (item.kind === "memo.update" && remoteMemo) {
         payload.expectedRevision = remoteMemo.revision;
         payload.expectedContentHash = remoteMemo.contentHash;
       }
@@ -203,7 +207,11 @@ const remapQueuedMemoId = async (scope: string, temporaryId: string, remoteMemo:
           : item.kind === "memo.restore"
             ? getMemoRestoreQueueId(remoteId)
             : item.id;
-      if (nextId !== item.id) await localDb.syncQueue.delete(item.id);
+      // Keep both writes when the server ID already has a queued item.
+      if (nextId !== item.id) {
+        if (await localDb.syncQueue.get(nextId)) continue;
+        await localDb.syncQueue.delete(item.id);
+      }
       await localDb.syncQueue.put({
         ...item,
         id: nextId,
@@ -213,7 +221,7 @@ const remapQueuedMemoId = async (scope: string, temporaryId: string, remoteMemo:
     }
 
     const temporaryDraft = await localDb.drafts.get(temporaryId);
-    if (temporaryDraft) {
+    if (temporaryDraft && remoteMemo) {
       const remoteDraft = await localDb.drafts.get(remoteId);
       const newestDraft = selectNewestLocalDraft(temporaryDraft, remoteDraft);
       if (newestDraft) {
@@ -232,7 +240,8 @@ const remapQueuedMemoId = async (scope: string, temporaryId: string, remoteMemo:
         // Editor autosave can persist a draft while memo.create is already in
         // flight, before the temporary memo has a server revision that can be
         // queued as memo.update. Preserve that edit as the successor request.
-        if (!draftIsCovered && !draftMatchesCreatedMemo) {
+        if (!draftIsCovered && !draftMatchesCreatedMemo
+          && (!queuedUpdate || remappedDraft.updatedAt >= queuedUpdate.updatedAt)) {
           const now = new Date().toISOString();
           await localDb.syncQueue.put({
             id: getMemoUpdateQueueId(remoteId),
@@ -385,6 +394,27 @@ export const syncQueuedChanges = (options: {
   return activeSyncPromise;
 };
 
+const repairMappedMemoQueue = async (scope?: string) => {
+  const items = await localDb.syncQueue.filter(item =>
+    (!scope || !item.scope || item.scope === scope)
+    && item.memoId.startsWith("local_") && ["memo.update", "memo.delete", "memo.restore"].includes(item.kind)
+    && item.lastErrorCode !== DELETED_MEMO_CONFLICT,
+  ).toArray();
+  if (!items.length) return;
+  await localDb.transaction("rw", [localDb.syncQueue, localDb.idMappings, localDb.drafts], async () => {
+    for (const item of items) {
+      const current = await localDb.syncQueue.get(item.id);
+      const itemScope = current?.scope ?? scope;
+      if (!current || !itemScope || (scope && itemScope !== scope)) continue;
+      const mapping = await localDb.idMappings.get([itemScope, current.memoId]);
+      if (!mapping) continue;
+      if (!current.scope && current.kind === "memo.update") await localDb.syncQueue.update(current.id, { scope: itemScope });
+      // A stored mapping identifies the note but does not acknowledge an edit base.
+      await remapQueuedMemoId(itemScope, current.memoId, mapping.remoteId);
+    }
+  });
+};
+
 const runQueuedChanges = async (options: {
   scope?: string;
   onMemoAcknowledged?: (memo: MemoDetail, item: SyncQueueItem, acknowledgement: MemoUpdateAcknowledgement) => void | Promise<void>;
@@ -399,8 +429,9 @@ const runQueuedChanges = async (options: {
 
   const now = new Date();
   await repairQueuedNotebookReferences(options.scope);
+  await repairMappedMemoQueue(options.scope);
   const candidates = (await localDb.syncQueue.where("status").anyOf("pending", "error", "syncing").toArray())
-    .filter((item) => canClaimQueueItem(item) && (!item.nextAttemptAt || new Date(item.nextAttemptAt) <= now))
+    .filter((item) => canClaimQueueItem(item) && isSyncQueueItemAutoRetryable(item) && (!item.nextAttemptAt || new Date(item.nextAttemptAt) <= now))
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
   const items: SyncQueueItem[] = [];
   for (const candidate of candidates) {
@@ -435,9 +466,6 @@ const runQueuedChanges = async (options: {
 
     try {
       const memo = await syncQueueItem(item);
-      if (item.kind === "memo.create" && memo && item.scope) {
-        await remapQueuedMemoId(item.scope, item.memoId, memo as MemoDetail);
-      }
       const acknowledgement = await acknowledgeClaimedQueueItem(item, memo);
       if (memo && item.kind === "memo.update" && acknowledgement !== "stale") {
         await options.onMemoAcknowledged?.(memo as MemoDetail, item, acknowledgement);
@@ -446,7 +474,12 @@ const runQueuedChanges = async (options: {
         if (memo && (item.kind === "memo.create" || item.kind === "memo.update" || item.kind === "memo.restore" || item.kind === "memo.delete")) {
           await options.onSynced?.(memo as MemoDetail, item);
         }
-        if (item.kind !== "memo.create" && item.kind !== "memo.update" && item.kind !== "memo.restore" && item.kind !== "memo.delete") {
+        if (item.kind === "memo.create" && memo && item.scope) {
+          const deletion = await localDb.syncQueue.get(getMemoDeleteQueueId(memo.id));
+          const restoration = deletion && await localDb.syncQueue.get(getMemoRestoreQueueId(memo.id));
+          if (deletion?.scope === item.scope && deletion.status === "pending" && !restoration) items.push(deletion);
+        }
+        if (item.kind !== "memo.create" && item.kind !== "memo.update" && item.kind !== "memo.restore") {
           await options.onActionSynced?.(memo, item);
         }
       }
@@ -463,8 +496,23 @@ const runQueuedChanges = async (options: {
         result.failed += 1;
         continue;
       }
+      if (item.kind === "memo.update" && item.scope
+        && error instanceof ApiRequestError && error.status === 404 && error.code === "not_found") {
+        const remote = await api.getMemo(item.memoId, { includeDeleted: true }).catch(() => null);
+        if (remote?.memo.isDeleted) {
+          const settled = await settleRejectedDeletedUpdate(item, remote.memo);
+          if (settled) {
+            if (settled === "retained") result.conflicted += 1;
+            await options.onActionSynced?.(null, item);
+            continue;
+          }
+        }
+      }
       const conflictInfo = getMemoSaveConflictInfo(error);
       const status = conflictInfo ? "conflict" : "error";
+      const retryable = status === "error"
+        && (!(error instanceof ApiRequestError) || isRetryableSyncStatus(error.status));
+      const retryAfterSeconds = error instanceof ApiRequestError ? error.retryAfterSeconds : undefined;
       const attemptCount = item.attemptCount + 1;
       const errorDetails = parseMemoSaveConflictDetails(
         error instanceof ApiRequestError ? error.details : null,
@@ -476,7 +524,8 @@ const runQueuedChanges = async (options: {
         lastError: getErrorMessage(error),
         lastErrorCode: error instanceof ApiRequestError ? error.code ?? null : null,
         lastErrorDetails: errorDetails ? { ...errorDetails } : null,
-        nextAttemptAt: status === "error" ? getSyncRetryAt(attemptCount) : null,
+        retryable,
+        nextAttemptAt: retryable ? getSyncRetryAt(attemptCount, Date.now(), retryAfterSeconds) : null,
         ...(status === "conflict" ? { tableAttempt: undefined } : {}),
         claimId: null,
         updatedAt: new Date().toISOString(),
@@ -535,10 +584,87 @@ const deletedMemoIdsFromAction = (item: SyncQueueItem): string[] => {
   return Array.isArray(memoIds) ? memoIds.filter((id): id is string => typeof id === "string") : [];
 };
 
+// Preserve all drafts except blank paragraphs, including images and embedded content.
+const isEmptyEditDoc = (doc?: TiptapDoc) => !doc || (doc.type === "doc" && (doc.content ?? []).every(node =>
+  node.type === "paragraph" && Object.values(node.attrs ?? {}).every(value => value == null)
+  && (node.content ?? []).every(child =>
+    child.type === "text" && "text" in child && !child.marks?.length && !child.text.trim(),
+  ),
+));
+
+const settleDeletedUpdate = async (item: SyncQueueItem, { discardEmptyOnly = false } = {}) => {
+  const payload = item.payload as MemoUpdateSyncPayload;
+  const draft = await localDb.drafts.get(item.memoId);
+  if (!payload.title?.trim() && !payload.contentMarkdown?.trim() && !payload.tags?.length && isEmptyEditDoc(payload.contentJson)
+    && !draft?.title.trim() && !draft?.tagsText.trim() && isEmptyEditDoc(draft?.contentJson) && !item.tableAttempt) {
+    await localDb.syncQueue.delete(item.id);
+    if (draft) await localDb.drafts.delete(item.memoId);
+    return "discarded";
+  }
+  if (discardEmptyOnly) return null;
+  await localDb.syncQueue.update(item.id, {
+    status: "conflict", lastErrorCode: DELETED_MEMO_CONFLICT, claimId: null, nextAttemptAt: null,
+  });
+  return "retained";
+};
+
+const settleRejectedDeletedUpdate = (item: SyncQueueItem, remote: MemoDetail) =>
+  localDb.transaction("rw", [localDb.syncQueue, localDb.drafts, localDb.memos], async () => {
+    const current = await localDb.syncQueue.get(item.id);
+    if (!item.scope || !current || current.status !== "syncing" || current.claimId !== item.claimId) return null;
+    const restoration = await localDb.syncQueue.get(getMemoRestoreQueueId(item.memoId));
+    if (restoration?.scope === item.scope) return null;
+    const memo = await localDb.memos.get([item.scope, item.memoId]);
+    if (memo) await localDb.memos.put({ ...memo, isDeleted: true, deletedAt: remote.deletedAt });
+    return settleDeletedUpdate(current);
+  });
+
+const settleConfirmedDelete = async (deletion: SyncQueueItem, memoId: string, permanent: boolean) => {
+  const { scope } = deletion;
+  const aliases = scope
+    ? (await localDb.idMappings.where("remoteId").equals(memoId).toArray())
+      .filter(mapping => mapping.scope === scope).map(mapping => mapping.temporaryId)
+    : [];
+  const pending = (await localDb.syncQueue.where("memoId").anyOf([memoId, ...aliases]).toArray())
+    .filter(item => item.scope === scope || (!item.scope && item.memoId === memoId));
+  const olderEdits = pending.filter(item => item.kind === "memo.update" && item.createdAt <= deletion.createdAt);
+  // A confirmed delete supersedes earlier conflicts for the note, including drafts with content.
+  for (const conflict of olderEdits) {
+    if (conflict.memoId !== memoId || conflict.status !== "conflict") continue;
+    await localDb.syncQueue.delete(conflict.id);
+    await localDb.drafts.delete(memoId);
+  }
+  if (!scope || pending.some(item => item.kind === "memo.restore")) return;
+  if (permanent) {
+    await localDb.memos.delete([scope, memoId]);
+  } else {
+    const memo = await localDb.memos.get([scope, memoId]);
+    if (memo && !memo.isDeleted) {
+      await localDb.memos.put({ ...memo, isDeleted: true, deletedAt: new Date().toISOString() });
+    }
+  }
+  for (const item of pending) {
+    if (item.kind !== "memo.update" || item.status === "syncing" || item.status === "conflict") continue;
+    if (item.createdAt <= deletion.createdAt) {
+      await settleDeletedUpdate(item);
+    } else if (item.status === "error" && item.lastErrorCode === "not_found") {
+      // Old clients could record an empty failed update after the delete was queued.
+      await settleDeletedUpdate(item, { discardEmptyOnly: true });
+    }
+  }
+  for (const alias of aliases) {
+    const memo = await localDb.memos.get([scope, alias]);
+    if (memo?.isDeleted && !memo.title && !memo.tags.length && !memo.contentMarkdown.trim()
+      && isEmptyEditDoc(memo.contentJson)) await localDb.memos.delete([scope, alias]);
+  }
+};
+
 const acknowledgeClaimedQueueItem = (item: SyncQueueItem, result: SyncQueueResult): Promise<MemoUpdateAcknowledgement> =>
   localDb.transaction("rw", item.kind === "notebook.create"
     ? [...notebookRemapTables, localDb.drafts]
-    : [localDb.syncQueue, localDb.drafts, localDb.memos, ...(item.kind === "notebook.update" ? [localDb.notebooks] : [])], async () => {
+    : [localDb.syncQueue, localDb.drafts, localDb.memos,
+      ...(item.kind === "memo.create" || deletedMemoIdsFromAction(item).length ? [localDb.idMappings] : []),
+      ...(item.kind === "notebook.update" ? [localDb.notebooks] : [])], async () => {
     const current = await localDb.syncQueue.get(item.id);
     const memo = result && item.kind === "memo.update" && "contentHash" in result
       ? result as MemoDetail
@@ -558,18 +684,18 @@ const acknowledgeClaimedQueueItem = (item: SyncQueueItem, result: SyncQueueResul
       if (item.kind === "notebook.update" && result && "name" in result && item.scope) {
         await localDb.notebooks.update([item.scope, item.memoId], result as Notebook);
       }
-      await localDb.syncQueue.delete(item.id);
-      // A successful delete supersedes older conflicted edits to those notes.
-      // Keep the draft until the server has confirmed the delete, so a failed
-      // delete still leaves the local conflict recoverable.
-      for (const memoId of deletedMemoIdsFromAction(item)) {
-        for (const queued of await localDb.syncQueue.where("memoId").equals(memoId).toArray()) {
-          if (queued.kind !== "memo.update" || queued.status !== "conflict") continue;
-          if (queued.scope && queued.scope !== item.scope) continue;
-          if (queued.createdAt > item.createdAt) continue;
-          await localDb.syncQueue.delete(queued.id);
-          await localDb.drafts.delete(memoId);
+      if (item.kind === "memo.create" && result && "contentHash" in result && item.scope) {
+        await remapQueuedMemoId(item.scope, item.memoId, result.id, result);
+        await replaceLocalMemoId(item.scope, item.memoId, result);
+        const deletion = await localDb.syncQueue.get(getMemoDeleteQueueId(result.id));
+        if (deletion?.scope === item.scope && (deletion.payload as MemoDeleteSyncPayload).permanent) {
+          await localDb.memos.delete([item.scope, result.id]);
         }
+      }
+      await localDb.syncQueue.delete(item.id);
+      for (const memoId of deletedMemoIdsFromAction(item)) {
+        await settleConfirmedDelete(item, memoId, item.kind === "memo.emptyTrash"
+          || Boolean((item.payload as LocalActionPayload).permanent));
       }
       if (item.kind !== "memo.create") {
         const draft = await localDb.drafts.get(item.memoId);

@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Notebook } from "@edgeever/shared";
-import { importsIntoNotebook, type ImportFile, type ImportFormat, type ImportIssue } from "@edgeever/shared/note-import/types";
+import { importsIntoNotebook, type ImportFile, type ImportSourceFormat, type ImportIssue } from "@edgeever/shared/note-import/types";
 import { canConfirmImportDestination, type NoteImportController } from "@/lib/note-import/controller";
 import { getImportFileAccept } from "@/lib/note-import/file-accept";
 import { EVERNOTE_MIGRATION_BLOG_URL } from "@/lib/routes";
@@ -49,10 +49,11 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
   const markdown = state.format === "markdown";
   const spreadsheet = state.format === "spreadsheet";
   const docx = state.format === "docx";
-  const filesOnly = spreadsheet || docx;
+  const yuque = state.format === "yuque";
+  const filesOnly = spreadsheet || docx || yuque;
   const needsNotebook = importsIntoNotebook(state.format);
   const allowWorkspaceRoot = !needsNotebook || (markdown && Boolean(state.keepMarkdownRoot));
-  const sourceHint = docx ? "noteImport.docxHint" : spreadsheet ? "spreadsheetImport.hint" : markdown ? "noteImport.markdownHint" : undefined;
+  const sourceHint = yuque ? "noteImport.yuqueHint" : docx ? "noteImport.docxHint" : spreadsheet ? "spreadsheetImport.hint" : markdown ? "noteImport.markdownHint" : undefined;
   const canConfirmDestination = canConfirmImportDestination(state);
 
   const selectFiles = (input: HTMLInputElement, folder: boolean) => {
@@ -215,7 +216,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
                 className="flex flex-col items-stretch gap-3"
                 value={state.format}
                 onValueChange={value => {
-                  if (value) controller.setFormat(value as ImportFormat);
+                  if (value) controller.setFormat(value as ImportSourceFormat);
                 }}
               >
                 {IMPORT_SOURCE_GROUPS.map((group) => {
@@ -311,7 +312,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
           <input
             ref={files}
             type="file"
-            multiple={!markdown}
+            multiple={!markdown && !yuque}
             className="hidden"
             data-testid="note-import-files"
             accept={getImportFileAccept(state.format)}
@@ -397,6 +398,28 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
                   <button type="button" className="cursor-pointer text-foreground underline underline-offset-2" onClick={() => directory.current?.click()}>{t("noteImport.folder")}</button>
                 </p>
               )}
+              {summary?.yuque && (
+                <div className="space-y-2 text-xs">
+                  <p>{t("noteImport.yuqueScope", { skipped: summary.yuque.skipped, external: summary.yuque.external })}</p>
+                  {summary.yuque.sheets.length > 0 && (
+                    <fieldset className="space-y-2 rounded-lg border p-3">
+                      <legend className="px-1 font-medium">{t("noteImport.yuqueSheets", {
+                        selected: summary.yuque.sheets.filter(sheet => sheet.selected).length, total: summary.yuque.sheets.length,
+                      })}</legend>
+                      <p className="leading-relaxed text-muted-foreground">{t("noteImport.yuqueLoss")}</p>
+                      {summary.yuque.sheets.map(sheet => (
+                        <label key={sheet.path} className="flex cursor-pointer items-start gap-2 break-all">
+                          <input type="checkbox" className="mt-0.5 accent-foreground" checked={sheet.selected} onChange={() => controller.toggleYuqueSheet(sheet.path)} />
+                          <span>
+                            {sheet.name}
+                            <span className="block text-muted-foreground">{t("noteImport.yuqueValues", { ...sheet })}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
+                </div>
+              )}
               {spreadsheet && summary?.spreadsheet && <SpreadsheetPreview preview={summary.spreadsheet} pending={state.mappingPending} onChange={controller.configureSheet} />}
               {(!needsNotebook || Boolean(summary?.notebooks)) && (
               <div className="space-y-1.5">
@@ -474,7 +497,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
           {(state.phase === "finished" || (state.phase === "ready" && hasIssues)) && hasIssues ? (
             <details
               className={`rounded-xl border p-3 ${(summary?.errors ?? 0) > 0 ? "border-destructive/40 bg-destructive/5" : "border-amber-500/30 bg-amber-500/5"}`}
-              open={state.phase === "finished" || docx || (summary?.errors ?? 0) > 0 || !summary?.notes}
+              open={state.phase === "finished" || yuque || docx || (summary?.errors ?? 0) > 0 || !summary?.notes}
             >
               <summary className="cursor-pointer text-xs font-medium text-foreground hover:text-foreground">
                 {t("noteImport.issueCounts", { errors: summary?.errors ?? 0, warnings: summary?.warnings ?? 0 })}

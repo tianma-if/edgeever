@@ -16,20 +16,175 @@ const ARCHITECTURE_LAYOUT_SPACING = { rank: 96, node: 40 };
 const ARCHITECTURE_META_SPACING = { rank: 128, node: 56 };
 const ARCHITECTURE_ORIGIN = 32;
 
+export const ARCHITECTURE_COMPONENT_MIN_WIDTH = 120;
+export const ARCHITECTURE_COMPONENT_MIN_HEIGHT = 48;
+export const ARCHITECTURE_BOUNDARY_MIN_WIDTH = 200;
+export const ARCHITECTURE_BOUNDARY_MIN_HEIGHT = 140;
+
 export const compactArchitectureNodeSize = (
   shape: DiagramNodeShape,
   authored?: { width: number; height: number },
 ) => {
-  if (shape === "boundary") return authored ?? { width: 560, height: 320 };
-  if (shape === "database") return { width: 150, height: 72 };
-  if (shape === "queue") return { width: 156, height: 60 };
-  if (shape === "security") return { width: 148, height: 60 };
-  return { width: 156, height: 56 };
+  if (shape === "boundary") {
+    return authored && Number.isFinite(authored.width) && Number.isFinite(authored.height) && authored.width > 0 && authored.height > 0
+      ? {
+        width: Math.max(ARCHITECTURE_BOUNDARY_MIN_WIDTH, Math.round(authored.width)),
+        height: Math.max(ARCHITECTURE_BOUNDARY_MIN_HEIGHT, Math.round(authored.height)),
+      }
+      : { width: 560, height: 320 };
+  }
+  const defaults = shape === "database"
+    ? { width: 150, height: 72 }
+    : shape === "queue"
+      ? { width: 156, height: 60 }
+      : shape === "security"
+        ? { width: 148, height: 60 }
+        : { width: 156, height: 56 };
+  if (authored && Number.isFinite(authored.width) && Number.isFinite(authored.height) && authored.width > 0 && authored.height > 0) {
+    return {
+      width: Math.max(ARCHITECTURE_COMPONENT_MIN_WIDTH, Math.round(authored.width)),
+      height: Math.max(ARCHITECTURE_COMPONENT_MIN_HEIGHT, Math.round(authored.height)),
+    };
+  }
+  return defaults;
 };
 
-export const architectureNodeHeight = (shape: DiagramNodeShape, lineCount: number) => {
+export const architectureNodeHeight = (
+  shape: DiagramNodeShape,
+  lineCount: number,
+  authoredHeight?: number,
+) => {
+  if (authoredHeight !== undefined && Number.isFinite(authoredHeight) && authoredHeight > 0) {
+    const requiredTextHeight = lineCount <= 1
+      ? ARCHITECTURE_COMPONENT_MIN_HEIGHT
+      : lineCount === 2
+        ? 60
+        : lineCount * 17 + 20;
+    return Math.max(ARCHITECTURE_COMPONENT_MIN_HEIGHT, Math.round(authoredHeight), requiredTextHeight);
+  }
   const baseHeight = compactArchitectureNodeSize(shape).height;
   return Math.max(baseHeight, lineCount <= 1 ? 56 : lineCount === 2 ? 60 : lineCount * 17 + 20);
+};
+
+export const clampArchitectureBoundaryRect = (
+  boundary: { x: number; y: number; width: number; height: number },
+  children: Array<{ x: number; y: number; width: number; height: number }>,
+  padding = { horizontal: 18, top: 40, bottom: 18 },
+) => {
+  const minWidth = children.length > 0 ? 260 : ARCHITECTURE_BOUNDARY_MIN_WIDTH;
+  const minHeight = children.length > 0 ? 180 : ARCHITECTURE_BOUNDARY_MIN_HEIGHT;
+  let left = Math.round(boundary.x);
+  let top = Math.round(boundary.y);
+  let right = Math.round(boundary.x + Math.max(minWidth, boundary.width));
+  let bottom = Math.round(boundary.y + Math.max(minHeight, boundary.height));
+  if (children.length > 0) {
+    const minChildLeft = Math.min(...children.map((child) => child.x)) - padding.horizontal;
+    const minChildTop = Math.min(...children.map((child) => child.y)) - padding.top;
+    const maxChildRight = Math.max(...children.map((child) => child.x + child.width)) + padding.horizontal;
+    const maxChildBottom = Math.max(...children.map((child) => child.y + child.height)) + padding.bottom;
+    left = Math.min(left, Math.round(minChildLeft));
+    top = Math.min(top, Math.round(minChildTop));
+    right = Math.max(right, Math.round(maxChildRight));
+    bottom = Math.max(bottom, Math.round(maxChildBottom));
+  }
+  return {
+    x: left,
+    y: top,
+    width: Math.max(minWidth, right - left),
+    height: Math.max(minHeight, bottom - top),
+  };
+};
+
+export const findArchitectureContainingBoundary = <T extends { id: string; x: number; y: number; width: number; height: number }>(
+  node: { x: number; y: number; width: number; height: number },
+  boundaries: T[],
+): T | undefined => {
+  const centerX = node.x + node.width / 2;
+  const centerY = node.y + node.height / 2;
+  return boundaries
+    .filter((boundary) => (
+      centerX >= boundary.x
+      && centerX <= boundary.x + boundary.width
+      && centerY >= boundary.y
+      && centerY <= boundary.y + boundary.height
+    ))
+    .sort((left, right) => left.width * left.height - right.width * right.height)[0];
+};
+
+export const clampNodeInsideArchitectureBoundary = (
+  node: { x: number; y: number; width: number; height: number },
+  boundary: { x: number; y: number; width: number; height: number },
+  existingChildren: Array<{ x: number; y: number; width: number; height: number }> = [],
+  padding = { horizontal: 18, top: 40, bottom: 18 },
+) => {
+  const maxX = Math.max(boundary.x + padding.horizontal, boundary.x + boundary.width - node.width - padding.horizontal);
+  const maxY = Math.max(boundary.y + padding.top, boundary.y + boundary.height - node.height - padding.bottom);
+  const nextNode = {
+    x: Math.round(Math.min(Math.max(node.x, boundary.x + padding.horizontal), maxX)),
+    y: Math.round(Math.min(Math.max(node.y, boundary.y + padding.top), maxY)),
+    width: node.width,
+    height: node.height,
+  };
+  const nextBoundary = clampArchitectureBoundaryRect(boundary, [...existingChildren, nextNode], padding);
+  return { node: { x: nextNode.x, y: nextNode.y }, boundary: nextBoundary };
+};
+
+export type DiagramNodeAlign = "left" | "center" | "right" | "top" | "middle" | "bottom";
+export type DiagramNodeDistribute = "horizontal" | "vertical";
+
+export const alignArchitectureNodes = (
+  nodes: Array<{ id: string; x: number; y: number; width: number; height: number }>,
+  align: DiagramNodeAlign,
+): Record<string, { x: number; y: number }> => {
+  if (nodes.length < 2) return {};
+  const minX = Math.min(...nodes.map((node) => node.x));
+  const maxRight = Math.max(...nodes.map((node) => node.x + node.width));
+  const centerX = (minX + maxRight) / 2;
+  const minY = Math.min(...nodes.map((node) => node.y));
+  const maxBottom = Math.max(...nodes.map((node) => node.y + node.height));
+  const centerY = (minY + maxBottom) / 2;
+  return Object.fromEntries(nodes.map((node) => {
+    let x = node.x;
+    let y = node.y;
+    if (align === "left") x = minX;
+    else if (align === "center") x = Math.round(centerX - node.width / 2);
+    else if (align === "right") x = maxRight - node.width;
+    else if (align === "top") y = minY;
+    else if (align === "middle") y = Math.round(centerY - node.height / 2);
+    else if (align === "bottom") y = maxBottom - node.height;
+    return [node.id, { x, y }];
+  }));
+};
+
+export const distributeArchitectureNodes = (
+  nodes: Array<{ id: string; x: number; y: number; width: number; height: number }>,
+  axis: DiagramNodeDistribute,
+): Record<string, { x: number; y: number }> => {
+  if (nodes.length < 3) return {};
+  const sorted = [...nodes].sort((left, right) => (
+    axis === "horizontal"
+      ? left.x - right.x || left.y - right.y || left.id.localeCompare(right.id)
+      : left.y - right.y || left.x - right.x || left.id.localeCompare(right.id)
+  ));
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  const span = axis === "horizontal"
+    ? last.x + last.width - first.x
+    : last.y + last.height - first.y;
+  const totalSize = sorted.reduce((sum, node) => sum + (axis === "horizontal" ? node.width : node.height), 0);
+  const gap = (span - totalSize) / (sorted.length - 1);
+  let cursor = axis === "horizontal" ? first.x : first.y;
+  const positions: Record<string, { x: number; y: number }> = {};
+  for (const node of sorted) {
+    if (axis === "horizontal") {
+      positions[node.id] = { x: Math.round(cursor), y: node.y };
+      cursor += node.width + gap;
+    } else {
+      positions[node.id] = { x: node.x, y: Math.round(cursor) };
+      cursor += node.height + gap;
+    }
+  }
+  return positions;
 };
 
 export const architectureNodeSizeForLabel = (shape: DiagramNodeShape, label: string) => {
@@ -397,6 +552,89 @@ export const computeArchitectureLayout = (document: DiagramDocument, options: Di
     direction,
     metaMargin,
   );
+  const metaSizeById = new Map(metaNodes.map((node) => [node.id, { width: node.width, height: node.height }]));
+  for (const group of groups) {
+    if (group.members.length < 2) continue;
+    const memberIds = new Set(group.members.map((node) => node.id));
+    const intraConnectedIds = new Set<string>();
+    for (const edge of document.edges) {
+      if (memberIds.has(edge.source) && memberIds.has(edge.target)) {
+        intraConnectedIds.add(edge.source);
+        intraConnectedIds.add(edge.target);
+      }
+    }
+    const barycenter = new Map<string, number>();
+    for (const member of group.members) {
+      const targetCoords: number[] = [];
+      for (const edge of document.edges) {
+        const otherId = edge.source === member.id
+          ? edge.target
+          : edge.target === member.id
+            ? edge.source
+            : undefined;
+        if (!otherId || memberIds.has(otherId)) continue;
+        const otherMeta = metaId(otherId);
+        if (!otherMeta) continue;
+        const pos = metaPositions[otherMeta];
+        const sz = metaSizeById.get(otherMeta);
+        if (!pos || !sz) continue;
+        targetCoords.push(direction === "top-to-bottom" ? pos.x + sz.width / 2 : pos.y + sz.height / 2);
+      }
+      if (targetCoords.length > 0) {
+        barycenter.set(member.id, targetCoords.reduce((sum, val) => sum + val, 0) / targetCoords.length);
+      }
+    }
+    if (barycenter.size < 2) continue;
+    const inner = innerByGroup.get(group.boundary.id)!;
+    const rankBuckets = new Map<number, typeof group.members>();
+    for (const member of group.members) {
+      const primary = direction === "top-to-bottom" ? inner[member.id].y : inner[member.id].x;
+      const key = Math.round(primary / 16);
+      const bucket = rankBuckets.get(key) ?? [];
+      bucket.push(member);
+      rankBuckets.set(key, bucket);
+    }
+    let reordered = false;
+    for (const bucket of rankBuckets.values()) {
+      const freeInRank = bucket.filter((member) => !intraConnectedIds.has(member.id) && barycenter.has(member.id));
+      if (freeInRank.length < 2) continue;
+      const currentOrder = [...freeInRank].sort((left, right) => (
+        direction === "top-to-bottom"
+          ? inner[left.id].x - inner[right.id].x
+          : inner[left.id].y - inner[right.id].y
+      ));
+      const desiredOrder = [...currentOrder].sort((left, right) => (
+        barycenter.get(left.id)! - barycenter.get(right.id)!
+        || currentOrder.indexOf(left) - currentOrder.indexOf(right)
+      ));
+      if (desiredOrder.every((member, index) => member.id === currentOrder[index].id)) continue;
+      const slots = currentOrder.map((member) => ({
+        start: direction === "top-to-bottom" ? inner[member.id].x : inner[member.id].y,
+        size: direction === "top-to-bottom" ? member.width : member.height,
+      }));
+      const gaps = slots.slice(1).map((slot, index) => Math.max(0, slot.start - (slots[index].start + slots[index].size)));
+      let cursor = slots[0].start;
+      desiredOrder.forEach((member, index) => {
+        if (direction === "top-to-bottom") {
+          inner[member.id] = { x: cursor, y: inner[member.id].y };
+          cursor += member.width + (gaps[index] ?? 0);
+        } else {
+          inner[member.id] = { x: inner[member.id].x, y: cursor };
+          cursor += member.height + (gaps[index] ?? 0);
+        }
+      });
+      reordered = true;
+    }
+    if (reordered) {
+      const minLeft = Math.min(...group.members.map((node) => inner[node.id].x));
+      const minTop = Math.min(...group.members.map((node) => inner[node.id].y));
+      if (minLeft !== 0 || minTop !== 0) {
+        for (const member of group.members) {
+          inner[member.id] = { x: inner[member.id].x - minLeft, y: inner[member.id].y - minTop };
+        }
+      }
+    }
+  }
 
   const positions: DiagramLayoutPositions = Object.fromEntries(
     document.nodes.filter((node) => node.shape === "boundary").map((node) => [node.id, { x: node.x, y: node.y }]),

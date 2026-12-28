@@ -12,8 +12,16 @@ but it is not proof that an arbitrary copy is safe.
 - Download only from the official `tianma-if/edgeever` Release.
 - Do not disable SmartScreen, antivirus software, or organization security
   controls for EdgeEver.
-- If policy blocks the installer, use the Web/PWA client until an
+- If policy blocks the installer, use the Web client until an
   Authenticode-signed build is available.
+
+## Troubleshooting startup blocks (`spawn EPERM` / `edgeever-sidecar.exe`)
+
+Because the Preview binaries are not yet Authenticode-signed, some endpoint antivirus heuristic engines may quarantine or block `resources\sidecar\edgeever-sidecar.exe`, causing startup to fail with `main.startup-failed` (`spawn EPERM`, `EACCES`, or a missing sidecar error).
+
+1. **Check security software quarantine logs**: After verifying the installer came from an official `tianma-if/edgeever` Release, check your security software's quarantine or block history for `resources\sidecar\edgeever-sidecar.exe` and restore/allowlist it through your organization's workflow (do not disable antivirus software).
+2. **Point to a custom-built sidecar**: If you build `crates/desktop-sidecar` from source locally, set `EDGE_EVER_SIDECAR_PATH` to the custom sidecar executable path.
+3. **Fallback in restricted environments**: If organization policy blocks unsigned binaries, use the Web client instead.
 
 ## Automatic updates
 

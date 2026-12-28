@@ -23,7 +23,7 @@ The sidecar can be overridden for development with
 ## App icon (macOS Dock)
 
 Dock tiles need a complete multi-resolution `.icns` (including 1024px). Do not
-point electron-builder at a lone 512 PWA PNG — that produces a thin icon pack
+point electron-builder at a single 512px PNG — that produces a thin icon pack
 and macOS can show a blank Dock placeholder forever after installs.
 
 Regenerate committed icon assets after changing the brand mark:

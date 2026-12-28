@@ -112,6 +112,23 @@ test("Windows CRLF checkouts remain current without regeneration", async () => {
   expect((await ensurePosterThumbnails(f.options)).skipped).toBe(true);
 });
 
+test("unrelated web dependencies keep thumbnails current while Fabric changes refresh all", async () => {
+  const f = await fixture();
+  await ensurePosterThumbnails(f.options);
+  f.rendered.length = 0;
+  const packageFile = path.join(f.root, "apps/web/package.json");
+
+  await writeFile(packageFile, '{"dependencies":{"fabric":"1","@codemirror/lang-json":"6.0.2"}}');
+  expect(await thumbnailsCurrent(f.output, await sourceState(f.root))).toBe(true);
+  expect(await ensurePosterThumbnails(f.options)).toMatchObject({ generated: 0, skipped: true });
+  expect(f.opened()).toBe(1);
+
+  await writeFile(packageFile, '{"dependencies":{"fabric":"2"}}');
+  expect(await thumbnailsCurrent(f.output, await sourceState(f.root))).toBe(false);
+  expect((await ensurePosterThumbnails(f.options)).generated).toBe(4);
+  expect(f.opened()).toBe(2);
+});
+
 test("a save during generation cannot publish a manifest for stale sources", async () => {
   const f = await fixture();
   await ensurePosterThumbnails(f.options);

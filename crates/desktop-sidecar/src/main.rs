@@ -83,6 +83,47 @@ fn memo_remap_base_key(memo_id: &str) -> String {
     format!("memo.remap-base:{memo_id}")
 }
 
+fn id_remap_key(kind: &str, temporary_id: &str) -> String {
+    format!("{kind}.remap:{temporary_id}")
+}
+
+fn record_id_remap(
+    database: &Connection,
+    kind: &str,
+    temporary_id: &str,
+    remote_id: &str,
+) -> Result<(), String> {
+    if temporary_id.is_empty() || remote_id.is_empty() || temporary_id == remote_id {
+        return Ok(());
+    }
+    set_meta(database, &id_remap_key(kind, temporary_id), remote_id)
+}
+
+fn resolve_remapped_id(
+    database: &Connection,
+    kind: &str,
+    temporary_prefix: &str,
+    raw_id: &str,
+) -> String {
+    if !raw_id.starts_with(temporary_prefix) {
+        return raw_id.to_owned();
+    }
+    let mut current = raw_id.to_owned();
+    for _ in 0..4 {
+        let Some(next) = meta_value(database, &id_remap_key(kind, &current)) else {
+            break;
+        };
+        if next.is_empty() || next == current {
+            break;
+        }
+        current = next;
+        if !current.starts_with(temporary_prefix) {
+            break;
+        }
+    }
+    current
+}
+
 fn resolve_remapped_memo_base(
     database: &Connection,
     memo_id: &str,

@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { memoSharePathSegment, type AuthSession } from "@edgeever/shared";
+import {
+  memoSharePathSegment,
+  publicNoteRawSharePath,
+  publicNoteSharePath,
+  type AuthSession,
+} from "@edgeever/shared";
 import { InternalShareSection } from "./InternalShareSection";
 import { ShareExpiryControls } from "./ShareExpiryControls";
 import { SharePasswordControls } from "./SharePasswordControls";
@@ -15,15 +20,22 @@ import { ShareSlugControls } from "./ShareSlugControls";
 import { ShareQrCode } from "./ShareQrCode";
 import { SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME, SHARE_DIALOG_WIDTH_CLASS_NAME } from "./share-dialog-layout";
 import { api, ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { isMobileAppShell, resolveBillingLink } from "@/lib/cloud-tier";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { MemoNotebookSites } from "../MemoNotebookSites";
 
 import { memoShareQueryKey } from "@/lib/memo-share-query";
 
-export const getPublicShareUrl = (token: string) => {
-  const baseUrl = getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
-  return `${baseUrl.replace(/\/$/, "")}/share/${encodeURIComponent(token)}`;
-};
+const getPublicShareBaseUrl = (originOverride?: string | null) =>
+  originOverride?.trim()
+  || getConfiguredDesktopApiBaseUrl()
+  || (typeof window !== "undefined" ? window.location.origin : "");
+
+export const getPublicShareUrl = (segment: string, originOverride?: string | null) =>
+  `${getPublicShareBaseUrl(originOverride).replace(/\/$/, "")}${publicNoteSharePath(segment)}`;
+
+export const getPublicRawShareUrl = (segment: string, originOverride?: string | null) =>
+  `${getPublicShareBaseUrl(originOverride).replace(/\/$/, "")}${publicNoteRawSharePath(segment)}`;
 
 export { memoShareQueryKey } from "@/lib/memo-share-query";
 
@@ -41,7 +53,12 @@ export const ShareMemoDialog = ({
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
+  const session = queryClient.getQueryData<AuthSession>(["auth", "session"]);
+  const demoMode = session?.demoMode === true;
+  const publicSharingDisabled = session?.publicSharingEnabled === false;
+  const publicShareOrigin = session?.publicShareOrigin ?? null;
+  const desktopClient = typeof window !== "undefined" && window.edgeeverDesktop?.isAvailable === true;
+  const billingLink = isMobileAppShell() ? null : resolveBillingLink(session?.cloud?.billingUrl, desktopClient);
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [copyTarget, setCopyTarget] = useState<"link" | "password" | "both" | "markdown">("link");
@@ -52,7 +69,7 @@ export const ShareMemoDialog = ({
   const shareQuery = useQuery({
     queryKey,
     queryFn: () => api.getMemoShare(memoId),
-    enabled: open && activeTab === "public" && !demoMode,
+    enabled: open && activeTab === "public" && !demoMode && !publicSharingDisabled,
     retry: false,
     gcTime: 0,
     refetchOnMount: "always",
@@ -118,7 +135,7 @@ export const ShareMemoDialog = ({
   const share = shareQuery.data?.share ?? null;
   // Only create after a fresh lookup, once per opening. A failed request stays
   // available for explicit retry instead of looping or recreating a revoked link.
-  const shouldAutoCreate = open && !demoMode && activeTab === "public" && shareQuery.isSuccess && shareQuery.isFetchedAfterMount
+  const shouldAutoCreate = open && !demoMode && !publicSharingDisabled && activeTab === "public" && shareQuery.isSuccess && shareQuery.isFetchedAfterMount
     && !shareQuery.isFetching && !share && autoCreateMemoRef.current !== memoId;
   const { mutate: createShare } = createMutation;
   useEffect(() => {
@@ -134,8 +151,9 @@ export const ShareMemoDialog = ({
 
   const revealedPassword = share?.passwordProtected ? share.password ?? "" : "";
 
-  const shareUrl = share ? getPublicShareUrl(memoSharePathSegment(share)) : "";
-  const markdownUrl = shareUrl ? `${shareUrl}.md` : "";
+  const shareSegment = share ? memoSharePathSegment(share) : "";
+  const shareUrl = shareSegment ? getPublicShareUrl(shareSegment, publicShareOrigin) : "";
+  const rawUrl = shareSegment ? getPublicRawShareUrl(shareSegment, publicShareOrigin) : "";
   const isWorking = shareQuery.isLoading || createMutation.isPending || passwordMutation.isPending || presentationMutation.isPending || slugMutation.isPending || expiryMutation.isPending || revokeMutation.isPending;
   const slugTaken = slugMutation.error instanceof ApiRequestError && slugMutation.error.code === "share_slug_taken";
   const expiryInvalid = expiryMutation.error instanceof ApiRequestError && expiryMutation.error.code === "share_expiry_invalid";
@@ -204,6 +222,21 @@ export const ShareMemoDialog = ({
           <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
             {t("sharing.demoDisabled")}
           </p>
+        ) : publicSharingDisabled ? (
+          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300" role="status">
+            <p>{session?.cloud?.isTrial ? t("sharing.trialDisabled") : t("sharing.instanceDisabled")}</p>
+            {session?.cloud?.isTrial && billingLink ? (
+              <a
+                href={billingLink.href}
+                target={billingLink.openInNewTab ? "_blank" : undefined}
+                rel={billingLink.openInNewTab ? "noopener noreferrer" : undefined}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2a3037] px-3 text-xs font-medium text-white transition-colors hover:bg-[#363c44] dark:bg-[#e8eaed] dark:text-[#141619] dark:hover:bg-white"
+              >
+                <span>{t("accountInfo.cloudUpgrade")}</span>
+                {billingLink.openInNewTab ? <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}
+              </a>
+            ) : null}
+          </div>
         ) : (
         <>
         <MemoNotebookSites key={memoId} memoId={memoId} />
@@ -259,7 +292,7 @@ export const ShareMemoDialog = ({
                 size="sm"
                 className={`h-7 px-2.5 text-xs shrink-0 ${copyState === "copied" && copyTarget === "markdown" ? SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME : ""}`}
                 disabled={Boolean(share.passwordProtected)}
-                onClick={() => void copyValue("markdown", markdownUrl)}
+                onClick={() => void copyValue("markdown", rawUrl)}
               >
                 {copyState === "copied" && copyTarget === "markdown" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {t(
@@ -342,6 +375,10 @@ export const ShareMemoDialog = ({
               <ShareQrCode key={`qr-${share.token}`} url={shareUrl} hint={t("sharing.qrCodeHint")} />
             )}
 
+            <p className="text-[11px] leading-4 text-slate-500">
+              {t("sharing.publicContentPolicyNotice")}
+            </p>
+
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <Button variant="danger" disabled={isWorking} onClick={() => revokeMutation.mutate(memoId, { onSuccess: () => onOpenChange(false) })}>
                 <Trash2 className="h-4 w-4" />
@@ -352,7 +389,7 @@ export const ShareMemoDialog = ({
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => window.open(markdownUrl, "_blank", "noopener,noreferrer")}
+                    onClick={() => window.open(rawUrl, "_blank", "noopener,noreferrer")}
                   >
                     <FileCode2 className="h-4 w-4" />
                     {t("sharing.openMarkdown")}

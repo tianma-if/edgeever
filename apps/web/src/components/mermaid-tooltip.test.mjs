@@ -12,7 +12,9 @@ describe("Mermaid tooltips", () => {
     expect(codeBlock).toContain("TooltipTrigger");
     expect(codeBlock).toContain("TooltipContent");
     expect(viewer).toContain("TooltipContent");
-    expect(codeBlock).not.toMatch(/\btitle=/);
+    // AppConfirmDialog accepts a React `title` prop; only native title attributes are disallowed.
+    const codeBlockWithoutConfirmDialog = codeBlock.replace(/<AppConfirmDialog[\s\S]*?\/>/g, "");
+    expect(codeBlockWithoutConfirmDialog).not.toMatch(/\btitle=/);
     expect(viewer).not.toMatch(/\btitle=/);
   });
 });

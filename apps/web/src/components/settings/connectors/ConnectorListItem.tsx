@@ -47,6 +47,16 @@ export function ConnectorEmptyState({
   onSelectProvider: (providerId: string) => void;
 }) {
   const { t } = useTranslation();
+  if (manifests.length === 0) {
+    return (
+      <div className="space-y-1.5 rounded-lg border border-dashed border-slate-200 bg-slate-50/40 p-6 text-center">
+        <p className="text-xs font-medium text-slate-900">{t("connectors.noProvidersTitle")}</p>
+        <p className="mx-auto max-w-md text-xs leading-relaxed text-slate-500">
+          {t("connectors.noProvidersDescription")}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-4 rounded-lg border border-dashed border-slate-200 bg-slate-50/40 p-5">
       <div className="space-y-1 text-center">
@@ -184,6 +194,11 @@ export function ConnectorListItem({
               {!connector.isEnabled ? (
                 <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-normal leading-none text-slate-500">
                   {t("connectors.disabledBadge")}
+                </span>
+              ) : null}
+              {!manifest ? (
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-normal leading-none text-amber-800">
+                  {t("connectors.providerUnavailableBadge")}
                 </span>
               ) : null}
               {manifest && isDesktopOnlyConnector(manifest) ? (

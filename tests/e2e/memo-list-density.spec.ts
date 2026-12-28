@@ -26,6 +26,9 @@ const openRow = async (page: Page, density: "preview" | "compact", title: string
   await page.getByRole("button", { name: "全部笔记", exact: true }).click();
   await expect(page.getByRole("button", { name: /^当前：.*条笔记/ })).toHaveCount(0);
   await page.getByPlaceholder("搜索笔记").fill(title);
+  // The new memo is already visible before the debounced search commits. Wait
+  // for the filtered result so the list cannot scroll between geometry reads.
+  await expect(page.getByRole("status").filter({ hasText: "1 条结果" })).toBeVisible();
   const row = page.locator(`article[data-memo-id="${memoId}"]`);
   await expect(row).toBeVisible();
   await expect(row.locator(`[data-memo-density="${density}"]`)).toHaveCount(1);

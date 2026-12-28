@@ -1,4 +1,5 @@
 export * from "./content";
+export * from "./code-block";
 export * from "./document-extensions";
 export * from "./image-alignment";
 export * from "./companion";
@@ -102,3 +103,4 @@ export * from "./client-id";
 export * from "./template-title";
 export * from "./tool-visual-output";
 export * from "./connectors";
+export * from "./legal-notice";

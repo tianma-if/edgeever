@@ -15,10 +15,15 @@ import {
   type PluginPanelCloseDecision,
   type PluginPanelOpenOptions,
   type PluginSettingValue,
+  type PluginSidebarIcon,
+  type PluginSidebarView,
+  type PluginSidebarViewLayout,
   type PluginThemeState,
   type ThemeManifest,
 } from "@edgeever/plugin-api";
 import { PluginWindowMaterialRegistry } from "./plugin-window-material-adapter";
+import { PluginLogManager } from "./plugin-log-store";
+import { PluginProgressManager, executeTrackedPluginCommand } from "./plugin-progress";
 import { applyExtensionThemeToRoot, themeStatesEqual } from "./theme-runtime";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { WebPluginSecretStore, type PluginSecretStorage } from "@/lib/plugins/plugin-secret-store";
@@ -27,33 +32,36 @@ import {
   communityRegistryStorage,
   getPluginRevocation,
   isPluginIdRevoked,
-  readRevocationMap,
   type CommunityRegistryStorage,
 } from "@/lib/plugins/community-registry-store";
 import { parseGithubRepositoryUrl } from "@/lib/plugins/github-plugin-distribution";
+import type { PluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
 import {
-  planCatalogReconcile,
-  toLocalCatalogExtension,
-  toWorkspaceExtensionUpsert,
-  type PluginCatalogAdapter,
-} from "@/lib/plugins/plugin-catalog-sync";
-import { loadPluginMarketplace } from "@/lib/plugins/plugin-marketplace";
-import { hasAcknowledgedPluginTrustWarning } from "@/lib/plugins/plugin-trust";
+  enforceHostRevocations,
+  pushExtensionToCatalog,
+  removeExtensionFromCatalog,
+  syncHostCatalog,
+} from "./plugin-host-catalog";
 import { subscribeRepositoryMutations, type RepositoryMutationEvent } from "@/lib/repository-events";
 import type { WorkspaceExtension } from "@edgeever/shared";
 import { createPluginDataContext } from "./plugin-context-data";
 import { createPluginRuntimeContext } from "./plugin-context-runtime";
+import { refreshStaleExtensionManifests } from "./plugin-manifest-refresh";
 import {
   ACTIVE_THEME_STORAGE_KEY,
+  CURRENT_EXTENSION_MANIFEST_SCHEMA_VERSION,
   INSTALLED_EXTENSIONS_STORAGE_KEY,
   SETTINGS_STORAGE_PREFIX,
   STORAGE_PREFIX,
   applyPluginMarkdownEdits,
   clearStoragePrefix,
+  createEmptyPluginHostSnapshot,
   createPluginHostSnapshot,
   emitRepositoryMutationEvent,
   formatRevocationError,
   getErrorMessage,
+  isExtensionSupportedOnPlatform,
+  isPlatformMismatchErrorMessage,
   normalizePanelState,
   readInstalledExtensions,
   readStorageItem,
@@ -76,40 +84,24 @@ import type {
   PluginEditorAdapter,
   PluginHostOptions,
   PluginHostSnapshot,
+  PluginLogEntry,
   PluginNavigationAdapter,
   PluginNotificationAdapter,
   PluginPanelAdapter,
   PluginPanelChromeAdapter,
   PluginScheduleAdapter,
-  RegisteredPluginAction,
-  RegisteredPluginCommand,
+  PluginSidebarViewAdapter,
   RegisteredPluginEditorAction,
-  RegisteredPluginEmbed,
-  RegisteredPluginPanel,
   RegisteredPluginSidebarItem,
+  RunningPluginCommand,
 } from "./plugin-host-types";
 
 export { applyPluginMarkdownEdits };
-export type {
-  ExtensionInstallSource,
-  InstalledExtension,
-  PluginEditorAdapter,
-  PluginHostSnapshot,
-  PluginNavigationAdapter,
-  PluginNotificationAdapter,
-  PluginPanelAdapter,
-  PluginPanelChromeAdapter,
-  PluginScheduleAdapter,
-  RegisteredPluginAction,
-  RegisteredPluginCommand,
-  RegisteredPluginEditorAction,
-  RegisteredPluginEmbed,
-  RegisteredPluginPanel,
-  RegisteredPluginSidebarItem,
-};
+export type * from "./plugin-host-types";
 
 export class EdgeEverPluginHost {
   private readonly aiAdapter?: PluginHostOptions["aiAdapter"];
+  private readonly agentSessionsAdapter?: PluginHostOptions["agentSessionsAdapter"];
   private readonly publicNetworkAdapter?: PluginHostOptions["publicNetworkAdapter"];
   private readonly repository: EdgeEverRepository;
   private readonly scope: string;
@@ -125,14 +117,20 @@ export class EdgeEverPluginHost {
   private readonly listeners = new Set<() => void>();
   private readonly activePlugins = new Map<string, ActivePlugin>();
   private readonly commands = new Map<string, PluginCommand & { pluginId: string }>();
+  private readonly runningCommands = new Map<string, RunningPluginCommand>();
   private readonly panels = new Map<string, PluginPanel & { pluginId: string }>();
   private readonly mountedPanels = new Map<string, Set<() => void>>();
   private readonly embeds = new Map<string, PluginEmbedRenderer & { pluginId: string }>();
   private readonly mountedEmbeds = new Map<string, Set<() => void>>();
   private readonly sidebarItems = new Map<string, RegisteredPluginSidebarItem & { onClick: () => void | Promise<void> }>();
+  private readonly sidebarViews = new Map<string, PluginSidebarView & { pluginId: string; icon: PluginSidebarIcon; layout: PluginSidebarViewLayout }>();
+  private readonly mountedSidebarViews = new Map<string, Set<() => void>>();
   private readonly editorActions = new Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>();
   private readonly inlineFieldActions = new Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>();
   private readonly windowMaterialRegistry: PluginWindowMaterialRegistry;
+  private readonly logManager: PluginLogManager;
+  private readonly progressManager: PluginProgressManager;
+  private readonly loggedErrors = new WeakSet<object>();
   private readonly eventListeners = new Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>();
   private extensions = readInstalledExtensions();
   private activeThemeId = readStorageItem(ACTIVE_THEME_STORAGE_KEY);
@@ -142,21 +140,11 @@ export class EdgeEverPluginHost {
     applied: false,
     tokens: {},
   };
-  private snapshot: PluginHostSnapshot = {
-    catalogErrors: [],
-    extensions: [],
-    commands: [],
-    panels: [],
-    embeds: [],
-    sidebarItems: [],
-    editorActions: [],
-    inlineFieldActionKeys: [],
-    activeThemeId: null,
-    themeState: { appearance: "light", activeThemeId: null, applied: false, tokens: {} },
-  };
+  private snapshot: PluginHostSnapshot = createEmptyPluginHostSnapshot();
   private editorAdapter: PluginEditorAdapter | null = null;
   private navigationAdapter: PluginNavigationAdapter | null = null;
   private panelAdapter: PluginPanelAdapter | null = null;
+  private sidebarViewAdapter: PluginSidebarViewAdapter | null = null;
   private notificationAdapter: PluginNotificationAdapter | null = null;
   private themeObserver: MutationObserver | null = null;
   private themeSyncListening = false;
@@ -174,6 +162,7 @@ export class EdgeEverPluginHost {
 
   constructor(options: PluginHostOptions) {
     this.aiAdapter = options.aiAdapter;
+    this.agentSessionsAdapter = options.agentSessionsAdapter;
     this.publicNetworkAdapter = options.publicNetworkAdapter;
     this.repository = options.repository;
     this.scope = options.scope;
@@ -185,6 +174,11 @@ export class EdgeEverPluginHost {
     this.scheduleAdapter = options.scheduleAdapter;
     this.catalogAdapter = options.catalogAdapter;
     this.windowMaterialRegistry = new PluginWindowMaterialRegistry(options.windowMaterialAdapter);
+    this.logManager = new PluginLogManager(options.scope, options.logStorage);
+    this.progressManager = new PluginProgressManager({
+      onChange: () => this.refreshSnapshot(),
+      implicitDelayMs: options.progressImplicitDelayMs,
+    });
     this.refreshSnapshot();
   }
 
@@ -194,6 +188,22 @@ export class EdgeEverPluginHost {
   };
 
   readonly getSnapshot = () => this.snapshot;
+
+  readonly subscribeLogs = (listener: () => void) => this.logManager.subscribe(listener);
+
+  readonly getPluginLogs = (pluginId: string): readonly PluginLogEntry[] => this.logManager.getEntries(pluginId);
+
+  clearPluginLogs(pluginId: string): Promise<void> {
+    return this.logManager.clear(pluginId);
+  }
+
+  cancelProgress(progressId: string): boolean {
+    return this.progressManager.cancel(progressId);
+  }
+
+  dismissProgress(progressId: string): void {
+    this.progressManager.dismiss(progressId);
+  }
 
   getThemeState(): PluginThemeState {
     return {
@@ -237,6 +247,13 @@ export class EdgeEverPluginHost {
     };
   }
 
+  setSidebarViewAdapter(adapter: PluginSidebarViewAdapter | null) {
+    this.sidebarViewAdapter = adapter;
+    return () => {
+      if (this.sidebarViewAdapter === adapter) this.sidebarViewAdapter = null;
+    };
+  }
+
   setNotificationAdapter(adapter: PluginNotificationAdapter | null) {
     this.notificationAdapter = adapter;
     return () => {
@@ -249,12 +266,26 @@ export class EdgeEverPluginHost {
       this.start();
       const pendingTrustPluginIds = await this.syncFromCatalogOnce();
       await this.enforceRevocationsOnce();
+      this.clearStalePlatformMismatchErrors();
       for (const extension of this.extensions) {
         if (!extension.enabled || extension.manifest.type !== "plugin") continue;
+        if (!isExtensionSupportedOnPlatform(extension.manifest)) continue;
         await this.activatePlugin(extension.manifest.id).catch(() => undefined);
       }
       this.applyActiveTheme();
+      void this.refreshStaleManifests().catch(() => undefined);
       return pendingTrustPluginIds;
+    });
+  }
+
+  refreshStaleManifests() {
+    return refreshStaleExtensionManifests({
+      getExtensions: () => this.extensions,
+      applyRefreshed: (updated) => {
+        this.extensions = this.extensions.map((item) => item.manifest.id === updated.manifest.id ? updated : item);
+        this.persist();
+      },
+      deps: { packageStorage: this.packageStorage },
     });
   }
 
@@ -262,122 +293,48 @@ export class EdgeEverPluginHost {
     return this.enqueueLifecycle(async () => this.enforceRevocationsOnce(revocations));
   }
 
-  private async enforceRevocationsOnce(extraRevocations?: readonly MarketplaceRevocation[]) {
-    const revocations = await readRevocationMap(this.registryStorage);
-    for (const item of extraRevocations ?? []) revocations.set(item.id, item);
-    if (revocations.size === 0) return [] as string[];
-
-    const disabledIds: string[] = [];
-    for (const extension of this.extensions.slice()) {
-      const extensionId = extension.manifest.id;
-      const revocation = revocations.get(extensionId);
-      if (!revocation) continue;
-      const isRunningOrEnabled = extension.enabled
-        || this.activePlugins.has(extensionId)
-        || this.activatingPlugins.has(extensionId)
-        || this.activeThemeId === extensionId;
-      if (!isRunningOrEnabled) continue;
-
-      const message = formatRevocationError(extensionId, revocation);
-      if (extension.manifest.type === "plugin") {
-        await this.deactivatePlugin(extensionId);
-      } else if (this.activeThemeId === extensionId) {
-        this.activeThemeId = null;
-        removeStorageItem(ACTIVE_THEME_STORAGE_KEY);
-      }
-      this.extensions = this.extensions.map((item) => item.manifest.id === extensionId
-        ? { ...item, enabled: false, error: message }
-        : item);
-      disabledIds.push(extensionId);
-    }
-
-    if (disabledIds.length === 0) return disabledIds;
-    this.applyActiveTheme();
-    this.persist();
-    for (const extensionId of disabledIds) {
-      const updated = this.extensions.find((item) => item.manifest.id === extensionId);
-      if (!updated) continue;
-      this.markCatalogDirty(extensionId);
-      await this.pushCatalog(updated).catch(() => undefined);
-    }
-    return disabledIds;
+  private enforceRevocationsOnce(extraRevocations?: readonly MarketplaceRevocation[]) {
+    return enforceHostRevocations({
+      registryStorage: this.registryStorage,
+      extraRevocations,
+      getExtensions: () => this.extensions,
+      setExtensions: (extensions) => { this.extensions = extensions; },
+      isExtensionRunningOrEnabled: (extension) => extension.enabled
+        || this.activePlugins.has(extension.manifest.id)
+        || this.activatingPlugins.has(extension.manifest.id)
+        || this.activeThemeId === extension.manifest.id,
+      deactivatePlugin: (extensionId) => this.deactivatePlugin(extensionId),
+      clearActiveTheme: (extensionId) => {
+        if (this.activeThemeId === extensionId) {
+          this.activeThemeId = null;
+          removeStorageItem(ACTIVE_THEME_STORAGE_KEY);
+        }
+      },
+      applyActiveTheme: () => this.applyActiveTheme(),
+      persist: () => this.persist(),
+      markCatalogDirty: (extensionId) => this.markCatalogDirty(extensionId),
+      pushCatalog: (extension) => this.pushCatalog(extension),
+    });
   }
 
   syncFromCatalog() {
     return this.enqueueLifecycle(async () => this.syncFromCatalogOnce());
   }
 
-  private async syncFromCatalogOnce() {
-    if (!this.catalogAdapter) return [] as string[];
-    let remote: WorkspaceExtension[];
-    try {
-      remote = await this.catalogAdapter.list();
-    } catch (error) {
-      this.catalogErrors = [{ extensionId: null, message: error instanceof Error ? error.message : String(error) }];
-      this.refreshSnapshot();
-      console.error("Workspace extension catalog sync failed.", error);
-      return [];
-    }
-
-    this.catalogErrors = [];
-    let officialIds = new Set<string>();
-    try {
-      // Reconciliation only needs the bundled publisher/id trust list, not
-      // a new GitHub release lookup and package download for every focus.
-      const marketplace = await loadPluginMarketplace();
-      officialIds = new Set(
-        marketplace.entries.filter((entry) => entry.publisher === "edgeever").map((entry) => entry.id),
-      );
-    } catch {
-      officialIds = new Set();
-    }
-
-    const actions = planCatalogReconcile({
-      local: this.extensions.map(toLocalCatalogExtension),
-      remote,
-      hasTrustAcknowledgement: hasAcknowledgedPluginTrustWarning(),
-      officialIds,
+  private syncFromCatalogOnce() {
+    return syncHostCatalog({
+      catalogAdapter: this.catalogAdapter,
+      getExtensions: () => this.extensions,
+      setCatalogErrors: (errors) => { this.catalogErrors = errors; },
+      pushCatalogError: (error) => { this.catalogErrors.push(error); },
+      adjustCatalogSyncSuspended: (delta) => { this.catalogSyncSuspended += delta; },
+      refreshSnapshot: () => this.refreshSnapshot(),
+      uninstall: (extensionId) => this.uninstall(extensionId),
+      installFromCatalogEntry: (entry) => this.installFromCatalogEntry(entry),
+      setEnabled: (extensionId, enabled) => this.setEnabled(extensionId, enabled),
+      patchCatalogUpdatedAt: (extensionId, catalogUpdatedAt) => this.patchCatalogUpdatedAt(extensionId, catalogUpdatedAt),
+      pushCatalog: (extension, options) => this.pushCatalog(extension, options),
     });
-    const pendingTrustPluginIds: string[] = [];
-    const failed = new Set<string>();
-    this.catalogSyncSuspended += 1;
-    try {
-      for (const action of actions) {
-        try {
-          if (action.type === "uninstall") {
-            await this.uninstall(action.extensionId);
-            continue;
-          }
-          if (action.type === "install") {
-            await this.installFromCatalogEntry(action.entry);
-            this.patchCatalogUpdatedAt(action.entry.extensionId, action.entry.updatedAt);
-            continue;
-          }
-          if (action.type === "setEnabled") {
-            if (failed.has(action.extensionId) || !this.extensions.some((item) => item.manifest.id === action.extensionId)) continue;
-            await this.setEnabled(action.extensionId, action.enabled);
-            const remoteEntry = remote.find((item) => item.extensionId === action.extensionId);
-            if (remoteEntry && !remoteEntry.deletedAt) this.patchCatalogUpdatedAt(action.extensionId, remoteEntry.updatedAt);
-            continue;
-          }
-          if (action.type === "awaitTrust") {
-            if (!failed.has(action.extensionId)) pendingTrustPluginIds.push(action.extensionId);
-            continue;
-          }
-          const extension = this.extensions.find((item) => item.manifest.id === action.extensionId);
-          if (extension) await this.pushCatalog(extension, { ignoreSuspend: true });
-        } catch (error) {
-          const extensionId = action.type === "install" ? action.entry.extensionId : action.extensionId;
-          this.catalogErrors.push({ extensionId, message: error instanceof Error ? error.message : String(error) });
-          if (action.type === "install") failed.add(action.entry.extensionId);
-          console.error("Workspace extension catalog sync failed.", error);
-        }
-      }
-    } finally {
-      this.catalogSyncSuspended -= 1;
-      this.refreshSnapshot();
-    }
-    return pendingTrustPluginIds;
   }
 
   private async installFromCatalogEntry(entry: WorkspaceExtension) {
@@ -422,7 +379,9 @@ export class EdgeEverPluginHost {
     if (wasActive) await this.deactivatePlugin(manifest.id);
     const installed = this.installManifest(manifest, manifestUrl, source);
     try {
-      if (installed.enabled && installed.manifest.type === "plugin") await this.activatePlugin(installed.manifest.id);
+      if (installed.enabled && installed.manifest.type === "plugin" && isExtensionSupportedOnPlatform(installed.manifest)) {
+        await this.activatePlugin(installed.manifest.id);
+      }
       if (installed.manifest.type === "theme" && (installed.enabled || this.activeThemeId === installed.manifest.id)) {
         this.applyActiveTheme();
       }
@@ -454,6 +413,7 @@ export class EdgeEverPluginHost {
     const installed: InstalledExtension = {
       manifestUrl,
       manifest: normalizedManifest,
+      manifestSchemaVersion: CURRENT_EXTENSION_MANIFEST_SCHEMA_VERSION,
       enabled: existing?.enabled ?? false,
       installedAt,
       catalogUpdatedAt: existing?.catalogUpdatedAt ?? installedAt,
@@ -511,7 +471,9 @@ export class EdgeEverPluginHost {
       this.persist();
       this.markCatalogDirty(extensionId);
       await this.pushCatalog(this.requireExtension(extensionId));
-      await this.activatePlugin(extensionId);
+      if (isExtensionSupportedOnPlatform(extension.manifest)) {
+        await this.activatePlugin(extensionId);
+      }
       return;
     }
 
@@ -533,9 +495,11 @@ export class EdgeEverPluginHost {
     }
     this.persist();
     await this.removeFromCatalog(extensionId);
+    this.progressManager.clearForPlugin(extensionId);
     await Promise.all([
       this.packageStorage.remove(extensionId),
       this.secretStorage.clearNamespace(`${this.scope}:${extensionId}`),
+      this.logManager.removePlugin(extensionId),
     ]);
     clearStoragePrefix(`${STORAGE_PREFIX}:${this.scope}:${extensionId}:`);
     clearStoragePrefix(`${SETTINGS_STORAGE_PREFIX}:${this.scope}:${extensionId}:`);
@@ -592,19 +556,32 @@ export class EdgeEverPluginHost {
   async runCommand(pluginId: string, commandId: string) {
     const command = this.commands.get(`${pluginId}:${commandId}`);
     if (!command) throw new Error("Plugin command is not registered.");
-    await command.run();
+    const pluginName = this.extensions.find((item) => item.manifest.id === pluginId)?.manifest.name ?? pluginId;
+    await executeTrackedPluginCommand({
+      pluginId,
+      pluginName,
+      commandId,
+      title: command.title,
+      run: () => command.run(),
+      runningCommands: this.runningCommands,
+      progressManager: this.progressManager,
+      onRefresh: () => this.refreshSnapshot(),
+      onLogInfo: (message) => this.logManager.record(pluginId, { level: "info", source: "host", message }),
+      onLogError: (message, error) => this.recordHostErrorOnce(pluginId, message, error),
+      getErrorMessage,
+    });
   }
 
   async runSidebarItem(pluginId: string, itemId: string) {
     const item = this.sidebarItems.get(`${pluginId}:${itemId}`);
     if (!item) throw new Error("Plugin sidebar item is not registered.");
-    await item.onClick();
+    await this.runWithErrorLog(pluginId, `Sidebar item failed: ${item.label}`, () => item.onClick());
   }
 
   async runEditorAction(pluginId: string, actionId: string) {
     const action = this.editorActions.get(`${pluginId}:${actionId}`);
     if (!action) throw new Error("Plugin editor action is not registered.");
-    await action.run();
+    await this.runWithErrorLog(pluginId, `Editor action failed: ${action.title}`, () => action.run());
   }
 
   hasInlineFieldAction(fieldKey: string) {
@@ -621,7 +598,8 @@ export class EdgeEverPluginHost {
     if (!normalized) return false;
     for (const action of this.inlineFieldActions.values()) {
       if (!action.keys.has(normalized)) continue;
-      await action.onClick({ ...info, key: normalized });
+      await this.runWithErrorLog(action.pluginId, `Inline field action failed (${normalized})`, () =>
+        action.onClick({ ...info, key: normalized }));
       return true;
     }
     return false;
@@ -635,6 +613,37 @@ export class EdgeEverPluginHost {
     });
   }
 
+  async openSidebarView(pluginId: string, viewId: string) {
+    if (!this.sidebarViews.has(`${pluginId}:${viewId}`)) throw new Error("Plugin sidebar view is not registered.");
+    if (!this.sidebarViewAdapter) throw new Error("Plugin sidebar views are unavailable in this host.");
+    await this.sidebarViewAdapter.openSidebarView(pluginId, viewId);
+  }
+
+  async closeSidebarView() {
+    if (!this.sidebarViewAdapter) throw new Error("Plugin sidebar views are unavailable in this host.");
+    await this.sidebarViewAdapter.closeSidebarView();
+  }
+
+  async mountSidebarView(
+    pluginId: string,
+    viewId: string,
+    container: HTMLElement,
+    onClose?: () => void,
+  ) {
+    const key = `${pluginId}:${viewId}`;
+    const view = this.sidebarViews.get(key);
+    if (!view) throw new Error("Plugin sidebar view is not registered.");
+    const pluginDispose = await this.runWithErrorLog(pluginId, `Sidebar view mount failed (${viewId})`, () =>
+      view.mount(container, { close: () => { onClose?.(); } }));
+    return trackMountedContribution(
+      this.mountedSidebarViews,
+      key,
+      () => this.sidebarViews.get(key) === view,
+      pluginDispose,
+      "Plugin sidebar view was closed while mounting.",
+    );
+  }
+
   async mountPanel(
     pluginId: string,
     panelId: string,
@@ -646,15 +655,12 @@ export class EdgeEverPluginHost {
     const key = `${pluginId}:${panelId}`;
     const panel = this.panels.get(key);
     if (!panel) throw new Error("Plugin panel is not registered.");
-    const pluginDispose = await panel.mount(container, {
-      state: normalizePanelState(options?.state),
-      requestClose: async () => { await onRequestClose?.(); },
-      shell: {
-        set(chrome) {
-          chromeAdapter?.set(normalizePluginPanelChrome(chrome));
-        },
-      },
-    });
+    const pluginDispose = await this.runWithErrorLog(pluginId, `Panel mount failed (${panelId})`, () =>
+      panel.mount(container, {
+        state: normalizePanelState(options?.state),
+        requestClose: async () => { await onRequestClose?.(); },
+        shell: { set(chrome) { chromeAdapter?.set(normalizePluginPanelChrome(chrome)); } },
+      }));
     return trackMountedContribution(
       this.mountedPanels,
       key,
@@ -674,7 +680,8 @@ export class EdgeEverPluginHost {
     const key = `${pluginId}:${type}`;
     const renderer = this.embeds.get(key);
     if (!renderer) throw new Error("Plugin embed renderer is not registered.");
-    const pluginDispose = await renderer.mount(container, embed);
+    const pluginDispose = await this.runWithErrorLog(pluginId, `Embed mount failed (${type})`, () =>
+      renderer.mount(container, embed));
     return trackMountedContribution(
       this.mountedEmbeds,
       key,
@@ -692,6 +699,8 @@ export class EdgeEverPluginHost {
       this.repositoryEventDisposer?.();
       this.repositoryEventDisposer = null;
       for (const pluginId of new Set([...this.activePlugins.keys(), ...this.activatingPlugins.keys()])) await this.deactivatePlugin(pluginId);
+      this.progressManager.dispose();
+      this.logManager.dispose();
       await this.windowMaterialRegistry.dispose(this.currentThemeState.appearance);
     });
   }
@@ -699,6 +708,7 @@ export class EdgeEverPluginHost {
   private start() {
     if (this.started) return;
     this.started = true;
+    void this.logManager.hydrate();
     this.ensureThemeListeners();
     window.addEventListener("edgeever:sync-queue-changed", this.handleSyncQueueChanged);
     this.repositoryEventDisposer = subscribeRepositoryMutations(this.scope, this.handleRepositoryMutation);
@@ -761,6 +771,12 @@ export class EdgeEverPluginHost {
     if (this.activePlugins.has(pluginId)) return;
     const extension = this.requireExtension(pluginId);
     if (extension.manifest.type !== "plugin") return;
+    if (!isExtensionSupportedOnPlatform(extension.manifest)) {
+      if (isPlatformMismatchErrorMessage(extension.error)) {
+        this.setExtensionError(pluginId, null);
+      }
+      return;
+    }
 
     const disposers: Array<() => void> = [];
     try {
@@ -768,20 +784,23 @@ export class EdgeEverPluginHost {
       if (revocation) {
         throw new Error(formatRevocationError(pluginId, revocation));
       }
-      const platform = window.edgeeverDesktop?.isAvailable ? "desktop" : "web";
-      if (extension.manifest.platforms?.length && !extension.manifest.platforms.includes(platform)) {
-        throw new Error(`${extension.manifest.name} does not support the ${platform} platform.`);
-      }
       const plugin = await loadPluginEntryModule(extension.manifest, extension.manifestUrl, this.packageStorage, disposers);
       const context = this.createContext(extension.manifest, disposers);
       const deactivate = await plugin.activate(context);
       if (typeof deactivate === "function" && !disposers.includes(deactivate)) disposers.push(deactivate);
       this.activePlugins.set(pluginId, { plugin, disposers });
       this.setExtensionError(pluginId, null);
+      this.logManager.record(pluginId, {
+        level: "info",
+        source: "host",
+        message: `Plugin activated (v${extension.manifest.version})`,
+      });
     } catch (error) {
       for (const dispose of disposers.reverse()) dispose();
+      this.progressManager.clearForPlugin(pluginId);
       await this.windowMaterialRegistry.clearForPlugin(pluginId, this.currentThemeState.appearance);
       const message = getErrorMessage(error);
+      this.recordHostErrorOnce(pluginId, `Plugin activation failed: ${message}`, error);
       this.extensions = this.extensions.map((item) => item.manifest.id === pluginId ? { ...item, enabled: false, error: message } : item);
       this.persist();
       throw error;
@@ -793,18 +812,21 @@ export class EdgeEverPluginHost {
     const active = this.activePlugins.get(pluginId);
     if (!active) return;
     this.activePlugins.delete(pluginId);
+    this.progressManager.clearForPlugin(pluginId);
     for (const dispose of active.disposers.reverse()) {
       try { dispose(); } catch { /* A broken disposer must not strand the plugin. */ }
     }
-    try { await active.plugin.deactivate?.(); } catch { /* Cleanup must continue after a broken deactivate hook. */ }
-    for (const map of [this.commands, this.panels, this.embeds, this.sidebarItems, this.editorActions, this.inlineFieldActions]) {
+    try { await active.plugin.deactivate?.(); } catch (error) {
+      this.recordHostErrorOnce(pluginId, `Plugin deactivate hook failed: ${getErrorMessage(error)}`, error);
+    }
+    for (const map of [this.commands, this.panels, this.embeds, this.sidebarItems, this.sidebarViews, this.editorActions, this.inlineFieldActions]) {
       for (const key of Array.from(map.keys())) {
         if (key.startsWith(`${pluginId}:`)) map.delete(key);
       }
     }
     this.notificationAdapter?.dismissForPlugin?.(pluginId);
     await this.windowMaterialRegistry.clearForPlugin(pluginId, this.currentThemeState.appearance);
-    for (const mountedMap of [this.mountedPanels, this.mountedEmbeds]) {
+    for (const mountedMap of [this.mountedPanels, this.mountedEmbeds, this.mountedSidebarViews]) {
       for (const [key, disposers] of Array.from(mountedMap)) {
         if (!key.startsWith(`${pluginId}:`)) continue;
         for (const dispose of Array.from(disposers)) {
@@ -843,6 +865,7 @@ export class EdgeEverPluginHost {
         scope: this.scope,
         repository: this.repository,
         aiAdapter: this.aiAdapter,
+        agentSessionsAdapter: this.agentSessionsAdapter,
         publicNetworkAdapter: this.publicNetworkAdapter,
         secretStorage: this.secretStorage,
         scheduleAdapter: this.scheduleAdapter,
@@ -850,6 +873,7 @@ export class EdgeEverPluginHost {
         getEditorAdapter: () => this.editorAdapter,
         getNavigationAdapter: () => this.navigationAdapter,
         getPanelAdapter: () => this.panelAdapter,
+        getSidebarViewAdapter: () => this.sidebarViewAdapter,
         getNotificationAdapter: () => this.notificationAdapter,
         getThemeState: () => this.getThemeState(),
         getSettingValue: (extensionId, key, revealSecret) => this.getSettingValue(extensionId, key, revealSecret),
@@ -860,13 +884,42 @@ export class EdgeEverPluginHost {
         embeds: this.embeds,
         mountedEmbeds: this.mountedEmbeds,
         sidebarItems: this.sidebarItems,
+        sidebarViews: this.sidebarViews,
+        mountedSidebarViews: this.mountedSidebarViews,
         editorActions: this.editorActions,
         inlineFieldActions: this.inlineFieldActions,
         windowMaterialRegistry: this.windowMaterialRegistry,
+        logManager: this.logManager,
+        progressManager: this.progressManager,
+        markErrorLogged: (error) => {
+          if (error && typeof error === "object") this.loggedErrors.add(error);
+        },
         eventListeners: this.eventListeners,
         refreshSnapshot: () => this.refreshSnapshot(),
       }),
     };
+  }
+
+  private async runWithErrorLog<T>(pluginId: string, label: string, action: () => T | Promise<T>): Promise<T> {
+    try {
+      return await action();
+    } catch (error) {
+      this.recordHostErrorOnce(pluginId, `${label}: ${getErrorMessage(error)}`, error);
+      throw error;
+    }
+  }
+
+  private recordHostErrorOnce(pluginId: string, message: string, error: unknown) {
+    if (error && typeof error === "object") {
+      if (this.loggedErrors.has(error)) return;
+      this.loggedErrors.add(error);
+    }
+    this.logManager.record(pluginId, {
+      level: "error",
+      source: "host",
+      message,
+      detail: error,
+    });
   }
 
   private emit<K extends keyof PluginEventMap>(event: K, payload: PluginEventMap[K], targetPluginId?: string) {
@@ -875,9 +928,13 @@ export class EdgeEverPluginHost {
       try {
         const result = (entry.listener as (value: never) => unknown)(payload as never);
         if (result && typeof (result as PromiseLike<unknown>).then === "function") {
-          void Promise.resolve(result).catch((error) => console.error(`Plugin event listener failed for ${event}`, error));
+          void Promise.resolve(result).catch((error) => {
+            this.recordHostErrorOnce(entry.pluginId, `Event listener failed (${event}): ${getErrorMessage(error)}`, error);
+            console.error(`Plugin event listener failed for ${event}`, error);
+          });
         }
       } catch (error) {
+        this.recordHostErrorOnce(entry.pluginId, `Event listener failed (${event}): ${getErrorMessage(error)}`, error);
         console.error(`Plugin event listener failed for ${event}`, error);
       }
     }
@@ -886,7 +943,12 @@ export class EdgeEverPluginHost {
   private applyActiveTheme() {
     if (typeof document === "undefined") return;
     const extension = this.activeThemeId
-      ? this.extensions.find((item) => item.enabled && item.manifest.id === this.activeThemeId && item.manifest.type === "theme")
+      ? this.extensions.find((item) => (
+        item.enabled
+        && item.manifest.id === this.activeThemeId
+        && item.manifest.type === "theme"
+        && isExtensionSupportedOnPlatform(item.manifest)
+      ))
       : undefined;
     const theme = extension ? (extension.manifest as ThemeManifest) : null;
     const nextState = applyExtensionThemeToRoot(document.documentElement, theme);
@@ -900,6 +962,18 @@ export class EdgeEverPluginHost {
       this.refreshSnapshot();
       this.emit("theme.changed", this.getThemeState());
     }
+  }
+
+  private clearStalePlatformMismatchErrors() {
+    let changed = false;
+    this.extensions = this.extensions.map((item) => {
+      if (!isExtensionSupportedOnPlatform(item.manifest) && isPlatformMismatchErrorMessage(item.error)) {
+        changed = true;
+        return { ...item, error: null };
+      }
+      return item;
+    });
+    if (changed) this.persist();
   }
 
   private setExtensionError(extensionId: string, error: string | null) {
@@ -920,24 +994,19 @@ export class EdgeEverPluginHost {
     this.persist();
   }
 
-  private async pushCatalog(extension: InstalledExtension, options?: { ignoreSuspend?: boolean }) {
-    if (!this.catalogAdapter) return;
-    if (this.catalogSyncSuspended > 0 && !options?.ignoreSuspend) return;
-    try {
-      const remote = await this.catalogAdapter.upsert(extension.manifest.id, toWorkspaceExtensionUpsert(extension));
-      this.patchCatalogUpdatedAt(extension.manifest.id, remote.updatedAt);
-    } catch (error) {
-      console.error("Workspace extension catalog sync failed.", error);
-    }
+  private pushCatalog(extension: InstalledExtension, options?: { ignoreSuspend?: boolean }) {
+    if (!this.catalogAdapter) return Promise.resolve();
+    if (this.catalogSyncSuspended > 0 && !options?.ignoreSuspend) return Promise.resolve();
+    return pushExtensionToCatalog(
+      this.catalogAdapter,
+      extension,
+      (extensionId, catalogUpdatedAt) => this.patchCatalogUpdatedAt(extensionId, catalogUpdatedAt),
+    );
   }
 
-  private async removeFromCatalog(extensionId: string) {
-    if (!this.catalogAdapter || this.catalogSyncSuspended > 0) return;
-    try {
-      await this.catalogAdapter.remove(extensionId);
-    } catch (error) {
-      console.error("Workspace extension catalog sync failed.", error);
-    }
+  private removeFromCatalog(extensionId: string) {
+    if (!this.catalogAdapter || this.catalogSyncSuspended > 0) return Promise.resolve();
+    return removeExtensionFromCatalog(this.catalogAdapter, extensionId);
   }
 
   private persist() {
@@ -950,9 +1019,12 @@ export class EdgeEverPluginHost {
       catalogErrors: this.catalogErrors,
       extensions: this.extensions,
       commands: this.commands,
+      runningCommands: this.runningCommands,
+      activeProgress: this.progressManager.getSnapshot(),
       panels: this.panels,
       embeds: this.embeds,
       sidebarItems: this.sidebarItems,
+      sidebarViews: this.sidebarViews,
       editorActions: this.editorActions,
       inlineFieldActions: this.inlineFieldActions,
       activeThemeId: this.activeThemeId,

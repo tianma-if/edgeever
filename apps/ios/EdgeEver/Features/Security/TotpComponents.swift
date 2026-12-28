@@ -6,8 +6,8 @@ import UIKit
 /// Shared building blocks for TOTP two-factor authentication (login step,
 /// settings flows and the forced rebind screen).
 enum TotpUI {
-    /// Accent for TOTP progress and toggles.
-    static let primary = AppTheme.accentAction
+    /// Neutral charcoal emphasis for TOTP progress and toggles.
+    static let primary = AppTheme.title
     static let warningBackground = AppTheme.syncErrorBackground
     static let warningBorder = AppTheme.syncErrorBorder
     static let warningTitle = AppTheme.syncErrorTitle
@@ -161,7 +161,7 @@ struct TotpQRCodeView: View {
 struct TotpCodeField: View {
     @Binding var code: String
     var autoFocus = true
-    var focusColor = AppTheme.accent
+    var focusColor = AppTheme.title
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -228,17 +228,17 @@ struct TotpPasswordField: View {
     @Binding var text: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 6) {
             TotpFieldLabel(text: label)
-            SecureField("", text: $text)
+            SecureField("••••••••", text: $text)
                 .textContentType(.password)
                 .font(.system(size: 15))
-                .padding(.horizontal, 13)
-                .frame(minHeight: 48)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 46)
                 .background(AppTheme.inputFill)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .stroke(AppTheme.inputBorder, lineWidth: 1)
                 )
         }
@@ -287,15 +287,15 @@ struct TotpActionButton: View {
                     ProgressView().tint(role == .secondary ? AppTheme.title : .white)
                 }
                 Text(title)
-                    .font(.system(size: loginStyle ? 16 : 14, weight: loginStyle ? .bold : .heavy))
+                    .font(.system(size: loginStyle ? 16 : 15, weight: .semibold))
             }
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 48)
             .background(background)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(role == .secondary ? AppTheme.border : .clear, lineWidth: 1)
             )
             // The login button only switches to disabledFill when it can't be used.
@@ -312,7 +312,8 @@ struct TotpActionButton: View {
 
     private var foreground: Color {
         switch role {
-        case .primary, .danger: return .white
+        case .primary: return AppTheme.primaryActionText
+        case .danger: return .white
         case .secondary: return AppTheme.title
         }
     }
@@ -320,10 +321,8 @@ struct TotpActionButton: View {
     private var background: Color {
         switch role {
         case .primary:
-            // Login flow: grey fill like the login button. Settings flow: keep the
-            // colour and let the 0.45 opacity dim it, like the change-password button.
             if tone == .login { return isEnabled ? AppTheme.title : AppTheme.disabledFill }
-            return AppTheme.accentAction
+            return AppTheme.title
         case .secondary: return AppTheme.card
         case .danger: return AppTheme.dangerAction
         }
@@ -332,7 +331,7 @@ struct TotpActionButton: View {
 
 struct TotpLinkButton: View {
     let title: String
-    var color = AppTheme.accentStrong
+    var color = AppTheme.meta
     let action: () -> Void
 
     var body: some View {
@@ -396,6 +395,10 @@ struct TotpSecretKeyView: View {
     let accountName: String
     @State private var copied = false
 
+    private var normalizedSecret: String {
+        TotpFormat.normalizedSecret(secret)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             TotpFieldLabel(text: env.preferences.t(
@@ -405,14 +408,14 @@ struct TotpSecretKeyView: View {
                 pl: "Nie możesz zeskanować? W aplikacji wybierz „Wprowadź klucz konfiguracji”:"
             ))
             HStack(spacing: 10) {
-                Text(TotpFormat.groupedSecret(secret))
+                Text(normalizedSecret)
                     .font(.system(size: 14, weight: .semibold, design: .monospaced))
                     .foregroundStyle(AppTheme.title)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
-                    UIPasteboard.general.string = secret
+                    UIPasteboard.general.string = normalizedSecret
                     copied = true
                 } label: {
                     Label(
@@ -422,7 +425,7 @@ struct TotpSecretKeyView: View {
                         systemImage: copied ? "checkmark" : "doc.on.doc"
                     )
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(AppTheme.accentStrong)
+                    .foregroundStyle(AppTheme.meta)
                 }
                 .buttonStyle(.plain)
             }

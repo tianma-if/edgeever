@@ -1,4 +1,4 @@
-use rusqlite::Connection;
+use rusqlite::{params_from_iter, Connection};
 use serde_json::{json, Value};
 
 use crate::now_id;
@@ -372,4 +372,317 @@ fn lists_only_non_deleted_memos_containing_task_items() {
         result_ids(&listed),
         vec!["m_json_only", "m_checked_upper", "m_unchecked"]
     );
+}
+
+#[test]
+fn fts5_accelerates_strict_relaxed_untitled_special_chars_and_lifecycle() {
+    let root = std::env::temp_dir().join(now_id("edgeever-fts5-search-test"));
+    let migrations = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../migrations");
+    let db = crate::database::open_database(&root, &migrations).unwrap();
+    let inbox_id: String = db
+        .query_row("SELECT id FROM notebooks LIMIT 1", [], |row| row.get(0))
+        .unwrap();
+
+    // Seed 520 background notes plus targeted fixtures.
+    db.execute_batch(
+        "WITH RECURSIVE seed(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seed WHERE i<520)
+         INSERT INTO memos(id, notebook_id, title, excerpt, tags_json, updated_at)
+         SELECT 'bg-'||i, (SELECT id FROM notebooks LIMIT 1), 'Background Note '||i, '', '[\"archive\"]',
+                '2026-01-01T00:00:00Z'
+           FROM seed;
+         INSERT INTO memo_contents(memo_id, content_json, content_markdown, content_text, content_hash)
+         SELECT id, '{}', '', 'Routine journal entry number '||id||' about weekly work', ''
+           FROM memos WHERE id LIKE 'bg-%';",
+    )
+    .unwrap();
+
+    let m_google = crate::memo::create_memo(
+        &db,
+        &json!({
+            "notebookId": inbox_id,
+            "title": "账号备份",
+            "contentMarkdown": "我的谷歌账号密码和恢复码都在这里",
+            "contentText": "我的谷歌账号密码和恢复码都在这里",
+            "tags": ["安全", "OpenAI"]
+        }),
+    )
+    .unwrap();
+    let m_google_id = m_google["id"].as_str().unwrap().to_owned();
+
+    let m_deploy = crate::memo::create_memo(
+        &db,
+        &json!({
+            "notebookId": inbox_id,
+            "title": "深度学习与部署实践",
+            "contentMarkdown": "使用腾讯云服务器部署模型，完成 \"quoted\" & v1.2 验收",
+            "contentText": "使用腾讯云服务器部署模型，完成 \"quoted\" & v1.2 验收",
+            "tags": ["算法"]
+        }),
+    )
+    .unwrap();
+    let m_deploy_id = m_deploy["id"].as_str().unwrap().to_owned();
+
+    let m_untitled = crate::memo::create_memo(
+        &db,
+        &json!({
+            "notebookId": inbox_id,
+            "title": "",
+            "contentMarkdown": "绿茶与 deployment 笔记",
+            "contentText": "绿茶与 deployment 笔记",
+            "tags": []
+        }),
+    )
+    .unwrap();
+    let m_untitled_id = m_untitled["id"].as_str().unwrap().to_owned();
+
+    // 1) 2-char CJK segmented query uses bigram FTS5
+    let q_google = list_memos(
+        &db,
+        &json!({
+            "q": "谷歌密码",
+            "searchPlan": {
+                "strictTokens": ["密码", "谷歌"],
+                "relaxedGroups": [["密码"], ["谷歌"]],
+                "coverageTerms": ["密码", "谷歌"]
+            }
+        }),
+    )
+    .unwrap();
+    assert_eq!(result_ids(&q_google), vec![m_google_id.clone()]);
+
+    // 2) >=3-char substring (both CJK and English prefix/substring) uses trigram FTS5
+    let q_tencent = list_memos(&db, &json!({ "q": "腾讯云" })).unwrap();
+    assert_eq!(result_ids(&q_tencent), vec![m_deploy_id.clone()]);
+
+    let q_deploy_sub = list_memos(&db, &json!({ "q": "DEPLOY" })).unwrap();
+    assert_eq!(result_ids(&q_deploy_sub), vec![m_untitled_id.clone()]);
+
+    // 3) 2-char ASCII substring ("ai" inside tag "OpenAI") uses bigram FTS5
+    let q_ai = list_memos(&db, &json!({ "q": "ai" })).unwrap();
+    assert_eq!(result_ids(&q_ai), vec![m_google_id.clone()]);
+
+    // 4) Special characters & quotes in trigram FTS5
+    let q_quoted = list_memos(&db, &json!({ "q": "\"quoted\"" })).unwrap();
+    assert_eq!(result_ids(&q_quoted), vec![m_deploy_id.clone()]);
+
+    let q_ver = list_memos(&db, &json!({ "q": "v1.2" })).unwrap();
+    assert_eq!(result_ids(&q_ver), vec![m_deploy_id.clone()]);
+
+    // 5) 1-char CJK query and mixed 1-char + >=3-char query
+    let q_single = list_memos(&db, &json!({ "q": "茶" })).unwrap();
+    assert_eq!(result_ids(&q_single), vec![m_untitled_id.clone()]);
+
+    let q_mixed = list_memos(
+        &db,
+        &json!({
+            "q": "茶 deployment",
+            "searchPlan": {
+                "strictTokens": ["茶", "deployment"],
+                "relaxedGroups": [["茶"], ["deployment"]],
+                "coverageTerms": ["茶", "deployment"]
+            }
+        }),
+    )
+    .unwrap();
+    assert_eq!(result_ids(&q_mixed), vec![m_untitled_id.clone()]);
+
+    // 6) Untitled note matches "无标题笔记"
+    let untitled_query = json!({
+        "q": "无标题笔记",
+        "searchPlan": {
+            "strictTokens": ["无标题笔记"],
+            "relaxedGroups": [],
+            "coverageTerms": ["无标题笔记"]
+        }
+    });
+    let q_untitled = list_memos(&db, &untitled_query).unwrap();
+    assert_eq!(result_ids(&q_untitled), vec![m_untitled_id.clone()]);
+
+    // 7) Relaxed OR fallback across bigram + trigram groups
+    let q_relaxed = list_memos(
+        &db,
+        &json!({
+            "q": "谷歌 deployment",
+            "searchPlan": {
+                "strictTokens": ["谷歌", "deployment"],
+                "relaxedGroups": [["谷歌"], ["deployment"]],
+                "coverageTerms": ["谷歌", "deployment"]
+            }
+        }),
+    )
+    .unwrap();
+    assert_eq!(q_relaxed["totalCount"], 2);
+
+    // 8) Update title/content & tag rename keep FTS5 synchronized
+    crate::memo::update_memo(
+        &db,
+        &json!({
+            "memoId": m_untitled_id,
+            "title": "Renamed Note",
+            "contentMarkdown": "绿茶与 updated body",
+            "contentText": "绿茶与 updated body",
+            "tags": []
+        }),
+    )
+    .unwrap();
+    assert_eq!(list_memos(&db, &untitled_query).unwrap()["totalCount"], 0);
+    assert_eq!(
+        list_memos(&db, &json!({ "q": "deployment" })).unwrap()["totalCount"],
+        0
+    );
+    assert_eq!(
+        result_ids(&list_memos(&db, &json!({ "q": "Renamed" })).unwrap()),
+        vec![m_untitled_id.clone()]
+    );
+
+    crate::catalog::rewrite_tag(&db, &json!({ "tag": "安全", "name": "隐私" }), false).unwrap();
+    assert_eq!(
+        list_memos(&db, &json!({ "q": "安全" })).unwrap()["totalCount"],
+        0
+    );
+    assert_eq!(
+        result_ids(&list_memos(&db, &json!({ "q": "隐私" })).unwrap()),
+        vec![m_google_id.clone()]
+    );
+
+    // 9) Soft delete & restore & permanent delete
+    crate::memo::delete_memo(&db, &json!({ "memoId": m_google_id })).unwrap();
+    assert_eq!(
+        list_memos(&db, &json!({ "q": "谷歌密码" })).unwrap()["totalCount"],
+        0
+    );
+    assert_eq!(
+        result_ids(&list_memos(&db, &json!({ "q": "谷歌密码", "trash": true })).unwrap()),
+        vec![m_google_id.clone()]
+    );
+    crate::memo::restore_memo(&db, &json!({ "memoId": m_google_id })).unwrap();
+    assert_eq!(
+        result_ids(&list_memos(&db, &json!({ "q": "谷歌密码" })).unwrap()),
+        vec![m_google_id.clone()]
+    );
+
+    // 10) Permanent delete removes doc from FTS5 without leaving orphan rows
+    crate::memo::delete_memo(&db, &json!({ "memoId": m_google_id, "permanent": true })).unwrap();
+    assert_eq!(
+        list_memos(&db, &json!({ "q": "谷歌密码" })).unwrap()["totalCount"],
+        0
+    );
+    let old_doc_count: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM _edgeever_sidecar_search_docs WHERE memo_id = ?1",
+            [&m_google_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(old_doc_count, 0);
+
+    // 12) EXPLAIN QUERY PLAN confirms FTS5 drives the outer loop instead of scanning memos
+    let strict_filter = super::search::build_fts_strict_filter(&["deployment".to_owned()]).unwrap();
+    let plan_sql = format!(
+        "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM ({}) fts CROSS JOIN memos m ON m.id = fts.memo_id JOIN memo_contents c ON c.memo_id = m.id WHERE m.is_deleted = 0",
+        strict_filter.subquery
+    );
+    let joined = {
+        let mut plan_stmt = db.prepare(&plan_sql).unwrap();
+        let plan_details: Vec<String> = plan_stmt
+            .query_map(params_from_iter(strict_filter.binds), |row| {
+                row.get::<_, String>(3)
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        plan_details.join("\n")
+    };
+    assert!(
+        joined.contains("VIRTUAL TABLE INDEX"),
+        "expected FTS5 virtual table index in query plan, got:\n{joined}"
+    );
+    assert!(
+        joined.contains("SEARCH m USING INDEX sqlite_autoindex_memos_1"),
+        "expected primary key probe on memos (not table/index scan), got:\n{joined}"
+    );
+    assert!(
+        !joined.contains("idx_memos_trash_feed"),
+        "expected FTS5 to drive outer loop instead of scanning idx_memos_trash_feed, got:\n{joined}"
+    );
+
+    // 13) Timing check on 520+ notes (should be sub-millisecond / a few ms, well under 15ms)
+    let started = std::time::Instant::now();
+    for _ in 0..20 {
+        let res = list_memos(&db, &json!({ "q": "腾讯云" })).unwrap();
+        assert_eq!(res["totalCount"], 1);
+    }
+    let avg_ms = started.elapsed().as_secs_f64() * 1000.0 / 20.0;
+    assert!(
+        avg_ms < 25.0,
+        "expected FTS5 search over 520+ notes to be fast, got avg {avg_ms:.2}ms"
+    );
+
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn upgrade_backfills_existing_memos_into_sidecar_fts5() {
+    let root = std::env::temp_dir().join(now_id("edgeever-fts5-upgrade-test"));
+    let migrations = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../migrations");
+    let db = crate::database::open_database(&root, &migrations).unwrap();
+    let inbox_id: String = db
+        .query_row("SELECT id FROM notebooks LIMIT 1", [], |row| row.get(0))
+        .unwrap();
+    crate::memo::create_memo(
+        &db,
+        &json!({
+            "notebookId": inbox_id,
+            "title": "Legacy Pre-Upgrade Note",
+            "contentMarkdown": "升级前已有笔记正文 谷歌密码",
+            "contentText": "升级前已有笔记正文 谷歌密码",
+            "tags": ["旧版"]
+        }),
+    )
+    .unwrap();
+    // Simulate a legacy database upgraded from before sidecar FTS5 existed.
+    db.execute_batch(
+        "DROP TRIGGER IF EXISTS trg_sidecar_memo_contents_ad;
+         DROP TRIGGER IF EXISTS trg_sidecar_memo_contents_au_id;
+         DROP TRIGGER IF EXISTS trg_sidecar_memo_contents_au;
+         DROP TRIGGER IF EXISTS trg_sidecar_memo_contents_ai;
+         DROP TRIGGER IF EXISTS trg_sidecar_memos_ad;
+         DROP TRIGGER IF EXISTS trg_sidecar_memos_au_id;
+         DROP TRIGGER IF EXISTS trg_sidecar_memos_au_fields;
+         DROP TRIGGER IF EXISTS trg_sidecar_memos_ai;
+         DROP TRIGGER IF EXISTS trg_sidecar_search_docs_au_bigrams;
+         DROP TRIGGER IF EXISTS trg_sidecar_search_docs_au_haystack;
+         DROP TRIGGER IF EXISTS trg_sidecar_search_docs_ad;
+         DROP TRIGGER IF EXISTS trg_sidecar_search_docs_ai;
+         DROP TABLE IF EXISTS _edgeever_sidecar_fts_bigrams;
+         DROP TABLE IF EXISTS _edgeever_sidecar_fts_trigram;
+         DROP TABLE IF EXISTS _edgeever_sidecar_search_docs;",
+    )
+    .unwrap();
+    drop(db);
+
+    let reopened = crate::database::open_database(&root, &migrations).unwrap();
+    assert_eq!(
+        list_memos(&reopened, &json!({ "q": "Legacy" })).unwrap()["totalCount"],
+        1
+    );
+    assert_eq!(
+        list_memos(
+            &reopened,
+            &json!({
+                "q": "谷歌密码",
+                "searchPlan": {
+                    "strictTokens": ["密码", "谷歌"],
+                    "relaxedGroups": [["密码"], ["谷歌"]],
+                    "coverageTerms": ["密码", "谷歌"]
+                }
+            })
+        )
+        .unwrap()["totalCount"],
+        1
+    );
+
+    drop(reopened);
+    std::fs::remove_dir_all(root).unwrap();
 }

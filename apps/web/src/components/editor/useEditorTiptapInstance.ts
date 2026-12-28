@@ -51,6 +51,10 @@ import {
   isEditorReady,
   MOBILE_EDITOR_QUERY,
 } from "./editor-pane-helpers";
+import {
+  editorStateSignatureChanged,
+  getEditorStateSignature,
+} from "./editor-state-signature";
 
 type UseEditorTiptapInstanceParams = {
   memo: MemoDetail | null;
@@ -108,6 +112,7 @@ export function useEditorTiptapInstance({
     extensions: [
       ...createEdgeEverDocumentExtensions({
         mathematics: mathematicsExtensions,
+        codeBlock: false,
         starterKit: {
           codeBlock: false,
           link: false,
@@ -352,7 +357,17 @@ export function useEditorTiptapInstance({
       return;
     }
 
-    const refreshToolbar = () => setEditorStateVersion((version) => version + 1);
+    // selectionUpdate and transaction both fire for one change, and
+    // meta-only transactions fire transaction without changing the
+    // selection or document. Bump only when the signature the consumers
+    // read actually changed, so the pane does not re-render per keystroke.
+    let lastSignature: string | null = null;
+    const refreshToolbar = () => {
+      const signature = getEditorStateSignature(editor);
+      if (!editorStateSignatureChanged(lastSignature, signature)) return;
+      lastSignature = signature;
+      setEditorStateVersion((version) => version + 1);
+    };
     editor.on("selectionUpdate", refreshToolbar);
     editor.on("transaction", refreshToolbar);
 

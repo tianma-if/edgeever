@@ -5,7 +5,9 @@ import {
   ARCHITECTURE_COMPONENT_SHAPES,
   ARCHITECTURE_EDGE_LABEL_FONT_SIZE,
   ARCHITECTURE_EDGE_LABEL_LINE_HEIGHT,
+  ARCHITECTURE_NODE_COLOR_PRESETS,
   ARCHITECTURE_SURFACES,
+  architectureCustomShapePaint,
   architectureEdgePorts,
   architectureEdgeRouter,
   architectureEdgeTerminals,
@@ -55,6 +57,13 @@ describe("architecture semantic paint", () => {
     const source = { x: 68, y: 1264, width: 156, height: 60 };
     const target = { x: 246, y: 908, width: 156, height: 64 };
     expect(architectureEdgePorts(source, target)).toEqual({ source: "right", target: "bottom" });
+  });
+
+  test("routes staggered side-by-side nodes horizontally when their vertical bands overlap", () => {
+    const left = { x: 100, y: 100, width: 156, height: 56 };
+    const right = { x: 240, y: 112, width: 156, height: 56 };
+    expect(architectureEdgePorts(left, right)).toEqual({ source: "right", target: "left" });
+    expect(architectureEdgePorts(right, left)).toEqual({ source: "left", target: "right" });
   });
 
   test("keeps architecture endpoints and group containers out of obstacle routing", () => {
@@ -148,6 +157,18 @@ describe("architecture semantic paint", () => {
     expect(asyncEdge.strokeDasharray).toBe("7 5");
     expect(dependency.strokeWidth).toBeLessThan(request.strokeWidth);
     expect(request.targetMarker).toEqual({ name: "block", width: 8, height: 6 });
+  });
+
+  test("derives readable light and dark paints for custom architecture node colors", () => {
+    for (const preset of ARCHITECTURE_NODE_COLOR_PRESETS) {
+      for (const appearance of ["light", "dark"]) {
+        const paint = architectureCustomShapePaint(preset, appearance, false);
+        expect(paint).not.toBeNull();
+        expect(contrast(paint.text, paint.fill)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    const customVisual = architectureNodeVisual("service", "light", { width: 156, height: 56 }, "service", "#2563EB");
+    expect(customVisual.body.fill).not.toBe(ARCHITECTURE_SURFACES.light.nodes.service.fill);
   });
 });
 

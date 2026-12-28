@@ -1,4 +1,4 @@
-// Workbox serializes the callback into sw.js, so keep the matcher self-contained.
+// Matches interactive Web workspace routes that benefit from warming initial queries.
 export function isWorkspaceNavigation({ request, url, sameOrigin }: {
   request: Pick<Request, "mode">;
   url: URL;

@@ -2,12 +2,18 @@ import { describe, expect, test } from "bun:test";
 import { createDefaultDiagramDocument } from "@edgeever/shared";
 import {
   compileDiagramIr,
+  alignArchitectureNodes,
+  architectureNodeHeight,
+  clampArchitectureBoundaryRect,
+  clampNodeInsideArchitectureBoundary,
   compactArchitectureNodeSize,
   compactFlowchartNodeSize,
   compactMindMapNodeSize,
   computeDiagramLayout,
   computeDiagramLayoutResult,
   DIAGRAM_READABLE_MIN_SCALE,
+  distributeArchitectureNodes,
+  findArchitectureContainingBoundary,
   fitDefaultDiagramLabels,
   getDiagramLayoutViewport,
 } from "./diagram-layout.ts";
@@ -179,6 +185,58 @@ describe("diagram auto layout", () => {
     expect(positions.system).toEqual({ x: 220, y: 64 });
     expect(compactArchitectureNodeSize("database")).toEqual({ width: 150, height: 72 });
     expect(compactArchitectureNodeSize("boundary", { width: 640, height: 360 })).toEqual({ width: 640, height: 360 });
+  });
+
+  test("preserves custom architecture component sizes and boundary containment envelopes", () => {
+    expect(compactArchitectureNodeSize("service", { width: 240, height: 96 })).toEqual({ width: 240, height: 96 });
+    expect(compactArchitectureNodeSize("service", { width: 80, height: 30 })).toEqual({ width: 120, height: 48 });
+    expect(compactArchitectureNodeSize("boundary", { width: 120, height: 80 })).toEqual({ width: 200, height: 140 });
+    expect(architectureNodeHeight("service", 1, 96)).toBe(96);
+    expect(architectureNodeHeight("service", 3, 56)).toBe(71);
+    expect(clampArchitectureBoundaryRect(
+      { x: 250, y: 150, width: 260, height: 180 },
+      [{ x: 220, y: 120, width: 156, height: 56 }],
+    )).toEqual({ x: 202, y: 80, width: 308, height: 250 });
+  });
+
+  test("resolves innermost containing boundary and clamps manually bound nodes inside it", () => {
+    const outer = { id: "vpc", x: 100, y: 80, width: 700, height: 500 };
+    const inner = { id: "subnet", x: 180, y: 140, width: 320, height: 240 };
+    const insideInner = { x: 220, y: 180, width: 156, height: 56 };
+    const insideOuterOnly = { x: 560, y: 200, width: 156, height: 56 };
+    const outside = { x: 900, y: 200, width: 156, height: 56 };
+    expect(findArchitectureContainingBoundary(insideInner, [outer, inner])?.id).toBe("subnet");
+    expect(findArchitectureContainingBoundary(insideOuterOnly, [outer, inner])?.id).toBe("vpc");
+    expect(findArchitectureContainingBoundary(outside, [outer, inner])).toBeUndefined();
+
+    const assigned = clampNodeInsideArchitectureBoundary(outside, inner);
+    expect(assigned.node.x).toBeGreaterThanOrEqual(inner.x + 18);
+    expect(assigned.node.x + 156).toBeLessThanOrEqual(inner.x + inner.width - 18);
+    expect(assigned.node.y).toBeGreaterThanOrEqual(inner.y + 40);
+    expect(assigned.node.y + 56).toBeLessThanOrEqual(inner.y + inner.height - 18);
+  });
+
+  test("aligns and distributes multi-selected architecture nodes accurately", () => {
+    const nodes = [
+      { id: "a", x: 100, y: 100, width: 100, height: 50 },
+      { id: "b", x: 260, y: 140, width: 120, height: 70 },
+      { id: "c", x: 520, y: 120, width: 100, height: 50 },
+    ];
+    expect(alignArchitectureNodes(nodes, "left")).toEqual({
+      a: { x: 100, y: 100 },
+      b: { x: 100, y: 140 },
+      c: { x: 100, y: 120 },
+    });
+    expect(alignArchitectureNodes(nodes, "middle")).toEqual({
+      a: { x: 100, y: 130 },
+      b: { x: 260, y: 120 },
+      c: { x: 520, y: 130 },
+    });
+    expect(distributeArchitectureNodes(nodes, "horizontal")).toEqual({
+      a: { x: 100, y: 100 },
+      b: { x: 300, y: 140 },
+      c: { x: 520, y: 120 },
+    });
   });
 
   test("reserves height for wrapped architecture labels while shortening compact nodes", () => {
@@ -455,6 +513,31 @@ describe("diagram auto layout", () => {
     const loopCenter = { x: byId.loop.x + byId.loop.width / 2, y: byId.loop.y + byId.loop.height / 2 };
     const b3Center = { x: byId.b3.x + byId.b3.width / 2, y: byId.b3.y + byId.b3.height / 2 };
     expect(Math.hypot(loopCenter.x - b3Center.x, loopCenter.y - b3Center.y)).toBeLessThan(420);
+  });
+
+  test("orders independent boundary members by cross-boundary target alignment to avoid edge crossings", () => {
+    const document = compileDiagramIr({
+      kind: "architecture",
+      nodes: [
+        { id: "left", label: "Left", type: "boundary" },
+        { id: "l-to-bottom", label: "To Bottom", type: "service", parentId: "left" },
+        { id: "l-to-top", label: "To Top", type: "service", parentId: "left" },
+        { id: "top-group", label: "Top Group", type: "boundary" },
+        { id: "top-target", label: "Top Target", type: "database", parentId: "top-group" },
+        { id: "bottom-group", label: "Bottom Group", type: "boundary" },
+        { id: "bottom-target", label: "Bottom Target", type: "storage", parentId: "bottom-group" },
+      ],
+      edges: [
+        { source: "l-to-bottom", target: "bottom-target" },
+        { source: "l-to-top", target: "top-target" },
+      ],
+    });
+    const byId = Object.fromEntries(document.nodes.map((node) => [node.id, node]));
+    if (byId["top-target"].y < byId["bottom-target"].y) {
+      expect(byId["l-to-top"].y).toBeLessThan(byId["l-to-bottom"].y);
+    } else {
+      expect(byId["l-to-bottom"].y).toBeLessThan(byId["l-to-top"].y);
+    }
   });
 
   test("caps auto-layout zoom at 100% and refuses to shrink below reading size", () => {

@@ -477,6 +477,7 @@ const syncOutbox = async (stagedRewrites: StagedResourceRewrite[], onlyKinds?: S
       }
     } catch (error) {
       const disposition = classifyDesktopSyncFailure(item, error);
+      const retryAfterSeconds = error instanceof ApiRequestError ? error.retryAfterSeconds : undefined;
       await request("sync.outbox.fail", {
         id: item.id,
         version: item.version,
@@ -484,7 +485,7 @@ const syncOutbox = async (stagedRewrites: StagedResourceRewrite[], onlyKinds?: S
         errorCode: disposition.errorCode,
         conflict: disposition.conflict,
         retryable: disposition.retryable,
-        nextAttemptAt: disposition.retryable ? getSyncRetryAt(item.attemptCount + 1) : null,
+        nextAttemptAt: disposition.retryable ? getSyncRetryAt(item.attemptCount + 1, Date.now(), retryAfterSeconds) : null,
       });
       if (disposition.conflict) conflicted += 1;
       else failed += 1;

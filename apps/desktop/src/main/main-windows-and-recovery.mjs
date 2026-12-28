@@ -14,6 +14,7 @@ import {
   workingSetBytesFromProcessMemoryInfo,
 } from "./renderer-hibernate.mjs";
 import { createRendererStartupGuard } from "./renderer-startup-guard.mjs";
+import { formatMainStartupFailure } from "./startup-failure.mjs";
 import { createWeChatShareController } from "./wechat-share-import.mjs";
 import { createAppWindowOpenHandler, isAllowedAppNavigation, isResourceDownloadUrl } from "./window-open-policy.mjs";
 import { showWindow } from "./window-visibility.mjs";
@@ -156,14 +157,15 @@ export const createMainWindowsController = ({
 
   const showMainStartupFailure = async (error) => {
     const message = String(error?.message || error).slice(0, 2000);
-    await writeDiagnostic("main.startup-failed", { message, stack: error?.stack });
+    await writeDiagnostic("main.startup-failed", { message, code: error?.code, stack: error?.stack });
     revealMainWindow();
     const copy = desktopDialogCopy(app.getLocale());
+    const formatted = formatMainStartupFailure({ error, copy, logPath: logPath() });
     const options = {
       type: "error",
       title: copy.cannotStartTitle,
-      message: copy.cannotStartMessage,
-      detail: `${message}\n\n${logPath()}`,
+      message: formatted.message,
+      detail: formatted.detail,
       buttons: [copy.showLog, copy.close],
       defaultId: 0,
       cancelId: 1,

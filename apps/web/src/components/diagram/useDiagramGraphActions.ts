@@ -1,23 +1,32 @@
 import { useCallback, type Dispatch, type DragEvent as ReactDragEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type SetStateAction } from "react";
-import type { Graph, Node } from "@antv/x6";
+import type { Graph, Node, Transform } from "@antv/x6";
 import {
   MIND_MAP_HORIZONTAL_GAP,
   MIND_MAP_VERTICAL_GAP,
+  architectureEdgeVisual,
   architectureNodeVisual,
+  isValidDiagramNodeColor,
   resolveDiagramTheme,
   resolveFlowchartTheme,
   type ArchitectureResourceIcon,
   type DiagramDocument,
+  type DiagramEdgeKind,
   type DiagramNodeShape,
   type DiagramStructure,
   type DiagramTheme,
 } from "@edgeever/shared";
 import { diagramEditorSnapshot } from "@/lib/diagram-editor-snapshot";
 import {
+  alignArchitectureNodes,
+  clampArchitectureBoundaryRect,
+  clampNodeInsideArchitectureBoundary,
   compactArchitectureNodeSize,
   compactFlowchartNodeSize,
   computeDiagramLayout,
   computeDiagramLayoutResult,
+  distributeArchitectureNodes,
+  type DiagramNodeAlign,
+  type DiagramNodeDistribute,
 } from "@/lib/diagram-layout";
 import { resolveDiagramPalette, type DiagramAppearance } from "@/lib/diagram-theme";
 import {
@@ -75,6 +84,7 @@ type UseDiagramGraphActionsOptions = {
   theme: DiagramTheme;
   structure: DiagramStructure;
   selectedNodeId: string | null;
+  selectedNodeIds: string[];
   selectedEdgeId: string | null;
   pendingArchitectureItem: ArchitectureLibraryItem | null;
   flowQuickCreate: FlowQuickCreateState | null;
@@ -97,12 +107,15 @@ type UseDiagramGraphActionsOptions = {
   setPendingArchitectureItem: Dispatch<SetStateAction<ArchitectureLibraryItem | null>>;
   setFlowQuickCreate: Dispatch<SetStateAction<FlowQuickCreateState | null>>;
   setSelectedNodeId: Dispatch<SetStateAction<string | null>>;
+  setSelectedNodeIds: Dispatch<SetStateAction<string[]>>;
   setSelectedNodeLabel: Dispatch<SetStateAction<string>>;
   setSelectedEdgeId: Dispatch<SetStateAction<string | null>>;
   setSelectedEdgeLabel: Dispatch<SetStateAction<string>>;
   setHasSelection: Dispatch<SetStateAction<boolean>>;
   setDirty: Dispatch<SetStateAction<boolean>>;
   setHistoryState: Dispatch<SetStateAction<{ undo: boolean; redo: boolean }>>;
+  setNodeParentRevision: Dispatch<SetStateAction<number>>;
+  setNodeStyleRevision: Dispatch<SetStateAction<number>>;
   setOutlineDraft: Dispatch<SetStateAction<MindMapOutlineDraft | null>>;
   setOutlineError: Dispatch<SetStateAction<MindMapOutlineError | null>>;
   setOutlinePendingBulk: Dispatch<SetStateAction<OutlinePendingBulk>>;
@@ -115,6 +128,7 @@ export const useDiagramGraphActions = ({
   theme,
   structure,
   selectedNodeId,
+  selectedNodeIds,
   selectedEdgeId,
   pendingArchitectureItem,
   flowQuickCreate,
@@ -137,12 +151,15 @@ export const useDiagramGraphActions = ({
   setPendingArchitectureItem,
   setFlowQuickCreate,
   setSelectedNodeId,
+  setSelectedNodeIds,
   setSelectedNodeLabel,
   setSelectedEdgeId,
   setSelectedEdgeLabel,
   setHasSelection,
   setDirty,
   setHistoryState,
+  setNodeParentRevision,
+  setNodeStyleRevision,
   setOutlineDraft,
   setOutlineError,
   setOutlinePendingBulk,
@@ -289,6 +306,7 @@ export const useDiagramGraphActions = ({
     graph.cleanSelection();
     graph.select(node);
     setSelectedNodeId(id);
+    setSelectedNodeIds([id]);
     setSelectedNodeLabel(node.getData<NodeData>().label);
     setSelectedEdgeId(null);
     setSelectedEdgeLabel("");
@@ -315,6 +333,7 @@ export const useDiagramGraphActions = ({
     setSelectedEdgeId,
     setSelectedEdgeLabel,
     setSelectedNodeId,
+    setSelectedNodeIds,
     setSelectedNodeLabel,
     structureRef,
     t,
@@ -395,11 +414,11 @@ export const useDiagramGraphActions = ({
     refreshNodeLabel(node, label);
     if (isArchitecture && nextResourceIcon && nextResourceIcon !== data?.resourceIcon) {
       const shape = data?.shape ?? "service";
-      const visual = architectureNodeVisual(shape, appearanceRef.current, node.getSize(), nextResourceIcon);
+      const visual = architectureNodeVisual(shape, appearanceRef.current, node.getSize(), nextResourceIcon, data?.color);
       node.setMarkup(visual.markup);
       node.replaceAttrs({
         body: visual.body,
-        label: { ...visual.label, text: label },
+        label: { ...visual.label, text: node.attr("label/text") ?? label },
         ...visual.attrs,
       });
     }
@@ -410,13 +429,282 @@ export const useDiagramGraphActions = ({
     if (!node?.isNode() || readOnly || document?.kind !== "architecture") return;
     const data = node.getData<NodeData>() ?? { label: "", shape: "service" };
     node.setData({ ...data, resourceIcon });
-    const visual = architectureNodeVisual(data.shape, appearanceRef.current, node.getSize(), resourceIcon);
+    const visual = architectureNodeVisual(data.shape, appearanceRef.current, node.getSize(), resourceIcon, data.color);
     node.setMarkup(visual.markup);
     node.replaceAttrs({
       body: visual.body,
       label: { ...visual.label, text: node.attr("label/text") ?? data.label },
       ...visual.attrs,
     });
+  };
+
+  const updateSelectedNodesColor = (color: string | null) => {
+    const graph = graphRef.current;
+    if (!graph || readOnly || document?.kind !== "architecture") return;
+    const targetIds = selectedNodeIds.length > 0 ? selectedNodeIds : selectedNodeId ? [selectedNodeId] : [];
+    const nodes = targetIds
+      .map((id) => graph.getCellById(id))
+      .filter((cell): cell is Node => Boolean(cell?.isNode()));
+    if (nodes.length === 0) return;
+    const normalized = color && isValidDiagramNodeColor(color) ? color.toUpperCase() : undefined;
+    graph.startBatch("node-color");
+    for (const node of nodes) {
+      const data = node.getData<NodeData>() ?? { label: "", shape: "service" as const };
+      const { color: _prevColor, ...restData } = data;
+      node.replaceData(normalized ? { ...restData, color: normalized } : restData);
+      const visual = architectureNodeVisual(data.shape, appearanceRef.current, node.getSize(), data.resourceIcon, normalized);
+      node.replaceAttrs({
+        body: visual.body,
+        label: { ...visual.label, text: node.attr("label/text") ?? data.label },
+        ...visual.attrs,
+      });
+    }
+    graph.stopBatch("node-color");
+    setNodeStyleRevision((current) => current + 1);
+    setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+      titleRef.current,
+      graphToDocument(graph, "architecture", themeRef.current, structureRef.current),
+    ));
+    setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+  };
+
+  const applyArchitectureNodePositions = (batchName: string, nextPositions: Record<string, { x: number; y: number }>) => {
+    const graph = graphRef.current;
+    if (!graph || readOnly || document?.kind !== "architecture") return false;
+    const affectedParents = new Set<string>();
+    let changed = false;
+    graph.startBatch(batchName);
+    for (const [id, target] of Object.entries(nextPositions)) {
+      const node = graph.getCellById(id);
+      if (!node?.isNode()) continue;
+      const current = node.getPosition();
+      const dx = Math.round(target.x - current.x);
+      const dy = Math.round(target.y - current.y);
+      if (dx === 0 && dy === 0) continue;
+      changed = true;
+      node.translate(dx, dy);
+      const parentId = node.getParentId() || node.getData<NodeData>()?.parentId;
+      if (parentId && !(parentId in nextPositions)) affectedParents.add(parentId);
+    }
+    for (const parentId of affectedParents) {
+      const boundary = graph.getCellById(parentId);
+      if (!boundary?.isNode()) continue;
+      const children = graph.getNodes()
+        .filter((candidate) => (candidate.getParentId() || candidate.getData<NodeData>()?.parentId) === parentId)
+        .map((child) => ({ ...child.getPosition(), ...child.getSize() }));
+      if (children.length === 0) continue;
+      const current = { ...boundary.getPosition(), ...boundary.getSize() };
+      const wrapped = clampArchitectureBoundaryRect(current, children);
+      if (
+        wrapped.x !== current.x
+        || wrapped.y !== current.y
+        || wrapped.width !== current.width
+        || wrapped.height !== current.height
+      ) {
+        boundary.prop({
+          position: { x: wrapped.x, y: wrapped.y },
+          size: { width: wrapped.width, height: wrapped.height },
+        });
+      }
+    }
+    graph.stopBatch(batchName);
+    if (!changed) return false;
+    applyOrthogonalEdgePorts(graph, "architecture");
+    ensureDiagramPaperContainsNodes(graph);
+    setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+      titleRef.current,
+      graphToDocument(graph, "architecture", themeRef.current, structureRef.current),
+    ));
+    setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+    return true;
+  };
+
+  const selectedTopLevelArchitectureNodes = () => {
+    const graph = graphRef.current;
+    if (!graph || document?.kind !== "architecture") return [];
+    const selectedSet = new Set(selectedNodeIds);
+    return selectedNodeIds
+      .map((id) => graph.getCellById(id))
+      .filter((cell): cell is Node => Boolean(cell?.isNode()))
+      .filter((node) => {
+        const parentId = node.getParentId() || node.getData<NodeData>()?.parentId;
+        return !parentId || !selectedSet.has(parentId);
+      })
+      .map((node) => ({ id: node.id, ...node.getPosition(), ...node.getSize() }));
+  };
+
+  const alignSelectedNodes = (align: DiagramNodeAlign) => {
+    const nodes = selectedTopLevelArchitectureNodes();
+    if (nodes.length < 2) return;
+    applyArchitectureNodePositions("align", alignArchitectureNodes(nodes, align));
+  };
+
+  const distributeSelectedNodes = (axis: DiagramNodeDistribute) => {
+    const nodes = selectedTopLevelArchitectureNodes();
+    if (nodes.length < 3) return;
+    applyArchitectureNodePositions("distribute", distributeArchitectureNodes(nodes, axis));
+  };
+
+  const groupSelectedNodes = () => {
+    const graph = graphRef.current;
+    if (!graph || readOnly || document?.kind !== "architecture") return;
+    const nodes = selectedNodeIds
+      .map((id) => graph.getCellById(id))
+      .filter((cell): cell is Node => Boolean(cell?.isNode()));
+    if (nodes.length < 2) return;
+    const groupId = createId("group");
+    graph.startBatch("group");
+    for (const node of nodes) {
+      const data = node.getData<NodeData>() ?? { label: "", shape: "service" as const };
+      node.setData({ ...data, groupId });
+    }
+    graph.stopBatch("group");
+    setNodeStyleRevision((current) => current + 1);
+    setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+      titleRef.current,
+      graphToDocument(graph, "architecture", themeRef.current, structureRef.current),
+    ));
+    setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+  };
+
+  const ungroupSelectedNodes = () => {
+    const graph = graphRef.current;
+    if (!graph || readOnly || document?.kind !== "architecture") return;
+    const targetIds = selectedNodeIds.length > 0 ? selectedNodeIds : selectedNodeId ? [selectedNodeId] : [];
+    const nodes = targetIds
+      .map((id) => graph.getCellById(id))
+      .filter((cell): cell is Node => Boolean(cell?.isNode()))
+      .filter((node) => Boolean(node.getData<NodeData>()?.groupId));
+    if (nodes.length === 0) return;
+    graph.startBatch("ungroup");
+    for (const node of nodes) {
+      const data = node.getData<NodeData>() ?? { label: "", shape: "service" as const };
+      const { groupId: _prevGroupId, ...restData } = data;
+      node.replaceData(restData);
+    }
+    graph.stopBatch("ungroup");
+    setNodeStyleRevision((current) => current + 1);
+    setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+      titleRef.current,
+      graphToDocument(graph, "architecture", themeRef.current, structureRef.current),
+    ));
+    setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+  };
+
+  const updateSelectedEdgeStyle = (changes: { kind?: DiagramEdgeKind; bidirectional?: boolean }) => {
+    const graph = graphRef.current;
+    const edge = selectedEdgeId ? graph?.getCellById(selectedEdgeId) : null;
+    if (!graph || !edge?.isEdge() || readOnly || document?.kind !== "architecture") return;
+    const data = edge.getData<EdgeData>() ?? {};
+    const nextKind = changes.kind ?? data.kind ?? "dependency";
+    const nextBidirectional = changes.bidirectional ?? Boolean(data.bidirectional);
+    const visual = architectureEdgeVisual(nextKind, appearanceRef.current, nextBidirectional);
+    const palette = resolveDiagramPalette(themeRef.current, appearanceRef.current);
+    graph.startBatch("edge-style");
+    edge.setData({
+      ...data,
+      kind: nextKind,
+      ...(nextBidirectional ? { bidirectional: true } : { bidirectional: false }),
+    });
+    edge.attr("line/stroke", visual.stroke);
+    edge.attr("line/strokeWidth", visual.strokeWidth);
+    edge.attr("line/strokeDasharray", visual.strokeDasharray ?? "");
+    edge.attr("line/sourceMarker", visual.sourceMarker);
+    edge.attr("line/targetMarker", visual.targetMarker);
+    const existingLabel = edge.getLabels()[0]?.attrs?.label?.text;
+    if (typeof existingLabel === "string" && existingLabel) {
+      edge.setLabels([diagramEdgeLabel(existingLabel, palette, "architecture", appearanceRef.current, themeRef.current, nextKind)]);
+    }
+    graph.stopBatch("edge-style");
+    setNodeStyleRevision((current) => current + 1);
+    setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+      titleRef.current,
+      graphToDocument(graph, "architecture", themeRef.current, structureRef.current),
+    ));
+    setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+  };
+
+  const assignSelectedParentBoundary = (boundaryId: string | null) => {
+    const graph = graphRef.current;
+    const node = selectedNodeId ? graph?.getCellById(selectedNodeId) : null;
+    if (!graph || !node?.isNode() || readOnly || document?.kind !== "architecture") return;
+    const data = node.getData<NodeData>();
+    if (!data || data.shape === "boundary") return;
+    const currentParentId = node.getParentId() || data.parentId;
+    if (boundaryId === null) {
+      if (!currentParentId) return;
+      const parent = node.getParent() ?? graph.getCellById(currentParentId);
+      graph.startBatch("assign-boundary");
+      if (parent?.isNode() && node.getParent()?.id === parent.id) {
+        parent.unembed(node, { ui: true });
+      }
+      const { parentId: _prev, ...restData } = node.getData<NodeData>() ?? data;
+      node.replaceData(restData);
+      graph.stopBatch("assign-boundary");
+      applyOrthogonalEdgePorts(graph, "architecture");
+      setNodeParentRevision((current) => current + 1);
+      setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+        titleRef.current,
+        graphToDocument(graph, "architecture", themeRef.current, structureRef.current),
+      ));
+      setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+      return;
+    }
+    const targetBoundary = graph.getCellById(boundaryId);
+    if (!targetBoundary?.isNode() || targetBoundary.getData<NodeData>()?.shape !== "boundary") return;
+    const existingChildren = graph.getNodes()
+      .filter((candidate) => candidate.id !== node.id && (candidate.getParentId() || candidate.getData<NodeData>()?.parentId) === boundaryId)
+      .map((child) => ({ ...child.getPosition(), ...child.getSize() }));
+    const nodeBox = { ...node.getPosition(), ...node.getSize() };
+    const boundaryBox = { ...targetBoundary.getPosition(), ...targetBoundary.getSize() };
+    const placed = clampNodeInsideArchitectureBoundary(nodeBox, boundaryBox, existingChildren);
+    graph.startBatch("assign-boundary");
+    if (placed.node.x !== nodeBox.x || placed.node.y !== nodeBox.y) {
+      node.position(placed.node.x, placed.node.y);
+    }
+    if (
+      placed.boundary.x !== boundaryBox.x
+      || placed.boundary.y !== boundaryBox.y
+      || placed.boundary.width !== boundaryBox.width
+      || placed.boundary.height !== boundaryBox.height
+    ) {
+      targetBoundary.prop({
+        position: { x: placed.boundary.x, y: placed.boundary.y },
+        size: { width: placed.boundary.width, height: placed.boundary.height },
+      });
+    }
+    if (node.getParentId() !== boundaryId) {
+      targetBoundary.insertChild(node, undefined, { ui: true });
+    }
+    const latestData = node.getData<NodeData>() ?? data;
+    if (latestData.parentId !== boundaryId) {
+      node.setData({ ...latestData, parentId: boundaryId });
+    }
+    const updatedBoundaryBox = { ...targetBoundary.getPosition(), ...targetBoundary.getSize() };
+    const allChildren = graph.getNodes()
+      .filter((candidate) => (candidate.getParentId() || candidate.getData<NodeData>()?.parentId) === boundaryId)
+      .map((child) => ({ ...child.getPosition(), ...child.getSize() }));
+    const wrapped = clampArchitectureBoundaryRect(updatedBoundaryBox, allChildren);
+    if (
+      wrapped.x !== updatedBoundaryBox.x
+      || wrapped.y !== updatedBoundaryBox.y
+      || wrapped.width !== updatedBoundaryBox.width
+      || wrapped.height !== updatedBoundaryBox.height
+    ) {
+      targetBoundary.prop({
+        position: { x: wrapped.x, y: wrapped.y },
+        size: { width: wrapped.width, height: wrapped.height },
+      });
+    }
+    graph.stopBatch("assign-boundary");
+    applyOrthogonalEdgePorts(graph, "architecture");
+    ensureDiagramPaperContainsNodes(graph);
+    setNodeParentRevision((current) => current + 1);
+    setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+      titleRef.current,
+      graphToDocument(graph, "architecture", themeRef.current, structureRef.current),
+    ));
+    setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
   };
 
   const updateSelectedEdgeLabel = (label: string) => {
@@ -479,6 +767,7 @@ export const useDiagramGraphActions = ({
     graph.cleanSelection();
     graph.select(node);
     setSelectedNodeId(id);
+    setSelectedNodeIds([id]);
     setSelectedNodeLabel(label);
     setHasSelection(true);
     setDirty(true);
@@ -491,6 +780,7 @@ export const useDiagramGraphActions = ({
     if (!graph || readOnly) return;
     if (!removeGraphSelection(graph)) return;
     setSelectedNodeId(null);
+    setSelectedNodeIds([]);
     setSelectedNodeLabel("");
     setSelectedEdgeId(null);
     setSelectedEdgeLabel("");
@@ -518,6 +808,7 @@ export const useDiagramGraphActions = ({
     );
     graph.cleanSelection();
     setSelectedNodeId(null);
+    setSelectedNodeIds([]);
     setSelectedNodeLabel("");
     setSelectedEdgeId(null);
     setSelectedEdgeLabel("");
@@ -539,6 +830,7 @@ export const useDiagramGraphActions = ({
   const applyAutoLayout = () => {
     const graph = graphRef.current;
     if (!graph || !document || readOnly || graph.getNodes().length === 0) return;
+    graph.getPlugin<Transform>("transform")?.clearWidgets();
     const layout = computeDiagramLayoutResult(graphToDocument(graph, document.kind, themeRef.current, structureRef.current));
     graph.startBatch("layout");
     let changed = false;
@@ -615,7 +907,14 @@ export const useDiagramGraphActions = ({
     handlePendingArchitecturePlacement,
     updateSelectedLabel,
     updateSelectedResourceIcon,
+    updateSelectedNodesColor,
+    alignSelectedNodes,
+    distributeSelectedNodes,
+    groupSelectedNodes,
+    ungroupSelectedNodes,
+    assignSelectedParentBoundary,
     updateSelectedEdgeLabel,
+    updateSelectedEdgeStyle,
     createConnectedFlowNode,
     removeSelected,
     runHistoryAction,

@@ -9,6 +9,7 @@
     "./client-id": "./src/client-id.ts",
     "./diagram-canvas": "./src/diagram-canvas.ts",
     "./public-demo": "./src/public-demo.ts",
+    "./public-share-markdown": "./src/public-share-markdown.ts",
     "./memo-title": "./src/memo-title.ts",
     "./share-slug": "./src/share-slug.ts",
     "./ai-generation": "./src/ai-generation.ts",
@@ -26,6 +27,7 @@
     "./image-display": "./src/image-display.ts",
     "./image-gallery-editing": "./src/image-gallery-editing.ts",
     "./native-image-gallery": "./src/native-image-gallery.ts",
+    "./native-video-preview": "./src/native-video-preview.ts",
     "./i18n": "./src/i18n/index.ts",
     "./i18n/error-screens-en-US": "./src/i18n/error-screens-en-US.ts",
     "./i18n/en-US": "./src/i18n/en-US.ts",
@@ -57,6 +59,7 @@
     "./note-image-fonts": "./src/note-image-fonts.ts",
     "./note-image-preferences": "./src/note-image-preferences.ts",
     "./public-page-headers": "./src/public-page-headers.ts",
+    "./share-address": "./src/share-address.ts",
     "./video-outline": "./src/video-outline.ts",
     "./companion-discovery-context": "./src/companion-discovery-context.ts",
     "./provider-event-stream": "./src/provider-event-stream.ts",
@@ -68,7 +71,9 @@
     "./note-import/types": "./src/note-import/types.ts",
     "./community-plugin-submission-metadata": "./src/community-plugin-submission-metadata.ts",
     "./connectors": "./src/connectors.ts",
-    "./search-segmentation": "./src/search-segmentation.ts"
+    "./legal-notice": "./src/legal-notice.ts",
+    "./search-segmentation": "./src/search-segmentation.ts",
+    "./telemetry": "./src/telemetry.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {
@@ -76,6 +81,7 @@
     "@joplin/turndown-plugin-gfm": "1.0.68",
     "@mixmark-io/domino": "2.2.0",
     "@tiptap/core": "3.31.4",
+    "@tiptap/extension-code-block": "3.31.4",
     "@tiptap/extension-details": "3.31.4",
     "@tiptap/extension-image": "3.31.4",
     "@tiptap/extension-link": "3.31.4",

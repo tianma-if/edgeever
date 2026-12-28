@@ -123,6 +123,7 @@ targets:
           NSAllowsArbitraryLoads: true
           NSAllowsArbitraryLoadsInWebContent: true
         NSPhotoLibraryUsageDescription: EdgeEver needs photo library access to insert images into notes.
+        NSPhotoLibraryAddUsageDescription: EdgeEver needs permission to save downloaded images and videos to your Photos library.
         NSCameraUsageDescription: EdgeEver needs camera access to take photos and insert them into notes.
         NSMicrophoneUsageDescription: EdgeEver only uses the microphone if content inside a note explicitly requests it.
     entitlements:

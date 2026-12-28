@@ -117,6 +117,8 @@ export type DiagramNode = {
   height: number;
   shape: DiagramNodeShape;
   parentId?: string;
+  groupId?: string;
+  color?: string;
   resourceIcon?: ArchitectureResourceIcon;
   imageResourceId?: string;
   imageWidth?: number;
@@ -178,6 +180,9 @@ const isArchitectureResourceIcon = (value: unknown): value is ArchitectureResour
   typeof value === "string" && ARCHITECTURE_RESOURCE_ICONS.includes(value as ArchitectureResourceIcon);
 
 const DIAGRAM_IMAGE_RESOURCE_ID = /^[\w-]{1,200}$/;
+const DIAGRAM_NODE_COLOR_HEX = /^#[0-9a-fA-F]{6}$/;
+export const isValidDiagramNodeColor = (value: unknown): value is string =>
+  typeof value === "string" && DIAGRAM_NODE_COLOR_HEX.test(value);
 const isPositiveDimension = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 16_384;
 
@@ -205,6 +210,8 @@ const parseNode = (value: unknown): DiagramNode | null => {
     height: node.height,
     shape: node.shape as DiagramNodeShape,
     ...(typeof node.parentId === "string" && node.parentId ? { parentId: node.parentId } : {}),
+    ...(typeof node.groupId === "string" && node.groupId && node.groupId.length <= 100 ? { groupId: node.groupId } : {}),
+    ...(isValidDiagramNodeColor(node.color) ? { color: node.color.toUpperCase() } : {}),
     ...(isArchitectureResourceIcon(node.resourceIcon) ? { resourceIcon: node.resourceIcon } : {}),
     ...(imageResourceId ? {
       imageResourceId,

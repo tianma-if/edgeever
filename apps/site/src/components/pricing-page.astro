@@ -21,27 +21,23 @@ const contactHref = getLocalizedPath(siteLocale, "/contact");
 
 const copy = isZh
   ? {
-      badge: "EdgeEver Cloud · 早鸟分批放号中",
+      badge: "EdgeEver 官方托管 · 首批限量 100 席早鸟锁价",
       title: "简单透明的定价，开源永不阉割",
       subtitle:
-        "不想折腾 Cloudflare / Docker 部署与运维？选择官方托管云——独立实例、全端不限设备同步、三网优化直连与实时灾备。任何时候都可导出原生 ZIP 无损迁回 100% 免费自托管。",
-      billingAnnual: "年付",
-      billingAnnualBadge: "立省 44%+",
-      billingMonthly: "月付",
-      demoCta: "先体验在线 Live Demo",
+        "不想折腾 Cloudflare / Docker 部署与运维？选择官方托管云——独立实例、全端不限设备同步、自动更新与云端恢复兜底。所有方案均为一次性按年买断，不自动续费；随时可导出原生 ZIP 无损迁回 100% 免费自托管。",
+      passBadge: "一次性 1 年使用权 · 不自动扣费",
+      demoCta: "或先体验在线 Live Demo",
       popularBadge: "推荐主力",
-      earlyBirdNote: "首批 100 名早鸟锁价",
       plans: [
         {
           id: "self-hosted",
           name: "开源自托管",
           tagline: "100% 开源免费（AGPL-3.0），部署在你自己的 Cloudflare 或 Docker / NAS。",
-          annualPrice: "¥0",
-          annualUnit: "/ 永久免费",
-          annualSub: "与官方云核心功能完全一致，自带 BYOK 与全端同步",
-          monthlyPrice: "¥0",
-          monthlyUnit: "/ 永久免费",
-          monthlySub: "支持一键部署 Cloudflare 免费配额或 Docker 自托管",
+          price: "¥0",
+          unit: "/ 永久免费",
+          originalPrice: "",
+          earlyBirdTag: "",
+          sub: "与官方云核心功能完全一致，自带 BYOK 与全端同步",
           cta: "免费自托管部署",
           ctaHref: deployHref,
           highlighted: false,
@@ -55,49 +51,47 @@ const copy = isZh
           ],
         },
         {
-          id: "personal",
-          name: "Personal 个人版",
-          tagline: "免部署开箱即用，含美西三网优化直连与 14 天时间点灾备，适合个人主力知识库。",
-          annualPrice: "¥128",
-          annualUnit: "/ 年",
-          annualSub: "折 ¥10.7/月 · 首批 100 名早鸟锁价 ¥98/年（¥8.2/月）",
-          monthlyPrice: "¥19",
-          monthlyUnit: "/ 月",
-          monthlySub: "按月灵活订阅，随时可切年付或取消",
-          cta: "申请早鸟名额",
-          ctaPlanValue: "personal",
+          id: "pro",
+          name: "Pro",
+          tagline: "免部署开箱即用，含稳定托管与 14 天时间点恢复，适合个人主力知识库。",
+          price: "¥98",
+          unit: "/ 年",
+          originalPrice: "¥128",
+          earlyBirdTag: "早鸟省 ¥30",
+          sub: "折合 ¥8.2/月 · 首批限量 100 席早鸟锁价 · 海外早鸟 $36/年（原价 $48）",
+          cta: "申请早鸟锁价名额",
+          ctaPlanValue: "pro",
           highlighted: true,
           features: [
-            "独立托管实例与物理隔离 SQLite 分库（*.edgeever.app）",
+            "独立托管实例与物理隔离 SQLite 分库",
             "不限设备同步数量、不限笔记数与稳定 Remote MCP",
-            "10 GB 附件总存储，单文件上传上限 100 MiB",
-            "1 个成员账号（单人多设备全端同步）",
-            "公开分享 / 知识库站点 / 表单（*.edgeever.link）",
-            "实时 WAL 异地备份 + 14 天时间点恢复（PITR）",
+            "10 GB 云端存储空间（单文件上限 100 MiB）",
+            "1 个独立个人空间（单人多设备全端同步）",
+            "独立公开分享域名（*.edgeever.link）与知识库站点 / 表单",
+            "云端防误删恢复兜底 + 桌面端自动本地加密备份",
             "14 天无理由全额退款 · 随时无损 ZIP 迁回自托管",
           ],
         },
         {
-          id: "pro",
-          name: "Pro 进阶版",
-          tagline: "5 倍附件空间、自定义域名与最多 5 人协作，面向重度知识工作者与小团队。",
-          annualPrice: "¥258",
-          annualUnit: "/ 年",
-          annualSub: "折 ¥21.5/月 · 首批 100 名早鸟锁价 ¥198/年（¥16.5/月）",
-          monthlyPrice: "¥39",
-          monthlyUnit: "/ 月",
-          monthlySub: "按月灵活订阅，支持随时升级或取消",
-          cta: "申请早鸟名额",
-          ctaPlanValue: "pro",
+          id: "ultra",
+          name: "Ultra",
+          tagline: "5 倍存储空间、更高配额、外部 S3 与创作者进阶能力，面向重度知识工作者。",
+          price: "¥198",
+          unit: "/ 年",
+          originalPrice: "¥258",
+          earlyBirdTag: "早鸟省 ¥60",
+          sub: "折合 ¥16.5/月 · 首批限量 100 席早鸟锁价 · 海外早鸟 $72/年（原价 $96）",
+          cta: "申请早鸟锁价名额",
+          ctaPlanValue: "ultra",
           highlighted: false,
           features: [
-            "包含 Personal 全部托管、加速与不限设备权益",
-            "50 GB 附件总存储，单文件上传上限 500 MiB",
-            "最多 5 个实例内成员账号与内部共享",
+            "包含 Pro 全部托管、全端同步与公开分享权益",
+            "50 GB 云端存储空间（单文件上限 500 MiB）",
+            "更高 API / MCP 速率配额与每日调用上限（10,000 次/日）",
             "支持绑定自定义同步域名与自定义公开分享域名",
-            "实时 WAL 异地备份 + 30 天时间点恢复（PITR）",
+            "30 天时间点恢复兜底（PITR）",
             "可选挂载外部 S3 / R2 / OSS 对象存储",
-            "14 天无理由全额退款 · 优先支持通道",
+            "包含 EdgeEver Pro Creator Suite · 14 天无理由全额退款",
           ],
         },
       ],
@@ -113,32 +107,32 @@ const copy = isZh
         },
         {
           title: "14 天无理由全额退款",
-          desc: "订阅或续费后 14 天内不满意可申请全额退款，零套路、零隐性门槛。",
+          desc: "购买或续费后 14 天内不满意可申请全额退款；到期前邮件提醒手动续费，绝无静默扣款。",
         },
       ],
-      formBadge: "Early Access · 首批早鸟预约",
-      formTitle: "申请 EdgeEver Cloud 早鸟开通名额",
+      formBadge: "Early Access · 首批限量 100 席早鸟预约",
+      formTitle: "申请 EdgeEver 官方托管早鸟名额",
       formSubtitle:
-        "我们正在分批邀请首批早鸟用户开通 EdgeEver Cloud，填写以下 5 项简短信息即可排队锁定首批早鸟价（Personal ¥98/年 · Pro ¥198/年），名额就绪后将通过邮件通知。",
+        "我们正在完成最后阶段的计费与稳定性验收，首批开放 100 席早鸟锁价名额（Pro ¥98/年、Ultra ¥198/年，名额满后恢复原价）。填写以下简短信息即可排队预约，名额就绪后将通过邮件发送专属通知。",
       emailLabel: "接收开通通知的邮箱",
       emailPlaceholder: "you@example.com",
       planLabel: "意向套餐",
       planOptions: [
-        { value: "personal", label: "Personal 个人版（常规 ¥128/年 · 早鸟 ¥98/年）" },
-        { value: "pro", label: "Pro 进阶版（常规 ¥258/年 · 早鸟 ¥198/年）" },
-        { value: "undecided", label: "暂未确定，先占早鸟名额" },
+        { value: "pro", label: "Pro（早鸟 ¥98/年，原价 ¥128 · 一次性按年买断）" },
+        { value: "ultra", label: "Ultra（早鸟 ¥198/年，原价 ¥258 · 一次性按年买断）" },
+        { value: "undecided", label: "暂未确定，先占首批早鸟锁价名额" },
       ],
       painLabel: "你最看重官方云的哪一点？",
       painOptions: [
-        { value: "no-ops", label: "省心免部署、自动升级与异地灾备" },
-        { value: "cn-speed", label: "大陆免代理优化直连、同步稳定低延迟" },
-        { value: "no-card", label: "没有外币卡开 Cloudflare R2 / 海外 VPS" },
+        { value: "no-ops", label: "省心免部署、自动升级与云端恢复兜底" },
+        { value: "cn-speed", label: "国内稳定直连、全端同步低延迟" },
+        { value: "no-card", label: "不想自己配置 Cloudflare / 海外服务器" },
         { value: "mcp", label: "需要 7×24 稳定的 Remote MCP 接入 AI Agent" },
-        { value: "custom-domain", label: "需要大空间、自定义域名或多人协作" },
+        { value: "custom-domain", label: "需要大空间、自定义域名或外挂 S3" },
       ],
       regionLabel: "期望的访问与网络环境",
       regionOptions: [
-        { value: "cn-optimized", label: "中国大陆直连（需要三网优化加速）" },
+        { value: "cn-optimized", label: "中国大陆直连" },
         { value: "global", label: "海外直连（美西 / 全球节点）" },
         { value: "both", label: "国内外跨区出差/办公均需稳定访问" },
       ],
@@ -153,7 +147,7 @@ const copy = isZh
       successMessage: "预约已收到！我们会在本批早鸟名额开放时发送邮件通知至你的邮箱。",
       errorMessage: "提交暂未成功，请稍后重试，或直接发邮件至 support@edgeever.org。",
       invalidEmailMessage: "请输入有效的邮箱地址。",
-      legalPrefix: "EdgeEver Cloud 托管服务由 Zhengzhou Binggui Network Technology Co., Ltd. 运营，国际在线收款由 Paddle.com 作为 Merchant of Record 处理。查看：",
+      legalPrefix: "EdgeEver 官方托管服务由 Zhengzhou Binggui Network Technology Co., Ltd. 运营，国际在线收款由 Paddle.com 作为 Merchant of Record 处理。查看：",
       termsLink: "服务条款",
       privacyLink: "隐私政策",
       refundLink: "14 天退款政策",
@@ -161,27 +155,23 @@ const copy = isZh
       dockerAlt: "或查看 Docker 自托管指南",
     }
   : {
-      badge: "EdgeEver Cloud · Early Access Onboarding",
+      badge: "EdgeEver Managed Hosting · First 100 Early-Bird Seats",
       title: "Simple, transparent pricing. Open source stays 100% free.",
       subtitle:
-        "Skip server setup, SSL, and backup maintenance with our official managed cloud—isolated instances, unlimited device sync, real-time off-site backups, and always-on Remote MCP. Export a lossless native ZIP anytime.",
-      billingAnnual: "Annual",
-      billingAnnualBadge: "Save 33%",
-      billingMonthly: "Monthly",
-      demoCta: "Try Live Demo first",
+        "Skip server setup, SSL, and backup maintenance with our official managed cloud—isolated workspaces, unlimited device sync, automatic updates, and always-on Remote MCP. Annual passes are one-time purchases with zero auto-renewal; export a lossless native ZIP anytime.",
+      passBadge: "One-time 1-year pass · No auto-renewal",
+      demoCta: "or try Live Demo first",
       popularBadge: "Most Popular",
-      earlyBirdNote: "14-day full refund guarantee",
       plans: [
         {
           id: "self-hosted",
           name: "Self-Hosted",
           tagline: "100% free and open source (AGPL-3.0). Run on your own Cloudflare account or Docker / NAS.",
-          annualPrice: "$0",
-          annualUnit: "/ forever",
-          annualSub: "Full feature parity with EdgeEver Cloud—bring your own infrastructure",
-          monthlyPrice: "$0",
-          monthlyUnit: "/ forever",
-          monthlySub: "Deploy free on Cloudflare or self-host via Docker",
+          price: "$0",
+          unit: "/ forever",
+          originalPrice: "",
+          earlyBirdTag: "",
+          sub: "Full feature parity with managed hosting—bring your own infrastructure",
           cta: "Deploy Free",
           ctaHref: deployHref,
           highlighted: false,
@@ -195,49 +185,47 @@ const copy = isZh
           ],
         },
         {
-          id: "personal",
-          name: "Personal",
+          id: "pro",
+          name: "Pro",
           tagline: "Managed private workspace with instant setup, automatic updates, and 14-day point-in-time recovery.",
-          annualPrice: "$4",
-          annualUnit: "/ mo",
-          annualSub: "Billed annually at $48/year (Save 33%)",
-          monthlyPrice: "$6",
-          monthlyUnit: "/ mo",
-          monthlySub: "Billed monthly · Cancel anytime",
-          cta: "Join Early Access",
-          ctaPlanValue: "personal",
+          price: "$36",
+          unit: "/ year",
+          originalPrice: "$48",
+          earlyBirdTag: "Early Bird · 25% off",
+          sub: "$3/mo equivalent · First 100 early-bird seats (reg. $48/yr) · No auto-renewal",
+          cta: "Claim Early-Bird Seat",
+          ctaPlanValue: "pro",
           highlighted: true,
           features: [
-            "Dedicated isolated tenant database (*.edgeever.app)",
+            "Dedicated isolated tenant workspace",
             "Unlimited synced devices, unlimited notes, and 24/7 Remote MCP",
-            "10 GB attachment storage (100 MiB max per file)",
-            "1 member account across all your devices",
-            "Public sharing, sites, and forms (*.edgeever.link)",
-            "Real-time WAL off-site backups + 14-day point-in-time recovery",
+            "10 GB cloud storage (100 MiB max per file)",
+            "1 private workspace synced across all your devices",
+            "Isolated public share domain (*.edgeever.link) for notes, sites & forms",
+            "Cloud recovery safeguard + automatic local encrypted desktop backups",
             "14-day no-questions-asked full refund · Lossless ZIP export anytime",
           ],
         },
         {
-          id: "pro",
-          name: "Pro",
-          tagline: "5x storage, custom domains, and up to 5 members for power users and small teams.",
-          annualPrice: "$8",
-          annualUnit: "/ mo",
-          annualSub: "Billed annually at $96/year (Save 33%)",
-          monthlyPrice: "$12",
-          monthlyUnit: "/ mo",
-          monthlySub: "Billed monthly · Cancel anytime",
-          cta: "Join Early Access",
-          ctaPlanValue: "pro",
+          id: "ultra",
+          name: "Ultra",
+          tagline: "5x storage, higher API/MCP limits, custom domains, and external S3 for power users.",
+          price: "$72",
+          unit: "/ year",
+          originalPrice: "$96",
+          earlyBirdTag: "Early Bird · 25% off",
+          sub: "$6/mo equivalent · First 100 early-bird seats (reg. $96/yr) · No auto-renewal",
+          cta: "Claim Early-Bird Seat",
+          ctaPlanValue: "ultra",
           highlighted: false,
           features: [
-            "Everything in Personal with unlimited devices & MCP",
-            "50 GB attachment storage (500 MiB max per file)",
-            "Up to 5 member accounts with shared workspace notebooks",
+            "Everything in Pro with unlimited devices & MCP",
+            "50 GB cloud storage (500 MiB max per file)",
+            "Higher API / MCP rate limits & daily request quota (10,000/day)",
             "Custom domain support for private sync and public sharing",
-            "Real-time WAL off-site backups + 30-day point-in-time recovery",
+            "30-day point-in-time recovery safeguard (PITR)",
             "Optional external S3 / Cloudflare R2 storage mount",
-            "14-day no-questions-asked full refund · Priority email support",
+            "Includes EdgeEver Pro Creator Suite · 14-day full refund guarantee",
           ],
         },
       ],
@@ -245,7 +233,7 @@ const copy = isZh
       promises: [
         {
           title: "100% Open-Source Feature Parity",
-          desc: "EdgeEver Cloud runs the exact same AGPL-3.0 core as the self-hosted edition—we never cripple self-hosting to push upgrades.",
+          desc: "EdgeEver managed hosting runs the exact same AGPL-3.0 core as the self-hosted edition—we never cripple self-hosting to push upgrades.",
         },
         {
           title: "Zero Lock-In · Never Trained on Your Notes",
@@ -253,27 +241,27 @@ const copy = isZh
         },
         {
           title: "14-Day Full Refund Guarantee",
-          desc: "Request a full refund within 14 calendar days of any initial subscription or renewal—clear, transparent, and hassle-free.",
+          desc: "Request a full refund within 14 calendar days of purchase. We email you before expiry to renew manually—never any surprise auto-charges.",
         },
       ],
-      formBadge: "Early Access · Initial Cohort Onboarding",
-      formTitle: "Request Early Access to EdgeEver Cloud",
+      formBadge: "Early Access · First 100 Early-Bird Seats",
+      formTitle: "Request Early Access to EdgeEver Managed Hosting",
       formSubtitle:
-        "We are onboarding our initial cohorts to ensure rock-solid sync and backups. Share your email and preferences below and we will invite you as slots open.",
+        "We are completing final billing verification and opening our first 100 early-bird seats (Pro $36/year, Ultra $72/year; regular pricing applies afterward). Share your email and preferences below and we will invite you as slots open.",
       emailLabel: "Work or personal email",
       emailPlaceholder: "you@example.com",
       planLabel: "Preferred plan",
       planOptions: [
-        { value: "personal", label: "Personal ($48/year or $6/month)" },
-        { value: "pro", label: "Pro ($96/year or $12/month)" },
-        { value: "undecided", label: "Not sure yet" },
+        { value: "pro", label: "Pro ($36/year Early Bird, reg. $48 · one-time annual pass)" },
+        { value: "ultra", label: "Ultra ($72/year Early Bird, reg. $96 · one-time annual pass)" },
+        { value: "undecided", label: "Not sure yet — reserve an early-bird seat" },
       ],
       painLabel: "What matters most to you in managed hosting?",
       painOptions: [
         { value: "no-ops", label: "Zero setup, automatic upgrades & managed backups" },
         { value: "mcp", label: "Always-on Remote MCP endpoint for AI agents" },
         { value: "global-sync", label: "Fast, reliable sync across desktop, mobile & web" },
-        { value: "custom-domain", label: "Higher storage quota, custom domain, or small-team seats" },
+        { value: "custom-domain", label: "Higher storage quota, custom domain, or external S3" },
       ],
       regionLabel: "Preferred region",
       regionOptions: [
@@ -292,7 +280,7 @@ const copy = isZh
       successMessage: "You're on the Early Access list! We will email you as soon as your onboarding slot opens.",
       errorMessage: "Could not submit right now. Please try again or email support@edgeever.org directly.",
       invalidEmailMessage: "Please enter a valid email address.",
-      legalPrefix: "EdgeEver Cloud is operated by Zhengzhou Binggui Network Technology Co., Ltd. Online order processing, tax handling, and invoicing are handled by Paddle.com as Merchant of Record. Review our:",
+      legalPrefix: "EdgeEver managed hosting is operated by Zhengzhou Binggui Network Technology Co., Ltd. Online order processing, tax handling, and invoicing are handled by Paddle.com as Merchant of Record. Review our:",
       termsLink: "Terms of Service",
       privacyLink: "Privacy Policy",
       refundLink: "14-Day Refund Policy",
@@ -316,32 +304,11 @@ const copy = isZh
         {copy.subtitle}
       </p>
 
-      <!-- Billing Toggle + Demo Link -->
+      <!-- Annual Pass Badge + Demo Link -->
       <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-        <div
-          class="inline-flex items-center rounded-full bg-surface p-1 ring-1 ring-black/[0.06]"
-          role="group"
-          aria-label={isZh ? "切换计费周期" : "Toggle billing cycle"}
-        >
-          <button
-            type="button"
-            data-billing-toggle="annual"
-            aria-pressed="true"
-            class="billing-toggle-btn inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white transition-colors cursor-pointer"
-          >
-            <span>{copy.billingAnnual}</span>
-            <span class="rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white">
-              {copy.billingAnnualBadge}
-            </span>
-          </button>
-          <button
-            type="button"
-            data-billing-toggle="monthly"
-            aria-pressed="false"
-            class="billing-toggle-btn rounded-full px-4 py-2 text-sm font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer"
-          >
-            {copy.billingMonthly}
-          </button>
+        <div class="inline-flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-semibold text-ink ring-1 ring-black/[0.06]">
+          <Icon class="h-4 w-4 text-brand" name="bx:bx-check-shield" aria-hidden="true" />
+          <span>{copy.passBadge}</span>
         </div>
 
         <a
@@ -378,28 +345,26 @@ const copy = isZh
               <h2 class="font-display text-xl font-bold text-ink">{plan.name}</h2>
               <p class="mt-2 min-h-[48px] text-sm leading-6 text-ink-muted">{plan.tagline}</p>
 
-              <div class="mt-6 flex items-baseline gap-1.5">
-                <span
-                  class="plan-price font-display text-4xl font-bold tracking-tight text-ink"
-                  data-annual={plan.annualPrice}
-                  data-monthly={plan.monthlyPrice}
-                >
-                  {plan.annualPrice}
+              <div class="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span class="font-display text-4xl font-bold tracking-tight text-ink">
+                  {plan.price}
                 </span>
-                <span
-                  class="plan-unit text-sm font-medium text-ink-muted"
-                  data-annual={plan.annualUnit}
-                  data-monthly={plan.monthlyUnit}
-                >
-                  {plan.annualUnit}
+                <span class="text-sm font-medium text-ink-muted">
+                  {plan.unit}
                 </span>
+                {plan.originalPrice && (
+                  <span class="text-base font-medium text-ink-muted/75 line-through decoration-ink-muted/60">
+                    {plan.originalPrice}
+                  </span>
+                )}
+                {plan.earlyBirdTag && (
+                  <span class="inline-flex items-center self-center rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-text ring-1 ring-brand-border/70">
+                    {plan.earlyBirdTag}
+                  </span>
+                )}
               </div>
-              <p
-                class="plan-sub mt-2 min-h-[40px] text-xs leading-5 font-medium text-brand-text"
-                data-annual={plan.annualSub}
-                data-monthly={plan.monthlySub}
-              >
-                {plan.annualSub}
+              <p class="mt-2 min-h-[40px] text-xs leading-5 font-medium text-brand-text">
+                {plan.sub}
               </p>
             </div>
 
@@ -425,7 +390,7 @@ const copy = isZh
                   {plan.cta}
                 </a>
               )}
-              {plan.ctaHref && (
+              {plan.id === "self-hosted" && (
                 <p class="mt-2 text-center text-xs text-ink-muted">
                   <a href={dockerHref} class="underline hover:text-brand-text transition-colors">
                     {copy.dockerAlt}
@@ -602,45 +567,6 @@ const copy = isZh
 
 <script is:inline>
   (function () {
-    const toggleButtons = document.querySelectorAll("[data-billing-toggle]");
-    const priceEls = document.querySelectorAll(".plan-price");
-    const unitEls = document.querySelectorAll(".plan-unit");
-    const subEls = document.querySelectorAll(".plan-sub");
-    let currentCycle = "annual";
-
-    function applyBillingCycle(cycle) {
-      currentCycle = cycle;
-      toggleButtons.forEach(function (btn) {
-        const active = btn.getAttribute("data-billing-toggle") === cycle;
-        btn.setAttribute("aria-pressed", String(active));
-        btn.classList.toggle("bg-ink", active);
-        btn.classList.toggle("text-white", active);
-        btn.classList.toggle("text-ink-muted", !active);
-      });
-
-      priceEls.forEach(function (el) {
-        const value = el.getAttribute("data-" + cycle);
-        if (value) el.textContent = value;
-      });
-      unitEls.forEach(function (el) {
-        const value = el.getAttribute("data-" + cycle);
-        if (value) el.textContent = value;
-      });
-      subEls.forEach(function (el) {
-        const value = el.getAttribute("data-" + cycle);
-        if (value) el.textContent = value;
-      });
-    }
-
-    toggleButtons.forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const cycle = btn.getAttribute("data-billing-toggle");
-        if (cycle === "annual" || cycle === "monthly") {
-          applyBillingCycle(cycle);
-        }
-      });
-    });
-
     const planSelect = document.getElementById("ea-plan");
     document.querySelectorAll("[data-select-plan]").forEach(function (link) {
       link.addEventListener("click", function () {
@@ -670,7 +596,7 @@ const copy = isZh
       event.preventDefault();
       const emailInput = document.getElementById("ea-email");
       const email = emailInput ? emailInput.value.trim() : "";
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
         showStatus(form.getAttribute("data-invalid-email") || "Invalid email", true);
         if (emailInput) emailInput.focus();
         return;
@@ -678,8 +604,8 @@ const copy = isZh
 
       const payload = {
         email: email,
-        plan: document.getElementById("ea-plan")?.value || "personal",
-        billingCycle: currentCycle,
+        plan: document.getElementById("ea-plan")?.value || "pro",
+        billingCycle: "annual",
         primaryNeed: document.getElementById("ea-pain")?.value || "",
         region: document.getElementById("ea-region")?.value || "",
         storageEstimate: document.getElementById("ea-storage")?.value || "",

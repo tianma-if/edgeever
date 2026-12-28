@@ -16,6 +16,11 @@ test("the active notebook reuses the paged list in the tree and restores the def
   const inline = sidebar.locator("[data-notebook-memos] .edgeever-workspace-memo-list");
   await expect(inline).toBeVisible();
   await expect(middle).toHaveCount(0);
+  await sidebar.getByRole("button", { name: "全部笔记", exact: true }).click();
+  await expect(middle).toBeVisible();
+  await expect(inline).toHaveCount(0);
+  await notebook.click();
+  await expect(inline).toBeVisible();
   await inline.locator('[data-memo-id="memo_demo_overview"] button').first().click();
   await expect(page).toHaveURL(/notes\/memo_demo_overview/);
   await page.reload();

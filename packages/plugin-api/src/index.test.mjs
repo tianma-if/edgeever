@@ -218,6 +218,10 @@ describe("extension manifests", () => {
       "color.background": "#ffffff",
       "color.surface": "#ffffff",
       "color.text": "#cccccc",
+      "color.sidebar": "#1d1a33",
+      "color.sidebarText": "#2b2747",
+      "color.sidebarTextMuted": "#332e52",
+      "color.activityBar": "#171429",
       "color.accent": "#22c55e",
       "color.accentForeground": "#ffffff",
       "color.createMemoButton": "#fef08a",
@@ -228,6 +232,9 @@ describe("extension manifests", () => {
     expect(warnings.map((item) => item.pair)).toEqual([
       "text-on-background",
       "text-on-surface",
+      "sidebarText-on-sidebar",
+      "sidebarTextMuted-on-sidebar",
+      "sidebarText-on-activityBar",
       "accentForeground-on-accent",
       "createMemoButtonForeground-on-createMemoButton",
     ]);
@@ -281,6 +288,23 @@ describe("extension manifests", () => {
       entry: "./main.js",
       permissions: ["network", "network:public"],
     })).toMatchObject({ permissions: ["network", "network:public"] });
+  });
+
+  test("allows local AI agent session read permission", () => {
+    expect(parseExtensionManifest({
+      type: "plugin",
+      id: "org.edgeever.plugins.ai-memory",
+      name: "AI Memory",
+      version: "0.1.0",
+      apiVersion: "2",
+      settingsUi: "host",
+      entry: "./main.js",
+      platforms: ["desktop"],
+      permissions: ["agent-sessions:read", "ai:generate", "schedules"],
+    })).toMatchObject({
+      platforms: ["desktop"],
+      permissions: ["agent-sessions:read", "ai:generate", "schedules"],
+    });
   });
 
   test("normalizes a host-rendered plugin settings schema", () => {
@@ -376,6 +400,71 @@ describe("extension manifests", () => {
       ...base,
       settings: { fields: [{ key: "mode", type: "select", label: "Mode", options: [{ value: "a", label: "A" }], locales: { ja: { options: { missing: "不明" } } } }] },
     })).toThrow("invalid options");
+    expect(() => parseExtensionManifest({
+      ...base,
+      settings: {
+        groups: [{ id: "sources", label: "Sources" }, { id: "sources", label: "Duplicate" }],
+        fields: [{ key: "sources.codex", type: "boolean", label: "Codex" }],
+      },
+    })).toThrow("Duplicate plugin setting group id");
+    expect(() => parseExtensionManifest({
+      ...base,
+      settings: {
+        fields: [{ key: "sources.codex", type: "boolean", label: "Codex", group: "missing" }],
+      },
+    })).toThrow("unknown group");
+    expect(() => parseExtensionManifest({
+      ...base,
+      settings: {
+        fields: [{ key: "sources.codex", type: "boolean", label: "Codex", icon: "https://evil.example/logo.svg" }],
+      },
+    })).toThrow("valid icon token");
+  });
+
+  test("normalizes declarative setting groups and allowlisted field icons", () => {
+    const manifest = parseExtensionManifest({
+      type: "plugin",
+      id: "org.edgeever.grouped-settings",
+      name: "Grouped Settings",
+      version: "1.0.0",
+      apiVersion: "2",
+      settingsUi: "host",
+      entry: "./main.js",
+      permissions: [],
+      settings: {
+        groups: [
+          {
+            id: "sources",
+            label: "Session sources",
+            description: "Select local AI agents to scan.",
+            className: "ignored-group-style",
+            locales: {
+              zh_CN: { label: "会话来源", description: "选择要扫描的本机 AI Agent。" },
+            },
+          },
+        ],
+        fields: [
+          { key: "sources.claude-code", type: "boolean", label: "Claude Code", group: "sources", icon: "agent:claude-code", default: true },
+          { key: "sources.codex", type: "boolean", label: "Codex", icon: "agent:codex", default: true },
+          { key: "sources.future", type: "boolean", label: "Future Agent", icon: "agent:future-unknown", default: false },
+        ],
+      },
+    });
+
+    expect(manifest.settings?.groups).toEqual([
+      {
+        id: "sources",
+        label: "Session sources",
+        description: "Select local AI agents to scan.",
+        locales: {
+          "zh-CN": { label: "会话来源", description: "选择要扫描的本机 AI Agent。" },
+        },
+      },
+    ]);
+    expect(manifest.settings?.groups?.[0]).not.toHaveProperty("className");
+    expect(manifest.settings?.fields[0]).toMatchObject({ key: "sources.claude-code", group: "sources", icon: "agent:claude-code" });
+    expect(manifest.settings?.fields[1]).toMatchObject({ key: "sources.codex", icon: "agent:codex" });
+    expect(manifest.settings?.fields[2]).not.toHaveProperty("icon");
   });
 });
 

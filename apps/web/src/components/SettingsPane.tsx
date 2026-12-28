@@ -20,6 +20,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { lazy, Suspense, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { isDesktopViewport } from "@/lib/workspace-shell";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
@@ -38,13 +39,15 @@ import type { StartupNotebookSettingsProps } from "./settings/StartupNotebookSet
 import { PreferenceCard } from "./settings/PreferenceCard";
 import { SponsorSettingsLink } from "./settings/SponsorSettingsLink";
 import { ThemeToggle } from "./ThemeToggle";
-import type { AuthUser } from "@edgeever/shared";
+import type { AuthSession, AuthUser, CloudInstanceInfo } from "@edgeever/shared";
 import { contentEnterMotion } from "@/lib/motion";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
 import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterButton";
 
 // Keep optional settings dependencies off the personal-center entry path.
 const AccountInfoCard = lazy(() => import("./settings/AccountInfoCard").then((module) => ({ default: module.AccountInfoCard })));
+const CloudAccountSettingsCard = lazy(() => import("./settings/CloudAccountSettingsCard").then((module) => ({ default: module.CloudAccountSettingsCard })));
+const CloudShareDomainCard = lazy(() => import("./settings/CloudShareDomainCard").then((module) => ({ default: module.CloudShareDomainCard })));
 const DesktopScheduledBackupCard = lazy(() => import("./settings/DesktopScheduledBackupCard").then((module) => ({ default: module.DesktopScheduledBackupCard })));
 const DataExportCard = lazy(() => import("./settings/DataExportCard").then((module) => ({ default: module.DataExportCard })));
 const DesktopLocalDataCard = lazy(() => import("./settings/DesktopLocalDataCard").then((module) => ({ default: module.DesktopLocalDataCard })));
@@ -86,6 +89,8 @@ interface SettingsPaneProps {
   isLoggingOut: boolean;
   authRequired: boolean;
   demoMode: boolean;
+  allowExternalObjectStorage?: boolean;
+  cloud?: CloudInstanceInfo | null;
   isOwner: boolean;
   user: AuthUser | null;
   refreshWorkspaceAfterImport: () => Promise<void>;
@@ -98,7 +103,7 @@ interface SettingsPaneProps {
 
 // Slate and brand color variables already switch values with the root theme.
 const SettingsGroup = ({ children }: { children: ReactNode }) => (
-  <div className="min-w-0 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-card [&>*]:rounded-none [&>*]:border-0 [&>*]:bg-transparent">
+  <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-card [&>*]:rounded-none [&>*]:border-0 [&>*]:bg-transparent [&>*+*]:border-t [&>*+*]:border-slate-200/80">
     {children}
   </div>
 );
@@ -133,6 +138,8 @@ export const SettingsPane = ({
   isLoggingOut,
   authRequired,
   demoMode,
+  allowExternalObjectStorage = true,
+  cloud = null,
   isOwner,
   user,
   refreshWorkspaceAfterImport,
@@ -143,11 +150,14 @@ export const SettingsPane = ({
   onOpenNotebook,
 }: SettingsPaneProps) => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const authSession = queryClient.getQueryData<AuthSession>(["auth", "session"]);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const selectTab = (tab: TabKey | null) => setSearchParams(tab ? { tab } : {}, { replace: true });
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
   const canClearLocalData = Boolean(window.edgeeverDesktop?.canClearLocalData);
+  const canManageUsers = isOwner && !cloud;
   const [devShowWebExport, setDevShowWebExport] = useState(false);
 
   const tabItems: TabItem[] = [
@@ -202,7 +212,7 @@ export const SettingsPane = ({
       label: t("sharing.managementTitle"),
       icon: Share2,
     },
-    ...(isOwner
+    ...(canManageUsers
       ? [
           {
             key: "users" as const,
@@ -303,7 +313,7 @@ export const SettingsPane = ({
           </div>
         );
       case "users":
-        return isOwner ? (
+        return canManageUsers ? (
           <SettingsGroup>
             <UserManagementCard demoMode={demoMode} />
           </SettingsGroup>
@@ -332,7 +342,12 @@ export const SettingsPane = ({
           </SettingsGroup>
         );
       case "sharing":
-        return <ShareManagementCard userId={user?.id ?? null} onOpenMemo={onOpenMemo} />;
+        return (
+          <div className="grid gap-4">
+            {cloud && !demoMode ? <CloudShareDomainCard cloud={cloud} /> : null}
+            <ShareManagementCard userId={user?.id ?? null} onOpenMemo={onOpenMemo} />
+          </div>
+        );
       case "ai":
         return (
           <SettingsGroup>
@@ -367,20 +382,39 @@ export const SettingsPane = ({
       case "advanced":
         return (
           <SettingsGroup>
-            {isOwner ? <ObjectStorageCard demoMode={demoMode} /> : null}
+            {isOwner ? (
+              <ObjectStorageCard
+                demoMode={demoMode}
+                allowExternalObjectStorage={allowExternalObjectStorage}
+                cloud={cloud}
+              />
+            ) : null}
             {canClearLocalData ? <DesktopLocalDataCard /> : null}
           </SettingsGroup>
         );
       case "account":
         return (
-          <SettingsGroup>
-            <AccountInfoCard user={user} isLoggingOut={isLoggingOut} onLogout={onLogout} />
-            <PasswordCard authRequired={authRequired} demoMode={demoMode} />
-            {demoMode ? null : <TwoFactorCard authRequired={authRequired} />}
+          <div className="grid gap-4">
+            <AccountInfoCard
+              user={user}
+              cloud={cloud}
+              storageQuotaBytes={authSession?.storageQuotaBytes ?? null}
+              storageUsedBytes={authSession?.storageUsedBytes ?? null}
+              readOnly={authSession?.readOnly === true}
+              isLoggingOut={isLoggingOut}
+              onLogout={onLogout}
+            />
+            {cloud && !demoMode ? <CloudAccountSettingsCard cloud={cloud} onLogout={onLogout} /> : null}
+            {authRequired ? (
+              <SettingsGroup>
+                <PasswordCard authRequired={authRequired} demoMode={demoMode} />
+                {demoMode ? null : <TwoFactorCard authRequired={authRequired} />}
+              </SettingsGroup>
+            ) : null}
             {demoMode ? null : (
               <LoginDevicesCard authRequired={authRequired} />
             )}
-          </SettingsGroup>
+          </div>
         );
       case "system":
         return <SystemInfoPanel />;
@@ -417,55 +451,57 @@ export const SettingsPane = ({
       </header>
 
       <div className="flex min-h-0 min-w-0 flex-1 bg-workspace-canvas">
-        {/* 桌面端布局：双栏 */}
-        <div className="hidden lg:flex flex-1 min-h-0 min-w-0 mx-auto max-w-5xl px-6 py-6 gap-6">
-          {/* 左侧垂直 Tab 栏 */}
-          <aside className="w-52 shrink-0 flex flex-col gap-1">
-            {tabItems.map((item) => {
-              const Icon = item.icon;
-              const isSelected = activeTab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => selectTab(item.key)}
-                  className={cn(
-                    "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs leading-5 transition-all duration-150 text-left w-full",
-                    isSelected
-                      ? "bg-workspace-selection font-normal text-slate-950"
-                      : "font-normal text-slate-600 hover:bg-workspace-hover hover:text-slate-900"
-                  )}
-                >
-                  <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-                    <Icon className={cn("h-4 w-4 transition-colors", isSelected ? "text-slate-950" : "text-slate-400")} />
-                    {item.key === "system" && deployedUpdateUnseen ? <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-workspace-canvas" /> : null}
-                  </span>
-                  <span className="flex-1 truncate">{item.label}</span>
-                  {item.badge ? (
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[10px] font-normal leading-none tracking-wide",
-                        isSelected
-                          ? "bg-slate-200/70 text-slate-500"
-                          : "bg-slate-200/50 text-slate-400"
-                      )}
-                    >
-                      {item.badge}
+        {/* 桌面端布局：全宽滚动 + 居中双栏，避免滚动条悬在卡片边 */}
+        <div className="hidden lg:block flex-1 min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable]">
+          <div className="mx-auto flex w-full max-w-5xl items-start gap-6 px-6 py-6">
+            {/* 左侧垂直 Tab 栏 */}
+            <aside className="sticky top-6 max-h-[calc(100dvh-7rem)] w-52 shrink-0 flex flex-col gap-1 overflow-y-auto">
+              {tabItems.map((item) => {
+                const Icon = item.icon;
+                const isSelected = activeTab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => selectTab(item.key)}
+                    className={cn(
+                      "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs leading-5 transition-all duration-150 text-left w-full",
+                      isSelected
+                        ? "bg-workspace-selection font-normal text-slate-950"
+                        : "font-normal text-slate-600 hover:bg-workspace-hover hover:text-slate-900"
+                    )}
+                  >
+                    <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+                      <Icon className={cn("h-4 w-4 transition-colors", isSelected ? "text-slate-950" : "text-slate-400")} />
+                      {item.key === "system" && deployedUpdateUnseen ? <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-workspace-canvas" /> : null}
                     </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </aside>
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {item.badge ? (
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 text-[10px] font-normal leading-none tracking-wide",
+                          isSelected
+                            ? "bg-slate-200/70 text-slate-500"
+                            : "bg-slate-200/50 text-slate-400"
+                        )}
+                      >
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </aside>
 
-          {/* 右侧设置内容区 */}
-          <main className="flex-1 min-w-0 overflow-y-auto [scrollbar-gutter:stable] pr-2">
-            <m.div key={activeTab} className="grid gap-4" {...contentEnterMotion}>
-              <Suspense fallback={<SettingsLoadingFallback />}>
-                {renderTabContent(activeTab, true)}
-              </Suspense>
-            </m.div>
-          </main>
+            {/* 右侧设置内容区 */}
+            <main className="flex-1 min-w-0 pb-6">
+              <m.div key={activeTab} className="grid gap-4" {...contentEnterMotion}>
+                <Suspense fallback={<SettingsLoadingFallback />}>
+                  {renderTabContent(activeTab, true)}
+                </Suspense>
+              </m.div>
+            </main>
+          </div>
         </div>
 
         {/* 移动端布局 */}
