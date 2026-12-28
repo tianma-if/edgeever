@@ -609,8 +609,11 @@ const startApplication = async () => {
     exePath: process.execPath,
     locale: app.getLocale(),
     execFile,
+    writeShortcutLink: (shortcutPath, operation, options) => shell.writeShortcutLink(shortcutPath, operation, options),
   }).then((result) => {
-    if (result.registered) void writeDiagnostic("windows-share-menu.registered");
+    if (result.registered) {
+      void writeDiagnostic("windows-share-menu.registered", { sendToRegistered: result.sendToRegistered });
+    }
   }).catch((error) => {
     void writeDiagnostic("windows-share-menu.register-failed", {
       message: error instanceof Error ? error.message : String(error),

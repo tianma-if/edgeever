@@ -84,6 +84,32 @@ export const WeChatImportSetup = (actions: SetupActions) => {
   );
 };
 
+export const WindowsWeChatImportGuide = () => {
+  const { t } = useTranslation();
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" className="h-auto min-h-9 justify-start gap-2.5 px-3 py-2 text-xs font-medium">
+          <WeChatIcon className="size-4 shrink-0" />
+          {t("wechatImportSetup.title")}
+          <ChevronRight aria-hidden="true" className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="w-[calc(100%_-_2rem)] max-w-md" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{t("wechatImportSetup.title")}</DialogTitle>
+          <DialogDescription className="text-sm leading-5">{t("wechatImportSetup.windowsInstructions")}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">{t("common.close")}</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const WeChatImportInstructions = ({ checkStatus, openSettings }: SetupActions) => {
   const { t } = useTranslation();
   const [status, setStatus] = useState<Awaited<ReturnType<typeof checkStatus>> | null>(null);

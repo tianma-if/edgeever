@@ -26,6 +26,7 @@ let rendererReadySent = false;
 
 contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
   isAvailable: true,
+  platform: process.platform,
   canClearLocalData: ipcRenderer.sendSync("desktop:local-data-reset-available-sync"),
   recoveredAfterAbnormalExit: ipcRenderer.sendSync("desktop:recovered-after-abnormal-exit-sync"),
   backup: (action, input) => ipcRenderer.invoke("desktop:backup", action, input).then((result) => {

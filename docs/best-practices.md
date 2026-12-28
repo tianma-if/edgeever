@@ -61,6 +61,8 @@ Select messages in WeChat, tap "Combine and Forward" (合并转发), and choose 
 
 On Mac, if you haven’t chosen whether to enable the sharing extension, the desktop app shows a one-time setup prompt in the foreground. Select **Open System Settings** and turn on EdgeEver under **Sharing** to start forwarding directly from WeChat. If you dismiss the prompt, the guide is also available under **Settings → Backup & Import → Import from WeChat**.
 
+On Windows, WeChat’s "Forward to Other Apps" panel only lists apps with an MSIX ShareTarget identity. Save the shared file or exported WeChat chat `.zip` archive locally and drag it directly into the EdgeEver window, or right-click the file in File Explorer and choose **Send to → EdgeEver** or **Open with → EdgeEver**.
+
 - **Format Parsing**: Parses senders, timestamps, emojis, and links into clean layouts.
 - **Media Preservation**: Images are embedded inline; documents and media files are saved as attachments with full-text search support.
 

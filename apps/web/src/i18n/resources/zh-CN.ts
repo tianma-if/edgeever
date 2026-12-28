@@ -51,6 +51,7 @@ export const zhCN = {
     onboardingHint: "开启 EdgeEver 共享扩展后，就能在微信的「转发到其他应用」菜单中直接保存聊天记录。",
     title: "从微信导入",
     instructions: "在微信中多选消息并点击「合并转发」，然后在「转发到其他应用」中选择 EdgeEver。",
+    windowsInstructions: "Windows 版微信的系统转发面板暂不支持直接选择桌面安装版应用。请先将微信中的文件或导出的聊天记录 .zip 归档保存到本地，再直接拖入 EdgeEver 窗口，或在资源管理器右键选择「发送到 → EdgeEver」或「打开方式 → EdgeEver」。",
     checking: "正在检查 macOS 共享扩展…",
     enabled: "EdgeEver 共享扩展已开启。",
     settingsHint: "在「系统设置」中搜索「扩展」，然后在「共享」中开启 EdgeEver。",

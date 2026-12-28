@@ -22,6 +22,7 @@ export const es = {
     onboardingHint: "Activa la extensión para compartir de EdgeEver y guarda chats directamente desde «Reenviar a otras apps» en WeChat.",
     title: "Importar desde WeChat",
     instructions: "Selecciona varios mensajes en WeChat, reenvíalos juntos y elige EdgeEver en «Reenviar a otras apps».",
+    windowsInstructions: "WeChat para Windows no muestra instaladores de escritorio tradicionales en «Reenviar a otras apps». Guarda el archivo o el .zip exportado del chat de WeChat en tu equipo y arrástralo a la ventana de EdgeEver, o haz clic derecho en el Explorador y elige «Enviar a → EdgeEver» o «Abrir con → EdgeEver».",
     checking: "Comprobando la extensión para compartir de macOS…",
     enabled: "La extensión para compartir de EdgeEver está activada.",
     settingsHint: "Busca «Extensiones» en Ajustes del Sistema y activa EdgeEver en «Compartir».",

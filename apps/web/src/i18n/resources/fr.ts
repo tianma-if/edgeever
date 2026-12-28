@@ -22,6 +22,7 @@ export const fr = {
     onboardingHint: "Activez l’extension de partage EdgeEver pour enregistrer des discussions directement depuis le menu de transfert de WeChat.",
     title: "Importer depuis WeChat",
     instructions: "Dans WeChat, sélectionnez plusieurs messages, transférez-les ensemble et choisissez EdgeEver dans les options de transfert vers une autre app.",
+    windowsInstructions: "WeChat pour Windows n’affiche pas les applications bureau classiques dans le menu de transfert. Enregistrez le fichier ou l’archive .zip de discussion WeChat localement et glissez-le dans la fenêtre EdgeEver, ou faites un clic droit dans l’Explorateur puis choisissez « Envoyer vers → EdgeEver » ou « Ouvrir avec → EdgeEver ».",
     checking: "Vérification de l’extension de partage macOS…",
     enabled: "L’extension de partage EdgeEver est activée.",
     settingsHint: "Dans Réglages Système, recherchez « Extensions » et activez EdgeEver dans « Partage ».",

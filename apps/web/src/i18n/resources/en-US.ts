@@ -51,6 +51,7 @@ export const enUS = {
     onboardingHint: "Turn on the EdgeEver sharing extension to save chats directly from WeChat’s Forward to Other Apps menu.",
     title: "Import from WeChat",
     instructions: "In WeChat, select messages, choose Combine and Forward, then select EdgeEver under Forward to Other Apps.",
+    windowsInstructions: "WeChat for Windows does not list traditional desktop installers in Forward to Other Apps. Save the shared file or exported WeChat chat .zip archive locally and drag it into the EdgeEver window, or right-click it in File Explorer and choose Send to → EdgeEver or Open with → EdgeEver.",
     checking: "Checking the macOS sharing extension…",
     enabled: "The EdgeEver sharing extension is enabled.",
     settingsHint: "In System Settings, search for Extensions and turn on EdgeEver under Sharing.",

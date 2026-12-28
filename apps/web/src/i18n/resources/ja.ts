@@ -22,6 +22,7 @@ export const ja = {
     onboardingHint: "EdgeEver の共有機能拡張を有効にすると、WeChat の他のアプリへの転送メニューからチャットを直接保存できます。",
     title: "WeChat からインポート",
     instructions: "WeChat でメッセージを複数選択してまとめて転送し、ほかのアプリへの転送先に EdgeEver を選択してください。",
+    windowsInstructions: "Windows 版 WeChat の転送先一覧では通常インストーラー版アプリは表示されません。ファイルや書き出したチャット履歴の .zip をローカルに保存して EdgeEver ウィンドウへドラッグ＆ドロップするか、エクスプローラーで右クリックして「送る → EdgeEver」または「プログラムから開く → EdgeEver」を選択してください。",
     checking: "macOS の共有機能拡張を確認中…",
     enabled: "EdgeEver の共有機能拡張は有効です。",
     settingsHint: "「システム設定」で「機能拡張」を検索し、「共有」で EdgeEver を有効にしてください。",
