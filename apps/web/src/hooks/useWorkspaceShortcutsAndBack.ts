@@ -4,6 +4,7 @@ import {
   canToggleNotebookSidebar,
   getSearchShortcutScope,
   getShortcutActionForEvent,
+  isCanvasTarget,
   isTextEntryTarget,
   type AppNoticeDialogState,
   type MemoDeleteConfirmation,
@@ -177,7 +178,7 @@ export function useWorkspaceShortcutsAndBack({
         return;
       }
 
-      if (isTextEntryTarget(event.target)) {
+      if (isTextEntryTarget(event.target) || isCanvasTarget(event.target)) {
         setMultiSelectKeyDown(false);
         return;
       }
@@ -188,7 +189,7 @@ export function useWorkspaceShortcutsAndBack({
     };
 
     const handleKeyUp = (event: KeyboardEvent) => {
-      if (isTextEntryTarget(event.target)) {
+      if (isTextEntryTarget(event.target) || isCanvasTarget(event.target)) {
         setMultiSelectKeyDown(false);
         return;
       }
@@ -196,7 +197,7 @@ export function useWorkspaceShortcutsAndBack({
     };
 
     const handleFocusIn = (event: FocusEvent) => {
-      if (isTextEntryTarget(event.target)) {
+      if (isTextEntryTarget(event.target) || isCanvasTarget(event.target)) {
         setMultiSelectKeyDown(false);
       }
     };
