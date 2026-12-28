@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { getMfaChallenge } from "@edgeever/client/mobile";
 import { PUBLIC_DEMO_INSTANCE_URL, type MfaChallenge } from "@edgeever/shared/mobile-native";
-import * as WebBrowser from "expo-web-browser";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { ActivityIndicator, ChevronLeft, GitHub, Server } from "../components/icons";
@@ -24,8 +23,10 @@ import {
 import { formatMobileLoginError } from "../lib/login-error";
 import {
   MOBILE_CLOUD_ORIGIN,
+  resolveMobileOAuthRedirectUri,
   type MobileCloudOAuthProvider,
 } from "../lib/mobile-cloud-oauth";
+import { openMobileCloudAuthSessionAsync } from "../lib/mobile-oauth-browser";
 import { formatMobileCopy, useMobileLocale } from "../lib/mobile-locale";
 import { classifyMfaLoginError, isCompleteTotpCode, isPlausibleRecoveryCode } from "../lib/mobile-totp";
 import { resolveMobileThemeStyles, useMobileTheme, type MobileResolvedTheme } from "../lib/mobile-theme";
@@ -127,8 +128,9 @@ export const LoginScreen = () => {
     await signInWithCloudOAuth({
       provider,
       locale: resolvedLocale,
+      redirectUri: resolveMobileOAuthRedirectUri(Platform.OS),
       openAuthSessionAsync: (authUrl, redirectUrl) =>
-        WebBrowser.openAuthSessionAsync(authUrl, redirectUrl),
+        openMobileCloudAuthSessionAsync(authUrl, redirectUrl),
       onCompleting: () => {
         void import("./WorkspaceScreen");
       },

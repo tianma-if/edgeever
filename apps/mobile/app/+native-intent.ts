@@ -4,7 +4,8 @@ export const redirectSystemPath = ({ path }: { path: string; initial: boolean })
     if (parsed.hostname === "expo-sharing") return "/";
     if (
       (parsed.hostname === "auth" && parsed.pathname === "/callback") ||
-      parsed.pathname === "/auth/callback"
+      parsed.pathname === "/auth/callback" ||
+      parsed.pathname === "/_cloud/auth/native/app-callback"
     ) {
       return "/";
     }

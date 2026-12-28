@@ -2,9 +2,13 @@ import { createHash } from "node:crypto";
 import { describe, expect, test } from "bun:test";
 import {
   buildMobileCloudOAuthUrl,
+  buildMobileOAuthAppLinkRedirectUri,
   generateSecureRandomBytes,
+  isMobileOAuthCallbackUrl,
   MOBILE_OAUTH_REDIRECT_URI,
   parseMobileOAuthCallbackUrl,
+  resolveMobileOAuthRedirectUri,
+  runAndroidBrowserAuthSession,
   runMobileCloudOAuth,
   sha256Base64Url,
 } from "./mobile-cloud-oauth";
@@ -42,6 +46,111 @@ describe("mobile cloud PKCE OAuth helper", () => {
     expect(
       parseMobileOAuthCallbackUrl("edgeever://auth/callback?error=access_denied&state=state_mobile_1234", "state_mobile_1234"),
     ).toEqual({ ok: false, code: "oauth_cancelled" });
+
+    // Android HTTPS App Link callback support & host/path validation
+    expect(resolveMobileOAuthRedirectUri("android")).toBe(
+      "https://app.edgeever.app/_cloud/auth/native/app-callback",
+    );
+    expect(resolveMobileOAuthRedirectUri("ios")).toBe("edgeever://auth/callback");
+    expect(
+      parseMobileOAuthCallbackUrl(
+        "https://app.edgeever.app/_cloud/auth/native/app-callback?code=applink123&state=state_mobile_1234",
+        "state_mobile_1234",
+      ),
+    ).toEqual({ ok: true, code: "applink123" });
+    expect(
+      isMobileOAuthCallbackUrl("https://evil.example/_cloud/auth/native/app-callback?code=abc&state=12345678"),
+    ).toBe(false);
+    expect(
+      isMobileOAuthCallbackUrl("https://app.edgeever.app/other?code=abc&state=12345678"),
+    ).toBe(false);
+  });
+
+  test("Android HTTPS App Link OAuth exchanges with matching HTTPS redirectUri for both App Link and fallback deep link", async () => {
+    const appLinkUri = buildMobileOAuthAppLinkRedirectUri();
+
+    for (const callbackPrefix of [appLinkUri, MOBILE_OAUTH_REDIRECT_URI]) {
+      let exchangedBody: Record<string, string> | null = null;
+      const res = await runMobileCloudOAuth({
+        provider: "google",
+        locale: "zh-CN",
+        redirectUri: appLinkUri,
+        openAuthSessionAsync: async (authUrl, redirectUri) => {
+          expect(redirectUri).toBe(appLinkUri);
+          const parsed = new URL(authUrl);
+          expect(parsed.searchParams.get("redirect_uri")).toBe(appLinkUri);
+          const state = parsed.searchParams.get("state")!;
+          return {
+            type: "success",
+            url: `${callbackPrefix}?code=android_code_123&state=${encodeURIComponent(state)}`,
+          };
+        },
+        fetchImpl: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+          exchangedBody = JSON.parse(String(init?.body)) as Record<string, string>;
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              instanceUrl: "https://app.edgeever.app",
+              sessionToken: "eec1.ten_and.tok_456",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }) as typeof fetch,
+      });
+
+      expect(res).toEqual({
+        ok: true,
+        instanceUrl: "https://app.edgeever.app",
+        sessionToken: "eec1.ten_and.tok_456",
+      });
+      expect(exchangedBody!.redirectUri).toBe(appLinkUri);
+    }
+  });
+
+  test("runAndroidBrowserAuthSession waits across AppState resume race and accepts fallback scheme", async () => {
+    let urlHandler: ((event: { url: string }) => void) | null = null;
+    let appStateHandler: ((state: string) => void) | null = null;
+
+    const sessionPromise = runAndroidBrowserAuthSession({
+      authUrl: "https://app.edgeever.app/_cloud/auth/native/start",
+      dismissGraceMs: 80,
+      openBrowserAsync: async () => ({ type: "opened" }),
+      addUrlListener: (handler) => {
+        urlHandler = handler;
+        return { remove: () => { urlHandler = null; } };
+      },
+      addAppStateListener: (handler) => {
+        appStateHandler = handler;
+        return { remove: () => { appStateHandler = null; } };
+      },
+    });
+
+    await Promise.resolve();
+    // Simulate AppState returning to active slightly before Linking delivers the fallback URL
+    appStateHandler?.("active");
+    setTimeout(() => {
+      urlHandler?.({ url: "edgeever://auth/callback?code=late_code&state=state_12345678" });
+    }, 15);
+
+    expect(await sessionPromise).toEqual({
+      type: "success",
+      url: "edgeever://auth/callback?code=late_code&state=state_12345678",
+    });
+
+    // When user closes Custom Tab without callback, resolves dismiss after grace window
+    const dismissPromise = runAndroidBrowserAuthSession({
+      authUrl: "https://app.edgeever.app/_cloud/auth/native/start",
+      dismissGraceMs: 25,
+      openBrowserAsync: async () => ({ type: "opened" }),
+      addUrlListener: () => ({ remove: () => {} }),
+      addAppStateListener: (handler) => {
+        appStateHandler = handler;
+        return { remove: () => {} };
+      },
+    });
+    await Promise.resolve();
+    appStateHandler?.("active");
+    expect(await dismissPromise).toEqual({ type: "dismiss" });
   });
 
   test("runs end-to-end openAuthSessionAsync + PKCE exchange and handles cancel", async () => {

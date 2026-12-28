@@ -66,6 +66,7 @@ type SessionContextValue = {
   signInWithCloudOAuth: (input: {
     provider: MobileCloudOAuthProvider;
     locale: MobileLocale;
+    redirectUri?: string;
     openAuthSessionAsync: (url: string, redirectUrl: string) => Promise<{ type: string; url?: string }>;
     onCompleting?: () => void;
   }) => Promise<void>;
@@ -213,6 +214,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
   const signInWithCloudOAuth = useCallback(async (input: {
     provider: MobileCloudOAuthProvider;
     locale: MobileLocale;
+    redirectUri?: string;
     openAuthSessionAsync: (url: string, redirectUrl: string) => Promise<{ type: string; url?: string }>;
     onCompleting?: () => void;
   }) => {
@@ -224,6 +226,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       const result = await runMobileCloudOAuth({
         provider: input.provider,
         locale: input.locale,
+        redirectUri: input.redirectUri,
         openAuthSessionAsync: input.openAuthSessionAsync,
         onCallbackReceived: () => {
           setCloudOAuthProgress({ provider: input.provider, stage: "completing" });
