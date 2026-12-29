@@ -1,5 +1,5 @@
 {
-  "version": "2.78.0",
+  "version": "2.79.0",
   "changes": {
     "en-US": [
       "Add browser PKCE OAuth cloud sign-in across Desktop, Android, iOS, and Web Clipper, sync cloud subscription entitlements and quota/read-only state across devices, support one-time desktop billing handoff, use Android App Links for OAuth callbacks, and send persistent device identifiers with OS platform metadata.",
