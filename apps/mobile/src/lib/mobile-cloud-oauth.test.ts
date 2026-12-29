@@ -75,6 +75,7 @@ describe("mobile cloud PKCE OAuth helper", () => {
         provider: "google",
         locale: "zh-CN",
         redirectUri: appLinkUri,
+        deviceId: "mobile-android-device-001",
         openAuthSessionAsync: async (authUrl, redirectUri) => {
           expect(redirectUri).toBe(appLinkUri);
           const parsed = new URL(authUrl);
@@ -104,6 +105,7 @@ describe("mobile cloud PKCE OAuth helper", () => {
         sessionToken: "eec1.ten_and.tok_456",
       });
       expect(exchangedBody!.redirectUri).toBe(appLinkUri);
+      expect(exchangedBody!.deviceId).toBe("mobile-android-device-001");
     }
   });
 

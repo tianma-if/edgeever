@@ -1,9 +1,26 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { join } from "node:path";
 
 export const DEFAULT_CLOUD_ORIGIN = "https://app.edgeever.app";
 const VALID_PROVIDERS = new Set(["google", "apple", "github"]);
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
+const DEVICE_ID_RE = /^[a-zA-Z0-9._:-]{16,160}$/;
+
+export const getOrCreateDesktopDeviceId = async (userDataDir) => {
+  const filePath = join(userDataDir, "cloud-device-id");
+  try {
+    const existing = (await readFile(filePath, "utf8")).trim();
+    if (DEVICE_ID_RE.test(existing)) return existing;
+  } catch {}
+  const next = `desktop-${randomBytes(16).toString("hex")}`;
+  try {
+    await mkdir(userDataDir, { recursive: true });
+    await writeFile(filePath, `${next}\n`, { encoding: "utf8", mode: 0o600 });
+  } catch {}
+  return next;
+};
 
 const escapeHtml = (value) =>
   String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
@@ -85,6 +102,7 @@ export const createDesktopCloudOAuthManager = ({
   focusMainWindow = () => {},
   cloudOrigin = process.env.EDGE_EVER_DESKTOP_CLOUD_ORIGIN || DEFAULT_CLOUD_ORIGIN,
   getLocale = () => "en-US",
+  getDeviceId = null,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 } = {}) => {
   const origin = normalizeCloudOrigin(cloudOrigin);
@@ -175,6 +193,13 @@ export const createDesktopCloudOAuthManager = ({
           return;
         }
 
+        const rawDeviceId = typeof getDeviceId === "function"
+          ? await Promise.resolve(getDeviceId()).catch(() => null)
+          : null;
+        const deviceId = typeof rawDeviceId === "string" && DEVICE_ID_RE.test(rawDeviceId.trim())
+          ? rawDeviceId.trim()
+          : null;
+
         const exchangeRes = await fetchImpl(`${origin}/_cloud/auth/native/exchange`, {
           method: "POST",
           headers: {
@@ -185,6 +210,7 @@ export const createDesktopCloudOAuthManager = ({
             code,
             codeVerifier,
             redirectUri,
+            ...(deviceId ? { deviceId } : {}),
           }),
         });
 

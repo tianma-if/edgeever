@@ -64,7 +64,33 @@ describe("extension cloud PKCE OAuth helper", () => {
     });
     expect(bodySent.code).toBe("ext_code_123456");
     expect(bodySent.redirectUri).toBe(redirectUri);
+    expect(bodySent.deviceId).toMatch(/^ext_[A-Za-z0-9_-]{24}$/);
     expect(await sha256Base64Url(bodySent.codeVerifier)).toBe(challenge);
+
+    // Subsequent sign-in reuses the exact same persisted extension deviceId
+    const secondAuthUrl = await beginExtensionCloudOAuth({
+      provider: "google",
+      redirectUri,
+      storage,
+    });
+    const secondState = new URL(secondAuthUrl).searchParams.get("state");
+    let secondBodySent = null;
+    await completeExtensionCloudOAuthCallback({
+      search: `?code=ext_code_789012&state=${encodeURIComponent(secondState)}`,
+      storage,
+      fetchImpl: async (_url, init) => {
+        secondBodySent = JSON.parse(String(init?.body));
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            instanceUrl: "https://app.edgeever.app",
+            sessionToken: "eec1.ten_ext.tok_1000",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      },
+    });
+    expect(secondBodySent.deviceId).toBe(bodySent.deviceId);
 
     // Replaying after state was cleared fails
     const replay = await completeExtensionCloudOAuthCallback({

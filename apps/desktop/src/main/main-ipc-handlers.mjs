@@ -29,7 +29,7 @@ import { isValidNoteWindowMemoId } from "./note-windows.mjs";
 import { PRINT_PDF_OPTIONS } from "./print-pdf.mjs";
 import { resourceRequestHeaders } from "./resource-request.mjs";
 import { isSafeResourceId, resourceIdFromRequest } from "./resource-url.mjs";
-import { createDesktopCloudOAuthManager } from "./cloud-oauth.mjs";
+import { createDesktopCloudOAuthManager, getOrCreateDesktopDeviceId } from "./cloud-oauth.mjs";
 import { clearInstanceSessionCookie, credentialForUrl, instanceOrigin } from "./session-credential.mjs";
 import { registerMacShareExtension } from "./share-extension-registration.mjs";
 import { readStagedResourceMetadata } from "./staged-resource-alias.mjs";
@@ -334,6 +334,7 @@ export const registerDesktopMainIpc = async ({
     fetchImpl: (url, init) => net.fetch(url, { ...init, credentials: "omit" }),
     focusMainWindow: focusMainWindowForOAuth,
     getLocale: () => app.getLocale(),
+    getDeviceId: () => getOrCreateDesktopDeviceId(app.getPath("userData")),
   });
 
   ipcMain.handle("desktop:cloud-oauth-start", async (event, input) => {

@@ -333,10 +333,12 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
     setCloudOAuthError(null);
     setCloudOAuthProgress({ provider: input.provider, stage: "authorizing" });
     try {
+      const deviceId = await getOrCreateDeviceId();
       const result = await runMobileCloudOAuth({
         provider: input.provider,
         locale: input.locale,
         redirectUri: input.redirectUri,
+        deviceId,
         openAuthSessionAsync: input.openAuthSessionAsync,
         onCallbackReceived: () => {
           setCloudOAuthProgress({ provider: input.provider, stage: "completing" });

@@ -245,6 +245,7 @@ export const exchangeMobileCloudOAuthCode = async (input: {
   code: string;
   codeVerifier: string;
   redirectUri?: string;
+  deviceId?: string;
   fetchImpl?: typeof fetch;
   cloudOrigin?: string;
 }): Promise<
@@ -253,6 +254,7 @@ export const exchangeMobileCloudOAuthCode = async (input: {
 > => {
   const origin = (input.cloudOrigin ?? MOBILE_CLOUD_ORIGIN).replace(/\/+$/, "");
   const fetchFn = input.fetchImpl ?? fetch;
+  const deviceId = input.deviceId?.trim();
   try {
     const response = await fetchFn(`${origin}/_cloud/auth/native/exchange`, {
       method: "POST",
@@ -264,6 +266,7 @@ export const exchangeMobileCloudOAuthCode = async (input: {
         code: input.code,
         codeVerifier: input.codeVerifier,
         redirectUri: input.redirectUri ?? MOBILE_OAUTH_REDIRECT_URI,
+        ...(deviceId ? { deviceId } : {}),
       }),
     });
     const payload = await response.json().catch(() => null) as {
@@ -367,6 +370,7 @@ export const runMobileCloudOAuth = async (input: {
   provider: MobileCloudOAuthProvider;
   locale?: string;
   redirectUri?: string;
+  deviceId?: string;
   openAuthSessionAsync: (url: string, redirectUrl: string) => Promise<{ type: string; url?: string }>;
   onCallbackReceived?: () => void;
   fetchImpl?: typeof fetch;
@@ -405,6 +409,7 @@ export const runMobileCloudOAuth = async (input: {
     code: parsed.code,
     codeVerifier,
     redirectUri,
+    deviceId: input.deviceId,
     fetchImpl: input.fetchImpl,
     cloudOrigin: input.cloudOrigin,
   });

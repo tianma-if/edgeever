@@ -2,7 +2,9 @@ export type ExtensionCloudOAuthProvider = "google" | "apple" | "github";
 
 export const EXTENSION_CLOUD_ORIGIN = "https://app.edgeever.app";
 const PENDING_OAUTH_STORAGE_KEY = "edgeever_ext_pending_oauth";
+const EXTENSION_DEVICE_ID_STORAGE_KEY = "edgeever_ext_device_id";
 const PENDING_OAUTH_TTL_MS = 10 * 60 * 1000;
+const DEVICE_ID_RE = /^[a-zA-Z0-9._:-]{16,160}$/;
 
 interface PendingExtensionOAuth {
   codeVerifier: string;
@@ -32,6 +34,17 @@ const randomBase64Url = (byteLength: number): string => {
 export const sha256Base64Url = async (value: string): Promise<string> => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return toBase64Url(new Uint8Array(digest));
+};
+
+const getOrCreateExtensionDeviceId = async (storage: StorageAreaLike): Promise<string> => {
+  const stored = await storage.get(EXTENSION_DEVICE_ID_STORAGE_KEY).catch(() => ({} as Record<string, unknown>));
+  const existing = stored[EXTENSION_DEVICE_ID_STORAGE_KEY];
+  if (typeof existing === "string" && DEVICE_ID_RE.test(existing.trim())) {
+    return existing.trim();
+  }
+  const next = `ext_${randomBase64Url(18)}`;
+  await storage.set({ [EXTENSION_DEVICE_ID_STORAGE_KEY]: next }).catch(() => undefined);
+  return next;
 };
 
 export const beginExtensionCloudOAuth = async (input: {
@@ -103,6 +116,7 @@ export const completeExtensionCloudOAuthCallback = async (input: {
 
   const origin = (input.cloudOrigin ?? EXTENSION_CLOUD_ORIGIN).replace(/\/+$/, "");
   const fetchFn = input.fetchImpl ?? fetch;
+  const deviceId = await getOrCreateExtensionDeviceId(storage);
   try {
     const response = await fetchFn(`${origin}/_cloud/auth/native/exchange`, {
       method: "POST",
@@ -111,6 +125,7 @@ export const completeExtensionCloudOAuthCallback = async (input: {
         code,
         codeVerifier: pending.codeVerifier,
         redirectUri: pending.redirectUri,
+        deviceId,
       }),
     });
     const payload = await response.json().catch(() => null) as {
