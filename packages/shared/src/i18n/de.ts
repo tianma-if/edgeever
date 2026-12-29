@@ -1153,6 +1153,9 @@ export const de = {
       "stagedResumableTitle": "Fortsetzbare Anhangs-Uploads",
       "stagedResumableProgress": "{{uploaded}} / {{total}} ({{percent}}%) hochgeladen, wird beim nächsten Sync fortgesetzt",
       "stagedPendingUpload": "Wartet auf Upload ({{total}})",
+      "cancelStagedUpload": "Upload abbrechen",
+      "cancelStagedTitle": "Diesen ausstehenden Upload abbrechen und entfernen?",
+      "cancelStagedDescription": "Die lokal zwischengespeicherte Anhangsdatei wird gelöscht. Verbleibende Platzhalter-Verweise in einer Notiz können nicht mehr geladen oder hochgeladen werden.",
       "reportPasteField": "Der Bericht ist zu lang zum automatischen Ausfüllen. Kopiere den folgenden Text in das Feld „{{field}}“ auf GitHub.",
       "reportCopyField": "Inhalt für „{{field}}“ kopieren",
       "operations": {

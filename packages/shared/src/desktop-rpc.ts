@@ -27,6 +27,7 @@ export const DESKTOP_RPC_METHODS = [
   "sync.outbox.fail",
   "sync.outbox.retry",
   "sync.outbox.recoverMemoUpdate",
+  "sync.outbox.reconcileOrphans",
   "sync.outbox.discard",
   "sync.apply",
   "sync.cursor.set",
@@ -151,6 +152,7 @@ export type DesktopRpcResponses = {
   "sync.outbox.fail": { ok: true };
   "sync.outbox.retry": { ok: true };
   "sync.outbox.recoverMemoUpdate": { ok: true; memo: MemoDetail };
+  "sync.outbox.reconcileOrphans": { healed: number; failed: number };
   "sync.outbox.discard": { ok: true };
   "sync.apply": { applied: number };
   "sync.cursor.set": { ok: true };
@@ -216,6 +218,7 @@ export type DesktopRpcParams = {
   "sync.outbox.fail": { id: number; version?: number; error: string; errorCode?: string | null; conflict?: boolean; retryable?: boolean; nextAttemptAt?: string | null };
   "sync.outbox.retry": { id: number; version?: number };
   "sync.outbox.recoverMemoUpdate": { id: number; version?: number; notebookId: string };
+  "sync.outbox.reconcileOrphans": Record<string, never>;
   "sync.outbox.discard": { id: number; version?: number; expectedMemoId?: string; expectedMemoMissing?: boolean; expectedRowPage?: MemoDetail["rowPage"] | null };
   "sync.apply": { adoptCloud?: boolean; cacheRowPageSince?: number; changes: Array<{ entityType: "memo" | "notebook"; operation: "upsert" | "delete"; memo?: MemoDetail | null; notebook?: Notebook | null; entityId: string }> };
   "sync.cursor.set": { cursor: number; syncIdentity: string };

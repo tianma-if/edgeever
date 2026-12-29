@@ -437,6 +437,8 @@ const syncOutbox = async (stagedRewrites: StagedResourceRewrite[], onlyKinds?: S
   const memoIdMappings = new Map<string, string>();
   const syncedMemos = new Map<string, DesktopRpcResponses["memo.get"]["memo"]>();
   let currentItems = response.items;
+  let allOutboxItems: DesktopOutboxItem[] | null = null;
+  let attemptedReconcileInOutbox = false;
   for (const candidate of response.items) {
     // Earlier creates may have remapped this item and advanced its version.
     const item = currentItems.find((current) => current.id === candidate.id);
@@ -452,7 +454,50 @@ const syncOutbox = async (stagedRewrites: StagedResourceRewrite[], onlyKinds?: S
     const memoDependencies = item.kind === "memo.merge" || item.kind === "memo.deleteBatch"
       ? (Array.isArray(item.payload.memoIds) ? item.payload.memoIds : [])
       : item.kind === "memo.create" ? [] : [item.entityId, item.payload.memoId];
-    if (memoDependencies.some((id) => typeof id === "string" && id.startsWith("memo_local_"))) continue;
+    const localMemoDependencies = memoDependencies.filter(
+      (id): id is string => typeof id === "string" && id.startsWith("memo_local_"),
+    );
+    if (localMemoDependencies.length > 0) {
+      if (!onlyKinds && item.kind === "memo.update") {
+        if (!allOutboxItems) {
+          allOutboxItems = (await request("sync.outbox.list", { limit: 200, includeConflicts: true })).items;
+        }
+        const hasPendingOrExistingCreator = (localId: string) => allOutboxItems!.some((entry) => (
+          (entry.kind === "memo.create" || entry.kind === "memo.merge")
+          && entry.entityId === localId
+        ));
+        if (localMemoDependencies.some((localId) => !hasPendingOrExistingCreator(localId))) {
+          if (!attemptedReconcileInOutbox) {
+            attemptedReconcileInOutbox = true;
+            await request("sync.outbox.reconcileOrphans", {}).catch(() => null);
+            allOutboxItems = (await request("sync.outbox.list", { limit: 200, includeConflicts: true })).items;
+            currentItems = (await request("sync.outbox.list", { limit: 100 })).items;
+            const refreshedItem = currentItems.find((current) => current.id === item.id);
+            if (!refreshedItem || refreshedItem.status !== "pending") {
+              if (refreshedItem?.status === "error") {
+                failed += 1;
+                notifySyncQueueChanged();
+              }
+              continue;
+            }
+          }
+          if (localMemoDependencies.some((localId) => !hasPendingOrExistingCreator(localId))) {
+            await request("sync.outbox.fail", {
+              id: item.id,
+              version: item.version,
+              error: "Missing note creation task",
+              errorCode: "memo_not_found",
+              conflict: false,
+              retryable: false,
+              nextAttemptAt: null,
+            });
+            failed += 1;
+            notifySyncQueueChanged();
+          }
+        }
+      }
+      continue;
+    }
     try {
       const result = await syncOutboxItem(item, stagedRewrites);
       if (result === undefined) continue;
@@ -695,6 +740,10 @@ export const syncDesktopData = () => {
     }
     let phase: DesktopSyncPhase = "sync_creates";
     try {
+      const reconciled = await request("sync.outbox.reconcileOrphans", {}).catch(() => null);
+      if (reconciled && typeof reconciled === "object" && "failed" in reconciled && Number(reconciled.failed) > 0) {
+        notifySyncQueueChanged();
+      }
       const creates = await syncOutbox([], new Set(["notebook.create", "memo.create"]));
       mergeMemoIdMappings(memoIdMappings, creates.memoIdMappings);
       mergeSyncedMemos(syncedMemos, creates.syncedMemos);

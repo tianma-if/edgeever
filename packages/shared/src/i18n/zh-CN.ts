@@ -1014,6 +1014,9 @@ export const zhCN = {
       stagedResumableTitle: "待续传大附件",
       stagedResumableProgress: "已上传 {{uploaded}} / {{total}}（{{percent}}%），重连后继续上传",
       stagedPendingUpload: "等待上传（{{total}}）",
+      cancelStagedUpload: "取消上传",
+      cancelStagedTitle: "取消并移除这个待上传附件？",
+      cancelStagedDescription: "本地暂存的附件文件会被移除；若当前笔记中仍保留该附件占位引用，将无法正常显示或上传。",
       reportPasteField: "报告太长，无法自动填入。请复制下方内容，粘贴到 GitHub 的「{{field}}」字段。",
       reportCopyField: "复制 {{field}} 内容",
       operations: {

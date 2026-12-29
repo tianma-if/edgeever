@@ -14,5 +14,7 @@ describe("desktop sync issue reporting", () => {
     expect(source).toContain("instanceVersion: releaseQuery.data?.version");
     expect(source).toContain("&& !collectingSystemInfo");
     expect(source).toContain("asChild={canReportIssue}");
+    expect(source).toContain("cancelStagedUpload");
+    expect(source).toContain("removeStagedResource");
   });
 });

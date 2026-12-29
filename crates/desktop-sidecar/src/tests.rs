@@ -291,3 +291,90 @@ fn rpc_resolves_remapped_temporary_notebook_and_memo_ids() {
     drop(db);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn reconcile_orphans_heals_valid_local_memo_and_fails_missing_memo() {
+    let unique = format!(
+        "edgeever-sidecar-reconcile-orphans-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    );
+    let root = std::env::temp_dir().join(unique);
+    let migrations = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("migrations");
+    let mut db = database::open_database(&root, &migrations).unwrap();
+
+    let call = |db: &mut Connection, method: &str, params: Value| -> Result<Value, String> {
+        let req: rpc::RpcRequest =
+            serde_json::from_value(json!({ "id": 1, "method": method, "params": params })).unwrap();
+        rpc::handle(req, db, &root, &migrations)
+    };
+    call(
+        &mut db,
+        "sync.apply",
+        json!({
+            "changes": [{
+                "entityType": "notebook",
+                "operation": "upsert",
+                "entityId": "nb_remote",
+                "notebook": {
+                    "id": "nb_remote",
+                    "name": "Inbox",
+                    "parentId": null,
+                    "sortOrder": 0,
+                    "isDeleted": false,
+                    "createdAt": "2026-12-01T00:00:00.000Z",
+                    "updatedAt": "2026-12-01T00:00:00.000Z"
+                }
+            }]
+        }),
+    )
+    .unwrap();
+
+    let created = call(
+        &mut db,
+        "memo.create",
+        json!({ "notebookId": "nb_remote", "title": "Draft", "contentMarkdown": "Hello" }),
+    )
+    .unwrap();
+    let local_id = created["memo"]["id"].as_str().unwrap().to_owned();
+    call(
+        &mut db,
+        "memo.update",
+        json!({ "memoId": local_id, "title": "Draft edited", "contentMarkdown": "Hello world" }),
+    )
+    .unwrap();
+    db.execute(
+        "DELETE FROM _edgeever_sidecar_outbox WHERE kind = 'memo.create' AND entity_id = ?1",
+        [&local_id],
+    )
+    .unwrap();
+
+    // Insert a second orphan memo.update whose local memo row no longer exists.
+    db.execute(
+        "INSERT INTO _edgeever_sidecar_outbox (kind, entity_id, payload_json, status) VALUES ('memo.update', 'memo_local_gone', '{\"memoId\":\"memo_local_gone\",\"contentMarkdown\":\"orphan\"}', 'pending')",
+        [],
+    )
+    .unwrap();
+
+    let reconciled = call(&mut db, "sync.outbox.reconcileOrphans", json!({})).unwrap();
+    assert_eq!(reconciled, json!({ "healed": 1, "failed": 1 }));
+
+    let outbox = call(&mut db, "sync.outbox.list", json!({ "limit": 20, "includeConflicts": true })).unwrap();
+    let items = outbox["items"].as_array().unwrap();
+    assert!(items.iter().any(|item| item["kind"] == "memo.create" && item["entityId"] == local_id && item["status"] == "pending"));
+    let failed_orphan = items.iter().find(|item| item["entityId"] == "memo_local_gone").unwrap();
+    assert_eq!(failed_orphan["status"], "error");
+    assert_eq!(failed_orphan["lastErrorCode"], "memo_not_found");
+    assert_eq!(failed_orphan["retryable"], false);
+
+    drop(db);
+    let _ = std::fs::remove_dir_all(&root);
+}

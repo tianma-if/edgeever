@@ -1153,6 +1153,9 @@ export const fr = {
       stagedResumableTitle: "Téléversements de pièces jointes reprenables",
       stagedResumableProgress: "Téléversé {{uploaded}} / {{total}} ({{percent}}%), reprendra à la prochaine synchronisation",
       stagedPendingUpload: "En attente de téléversement ({{total}})",
+      cancelStagedUpload: "Annuler le téléversement",
+      cancelStagedTitle: "Annuler et supprimer ce téléversement en attente ?",
+      cancelStagedDescription: "Le fichier temporaire enregistré localement sera supprimé. Les références provisoires restantes dans une note ne pourront plus être affichées ni téléversées.",
       reportPasteField: "Le rapport est trop long pour être prérempli. Copiez le texte ci-dessous dans le champ « {{field}} » sur GitHub.",
       reportCopyField: "Copier le contenu du champ « {{field}} »",
       operations: {

@@ -1014,6 +1014,9 @@ export const ru = {
       stagedResumableTitle: "Возобновляемые загрузки вложений",
       stagedResumableProgress: "Загружено {{uploaded}} / {{total}} ({{percent}}%), продолжится при следующей синхронизации",
       stagedPendingUpload: "Ожидает загрузки ({{total}})",
+      cancelStagedUpload: "Отменить загрузку",
+      cancelStagedTitle: "Отменить и удалить эту загрузку?",
+      cancelStagedDescription: "Локальный временный файл вложения будет удалён. Оставшиеся ссылки-заглушки в заметке больше не будут отображаться или загружаться.",
       reportPasteField: "Отчёт слишком длинный для автозаполнения. Скопируйте текст ниже в поле «{{field}}» на GitHub.",
       reportCopyField: "Копировать содержимое поля «{{field}}»",
       operations: {

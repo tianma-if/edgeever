@@ -755,3 +755,93 @@ pub(crate) fn sync_outbox_discard(database: &Connection, params: &Value) -> Resu
     }
     Ok(json!({ "ok": true }))
 }
+
+pub(crate) fn sync_outbox_reconcile_orphans(database: &Connection) -> Result<Value, String> {
+    let mut statement = database
+        .prepare(
+            "SELECT DISTINCT o.entity_id
+             FROM _edgeever_sidecar_outbox o
+             WHERE o.status = 'pending'
+               AND o.kind = 'memo.update'
+               AND o.entity_id LIKE 'memo_local_%'
+               AND NOT EXISTS (
+                 SELECT 1 FROM _edgeever_sidecar_outbox c
+                 WHERE c.entity_id = o.entity_id
+                   AND c.kind IN ('memo.create', 'memo.merge')
+               )",
+        )
+        .map_err(|e| e.to_string())?;
+    let orphan_ids: Vec<String> = statement
+        .query_map([], |row| row.get(0))
+        .map_err(|e| e.to_string())?
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.to_string())?;
+
+    let mut healed = 0i64;
+    let mut failed = 0i64;
+    for local_id in orphan_ids {
+        let local_memo = memo_value(database, &local_id, false).ok();
+        let can_heal = local_memo.as_ref().is_some_and(|memo| {
+            let Some(notebook_id) = memo.get("notebookId").and_then(Value::as_str) else {
+                return false;
+            };
+            if notebook_id.is_empty() {
+                return false;
+            }
+            let notebook_valid: bool = database
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM notebooks WHERE id = ?1 AND is_deleted = 0)",
+                    [notebook_id],
+                    |row| row.get(0),
+                )
+                .unwrap_or(false);
+            if !notebook_valid {
+                return false;
+            }
+            if !notebook_id.starts_with("nb_local_") {
+                return true;
+            }
+            database
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM _edgeever_sidecar_outbox WHERE entity_id = ?1 AND kind = 'notebook.create')",
+                    [notebook_id],
+                    |row| row.get(0),
+                )
+                .unwrap_or(false)
+        });
+
+        if can_heal {
+            let memo = local_memo.unwrap();
+            let create_payload = json!({
+                "temporaryId": local_id,
+                "notebookId": memo.get("notebookId").and_then(Value::as_str).unwrap_or(""),
+                "title": memo.get("title").and_then(Value::as_str).unwrap_or(""),
+                "contentJson": memo.get("contentJson").cloned().unwrap_or_else(|| json!({"type":"doc","content":[]})),
+                "contentMarkdown": memo.get("contentMarkdown").and_then(Value::as_str).unwrap_or(""),
+                "tags": memo.get("tags").cloned().unwrap_or_else(|| json!([])),
+                "createdAt": memo.get("createdAt").and_then(Value::as_str).unwrap_or(""),
+                "updatedAt": memo.get("updatedAt").and_then(Value::as_str).unwrap_or("")
+            });
+            enqueue_change(database, "memo.create", &local_id, &create_payload)?;
+            healed += 1;
+        } else {
+            let updated = database
+                .execute(
+                    "UPDATE _edgeever_sidecar_outbox
+                     SET status = 'error',
+                         attempt_count = attempt_count + 1,
+                         last_error = 'Missing note creation task',
+                         last_error_code = 'memo_not_found',
+                         retryable = 0,
+                         next_attempt_at = NULL,
+                         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                     WHERE entity_id = ?1 AND kind = 'memo.update' AND status = 'pending'",
+                    [&local_id],
+                )
+                .map_err(|e| e.to_string())?;
+            failed += updated as i64;
+        }
+    }
+
+    Ok(json!({ "healed": healed, "failed": failed }))
+}

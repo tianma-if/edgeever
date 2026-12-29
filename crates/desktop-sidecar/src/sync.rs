@@ -11,7 +11,8 @@ use crate::{bool_param, meta_value};
 pub(crate) use apply::{apply_sync_changes, resolve_active_notebook_id};
 pub(crate) use outbox::{
     sync_outbox_ack, sync_outbox_discard, sync_outbox_fail, sync_outbox_list,
-    sync_outbox_recover_memo_update, sync_outbox_remember_table, sync_outbox_retry,
+    sync_outbox_reconcile_orphans, sync_outbox_recover_memo_update, sync_outbox_remember_table,
+    sync_outbox_retry,
 };
 
 pub(crate) fn sync_status(database: &Connection) -> Result<Value, String> {

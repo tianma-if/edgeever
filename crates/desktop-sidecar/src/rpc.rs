@@ -18,8 +18,9 @@ use crate::memo::{
 };
 use crate::sync::{
     apply_sync_changes, prepare_sync_bootstrap, sync_outbox_ack, sync_outbox_discard,
-    sync_outbox_fail, sync_outbox_list, sync_outbox_recover_memo_update,
-    sync_outbox_remember_table, sync_outbox_retry, sync_status, SYNC_BOOTSTRAP_RESET_KEY,
+    sync_outbox_fail, sync_outbox_list, sync_outbox_reconcile_orphans,
+    sync_outbox_recover_memo_update, sync_outbox_remember_table, sync_outbox_retry, sync_status,
+    SYNC_BOOTSTRAP_RESET_KEY,
 };
 use crate::{bool_param, resolve_remapped_id, set_meta, string_param};
 
@@ -163,6 +164,7 @@ pub(crate) fn handle(
         "sync.outbox.fail" => sync_outbox_fail(database, &params),
         "sync.outbox.retry" => sync_outbox_retry(database, &params),
         "sync.outbox.recoverMemoUpdate" => sync_outbox_recover_memo_update(database, &params),
+        "sync.outbox.reconcileOrphans" => sync_outbox_reconcile_orphans(database),
         "sync.outbox.discard" => sync_outbox_discard(database, &params),
         "sync.apply" => apply_sync_changes(database, &params),
         "sync.cursor.set" => {

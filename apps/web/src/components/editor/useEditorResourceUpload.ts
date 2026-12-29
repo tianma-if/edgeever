@@ -136,7 +136,7 @@ export const useEditorResourceUpload = ({
       }
       if (external) return external;
     }
-    if (isDesktopResourceRuntime() && uploadFile.size > MAX_SINGLE_REQUEST_UPLOAD_BYTES) {
+    if (isDesktopResourceRuntime() && (uploadFile.size > MAX_SINGLE_REQUEST_UPLOAD_BYTES || targetMemoId.startsWith("memo_local_"))) {
       const staged = await stageDesktopResource(targetMemoId, uploadFile);
       if (staged) {
         return {

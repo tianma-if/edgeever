@@ -989,6 +989,9 @@ export const enUS = {
       stagedResumableTitle: "Resumable attachment uploads",
       stagedResumableProgress: "Uploaded {{uploaded}} / {{total}} ({{percent}}%), resumes on next sync",
       stagedPendingUpload: "Waiting to upload ({{total}})",
+      cancelStagedUpload: "Cancel upload",
+      cancelStagedTitle: "Cancel and remove this staged upload?",
+      cancelStagedDescription: "The locally staged attachment file will be deleted. Any remaining placeholder reference to it inside a note will no longer load or upload.",
       reportPasteField: "This report is too long to prefill. Copy the text below into the GitHub field “{{field}}”.",
       reportCopyField: "Copy {{field}}",
       operations: {

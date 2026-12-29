@@ -58,7 +58,22 @@ export const isStagedResourceReferenced = (payloads: unknown[], stagedId: string
   return payloads.some((payload) => valueReferencesStagedResource(payload, placeholder));
 };
 
-export const stagedIdsReferencedByLocalMemos = async (rewrites: StagedResourceRewrite[]) => {
+export const ORPHAN_STAGED_GRACE_MS = 30_000;
+
+export const stagedResourceCreatedAtMs = (item: { id: string; createdAt?: number }): number | null => {
+  if (typeof item.createdAt === "number" && Number.isFinite(item.createdAt)) {
+    return item.createdAt;
+  }
+  const match = /^stage_(\d{10,})_/.exec(item.id);
+  if (!match) return null;
+  const parsed = Number(match[1]);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+export const stagedIdsReferencedByLocalMemos = async (
+  rewrites: Array<Pick<StagedResourceRewrite, "memoId" | "placeholder">>,
+  options?: { treatMissingMemoAsUnreferenced?: boolean },
+) => {
   const referenced = new Set<string>();
   for (const rewrite of rewrites) {
     const stagedId = rewrite.placeholder.startsWith("edgeever-staged://")
@@ -69,21 +84,24 @@ export const stagedIdsReferencedByLocalMemos = async (rewrites: StagedResourceRe
       if (isStagedResourceReferenced([local.memo.contentJson, local.memo.contentMarkdown], stagedId)) {
         referenced.add(stagedId);
       }
-    } catch {
-      referenced.add(stagedId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!(options?.treatMissingMemoAsUnreferenced && /not found|memo_not_found/i.test(message))) {
+        referenced.add(stagedId);
+      }
     }
   }
   return referenced;
 };
 
 export const stagedIdsReferencedByUnsavedContent = (
-  rewrites: StagedResourceRewrite[],
+  rewrites: Array<Pick<StagedResourceRewrite, "placeholder">>,
   values: unknown[],
 ) => new Set(rewrites
   .filter((rewrite) => isStagedResourceReferenced(values, rewrite.placeholder.slice("edgeever-staged://".length)))
   .map((rewrite) => rewrite.placeholder.slice("edgeever-staged://".length)));
 
-export const stagedIdsReferencedByRenderer = async (rewrites: StagedResourceRewrite[]) => {
+export const stagedIdsReferencedByRenderer = async (rewrites: Array<Pick<StagedResourceRewrite, "memoId" | "placeholder">>) => {
   if (rewrites.length === 0) return new Set<string>();
   const memoIds = [...new Set(rewrites.map((rewrite) => rewrite.memoId))];
   try {
@@ -186,8 +204,12 @@ export const syncStagedResources = async (memoIdMappings: Map<string, string>) =
     bridge.listStagedResourceAliases?.() ?? Promise.resolve([]),
   ]);
   const aliasesById = new Map(aliases.map((item) => [item.id, item]));
-  const pending = await request("sync.outbox.list", { limit: 200 });
+  const [pending, allOutbox] = await Promise.all([
+    request("sync.outbox.list", { limit: 200 }),
+    request("sync.outbox.list", { limit: 200, includeConflicts: true }),
+  ]);
   const pendingPayloads = pending.items.map((item) => item.payload);
+  const allOutboxPayloads = allOutbox.items.map((item) => item.payload);
   let synced = 0;
   let failed = 0;
   const rewrites: StagedResourceRewrite[] = aliases.map((item) => ({
@@ -197,6 +219,8 @@ export const syncStagedResources = async (memoIdMappings: Map<string, string>) =
   }));
   const cleanupRewrites: StagedResourceRewrite[] = [];
   const stagedIds: string[] = [];
+  const orphanCandidates: Array<{ id: string; memoId: string }> = [];
+  const now = Date.now();
   for (const item of staged) {
     const existingAlias = aliasesById.get(item.id);
     if (existingAlias) {
@@ -208,8 +232,17 @@ export const syncStagedResources = async (memoIdMappings: Map<string, string>) =
     // has queued the memo update that references it. Uploading and deleting
     // the staged file in that gap leaves the memo with an unrecoverable
     // edgeever-staged:// URL. Keep it durable until an outbox payload proves
-    // that the note content containing the placeholder has been saved.
-    if (!isStagedResourceReferenced(pendingPayloads, item.id)) continue;
+    // that the note content containing the placeholder has been saved, or
+    // reclaim it once the grace period passes and no note/draft references it.
+    if (!isStagedResourceReferenced(pendingPayloads, item.id)) {
+      if (!isStagedResourceReferenced(allOutboxPayloads, item.id)) {
+        const createdAtMs = stagedResourceCreatedAtMs(item);
+        if (createdAtMs !== null && now - createdAtMs >= ORPHAN_STAGED_GRACE_MS) {
+          orphanCandidates.push({ id: item.id, memoId: item.memoId });
+        }
+      }
+      continue;
+    }
     let activeSession = item.uploadSession ?? null;
     let persistSessionWrite = Promise.resolve();
     const queueSessionPersist = (
@@ -318,6 +351,22 @@ export const syncStagedResources = async (memoIdMappings: Map<string, string>) =
     // Keep the staged files and rewritten outbox payloads recoverable. A later
     // sync can retry the remote patch without losing the local attachment.
     failed += cleanupRewrites.length > 0 ? 1 : 0;
+  }
+  if (orphanCandidates.length > 0) {
+    const orphanRewrites = orphanCandidates.map((candidate) => ({
+      memoId: memoIdMappings.get(candidate.memoId) ?? candidate.memoId,
+      placeholder: `edgeever-staged://${candidate.id}`,
+    }));
+    const [localRefs, rendererRefs] = await Promise.all([
+      stagedIdsReferencedByLocalMemos(orphanRewrites, { treatMissingMemoAsUnreferenced: true }),
+      stagedIdsReferencedByRenderer(orphanRewrites),
+    ]);
+    const staleIds = orphanCandidates
+      .map((candidate) => candidate.id)
+      .filter((id) => !localRefs.has(id) && !rendererRefs.has(id));
+    if (staleIds.length > 0) {
+      await removeSyncedStagedResources(staleIds);
+    }
   }
   return { attempted: staged.length, synced, failed, rewrites, cleanupRewrites, stagedIds };
 };

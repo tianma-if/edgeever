@@ -79,6 +79,8 @@ export const DesktopSyncIssuesDialog = ({
   const [error, setError] = useState<string | null>(null);
   const [recovering, setRecovering] = useState<DesktopOutboxItem | null>(null);
   const [discarding, setDiscarding] = useState<DesktopOutboxItem | null>(null);
+  const [discardingStaged, setDiscardingStaged] = useState<{ id: string; name: string } | null>(null);
+  const [workingStagedId, setWorkingStagedId] = useState<string | null>(null);
   const [recoveryNotebookId, setRecoveryNotebookId] = useState("");
   const instanceUrl = getConfiguredDesktopApiBaseUrl();
   const healthQuery = useQuery({
@@ -189,6 +191,23 @@ export const DesktopSyncIssuesDialog = ({
     void runAction(item, () => discardDesktopSyncIssue(item));
   };
 
+  const confirmDiscardStaged = async () => {
+    if (!discardingStaged) return;
+    const target = discardingStaged;
+    setDiscardingStaged(null);
+    setWorkingStagedId(target.id);
+    setError(null);
+    try {
+      await window.edgeeverDesktop?.removeStagedResource?.(target.id);
+      window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
+      await load();
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : String(removeError));
+    } finally {
+      setWorkingStagedId(null);
+    }
+  };
+
   const retryGlobalIssue = async () => {
     setWorkingGlobal(true);
     setError(null);
@@ -204,7 +223,7 @@ export const DesktopSyncIssuesDialog = ({
 
   return (
     <>
-      <Dialog open={open && !recovering && !discarding} onOpenChange={(nextOpen) => { if (workingId === null && !workingGlobal) onOpenChange(nextOpen); }}>
+      <Dialog open={open && !recovering && !discarding && !discardingStaged} onOpenChange={(nextOpen) => { if (workingId === null && !workingGlobal && workingStagedId === null) onOpenChange(nextOpen); }}>
         <DialogContent className="max-h-[min(720px,calc(100vh-2rem))] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("notebookPane.syncDetails.title")}</DialogTitle>
@@ -224,19 +243,31 @@ export const DesktopSyncIssuesDialog = ({
                     const uploadedBytes = staged.uploadSession?.uploadedBytes ?? 0;
                     const percent = staged.size > 0 ? Math.min(100, Math.round((uploadedBytes / staged.size) * 100)) : 0;
                     return (
-                      <div key={staged.id} className="rounded-md border border-slate-200/80 bg-white px-3 py-2">
-                        <p className="truncate text-sm font-medium text-slate-800">{staged.name}</p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {uploadedBytes > 0
-                            ? t("notebookPane.syncDetails.stagedResumableProgress", {
-                                uploaded: formatTransferBytes(uploadedBytes),
-                                total: formatTransferBytes(staged.size),
-                                percent,
-                              })
-                            : t("notebookPane.syncDetails.stagedPendingUpload", {
-                                total: formatTransferBytes(staged.size),
-                              })}
-                        </p>
+                      <div key={staged.id} className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-white px-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-slate-800">{staged.name}</p>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {uploadedBytes > 0
+                              ? t("notebookPane.syncDetails.stagedResumableProgress", {
+                                  uploaded: formatTransferBytes(uploadedBytes),
+                                  total: formatTransferBytes(staged.size),
+                                  percent,
+                                })
+                              : t("notebookPane.syncDetails.stagedPendingUpload", {
+                                  total: formatTransferBytes(staged.size),
+                                })}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="shrink-0 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                          disabled={workingGlobal || workingStagedId === staged.id}
+                          onClick={() => setDiscardingStaged({ id: staged.id, name: staged.name })}
+                        >
+                          <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                          {t("notebookPane.syncDetails.cancelStagedUpload")}
+                        </Button>
                       </div>
                     );
                   })}
@@ -360,6 +391,16 @@ export const DesktopSyncIssuesDialog = ({
           confirmLabel={t("notebookPane.syncDetails.discard")}
           onCancel={() => setDiscarding(null)}
           onConfirm={confirmDiscard}
+        />
+      )}
+
+      {discardingStaged && (
+        <AppConfirmDialog
+          title={t("notebookPane.syncDetails.cancelStagedTitle")}
+          description={t("notebookPane.syncDetails.cancelStagedDescription")}
+          confirmLabel={t("notebookPane.syncDetails.cancelStagedUpload")}
+          onCancel={() => setDiscardingStaged(null)}
+          onConfirm={() => { void confirmDiscardStaged(); }}
         />
       )}
     </>

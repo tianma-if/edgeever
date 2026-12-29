@@ -1014,6 +1014,9 @@ export const zhTW = {
       stagedResumableTitle: "待續傳大附件",
       stagedResumableProgress: "已上傳 {{uploaded}} / {{total}}（{{percent}}%），重連後繼續上傳",
       stagedPendingUpload: "等待上傳（{{total}}）",
+      cancelStagedUpload: "取消上傳",
+      cancelStagedTitle: "取消並移除這個待上傳附件？",
+      cancelStagedDescription: "本地暫存的附件檔案會被移除；若目前筆記中仍保留該附件佔位參照，將無法正常顯示或上傳。",
       reportPasteField: "報告太長，無法自動填入。請複製下方內容，貼到 GitHub 的「{{field}}」欄位。",
       reportCopyField: "複製 {{field}} 內容",
       operations: {
