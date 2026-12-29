@@ -99,6 +99,7 @@ test("popup retains background failures and localized success fallback", async (
 const withPopup = async (mode, run, options = {}) => {
   const { parseHTML } = await import("linkedom");
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
+  window.document.oninput = null;
   const globals = { window, document: window.document, Node: window.Node, Element: window.Element, HTMLElement: window.HTMLElement, MutationObserver: window.MutationObserver, IS_REACT_ACT_ENVIRONMENT: true };
   const originals = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, writable: true, configurable: true });
@@ -162,6 +163,154 @@ test("React popup does not label an unknown page adapted from a platform name al
     expect(document.getElementById("capture-context").dataset.kind).toBe("generic");
     expect(document.getElementById("capture-mode").textContent).toBe("pageCaptureUnknown");
     expect(document.getElementById("status").textContent).toBe("");
+  });
+});
+
+async function withClipEditor(onRequest, run) {
+  const clip = { memoId: "memo_1", notebookId: "inbox", tags: ["web-clip"], instanceUrl: settings.instanceUrl };
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (!init.method) return Response.json({ notebooks: [{ id: "inbox", name: "Inbox" }, { id: "work", name: "Work" }] });
+    return onRequest(url, init);
+  };
+  try {
+    await withPopup({ kind: "page" }, async ({ document, click }) => {
+      const { act } = await import("react");
+      const { Event } = document.defaultView;
+      const dispatch = async (element, type) => {
+        await act(async () => { element.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })); });
+      };
+      await click();
+      await run({
+        document,
+        selectNotebook: id => {
+          const select = document.getElementById("clip-notebook");
+          select.querySelector(`option[value="${id}"]`).selected = true;
+          return dispatch(select, "change");
+        },
+        press: label => dispatch(document.querySelector(`[aria-label="${label}"]`), "click"),
+        fill: (id, value) => {
+          const input = document.getElementById(id);
+          input.type = "text";
+          input.setAttribute("value", value);
+          return dispatch(input, "input");
+        },
+        submit: () => dispatch(document.querySelector("form"), "submit"),
+      });
+    }, { saveResponse: { ok: true, clip } });
+  } finally { globalThis.fetch = original; }
+}
+
+test("the popup creates and selects a notebook but waits for Apply to move the clip", async () => {
+  const calls = [];
+  const notebook = { id: "nb_7", name: "Research" };
+  await withClipEditor((url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push([url, init.method, init.headers.Authorization, body]);
+    return init.method === "POST" ? Response.json({ notebook }, { status: 201 }) : Response.json({ memo: body });
+  }, async ({ document, press, fill, submit }) => {
+    expect(document.getElementById("clip-notebook").value).toBe("inbox");
+    expect(document.querySelector('[aria-label="newClipNotebook"]')).not.toBeNull();
+    const apply = document.querySelector('button[type="submit"]');
+    await fill("clip-tag", "pending");
+    await press("newClipNotebook");
+    expect(apply.disabled).toBe(true);
+    await fill("clip-notebook-name", "  Research  ");
+    await submit();
+    expect(calls).toEqual([["https://example.com/api/v1/notebooks", "POST", "Bearer token", { name: "Research" }]]);
+    const select = document.getElementById("clip-notebook");
+    expect([...select.options].map(option => option.textContent)).toEqual(["Inbox", "Work", "Research"]);
+    expect(select.value).toBe(notebook.id);
+    expect(document.getElementById("clip-edit-status").textContent).toBe("clipNotebookCreated");
+    expect(apply.disabled).toBe(false);
+    await submit();
+    expect(apply.disabled).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toEqual(["https://example.com/api/v1/memos/memo_1", "PATCH", "Bearer token", {
+      notebookId: notebook.id, tags: ["web-clip", "pending"],
+    }]);
+  });
+});
+
+test("blank, oversized and cancelled notebook names never create a notebook or apply edits", async () => {
+  let requests = 0;
+  await withClipEditor(() => { requests++; }, async ({ document, press, fill, submit }) => {
+    await press("newClipNotebook");
+    const create = document.querySelector('button[type="submit"]');
+    expect(create.textContent).toBe("createClipNotebook");
+    for (const name of ["   ", "a".repeat(81)]) {
+      await fill("clip-notebook-name", name);
+      expect(create.disabled).toBe(true);
+      await submit();
+    }
+    expect(document.getElementById("clip-edit-status").textContent).toBe("clipNotebookNameTooLong");
+    await fill("clip-notebook-name", "a".repeat(80));
+    expect(create.disabled).toBe(false);
+    await press("cancelClipNotebook");
+    expect(document.getElementById("clip-notebook").value).toBe("inbox");
+    expect(requests).toBe(0);
+  });
+});
+
+test("Escape cancels notebook creation without closing the popup or losing pending edits", async () => {
+  const { act } = await import("react");
+  let requests = 0;
+  await withClipEditor(() => { requests++; }, async ({ document, selectNotebook, press, fill }) => {
+    await selectNotebook("work");
+    await fill("clip-tag", "draft");
+    await press("newClipNotebook");
+    await fill("clip-notebook-name", "Research");
+    const escape = new document.defaultView.Event("keydown", { bubbles: true, cancelable: true });
+    escape.key = "Escape";
+    await act(async () => { document.getElementById("clip-notebook-name").dispatchEvent(escape); });
+    expect(escape.defaultPrevented).toBe(true);
+    expect(document.getElementById("clip-notebook-name")).toBeNull();
+    expect(document.getElementById("clip-notebook").value).toBe("work");
+    expect(document.getElementById("clip-tag").value).toBe("draft");
+    expect(requests).toBe(0);
+  });
+});
+
+test("a failed request leaves the notebook name ready to retry", async () => {
+  let attempts = 0;
+  await withClipEditor(() => {
+    if (++attempts === 1) throw new TypeError("Failed to fetch");
+    return Response.json({ notebook: { id: "nb_7", name: "Research" } }, { status: 201 });
+  }, async ({ document, press, fill, submit }) => {
+    await press("newClipNotebook");
+    await fill("clip-notebook-name", "Research");
+    await submit();
+    expect(document.getElementById("clip-edit-status").textContent).toBe("Failed to fetch");
+    expect(document.getElementById("clip-notebook-name").value).toBe("Research");
+    await submit();
+    expect(document.getElementById("clip-notebook").value).toBe("nb_7");
+    expect(document.querySelector('button[type="submit"]').disabled).toBe(false);
+    expect(attempts).toBe(2);
+  });
+});
+
+test("a denied notebook creation keeps pending edits and ignores repeat submissions", async () => {
+  const { act } = await import("react");
+  const { promise, resolve } = Promise.withResolvers();
+  const message = "Missing required scope: write:notebooks";
+  const methods = [];
+  await withClipEditor((url, init) => {
+    methods.push(init.method);
+    return promise;
+  }, async ({ document, selectNotebook, press, fill, submit }) => {
+    await selectNotebook("work");
+    await fill("clip-tag", "draft");
+    await press("newClipNotebook");
+    await fill("clip-notebook-name", "Research");
+    await submit();
+    await submit();
+    expect(methods).toEqual(["POST"]);
+    await act(async () => { resolve(Response.json({ error: { code: "forbidden", message } }, { status: 403 })); });
+    expect(document.getElementById("clip-edit-status").textContent).toBe(message);
+    expect(document.getElementById("clip-notebook-name").value).toBe("Research");
+    await press("cancelClipNotebook");
+    expect(document.getElementById("clip-notebook").value).toBe("work");
+    expect(document.getElementById("clip-tag").value).toBe("draft");
   });
 });
 

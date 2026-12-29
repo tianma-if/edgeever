@@ -183,6 +183,12 @@ export const uploadMemoImage = async (
 export const listNotebooks = (settings: ExtensionSettings) =>
   edgeEverRequest<{ notebooks: Notebook[] }>(settings, "/api/v1/notebooks");
 
+export const createNotebook = (settings: ExtensionSettings, name: string) =>
+  edgeEverRequest<{ notebook: Notebook }>(settings, "/api/v1/notebooks", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+
 export const testConnection = async (settings: ExtensionSettings) => {
   await requestInstancePermission(settings.instanceUrl);
   const result = await listNotebooks(settings);

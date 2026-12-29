@@ -851,6 +851,21 @@
   "clipNotebook": {
     "message": "ノートブック"
   },
+  "newClipNotebook": {
+    "message": "新規ノートブック"
+  },
+  "createClipNotebook": {
+    "message": "作成"
+  },
+  "cancelClipNotebook": {
+    "message": "キャンセル"
+  },
+  "clipNotebookCreated": {
+    "message": "ノートブックを作成しました。変更を保存するとクリップが移動します。"
+  },
+  "clipNotebookNameTooLong": {
+    "message": "名前は80文字以内で入力してください。"
+  },
   "clipTags": {
     "message": "タグ"
   },

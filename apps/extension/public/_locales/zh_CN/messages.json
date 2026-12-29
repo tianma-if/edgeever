@@ -851,6 +851,21 @@
   "clipNotebook": {
     "message": "笔记本"
   },
+  "newClipNotebook": {
+    "message": "新建笔记本"
+  },
+  "createClipNotebook": {
+    "message": "创建"
+  },
+  "cancelClipNotebook": {
+    "message": "取消"
+  },
+  "clipNotebookCreated": {
+    "message": "笔记本已创建。保存修改后将移动剪藏。"
+  },
+  "clipNotebookNameTooLong": {
+    "message": "笔记本名称不能超过 80 个字符。"
+  },
   "clipTags": {
     "message": "标签"
   },

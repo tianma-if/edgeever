@@ -851,6 +851,21 @@
   "clipNotebook": {
     "message": "Notebook"
   },
+  "newClipNotebook": {
+    "message": "New notebook"
+  },
+  "createClipNotebook": {
+    "message": "Create"
+  },
+  "cancelClipNotebook": {
+    "message": "Cancel"
+  },
+  "clipNotebookCreated": {
+    "message": "Notebook created. Save changes to move the clip."
+  },
+  "clipNotebookNameTooLong": {
+    "message": "Use 80 characters or fewer."
+  },
   "clipTags": {
     "message": "Tags"
   },

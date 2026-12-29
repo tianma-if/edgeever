@@ -11,6 +11,10 @@
   --accent: #eceef0;
   --popover: #ffffff;
   --popover-foreground: #2a3037;
+  --tooltip-bg: #ffffff;
+  --tooltip-fg: #686d74;
+  --tooltip-border: #e3e5e8;
+  --tooltip-shadow: 0 1px 2px rgb(16 20 24 / 0.04), 0 8px 20px rgb(16 20 24 / 0.08);
   --border: #e8eaed;
   --ring: #363c44;
   --radius: 0.5rem;
@@ -32,6 +36,10 @@
     --accent: #323438;
     --popover: #202124;
     --popover-foreground: #e8e8e8;
+    --tooltip-bg: #303234;
+    --tooltip-fg: #dedede;
+    --tooltip-border: #45474a;
+    --tooltip-shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 8px 20px rgb(0 0 0 / 0.32);
     --border: #3a3c40;
     --ring: #a1a1a1;
     --notification-success-icon: #e8e8e8;
