@@ -23,7 +23,7 @@
   <p>
     <a href="#wechat-group"><img src="assets/readme/community/wechat.svg" alt="WeChat" width="16" height="16" align="absmiddle" /> 微信交流群</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 在线演示</a> &nbsp;|&nbsp;
-    <a href="https://edgeever.org/pricing/">☁️ 官方托管云（30 天免费试用）</a> &nbsp;|&nbsp;
+    <a href="https://edgeever.org/pricing/">☁️ 官方托管版（30 天试用 · 元旦 75 折）</a> &nbsp;|&nbsp;
     <a href="#全平台客户端与浏览器插件">📱 客户端与插件下载</a> &nbsp;|&nbsp;
     <a href="#features">核心功能与场景矩阵</a> &nbsp;|&nbsp;
     <a href="docs/note-migration-guide.md">📥 第三方笔记迁入</a>
@@ -35,10 +35,10 @@
 
 EdgeEver 是一款现代化的开源笔记与个人知识库工作区。它保留经典高效的三栏工作区体验（目录树 · 笔记列表 · 编辑写作），同时具备完全开放的数据架构与原生 AI Agent 联动能力，让个人知识沉淀更轻量、更自由。
 
-> 💡 **终身免服务器，100% 免费**
-> EdgeEver 可以免费运行在 Cloudflare 配额内，无需购买或维护服务器；希望使用 VPS、NAS 或家庭服务器的用户，也可以通过 Docker 部署同一套应用。
->
-> 不想折腾部署与运维？官方托管版 **[EdgeEver Cloud](https://edgeever.org/pricing/)** 现已正式上线——前往 [app.edgeever.app](https://app.edgeever.app/) 即可享 **30 天免费试用**，即开即用。
+> 💡 **终身免服务器，100% 免费自托管**：EdgeEver 可免费运行在 Cloudflare 配额内，无需购买或维护服务器；也支持通过 Docker 部署到私有 VPS、NAS 或家庭服务器。
+
+> ☁️ **不想折腾部署与运维？直接使用官方托管版**<br />
+> 一键登录即用，免去配置、升级与备份烦恼，全端实时同步。免绑卡享 **30 天免费试用**，一次性按年买断、到期手动续费。🎉 **元旦早鸟 75 折**（至 2027-01-15，结算自动立减，**¥96/年** 起，折合 ¥8/月）—— [立即免费试用 →](https://app.edgeever.app/) · [查看方案与定价](https://edgeever.org/pricing/)
 
 > ⭐ 如果 EdgeEver 对你有帮助，欢迎点个 Star。你的支持会帮助更多人发现这个项目。
 
@@ -117,7 +117,7 @@ EdgeEver 是一款现代化的开源笔记与个人知识库工作区。它保�
 
 ## 部署
 
-> ☁️ 只想专注写作与知识管理、免去一切部署运维烦恼？可以直接体验现已上线的官方托管版 **[EdgeEver Cloud](https://edgeever.org/pricing/)**——前往 [app.edgeever.app](https://app.edgeever.app/) 享 **30 天免费试用**，即开即用。
+> ☁️ **不想自己配置 Cloudflare 或 Docker？** 直接使用官方托管版：一键登录即开即用，免绑卡 **30 天免费试用**，随时可导出原生 ZIP 无损迁回自托管。🎉 **元旦早鸟 75 折**（至 2027-01-15，**¥96/年** 起，到期手动续费）—— [立即免费试用 →](https://app.edgeever.app/) · [查看方案与定价](https://edgeever.org/pricing/)
 
 Cloudflare 是推荐的零服务器部署方式；希望使用 VPS、NAS 或家庭服务器的用户也可以选择 Docker。
 

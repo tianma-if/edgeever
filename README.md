@@ -23,7 +23,7 @@
   <p>
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram Group</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 Live Demo</a> &nbsp;|&nbsp;
-    <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud (30-Day Free Trial)</a> &nbsp;|&nbsp;
+    <a href="https://edgeever.org/en/pricing/">☁️ Hosted EdgeEver (30-Day Trial · 25% Off)</a> &nbsp;|&nbsp;
     <a href="#all-platform-clients--browser-extension">📱 Clients & Extension</a> &nbsp;|&nbsp;
     <a href="#features">Feature Matrix & Capabilities</a> &nbsp;|&nbsp;
     <a href="docs/note-migration-guide.en-US.md">📥 Note Migration</a>
@@ -35,10 +35,10 @@
 
 EdgeEver is a modern, open-source notes and knowledge base workspace. It preserves the classic, high-efficiency three-pane productivity workflow (Tree View · Note List · Editor) while offering an open data architecture and seamless AI Agent integration for complete ownership and smart productivity.
 
-> 💡 **Serverless & 100% Free Forever**
-> EdgeEver can run within Cloudflare's free quotas with no server purchase or VPS maintenance. Users who prefer a VPS, NAS, or home server can deploy the same application with Docker.
->
-> Prefer zero setup or maintenance? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** is now live—start with a **30-day free trial** at [app.edgeever.app](https://app.edgeever.app/), ready out of the box.
+> 💡 **Serverless & 100% Free to Self-Host**: Run EdgeEver within Cloudflare's free quotas with no server costs, or self-host the same app on your own VPS, NAS, or home server via Docker.
+
+> ☁️ **Prefer zero setup or maintenance? Use Official Hosted EdgeEver**<br />
+> One-click sign-in, instant all-device sync, and automatic updates—no setup, upgrades, or backups to worry about. Start with a **30-day free trial (no credit card)**; annual one-time pass, manual renewal only. 🎉 **New Year Early-Bird 25% Off** through Jan 15, 2027 (auto-applied at checkout, from **$36/yr** / $3/mo) — [Start Free Trial →](https://app.edgeever.app/) · [View Pricing](https://edgeever.org/en/pricing/)
 
 > ⭐ If EdgeEver is useful to you, consider giving it a Star. Your support helps more people discover the project.
 
@@ -117,7 +117,7 @@ Beyond personal notes and a knowledge base, EdgeEver also scales on demand into:
 
 ## Deployment
 
-> ☁️ Just want to focus on writing and knowledge management without any setup or maintenance hassle? Try **[EdgeEver Cloud](https://edgeever.org/en/pricing/)**—now live with a **30-day free trial** at [app.edgeever.app](https://app.edgeever.app/), ready to use right away.
+> ☁️ **Rather skip Cloudflare or Docker setup?** Use official hosted EdgeEver: one-click sign-in, **30-day free trial (no credit card)**, and lossless ZIP export anytime if you later switch to self-hosting. 🎉 **New Year Early-Bird 25% Off** through Jan 15, 2027 (from **$36/yr**, manual renewal only) — [Start Free Trial →](https://app.edgeever.app/) · [View Pricing](https://edgeever.org/en/pricing/)
 
 Cloudflare is the recommended zero-server deployment. Docker is available for users who prefer a VPS, NAS, or home server.
 
