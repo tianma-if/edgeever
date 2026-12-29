@@ -53,6 +53,7 @@ export type MobileCloudPlanKind =
   | "readonly"
   | "grace"
   | "trial"
+  | "free"
   | "ultra"
   | "pro"
   | "cloud";
@@ -157,7 +158,13 @@ export const resolveMobileCloudPlanSummary = (
 
   const planCode = (tenant?.planCode ?? session?.cloud?.planCode)?.trim().toLowerCase();
   const kind: MobileCloudPlanKind =
-    planCode === "ultra" ? "ultra" : planCode === "pro" ? "pro" : "cloud";
+    planCode === "ultra"
+      ? "ultra"
+      : planCode === "pro"
+        ? "pro"
+        : planCode === "free"
+          ? "free"
+          : "cloud";
   const periodEnd = sub?.currentPeriodEnd ?? null;
   const daysRemaining =
     typeof sub?.daysRemaining === "number"

@@ -2,6 +2,7 @@ import type { Notebook, StartupNotebookPreference } from "@edgeever/shared/mobil
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
+import { fetch as expoFetch } from "expo/fetch";
 import type { InstanceHealth } from "@edgeever/client/mobile";
 import { buildGitHubFeedbackUrl, formatClientDisplaySize, isClientAheadOfInstance, toDevicePixelScreenSize, type AuthUser } from "@edgeever/shared/mobile-native";
 import { useQuery } from "@tanstack/react-query";
@@ -16,12 +17,19 @@ import type { MobileLocalePreference } from "../lib/preferences";
 import { useSession } from "../lib/session";
 import { loadMobileSyncQueueSummary } from "../lib/sync-queue";
 import {
+  fetchMobileCloudAccountStatus,
   isCloudMobileSession,
   resolveMobileAvatarInitials,
+  resolveMobileCloudPlanSummary,
   resolveSafeMobileAvatarUrl,
 } from "../lib/mobile-cloud-account";
 import { AccountSecurityPanel } from "./AccountSecurityModal";
-import { CloudAccountSettingsPanel } from "./CloudAccountSettingsPanel";
+import {
+  CloudAccountSettingsPanel,
+  formatMobileCloudPlanDisplay,
+  getMobileCloudAccountTabLabel,
+  mobileCloudAccountStatusQueryKey,
+} from "./CloudAccountSettingsPanel";
 import { GeneralSettingsPanel } from "./GeneralSettingsPanel";
 import { getResolvedMobileLocale, isEnglishMobileLocale } from "./workspace-utils";
 import { styles } from "./workspace-styles";
@@ -131,7 +139,7 @@ export const SettingsView = ({
 }) => {
   const { resolvedTheme, toggleTheme } = useMobileTheme();
   refreshSettingsLocalStyles(resolvedTheme);
-  const { translate } = useMobileLocale();
+  const { resolvedLocale, translate } = useMobileLocale();
   const { hasUpdate } = useMobileUpdate();
   const { client, session } = useSession();
   const [activeTab, setActiveTab] = useState<SettingsTab | null>(null);
@@ -142,8 +150,21 @@ export const SettingsView = ({
   const [cloudAccountEmail, setCloudAccountEmail] = useState<string | null>(null);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const isCloudSession = isCloudMobileSession(session);
+  const cloudStatusQuery = useQuery({
+    queryKey: mobileCloudAccountStatusQueryKey(session?.baseUrl),
+    queryFn: () =>
+      fetchMobileCloudAccountStatus({
+        baseUrl: session!.baseUrl,
+        token: session!.token,
+        fetchImpl: expoFetch as typeof fetch,
+      }),
+    enabled: isCloudSession && Boolean(session?.baseUrl && session?.token),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+  const effectiveCloudEmail = cloudAccountEmail || cloudStatusQuery.data?.account.email || null;
   const avatarUrl = resolveSafeMobileAvatarUrl(currentUser?.avatarUrl);
-  const avatarInitials = resolveMobileAvatarInitials(currentUser, cloudAccountEmail);
+  const avatarInitials = resolveMobileAvatarInitials(currentUser, effectiveCloudEmail);
   const settingsIconColor = resolvedTheme === "dark" ? "#dddddf" : "#363c44";
   const syncQueueScope = session?.baseUrl ?? "";
 
@@ -188,7 +209,11 @@ export const SettingsView = ({
   });
   const tabs: Array<{ key: SettingsTab; label: string; icon: ReactNode }> = [
     { key: "general", label: "常规设置", icon: <SlidersHorizontal color={settingsIconColor} size={17} /> },
-    { key: "account", label: "登录设置", icon: <ShieldCheck color={settingsIconColor} size={17} /> },
+    {
+      key: "account",
+      label: isCloudSession ? getMobileCloudAccountTabLabel(resolvedLocale) : "登录设置",
+      icon: <ShieldCheck color={settingsIconColor} size={17} />,
+    },
   ];
   const systemInfoCopy = getMobileSystemInfoText(localePreference);
   const systemInfoDescription = hasUpdate ? systemInfoCopy.updateAvailableDescription : systemInfoCopy.description;
@@ -226,11 +251,17 @@ export const SettingsView = ({
     return () => subscription.remove();
   }, [activeTab, onClose]);
 
-  const cloudEmailDisplay = cloudAccountEmail || (currentUser?.username?.includes("@") ? currentUser.username : null);
+  const cloudEmailDisplay = effectiveCloudEmail || (currentUser?.username?.includes("@") ? currentUser.username : null);
   const accountTitleName = currentUser?.displayName || cloudEmailDisplay || currentUser?.username || "—";
   const accountSubtitle = isCloudSession
     ? (cloudEmailDisplay || currentUser?.username || "")
     : `@${currentUser?.username ?? "—"} · ${currentUser?.role === "owner" ? translate("实例管理员") : translate("成员")}`;
+  const cloudPlanSummary = isCloudSession
+    ? resolveMobileCloudPlanSummary(cloudStatusQuery.data, session)
+    : null;
+  const cloudPlanDisplay = cloudPlanSummary
+    ? formatMobileCloudPlanDisplay(cloudPlanSummary, resolvedLocale)
+    : null;
 
   const renderContent = () => {
     if (activeTab === "system") {
@@ -380,9 +411,52 @@ export const SettingsView = ({
                 )}
               </View>
               <View style={styles.accountSummaryContent}>
-                <Text numberOfLines={1} style={localStyles.hubAccountName}>{accountTitleName}</Text>
+                <View style={localStyles.hubAccountNameRow}>
+                  <Text numberOfLines={1} style={localStyles.hubAccountName}>{accountTitleName}</Text>
+                  {cloudPlanSummary && cloudPlanDisplay ? (
+                    <View
+                      style={[
+                        localStyles.hubPlanBadge,
+                        cloudPlanSummary.isAlert
+                          ? localStyles.hubPlanBadgeAlert
+                          : cloudPlanSummary.kind === "ultra"
+                            ? localStyles.hubPlanBadgeUltra
+                            : cloudPlanSummary.kind === "pro"
+                              ? localStyles.hubPlanBadgePro
+                              : null,
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          localStyles.hubPlanBadgeText,
+                          cloudPlanSummary.isAlert
+                            ? localStyles.hubPlanBadgeTextAlert
+                            : cloudPlanSummary.kind === "ultra"
+                              ? localStyles.hubPlanBadgeTextUltra
+                              : cloudPlanSummary.kind === "pro"
+                                ? localStyles.hubPlanBadgeTextPro
+                                : null,
+                        ]}
+                      >
+                        {cloudPlanDisplay.badge}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
                 {accountSubtitle ? (
                   <Text numberOfLines={1} style={localStyles.hubAccountSub}>{accountSubtitle}</Text>
+                ) : null}
+                {cloudPlanDisplay?.detail ? (
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      localStyles.hubAccountPlanMeta,
+                      cloudPlanSummary?.isAlert && localStyles.hubAccountPlanMetaAlert,
+                    ]}
+                  >
+                    {cloudPlanDisplay.detail}
+                  </Text>
                 ) : null}
               </View>
               <ChevronRight color="#94a3b8" size={17} />
@@ -869,16 +943,69 @@ const baseSettingsLocalStyles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
   },
+  hubAccountNameRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+    minWidth: 0,
+  },
   hubAccountName: {
     color: "#2a3037",
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: "700",
+  },
+  hubPlanBadge: {
+    backgroundColor: "#f1f5f9",
+    borderColor: "#e2e8f0",
+    borderRadius: 999,
+    borderWidth: 1,
+    flexShrink: 0,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  hubPlanBadgePro: {
+    backgroundColor: "#e2e8f0",
+    borderColor: "#cbd5e1",
+  },
+  hubPlanBadgeUltra: {
+    backgroundColor: "#2a3037",
+    borderColor: "#2a3037",
+  },
+  hubPlanBadgeAlert: {
+    backgroundColor: "#fef2f2",
+    borderColor: "#fecaca",
+  },
+  hubPlanBadgeText: {
+    color: "#525b66",
+    fontSize: 11,
+    fontWeight: "600",
+    lineHeight: 15,
+  },
+  hubPlanBadgeTextPro: {
+    color: "#2a3037",
+  },
+  hubPlanBadgeTextUltra: {
+    color: "#ffffff",
+  },
+  hubPlanBadgeTextAlert: {
+    color: "#dc2626",
   },
   hubAccountSub: {
     color: "#525b66",
     fontSize: 13,
     lineHeight: 18,
     marginTop: 2,
+  },
+  hubAccountPlanMeta: {
+    color: "#64748b",
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
+  },
+  hubAccountPlanMetaAlert: {
+    color: "#dc2626",
+    fontWeight: "500",
   },
   hubMenuRow: {
     alignItems: "center",

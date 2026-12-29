@@ -222,6 +222,105 @@ final class CloudOAuthAndSyncTests: XCTestCase {
         let latestFp = await client.currentEntitlementFingerprint
         XCTAssertEqual(latestFp, "ultra|0||107374182400|0|1|1")
     }
+
+    func testResolvePlanSummaryCoversTrialFreeProUltraAndReadOnly() {
+        let now = ISO8601DateFormatter().date(from: "2026-12-28T00:00:00Z")!
+
+        let trialSession = MobileSession(
+            baseUrl: "https://app.edgeever.app",
+            token: "tok",
+            user: nil,
+            cloud: CloudInstanceInfo(
+                name: "EdgeEver Cloud",
+                planCode: "pro",
+                isTrial: true,
+                trialEndsAt: "2027-01-02T00:00:00Z",
+                billingUrl: nil
+            ),
+            readOnly: false,
+            storageQuotaBytes: 1000,
+            storageUsedBytes: 250
+        )
+        let trialSummary = CloudAccountService.resolvePlanSummary(status: nil, session: trialSession, now: now)
+        XCTAssertEqual(trialSummary.kind, .trial)
+        XCTAssertEqual(trialSummary.daysRemaining, 5)
+        XCTAssertEqual(trialSummary.dateLabel, "2027-01-02")
+        XCTAssertTrue(trialSummary.isAlert)
+
+        let freeSession = MobileSession(
+            baseUrl: "https://app.edgeever.app",
+            token: "tok",
+            user: nil,
+            cloud: CloudInstanceInfo(
+                name: "EdgeEver Cloud",
+                planCode: "free",
+                isTrial: false,
+                trialEndsAt: nil,
+                billingUrl: nil
+            ),
+            readOnly: false
+        )
+        let freeSummary = CloudAccountService.resolvePlanSummary(status: nil, session: freeSession, now: now)
+        XCTAssertEqual(freeSummary.kind, .free)
+        XCTAssertFalse(freeSummary.isAlert)
+
+        let ultraStatus = CloudAccountStatus(
+            ok: true,
+            account: CloudAccountStatus.Account(
+                id: "acc_1",
+                email: "user@example.com",
+                locale: "zh-CN",
+                marketingConsent: nil,
+                identities: nil
+            ),
+            tenant: CloudAccountStatus.Tenant(
+                id: "ten_1",
+                handle: "user",
+                status: "active",
+                effectiveStatus: "active",
+                planCode: "ultra",
+                storageQuotaBytes: 5000,
+                storageUsedBytes: 1000,
+                readOnly: false,
+                trialEndsAt: nil,
+                trialDaysRemaining: nil,
+                isTrialing: false,
+                gracePeriodEndsAt: nil,
+                readonlyEndsAt: nil
+            ),
+            subscription: CloudAccountStatus.Subscription(
+                id: "sub_1",
+                provider: "paddle",
+                status: "active",
+                billingCycle: "yearly",
+                currentPeriodEnd: "2027-12-28T00:00:00Z",
+                daysRemaining: 365
+            )
+        )
+        let ultraSummary = CloudAccountService.resolvePlanSummary(status: ultraStatus, session: freeSession, now: now)
+        XCTAssertEqual(ultraSummary.kind, .ultra)
+        XCTAssertEqual(ultraSummary.dateLabel, "2027-12-28")
+        XCTAssertEqual(ultraSummary.daysRemaining, 365)
+        XCTAssertFalse(ultraSummary.isAlert)
+
+        let readOnlySession = MobileSession(
+            baseUrl: "https://app.edgeever.app",
+            token: "tok",
+            user: nil,
+            cloud: CloudInstanceInfo(
+                name: "EdgeEver Cloud",
+                planCode: "free",
+                isTrial: false,
+                trialEndsAt: nil,
+                billingUrl: nil
+            ),
+            readOnly: true
+        )
+        let readOnlySummary = CloudAccountService.resolvePlanSummary(status: nil, session: readOnlySession, now: now)
+        XCTAssertEqual(readOnlySummary.kind, .readonly)
+        XCTAssertTrue(readOnlySummary.readOnly)
+        XCTAssertTrue(readOnlySummary.isAlert)
+    }
 }
 
 private final class EntitlementHeaderStubURLProtocol: URLProtocol, @unchecked Sendable {

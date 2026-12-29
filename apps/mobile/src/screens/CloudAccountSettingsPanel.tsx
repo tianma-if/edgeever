@@ -14,6 +14,7 @@ import {
   unlinkMobileCloudIdentity,
   type MobileCloudAccountStatus,
   type MobileCloudAuthProvider,
+  type MobileCloudPlanSummary,
 } from "../lib/mobile-cloud-account";
 import { formatMobileCopy, getMobileCatalog, useMobileLocale, type MobileLocale } from "../lib/mobile-locale";
 import { resolveMobileThemeStyles, useMobileTheme, type MobileResolvedTheme } from "../lib/mobile-theme";
@@ -26,6 +27,7 @@ const CLOUD_PROVIDERS: Array<{ key: MobileCloudAuthProvider; label: string }> = 
 ];
 
 type MobileCloudExtraCopy = {
+  accountAndPlan: string;
   sectionWorkspace: string;
   currentPlan: string;
   badgeTrial: string;
@@ -55,6 +57,7 @@ type MobileCloudExtraCopy = {
 
 const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
   "zh-CN": {
+    accountAndPlan: "账号与方案",
     sectionWorkspace: "云端工作区",
     currentPlan: "当前方案",
     badgeTrial: "免费试用",
@@ -82,6 +85,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "输入的邮箱与当前账号邮箱不一致。",
   },
   "zh-TW": {
+    accountAndPlan: "帳號與方案",
     sectionWorkspace: "雲端工作區",
     currentPlan: "目前方案",
     badgeTrial: "免費試用",
@@ -109,6 +113,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "輸入的電子郵件與目前帳號不符。",
   },
   "en-US": {
+    accountAndPlan: "Account & plan",
     sectionWorkspace: "Cloud workspace",
     currentPlan: "Current plan",
     badgeTrial: "Free trial",
@@ -136,6 +141,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "The email entered does not match your account email.",
   },
   ja: {
+    accountAndPlan: "アカウントとプラン",
     sectionWorkspace: "クラウドワークスペース",
     currentPlan: "現在のプラン",
     badgeTrial: "無料トライアル",
@@ -163,6 +169,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "入力したメールアドレスがアカウントと一致しません。",
   },
   es: {
+    accountAndPlan: "Cuenta y plan",
     sectionWorkspace: "Espacio en la nube",
     currentPlan: "Plan actual",
     badgeTrial: "Prueba gratuita",
@@ -190,6 +197,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "El correo ingresado no coincide con el de tu cuenta.",
   },
   de: {
+    accountAndPlan: "Konto & Tarif",
     sectionWorkspace: "Cloud-Arbeitsbereich",
     currentPlan: "Aktueller Tarif",
     badgeTrial: "Testphase",
@@ -217,6 +225,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "Die eingegebene E-Mail stimmt nicht mit deinem Konto überein.",
   },
   fr: {
+    accountAndPlan: "Compte et offre",
     sectionWorkspace: "Espace cloud",
     currentPlan: "Offre actuelle",
     badgeTrial: "Essai gratuit",
@@ -244,6 +253,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "L'adresse e-mail saisie ne correspond pas à celle de votre compte.",
   },
   pl: {
+    accountAndPlan: "Konto i plan",
     sectionWorkspace: "Przestrzeń w chmurze",
     currentPlan: "Aktualny plan",
     badgeTrial: "Okres próbny",
@@ -271,6 +281,7 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
     confirmEmailMismatch: "Wpisany adres e-mail nie zgadza się z adresem konta.",
   },
   ru: {
+    accountAndPlan: "Аккаунт и тариф",
     sectionWorkspace: "Облачное пространство",
     currentPlan: "Текущий тариф",
     badgeTrial: "Пробный период",
@@ -299,6 +310,81 @@ const EXTRA_COPY: Record<MobileLocale, MobileCloudExtraCopy> = {
   },
 };
 
+export const mobileCloudAccountStatusQueryKey = (baseUrl: string | null | undefined) =>
+  ["mobile", "cloud-account-status", baseUrl ?? ""] as const;
+
+export const getMobileCloudAccountTabLabel = (locale: MobileLocale): string =>
+  (EXTRA_COPY[locale] ?? EXTRA_COPY["en-US"]).accountAndPlan;
+
+export const formatMobileCloudPlanDisplay = (
+  planSummary: MobileCloudPlanSummary,
+  locale: MobileLocale,
+  fallbackReadOnlyDetail?: string,
+): { badge: string; detail: string | null } => {
+  const extra = EXTRA_COPY[locale] ?? EXTRA_COPY["en-US"];
+  const badge = (() => {
+    switch (planSummary.kind) {
+      case "suspended":
+        return extra.badgePaused;
+      case "readonly":
+        return extra.badgeReadOnly;
+      case "grace":
+        return extra.badgeGrace;
+      case "trial":
+        return extra.badgeTrial;
+      case "free":
+        return "Free";
+      case "ultra":
+        return "Ultra";
+      case "pro":
+        return "Pro";
+      default:
+        return "EdgeEver Cloud";
+    }
+  })();
+
+  const detail = (() => {
+    if (planSummary.kind === "suspended") return extra.pausedDetail;
+    if (planSummary.kind === "readonly") {
+      return planSummary.dateLabel
+        ? formatMobileCopy(extra.readOnlyUntil, { date: planSummary.dateLabel })
+        : (fallbackReadOnlyDetail ?? null);
+    }
+    if (planSummary.kind === "grace") {
+      return planSummary.dateLabel
+        ? formatMobileCopy(extra.graceUntil, { date: planSummary.dateLabel })
+        : null;
+    }
+    if (planSummary.kind === "trial") {
+      if (planSummary.daysRemaining !== null && planSummary.dateLabel) {
+        return formatMobileCopy(extra.trialDetailWithDate, {
+          days: planSummary.daysRemaining,
+          date: planSummary.dateLabel,
+        });
+      }
+      if (planSummary.dateLabel) {
+        return formatMobileCopy(extra.trialDetailDateOnly, { date: planSummary.dateLabel });
+      }
+      if (planSummary.daysRemaining !== null) {
+        return formatMobileCopy(extra.trialDetailDaysOnly, { days: planSummary.daysRemaining });
+      }
+      return null;
+    }
+    if (planSummary.dateLabel) {
+      if (planSummary.daysRemaining !== null && planSummary.daysRemaining <= 30) {
+        return formatMobileCopy(extra.validUntilWithDays, {
+          date: planSummary.dateLabel,
+          days: planSummary.daysRemaining,
+        });
+      }
+      return formatMobileCopy(extra.validUntil, { date: planSummary.dateLabel });
+    }
+    return null;
+  })();
+
+  return { badge, detail };
+};
+
 export const CloudAccountSettingsPanel = ({
   active,
   onAccountEmailResolved,
@@ -324,7 +410,7 @@ export const CloudAccountSettingsPanel = ({
   const [confirmEmail, setConfirmEmail] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const queryKey = ["mobile", "cloud-account-status", session?.baseUrl ?? ""] as const;
+  const queryKey = mobileCloudAccountStatusQueryKey(session?.baseUrl);
   const statusQuery = useQuery({
     enabled: active && Boolean(session?.baseUrl && session?.token),
     queryKey,
@@ -520,63 +606,11 @@ export const CloudAccountSettingsPanel = ({
     return `${value.toFixed(decimals)} ${units[idx]}`;
   };
 
-  const planBadge = (() => {
-    switch (planSummary.kind) {
-      case "suspended":
-        return extra.badgePaused;
-      case "readonly":
-        return extra.badgeReadOnly;
-      case "grace":
-        return extra.badgeGrace;
-      case "trial":
-        return extra.badgeTrial;
-      case "ultra":
-        return "Ultra";
-      case "pro":
-        return "Pro";
-      default:
-        return "EdgeEver Cloud";
-    }
-  })();
-
-  const planDetail = (() => {
-    if (planSummary.kind === "suspended") return extra.pausedDetail;
-    if (planSummary.kind === "readonly") {
-      return planSummary.dateLabel
-        ? formatMobileCopy(extra.readOnlyUntil, { date: planSummary.dateLabel })
-        : catalog.accountInfo.instanceReadOnlyNotice;
-    }
-    if (planSummary.kind === "grace") {
-      return planSummary.dateLabel
-        ? formatMobileCopy(extra.graceUntil, { date: planSummary.dateLabel })
-        : null;
-    }
-    if (planSummary.kind === "trial") {
-      if (planSummary.daysRemaining !== null && planSummary.dateLabel) {
-        return formatMobileCopy(extra.trialDetailWithDate, {
-          days: planSummary.daysRemaining,
-          date: planSummary.dateLabel,
-        });
-      }
-      if (planSummary.dateLabel) {
-        return formatMobileCopy(extra.trialDetailDateOnly, { date: planSummary.dateLabel });
-      }
-      if (planSummary.daysRemaining !== null) {
-        return formatMobileCopy(extra.trialDetailDaysOnly, { days: planSummary.daysRemaining });
-      }
-      return null;
-    }
-    if (planSummary.dateLabel) {
-      if (planSummary.daysRemaining !== null && planSummary.daysRemaining <= 30) {
-        return formatMobileCopy(extra.validUntilWithDays, {
-          date: planSummary.dateLabel,
-          days: planSummary.daysRemaining,
-        });
-      }
-      return formatMobileCopy(extra.validUntil, { date: planSummary.dateLabel });
-    }
-    return null;
-  })();
+  const { badge: planBadge, detail: planDetail } = formatMobileCloudPlanDisplay(
+    planSummary,
+    resolvedLocale,
+    catalog.accountInfo.instanceReadOnlyNotice,
+  );
 
   const planManagementFootnote = extra.planManagementFootnote;
 

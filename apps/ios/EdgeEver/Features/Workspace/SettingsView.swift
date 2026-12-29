@@ -21,16 +21,29 @@ struct SettingsView: View {
     @State private var edgeSwipeOffset: CGFloat = 0
     @State private var isEdgeSwiping = false
     @State private var cloudAccountEmail: String?
+    @State private var cloudAccountStatus: CloudAccountStatus?
     @State var copiedSystemInfo = false
     @State var instanceHealth: InstanceHealth?
     @State var instanceVersion: String?
     @State var instanceLatencyMilliseconds: Int?
     @State var instanceDiagnosticsFailed = false
 
+    private var accountSectionTitle: String {
+        if isCloudSession {
+            return env.preferences.t(
+                "账号与方案",
+                en: "Account & plan",
+                ja: "アカウントとプラン",
+                pl: "Konto i plan"
+            )
+        }
+        return env.preferences.t("登录设置", en: "Account", pl: "Konto")
+    }
+
     private var title: String {
         switch tab {
         case .general: return env.preferences.t("常规设置", en: "General", pl: "Ogólne")
-        case .account: return env.preferences.t("登录设置", en: "Account", pl: "Konto")
+        case .account: return accountSectionTitle
         case .system: return env.preferences.t("系统信息", en: "System info", pl: "Informacje o systemie")
         case .tags: return env.preferences.t("标签管理", en: "Tags", pl: "Tagi")
         case .tokens: return "API Token"
@@ -81,8 +94,12 @@ struct SettingsView: View {
             guard tab == .system else { return }
             await loadInstanceDiagnostics()
         }
+        .task(id: env.session.session?.entitlementFingerprint) {
+            await loadCloudAccountStatusIfNeeded()
+        }
         .onChange(of: env.session.session?.token) { _, _ in
             cloudAccountEmail = nil
+            cloudAccountStatus = nil
         }
     }
 
@@ -195,8 +212,135 @@ struct SettingsView: View {
 
     // MARK: - Root Me menu (Android activeTab === null)
 
+    private var rootCloudPlanSummary: CloudPlanSummary? {
+        guard isCloudSession else { return nil }
+        return CloudAccountService.resolvePlanSummary(
+            status: cloudAccountStatus,
+            session: env.session.session
+        )
+    }
+
+    private var rootAccountCard: some View {
+        let planSummary = rootCloudPlanSummary
+        let planDisplay = planSummary.map {
+            CloudAccountSettingsPanel.formatPlanDisplay(
+                summary: $0,
+                preferences: env.preferences
+            )
+        }
+
+        return Button {
+            withAnimation(Motion.chip) { tab = .account }
+        } label: {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle()
+                        .fill(AppTheme.charcoalAction)
+                        .frame(width: 48, height: 48)
+                    if let initials = accountInitials {
+                        Text(initials)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppTheme.primaryActionText)
+                    } else {
+                        Image(systemName: "person")
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(AppTheme.primaryActionText)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text(accountTitleName)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppTheme.title)
+                            .lineLimit(1)
+                        if let planSummary, let planDisplay {
+                            planBadgeView(badge: planDisplay.badge, summary: planSummary)
+                        }
+                    }
+                    if let subtitle = accountSubtitle {
+                        Text(subtitle)
+                            .font(.system(size: 13))
+                            .foregroundStyle(AppTheme.secondary)
+                            .lineLimit(1)
+                    }
+                    if let detail = planDisplay?.detail {
+                        Text(detail)
+                            .font(.system(size: 12, weight: planSummary?.isAlert == true ? .medium : .regular))
+                            .foregroundStyle(planSummary?.isAlert == true ? AppTheme.danger : AppTheme.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AppTheme.muted)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(AppTheme.card)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(AppTheme.border, lineWidth: 1)
+            )
+            .shadow(color: Color.black.opacity(0.04), radius: 3, x: 0, y: 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func planBadgeView(badge: String, summary: CloudPlanSummary) -> some View {
+        let fg: Color
+        let bg: Color
+        let border: Color
+        if summary.isAlert {
+            fg = AppTheme.danger
+            bg = AppTheme.dangerSurface
+            border = AppTheme.dangerBorder
+        } else if summary.kind == .ultra {
+            fg = AppTheme.primaryActionText
+            bg = AppTheme.charcoalAction
+            border = AppTheme.charcoalAction
+        } else if summary.kind == .pro {
+            fg = AppTheme.title
+            bg = AppTheme.border
+            border = AppTheme.border
+        } else {
+            fg = AppTheme.secondary
+            bg = AppTheme.searchFill
+            border = AppTheme.border
+        }
+
+        return Text(badge)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(fg)
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(bg)
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(border, lineWidth: 1))
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func loadCloudAccountStatusIfNeeded() async {
+        guard isCloudSession, let session = env.session.session else { return }
+        do {
+            let fetched = try await CloudAccountService.fetchStatus(
+                baseUrl: session.baseUrl,
+                token: session.token
+            )
+            cloudAccountStatus = fetched
+            cloudAccountEmail = fetched.account.email
+        } catch {
+            // Non-fatal: root card falls back cleanly to session.cloud metadata.
+        }
+    }
+
     private var rootMenu: some View {
         VStack(spacing: 16) {
+            rootAccountCard
+
             // Card 1: general + account
             settingsMenuCard {
                 menuRow(
@@ -212,7 +356,7 @@ struct SettingsView: View {
                     icon: "shield.checkered",
                     iconTint: AppTheme.meta,
                     iconBg: AppTheme.searchFill,
-                    title: env.preferences.t("登录设置", en: "Account", pl: "Konto"),
+                    title: accountSectionTitle,
                     showBorder: true
                 ) {
                     withAnimation(Motion.chip) { tab = .account }
@@ -555,7 +699,14 @@ struct SettingsView: View {
 
             // Cloud account settings vs self-hosted password + TOTP
             if isCloudSession {
-                CloudAccountSettingsPanel(onAccountEmailResolved: { cloudAccountEmail = $0 }) {
+                CloudAccountSettingsPanel(
+                    initialStatus: cloudAccountStatus,
+                    onAccountEmailResolved: { cloudAccountEmail = $0 },
+                    onStatusResolved: {
+                        cloudAccountStatus = $0
+                        cloudAccountEmail = $0.account.email
+                    }
+                ) {
                     Task {
                         await env.session.signOut()
                         onClose()

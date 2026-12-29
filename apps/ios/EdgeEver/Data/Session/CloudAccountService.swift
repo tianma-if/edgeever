@@ -57,6 +57,27 @@ struct CloudAccountError: Error, LocalizedError, Equatable, Sendable {
     var errorDescription: String? { message }
 }
 
+enum CloudPlanKind: String, Equatable, Sendable {
+    case suspended
+    case readonly
+    case grace
+    case trial
+    case free
+    case ultra
+    case pro
+    case cloud
+}
+
+struct CloudPlanSummary: Equatable, Sendable {
+    let kind: CloudPlanKind
+    let dateLabel: String?
+    let daysRemaining: Int?
+    let storageUsedBytes: Int?
+    let storageQuotaBytes: Int?
+    let readOnly: Bool
+    let isAlert: Bool
+}
+
 enum CloudAccountService {
     private static let managedCloudHost = "app.edgeever.app"
 
@@ -121,6 +142,115 @@ enum CloudAccountService {
         }
 
         return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private static func formatISODatePrefix(_ iso: String?) -> String? {
+        guard let trimmed = iso?.trimmingCharacters(in: .whitespacesAndNewlines),
+              trimmed.count >= 10
+        else { return nil }
+        return String(trimmed.prefix(10))
+    }
+
+    private static func computeDaysRemaining(from iso: String?, now: Date) -> Int? {
+        guard let trimmed = iso?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty
+        else { return nil }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let standard = ISO8601DateFormatter()
+        guard let date = fractional.date(from: trimmed) ?? standard.date(from: trimmed) else {
+            return nil
+        }
+        return max(0, Int(ceil(date.timeIntervalSince(now) / 86_400.0)))
+    }
+
+    static func resolvePlanSummary(
+        status: CloudAccountStatus?,
+        session: MobileSession?,
+        now: Date = Date()
+    ) -> CloudPlanSummary {
+        let tenant = status?.tenant
+        let sub = status?.subscription
+        let effective = (tenant?.effectiveStatus ?? tenant?.status)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        let readOnly = tenant?.readOnly == true || session?.readOnly == true || effective == "readonly_export"
+        let storageQuotaBytes = tenant?.storageQuotaBytes ?? session?.storageQuotaBytes
+        let storageUsedBytes = tenant?.storageUsedBytes ?? session?.storageUsedBytes
+
+        if effective == "suspended" {
+            return CloudPlanSummary(
+                kind: .suspended,
+                dateLabel: nil,
+                daysRemaining: nil,
+                storageUsedBytes: storageUsedBytes,
+                storageQuotaBytes: storageQuotaBytes,
+                readOnly: true,
+                isAlert: true
+            )
+        }
+
+        if readOnly {
+            return CloudPlanSummary(
+                kind: .readonly,
+                dateLabel: formatISODatePrefix(tenant?.readonlyEndsAt),
+                daysRemaining: nil,
+                storageUsedBytes: storageUsedBytes,
+                storageQuotaBytes: storageQuotaBytes,
+                readOnly: true,
+                isAlert: true
+            )
+        }
+
+        if effective == "grace_period" {
+            return CloudPlanSummary(
+                kind: .grace,
+                dateLabel: formatISODatePrefix(tenant?.gracePeriodEndsAt),
+                daysRemaining: computeDaysRemaining(from: tenant?.gracePeriodEndsAt, now: now),
+                storageUsedBytes: storageUsedBytes,
+                storageQuotaBytes: storageQuotaBytes,
+                readOnly: false,
+                isAlert: true
+            )
+        }
+
+        let isTrialing = tenant?.isTrialing ?? session?.cloud?.isTrial ?? false
+        if isTrialing {
+            let trialEndsAt = tenant?.trialEndsAt ?? session?.cloud?.trialEndsAt
+            let daysRemaining = tenant?.trialDaysRemaining ?? computeDaysRemaining(from: trialEndsAt, now: now)
+            return CloudPlanSummary(
+                kind: .trial,
+                dateLabel: formatISODatePrefix(trialEndsAt),
+                daysRemaining: daysRemaining,
+                storageUsedBytes: storageUsedBytes,
+                storageQuotaBytes: storageQuotaBytes,
+                readOnly: false,
+                isAlert: (daysRemaining ?? 99) <= 7
+            )
+        }
+
+        let planCode = (tenant?.planCode ?? session?.cloud?.planCode)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let kind: CloudPlanKind
+        switch planCode {
+        case "ultra":
+            kind = .ultra
+        case "pro":
+            kind = .pro
+        case "free":
+            kind = .free
+        default:
+            kind = .cloud
+        }
+        let periodEnd = sub?.currentPeriodEnd
+        let daysRemaining = sub?.daysRemaining ?? computeDaysRemaining(from: periodEnd, now: now)
+
+        return CloudPlanSummary(
+            kind: kind,
+            dateLabel: formatISODatePrefix(periodEnd),
+            daysRemaining: daysRemaining,
+            storageUsedBytes: storageUsedBytes,
+            storageQuotaBytes: storageQuotaBytes,
+            readOnly: false,
+            isAlert: false
+        )
     }
 
     static func fetchStatus(

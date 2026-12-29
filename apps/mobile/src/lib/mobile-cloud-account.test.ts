@@ -238,5 +238,22 @@ describe("mobile-cloud-account helpers", () => {
       storageUsedBytes: 500,
       isAlert: false,
     });
+
+    // Explicitly maps planCode="free" to kind="free" instead of generic "cloud"
+    const freePlan = resolveMobileCloudPlanSummary(
+      undefined,
+      {
+        cloud: { name: "EdgeEver Cloud", planCode: "free", isTrial: false },
+        readOnly: false,
+      },
+      nowMs,
+    );
+    expect(freePlan).toMatchObject({
+      kind: "free",
+      dateLabel: null,
+      daysRemaining: null,
+      readOnly: false,
+      isAlert: false,
+    });
   });
 });

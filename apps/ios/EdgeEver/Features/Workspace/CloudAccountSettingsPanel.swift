@@ -5,12 +5,18 @@ import SwiftUI
 struct CloudAccountSettingsPanel: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.scenePhase) private var scenePhase
+    var initialStatus: CloudAccountStatus? = nil
     let onAccountEmailResolved: ((String?) -> Void)?
+    var onStatusResolved: ((CloudAccountStatus) -> Void)? = nil
     let onSignOut: () -> Void
 
     @State private var status: CloudAccountStatus?
     @State private var isLoading = false
     @State private var loadError: String?
+
+    private var effectiveStatus: CloudAccountStatus? {
+        status ?? initialStatus
+    }
 
     @State private var identityFeedback: (isError: Bool, text: String)?
     @State private var unlinkingProvider: CloudOAuthProvider?
@@ -22,7 +28,7 @@ struct CloudAccountSettingsPanel: View {
     @State private var deleteError: String?
 
     private var resolvedEmail: String {
-        if let email = status?.account.email.trimmingCharacters(in: .whitespacesAndNewlines), !email.isEmpty {
+        if let email = effectiveStatus?.account.email.trimmingCharacters(in: .whitespacesAndNewlines), !email.isEmpty {
             return email
         }
         if let username = env.session.session?.user?.username, username.contains("@") {
@@ -32,7 +38,7 @@ struct CloudAccountSettingsPanel: View {
     }
 
     private var linkedIdentities: [CloudLinkedIdentity] {
-        status?.account.identities ?? []
+        effectiveStatus?.account.identities ?? []
     }
 
     private var canUnlink: Bool {
@@ -101,109 +107,77 @@ struct CloudAccountSettingsPanel: View {
 
     // MARK: - Workspace Plan Status & Storage Quota (App Store 3.1.1 Informational Only)
 
-    private static func formatISODatePrefix(_ iso: String?) -> String? {
-        guard let trimmed = iso?.trimmingCharacters(in: .whitespacesAndNewlines),
-              trimmed.count >= 10
-        else { return nil }
-        return String(trimmed.prefix(10))
-    }
-
-    private static func computeDaysRemaining(from iso: String?) -> Int? {
-        guard let trimmed = iso?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !trimmed.isEmpty
-        else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let date = formatter.date(from: trimmed) ?? ISO8601DateFormatter().date(from: trimmed)
-        guard let date else { return nil }
-        let seconds = date.timeIntervalSinceNow
-        return max(0, Int(ceil(seconds / 86_400.0)))
-    }
-
-    private var workspacePlanSummary: (badge: String, detail: String?, isAlert: Bool) {
-        let tenant = status?.tenant
-        let sub = status?.subscription
-        let session = env.session.session
-        let effective = (tenant?.effectiveStatus ?? tenant?.status)?.lowercased()
-        let isReadOnly = tenant?.readOnly == true || session?.readOnly == true || effective == "readonly_export"
-
-        if effective == "suspended" {
-            return (
-                badge: env.preferences.t("已暂停", en: "Paused", ja: "一時停止中", pl: "Wstrzymano"),
-                detail: env.preferences.t(
-                    "工作区在线同步已暂停，请查收注册邮箱通知。",
-                    en: "Online sync is paused. Check notifications sent to your registered email.",
-                    ja: "オンライン同期は一時停止中です。登録メールアドレス宛の通知をご確認ください。",
-                    pl: "Synchronizacja online jest wstrzymana. Sprawdź powiadomienia e-mail."
-                ),
-                isAlert: true
-            )
+    static func formatPlanDisplay(
+        summary: CloudPlanSummary,
+        preferences: PreferencesStore,
+        fallbackReadOnlyDetail: String? = nil
+    ) -> (badge: String, detail: String?) {
+        let badge: String
+        switch summary.kind {
+        case .suspended:
+            badge = preferences.t("已暂停", en: "Paused", ja: "一時停止中", pl: "Wstrzymano")
+        case .readonly:
+            badge = preferences.t("只读模式", en: "Read-only", ja: "読み取り専用", pl: "Tylko do odczytu")
+        case .grace:
+            badge = preferences.t("宽限期", en: "Grace period", ja: "猶予期間", pl: "Okres karencji")
+        case .trial:
+            badge = preferences.t("免费试用", en: "Free trial", ja: "無料トライアル", pl: "Okres próbny")
+        case .free:
+            badge = "Free"
+        case .ultra:
+            badge = "Ultra"
+        case .pro:
+            badge = "Pro"
+        case .cloud:
+            badge = "EdgeEver Cloud"
         }
 
-        if isReadOnly {
-            let dateStr = Self.formatISODatePrefix(tenant?.readonlyEndsAt)
-            let detail: String
-            if let dateStr {
-                detail = env.preferences.t(
+        let detail: String?
+        switch summary.kind {
+        case .suspended:
+            detail = preferences.t(
+                "工作区在线同步已暂停，请查收注册邮箱通知。",
+                en: "Online sync is paused. Check notifications sent to your registered email.",
+                ja: "オンライン同期は一時停止中です。登録メールアドレス宛の通知をご確認ください。",
+                pl: "Synchronizacja online jest wstrzymana. Sprawdź powiadomienia e-mail."
+            )
+        case .readonly:
+            if let dateStr = summary.dateLabel {
+                detail = preferences.t(
                     "只读导出模式（至 \(dateStr)），暂不可编辑或上传。",
                     en: "Read-only export mode (until \(dateStr)). Editing and uploads are paused.",
                     ja: "読み取り専用モード（\(dateStr) まで）。編集とアップロードは停止中です。",
                     pl: "Tryb tylko do odczytu (do \(dateStr)). Edycja i przesyłanie są wstrzymane."
                 )
             } else {
-                detail = env.preferences.t(
-                    "当前工作区处于只读导出模式，暂不可编辑或上传。",
-                    en: "This workspace is in read-only export mode. Editing and uploads are paused.",
-                    ja: "このワークスペースは読み取り専用モードです。編集とアップロードは停止中です。",
-                    pl: "Ta przestrzeń robocza jest w trybie tylko do odczytu."
-                )
+                detail = fallbackReadOnlyDetail
             }
-            return (
-                badge: env.preferences.t("只读模式", en: "Read-only", ja: "読み取り専用", pl: "Tylko do odczytu"),
-                detail: detail,
-                isAlert: true
-            )
-        }
-
-        if effective == "grace_period" {
-            let dateStr = Self.formatISODatePrefix(tenant?.gracePeriodEndsAt)
-            let detail = dateStr.map {
-                env.preferences.t(
+        case .grace:
+            detail = summary.dateLabel.map {
+                preferences.t(
                     "宽限期至 \($0)",
                     en: "Grace period until \($0)",
                     ja: "猶予期間：\($0) まで",
                     pl: "Okres karencji do \($0)"
                 )
             }
-            return (
-                badge: env.preferences.t("宽限期", en: "Grace period", ja: "猶予期間", pl: "Okres karencji"),
-                detail: detail,
-                isAlert: true
-            )
-        }
-
-        let isTrialing = tenant?.isTrialing ?? session?.cloud?.isTrial ?? false
-        if isTrialing {
-            let trialEndsAt = tenant?.trialEndsAt ?? session?.cloud?.trialEndsAt
-            let dateStr = Self.formatISODatePrefix(trialEndsAt)
-            let days = tenant?.trialDaysRemaining ?? Self.computeDaysRemaining(from: trialEndsAt)
-            let detail: String?
-            if let days, let dateStr {
-                detail = env.preferences.t(
+        case .trial:
+            if let days = summary.daysRemaining, let dateStr = summary.dateLabel {
+                detail = preferences.t(
                     "剩余 \(days) 天 · 至 \(dateStr)",
                     en: "\(days) days left · Ends \(dateStr)",
                     ja: "残り \(days) 日・\(dateStr) まで",
                     pl: "Pozostało \(days) dni · Do \(dateStr)"
                 )
-            } else if let dateStr {
-                detail = env.preferences.t(
+            } else if let dateStr = summary.dateLabel {
+                detail = preferences.t(
                     "试用期至 \(dateStr)",
                     en: "Trial ends \(dateStr)",
                     ja: "トライアル期限：\(dateStr)",
                     pl: "Okres próbny do \(dateStr)"
                 )
-            } else if let days {
-                detail = env.preferences.t(
+            } else if let days = summary.daysRemaining {
+                detail = preferences.t(
                     "剩余 \(days) 天",
                     en: "\(days) days left",
                     ja: "残り \(days) 日",
@@ -212,47 +186,48 @@ struct CloudAccountSettingsPanel: View {
             } else {
                 detail = nil
             }
-            return (
-                badge: env.preferences.t("免费试用", en: "Free trial", ja: "無料トライアル", pl: "Okres próbny"),
-                detail: detail,
-                isAlert: (days ?? 99) <= 7
-            )
-        }
-
-        let planCode = (tenant?.planCode ?? session?.cloud?.planCode)?.lowercased()
-        let badge: String
-        if planCode == "ultra" {
-            badge = "Ultra"
-        } else if planCode == "pro" {
-            badge = "Pro"
-        } else {
-            badge = "EdgeEver Cloud"
-        }
-
-        let periodDate = Self.formatISODatePrefix(sub?.currentPeriodEnd)
-        let daysLeft = sub?.daysRemaining
-        let detail: String?
-        if let periodDate {
-            if let daysLeft, daysLeft <= 30 {
-                detail = env.preferences.t(
-                    "有效期至 \(periodDate)（剩余 \(daysLeft) 天）",
-                    en: "Valid until \(periodDate) (\(daysLeft) days left)",
-                    ja: "有効期限：\(periodDate)（残り \(daysLeft) 日）",
-                    pl: "Ważny do \(periodDate) (pozostało \(daysLeft) dni)"
-                )
+        case .free, .pro, .ultra, .cloud:
+            if let periodDate = summary.dateLabel {
+                if let daysLeft = summary.daysRemaining, daysLeft <= 30 {
+                    detail = preferences.t(
+                        "有效期至 \(periodDate)（剩余 \(daysLeft) 天）",
+                        en: "Valid until \(periodDate) (\(daysLeft) days left)",
+                        ja: "有効期限：\(periodDate)（残り \(daysLeft) 日）",
+                        pl: "Ważny do \(periodDate) (pozostało \(daysLeft) dni)"
+                    )
+                } else {
+                    detail = preferences.t(
+                        "有效期至 \(periodDate)",
+                        en: "Valid until \(periodDate)",
+                        ja: "有効期限：\(periodDate)",
+                        pl: "Ważny do \(periodDate)"
+                    )
+                }
             } else {
-                detail = env.preferences.t(
-                    "有效期至 \(periodDate)",
-                    en: "Valid until \(periodDate)",
-                    ja: "有効期限：\(periodDate)",
-                    pl: "Ważny do \(periodDate)"
-                )
+                detail = nil
             }
-        } else {
-            detail = nil
         }
 
-        return (badge: badge, detail: detail, isAlert: false)
+        return (badge: badge, detail: detail)
+    }
+
+    private var workspacePlanSummary: (badge: String, detail: String?, isAlert: Bool) {
+        let summary = CloudAccountService.resolvePlanSummary(
+            status: effectiveStatus,
+            session: env.session.session
+        )
+        let fallbackReadOnly = env.preferences.t(
+            "当前工作区处于只读导出模式，暂不可编辑或上传。",
+            en: "This workspace is in read-only export mode. Editing and uploads are paused.",
+            ja: "このワークスペースは読み取り専用モードです。編集とアップロードは停止中です。",
+            pl: "Ta przestrzeń robocza jest w trybie tylko do odczytu."
+        )
+        let display = Self.formatPlanDisplay(
+            summary: summary,
+            preferences: env.preferences,
+            fallbackReadOnlyDetail: fallbackReadOnly
+        )
+        return (badge: display.badge, detail: display.detail, isAlert: summary.isAlert)
     }
 
     private var planManagementFootnote: String {
@@ -266,8 +241,8 @@ struct CloudAccountSettingsPanel: View {
 
     @ViewBuilder
     private var workspaceStatusSection: some View {
-        let quota = status?.tenant?.storageQuotaBytes ?? env.session.session?.storageQuotaBytes
-        let used = max(0, status?.tenant?.storageUsedBytes ?? env.session.session?.storageUsedBytes ?? 0)
+        let quota = effectiveStatus?.tenant?.storageQuotaBytes ?? env.session.session?.storageQuotaBytes
+        let used = max(0, effectiveStatus?.tenant?.storageUsedBytes ?? env.session.session?.storageUsedBytes ?? 0)
         let summary = workspacePlanSummary
 
         VStack(alignment: .leading, spacing: 0) {
@@ -345,7 +320,7 @@ struct CloudAccountSettingsPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             sectionEyebrow(env.preferences.t("登录方式", en: "Sign-in methods", ja: "ログイン方法", pl: "Metody logowania"))
             VStack(spacing: 0) {
-                if isLoading && status == nil {
+                if isLoading && effectiveStatus == nil {
                     HStack(spacing: 10) {
                         ProgressView()
                         Text(env.preferences.t("正在加载云端账号信息…", en: "Loading cloud account…", ja: "読み込み中…", pl: "Ładowanie…"))
@@ -583,6 +558,7 @@ struct CloudAccountSettingsPanel: View {
             let fetched = try await CloudAccountService.fetchStatus(baseUrl: session.baseUrl, token: session.token)
             status = fetched
             onAccountEmailResolved?(fetched.account.email)
+            onStatusResolved?(fetched)
         } catch {
             loadError = env.preferences.t(
                 "无法加载云端账号信息，请稍后重试。",
@@ -600,9 +576,9 @@ struct CloudAccountSettingsPanel: View {
         defer { unlinkingProvider = nil }
         do {
             try await CloudAccountService.unlinkIdentity(baseUrl: session.baseUrl, token: session.token, provider: provider)
-            if let current = status {
+            if let current = effectiveStatus {
                 let remaining = (current.account.identities ?? []).filter { $0.provider != provider.rawValue }
-                status = CloudAccountStatus(
+                let updated = CloudAccountStatus(
                     ok: true,
                     account: CloudAccountStatus.Account(
                         id: current.account.id,
@@ -614,6 +590,8 @@ struct CloudAccountSettingsPanel: View {
                     tenant: current.tenant,
                     subscription: current.subscription
                 )
+                status = updated
+                onStatusResolved?(updated)
             }
             identityFeedback = (
                 false,
