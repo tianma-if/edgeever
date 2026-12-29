@@ -173,16 +173,17 @@ const focusedUrl = () => application.evaluate(({ BrowserWindow }) => {
     ? window.webContents.getURL() : null;
 });
 const focusMain = async () => {
-  await application.evaluate(({ BrowserWindow }) => {
-    const main = BrowserWindow.getAllWindows().find((window) => !window.isDestroyed() && !window.webContents.isDestroyed() && !window.webContents.getURL().includes("noteWindow="));
-    main.show();
-    main.focus();
-  });
-  // OS focus changes are asynchronous. The application menu ignores this
-  // command while a note window is still focused, so wait before invoking it.
-  // Main workspace URLs may carry a hash route (e.g. #/notes/<id>) while
-  // note windows use the ?noteWindow=<id> query parameter.
-  await expect.poll(focusedUrl).toMatch(/index\.html(?:#.*)?$/);
+  // OS focus changes are asynchronous (especially under Linux Xvfb). Keep
+  // nudging main window focus until Chromium reports it as focused so menu
+  // commands targeting the main window do not race with a note window.
+  await expect.poll(async () => {
+    await application.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows().find((window) => !window.isDestroyed() && !window.webContents.isDestroyed() && !window.webContents.getURL().includes("noteWindow="));
+      main?.show();
+      main?.focus();
+    });
+    return focusedUrl();
+  }, { timeout: 15_000 }).toMatch(/index\.html(?:#.*)?$/);
 };
 const syncNow = () => application.evaluate(({ BrowserWindow }) => {
   BrowserWindow.getAllWindows().find((window) => !window.isDestroyed() && !window.webContents.isDestroyed() && !window.webContents.getURL().includes("noteWindow="))
@@ -227,8 +228,15 @@ const chooseOpenInNewWindow = async () => {
   await page.getByRole("menuitem", { name: "Open in new window" }).click({ timeout: 15_000 });
 };
 const closeNotice = async () => {
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /OK|Close|Got it/i }).first().click({ timeout: 2_000 }).catch(() => undefined);
+  const notice = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+  const dismissButton = notice.getByRole("button", { name: /^(?:OK|Close|Got it)$/i }).first();
+  if (await dismissButton.isVisible().catch(() => false)) {
+    await dismissButton.click({ timeout: 2_000 }).catch(() => undefined);
+  }
+  if (await notice.isVisible().catch(() => false)) {
+    await page.keyboard.press("Escape");
+  }
+  await expect(notice).toHaveCount(0, { timeout: 5_000 }).catch(() => undefined);
 };
 const outboxStatuses = (memoId) => page.evaluate(async (id) => {
   const { items } = await window.edgeeverDesktop.sidecarRequest("sync.outbox.list", { limit: 200, includeConflicts: true });
