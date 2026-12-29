@@ -680,7 +680,7 @@ export const TagPickerModal = ({
     const additions = parseTags(normalizedSearch);
     if (additions.length === 0) return;
     commit([...selectedTags, ...additions]);
-    search.exitSearch();
+    search.setSearchText("");
   };
 
   const isSingleSelect = maxSelections === 1;
@@ -720,7 +720,7 @@ export const TagPickerModal = ({
             style={isSearching ? styles.viewBody : styles.notebookPickerScroll}
           >
             {!isSearching ? headerContent : null}
-            {!isSearching && selectedTags.length > 0 ? (
+            {selectedTags.length > 0 ? (
               <View accessibilityLabel="已选标签" style={styles.tagPickerSelectedList}>
                 {selectedTags.map((tag) => (
                   <Pressable key={tag} accessibilityLabel={`移除标签 ${tag}`} accessibilityRole="button" disabled={disabled} onPress={() => toggleTag(tag)} style={styles.tagPickerChip}>
