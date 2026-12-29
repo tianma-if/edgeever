@@ -113,6 +113,32 @@ describe("public memo share pages", () => {
     expect(html).not.toContain("old description");
   });
 
+  test.each([
+    ["an empty #root", shell, true],
+    ["the real app shell with a boot loader inside #root", readFileSync(new URL("../../web/index.html", import.meta.url), "utf8"), true],
+    ["a shell without #root", shell.replace('    <div id="root"></div>\n', ""), false],
+  ])("puts the note inside #root exactly once for %s", async (_name, template, hasRoot) => {
+    const response = await renderPublicMemoSharePage(
+      new Request(`https://note.example/share/${token}`),
+      dbOf(createDatabase()),
+      async () => new Response(template, { headers: { "content-type": "text/html" } }),
+    );
+    const html = await response.text();
+    const articleAt = html.indexOf('<article id="edgeever-shared-note"');
+    expect(articleAt).toBeGreaterThan(-1);
+    expect(html.indexOf('<article id="edgeever-shared-note"', articleAt + 1)).toBe(-1);
+    expect(html).toContain("Hello &lt;script&gt;secret()&lt;/script&gt;");
+    if (hasRoot) {
+      const rootTag = /<div\b[^>]*\bid="root"[^>]*>/.exec(html);
+      expect(rootTag).not.toBeNull();
+      expect(articleAt).toBe(rootTag.index + rootTag[0].length);
+      const loaderAt = html.indexOf("edgeever-boot-loader");
+      if (loaderAt !== -1) expect(loaderAt).toBeGreaterThan(html.indexOf("</article>", articleAt));
+    } else {
+      expect(html.indexOf("</body>")).toBe(html.indexOf("</article>", articleAt) + "</article>".length);
+    }
+  });
+
   test("marks the note's language as unknown and the generated text as English", async () => {
     const html = await (await render(createDatabase(), `/share/${token}`)).text();
     // The app shell still declares its own language; the note must not inherit it.
