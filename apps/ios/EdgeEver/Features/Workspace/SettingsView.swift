@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppEnvironment.self) var env
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     let onClose: () -> Void
 
     private enum RootTab: Hashable {
@@ -99,6 +100,10 @@ struct SettingsView: View {
         }
         .onChange(of: env.session.session?.entitlementFingerprint) { _, _ in
             cloudAccountStatus = nil
+        }
+        .onChange(of: scenePhase) { previousPhase, nextPhase in
+            guard previousPhase != .active, nextPhase == .active, isCloudSession else { return }
+            Task { await refreshCurrentSettingsView() }
         }
         .onChange(of: env.session.session?.token) { _, _ in
             cloudAccountEmail = nil

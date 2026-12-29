@@ -6,7 +6,7 @@ import { fetch as expoFetch } from "expo/fetch";
 import type { InstanceHealth } from "@edgeever/client/mobile";
 import { buildGitHubFeedbackUrl, formatClientDisplaySize, isClientAheadOfInstance, toDevicePixelScreenSize, type AuthUser } from "@edgeever/shared/mobile-native";
 import { useQuery } from "@tanstack/react-query";
-import { BackHandler, Dimensions, Image, KeyboardAvoidingView, Linking, PixelRatio, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, BackHandler, Dimensions, Image, KeyboardAvoidingView, Linking, PixelRatio, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Activity, ActivityIndicator, Check, ChevronLeft, ChevronRight, Cloud, Copy, ExternalLink, Info, MessageSquare, MonitorSmartphone, Moon, RefreshCw, ShieldCheck, SlidersHorizontal, Sun, UserRound } from "../components/icons";
 import { Pressable, Text } from "../components/LocalizedText";
 import { MobileLegalNoticeCard } from "../components/MobileLegalNoticeCard";
@@ -150,6 +150,7 @@ export const SettingsView = ({
   const [cloudAccountEmail, setCloudAccountEmail] = useState<string | null>(null);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const appStateRef = useRef(AppState.currentState);
   const isCloudSession = isCloudMobileSession(session);
   const cloudStatusQuery = useQuery({
     queryKey: mobileCloudAccountStatusQueryKey(session?.baseUrl),
@@ -187,6 +188,18 @@ export const SettingsView = ({
   useEffect(() => {
     setCloudAccountEmail(null);
   }, [session?.baseUrl, session?.token]);
+
+  useEffect(() => {
+    if (!isCloudSession) return;
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      const previousState = appStateRef.current;
+      appStateRef.current = nextState;
+      if (previousState !== "active" && nextState === "active") {
+        void Promise.all([refreshSession(), cloudStatusQuery.refetch()]);
+      }
+    });
+    return () => subscription.remove();
+  }, [cloudStatusQuery.refetch, isCloudSession, refreshSession]);
 
   const canPullToRefresh =
     activeTab === "system"
