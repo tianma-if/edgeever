@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetch as expoFetch } from "expo/fetch";
 import { useEffect, useState } from "react";
-import { AppState, KeyboardAvoidingView, Modal, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Modal, StyleSheet, View } from "react-native";
 import { ActivityIndicator, ChevronRight, MonitorSmartphone, RefreshCw, Trash2 } from "../components/icons";
 import { Alert, Pressable, Text, TextInput } from "../components/LocalizedText";
 import { AppleLogoIcon, GitHubLogoIcon, GoogleLogoIcon } from "../components/OAuthProviderIcons";
@@ -421,7 +421,7 @@ export const CloudAccountSettingsPanel = ({
         fetchImpl: expoFetch as typeof fetch,
       }),
     retry: 1,
-    staleTime: 10_000,
+    staleTime: 5 * 60 * 1000,
   });
 
   const resolvedEmail = (
@@ -435,16 +435,6 @@ export const CloudAccountSettingsPanel = ({
       onAccountEmailResolved?.(statusQuery.data.account.email);
     }
   }, [onAccountEmailResolved, statusQuery.data?.account.email]);
-
-  useEffect(() => {
-    if (!active) return;
-    const subscription = AppState.addEventListener("change", (nextState) => {
-      if (nextState === "active") {
-        void statusQuery.refetch();
-      }
-    });
-    return () => subscription.remove();
-  }, [active, statusQuery.refetch]);
 
   useEffect(() => {
     if (!active) {

@@ -4,7 +4,6 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppEnvironment.self) var env
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.scenePhase) private var scenePhase
     let onClose: () -> Void
 
     private enum RootTab: Hashable {
@@ -95,18 +94,11 @@ struct SettingsView: View {
         .simultaneousGesture(leftEdgeBackGesture)
         .preferredColorScheme(env.preferences.colorScheme)
         .task(id: tab) {
-            if tab == .system {
-                await loadInstanceDiagnostics()
-            } else if tab == nil && isCloudSession {
-                await loadCloudAccountStatusIfNeeded()
-            }
+            guard tab == .system else { return }
+            await loadInstanceDiagnostics()
         }
-        .task(id: env.session.session?.entitlementFingerprint) {
-            await loadCloudAccountStatusIfNeeded()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, isCloudSession else { return }
-            Task { await loadCloudAccountStatusIfNeeded() }
+        .onChange(of: env.session.session?.entitlementFingerprint) { _, _ in
+            cloudAccountStatus = nil
         }
         .onChange(of: env.session.session?.token) { _, _ in
             cloudAccountEmail = nil

@@ -217,7 +217,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
           : latest.storageUsedBytes,
         ...(latestFingerprint ? { entitlementFingerprint: latestFingerprint } : {}),
       });
-      void queryClient.invalidateQueries({ queryKey: ["mobile", "cloud-account-status"] });
+      void queryClient.resetQueries({ queryKey: ["mobile", "cloud-account-status"] });
     } catch {
       // Non-fatal: the next sync/foreground check will pick up later changes.
     } finally {

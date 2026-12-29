@@ -4,7 +4,6 @@ import SwiftUI
 /// App Store 3.1.1 & 5.1.1(v) compliant: no pricing/external payment links; includes in-app account deletion.
 struct CloudAccountSettingsPanel: View {
     @Environment(AppEnvironment.self) private var env
-    @Environment(\.scenePhase) private var scenePhase
     var initialStatus: CloudAccountStatus? = nil
     let onAccountEmailResolved: ((String?) -> Void)?
     var onStatusResolved: ((CloudAccountStatus) -> Void)? = nil
@@ -57,11 +56,13 @@ struct CloudAccountSettingsPanel: View {
             securitySection
         }
         .task {
-            await loadStatus()
+            if effectiveStatus == nil {
+                await loadStatus()
+            }
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                Task { await loadStatus() }
+        .onChange(of: initialStatus) { _, updated in
+            if let updated {
+                status = updated
             }
         }
         .onChange(of: env.session.session?.entitlementFingerprint) { _, _ in
