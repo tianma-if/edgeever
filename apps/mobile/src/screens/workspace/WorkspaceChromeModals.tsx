@@ -16,8 +16,7 @@ import { NotesActionsModal, SelectionActionBar, SelectionMoreModal } from "../Wo
 import { MoveSelectionModal, TagPickerModal } from "../WorkspacePickers";
 import { RevisionHistoryModal } from "../WorkspaceRevisionHistory";
 import { styles } from "../workspace-styles";
-import { flattenNotebooks } from "../workspace-utils";
-import { ALL_NOTES_ID } from "./useWorkspacePreferences";
+import { resolveCommonSelectionNotebookId } from "./selection-move-utils";
 
 const BottomNavItem = ({
   active = false,
@@ -147,6 +146,7 @@ export const WorkspaceModalsAndSheets = ({
   memoListDensity,
   memoSortMode,
   memoView,
+  moveSelectionError,
   nextSelectionPinValue,
   notebooks,
   notesActionsOpen,
@@ -209,6 +209,7 @@ export const WorkspaceModalsAndSheets = ({
   memoListDensity: MobileMemoListDensity;
   memoSortMode: MemoSortMode;
   memoView: "notebook" | "trash";
+  moveSelectionError?: string | null;
   nextSelectionPinValue: boolean;
   notebooks: Notebook[];
   notesActionsOpen: boolean;
@@ -311,12 +312,13 @@ export const WorkspaceModalsAndSheets = ({
     {selectionMoveOpen ? (
       <MoveSelectionModal
         bottomOffset={58 + safeAreaBottom}
+        errorMessage={moveSelectionError}
         isMoving={isMovingMemos}
         notebooks={notebooks}
         onClose={onCloseSelectionMove}
         onMove={onMoveSelection}
         selectedCount={selectedMemoIds.size}
-        selectedNotebookId={activeNotebookId === ALL_NOTES_ID ? flattenNotebooks(notebooks)[0]?.notebook.id ?? "" : activeNotebookId}
+        selectedNotebookId={resolveCommonSelectionNotebookId(selectedMemos)}
         visible
       />
     ) : null}

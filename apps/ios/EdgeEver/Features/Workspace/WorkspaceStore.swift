@@ -22,6 +22,21 @@ final class WorkspaceStore {
     var startCreatingNotebook = false
     var showActions = false
     var showTagFilterPicker = false
+    var moveFeedback: MoveFeedback?
+    var isUndoingMove = false
+
+    struct MoveUndoGroup: Equatable {
+        let notebookId: String
+        let memoIds: [String]
+    }
+
+    struct MoveFeedback: Equatable {
+        let id = UUID()
+        let count: Int
+        let notebookName: String
+        let undoGroups: [MoveUndoGroup]
+        let isUndone: Bool
+    }
 
     private var searchTask: Task<Void, Never>?
 
@@ -140,6 +155,12 @@ final class WorkspaceStore {
         return !selected.isEmpty && !selected.allSatisfy(\.isPinned)
     }
 
+    var commonSelectionNotebookId: String? {
+        let selected = memos.filter { selectedMemoIds.contains($0.id) }
+        guard let first = selected.first?.notebookId, !first.isEmpty else { return nil }
+        return selected.allSatisfy { $0.notebookId == first } ? first : nil
+    }
+
     func toggleVisibleSelection() {
         let visibleIds = Set(memos.map(\.id))
         if allVisibleMemosSelected {
@@ -220,14 +241,24 @@ final class WorkspaceStore {
         }
     }
 
-    func moveSelection(env: AppEnvironment, notebookId: String) async {
-        guard let scope = env.session.dataScope else { return }
-        for memoId in selectedMemoIds {
-            guard var memo = try? env.mirror.resolveMemo(scope: scope, id: memoId) else { continue }
+    private func applyNotebookMove(
+        env: AppEnvironment,
+        scope: String,
+        memoIds: [String],
+        notebookId: String
+    ) throws -> (movedCount: Int, previousByNotebook: [String: [String]]) {
+        var previousByNotebook: [String: [String]] = [:]
+        var movedCount = 0
+        for memoId in memoIds {
+            guard var memo = try env.mirror.resolveMemo(scope: scope, id: memoId) else { continue }
+            let previousNotebookId = memo.notebookId
+            if previousNotebookId != notebookId && !previousNotebookId.isEmpty {
+                previousByNotebook[previousNotebookId, default: []].append(memo.id)
+            }
             memo.notebookId = notebookId
             memo.updatedAt = EdgeEverDate.nowString()
-            try? env.mirror.upsertMemo(scope: scope, memo: memo)
-            try? env.outbox.enqueueUpdate(
+            try env.mirror.upsertMemo(scope: scope, memo: memo)
+            try env.outbox.enqueueUpdate(
                 scope: scope,
                 payload: MemoUpdatePayload(
                     memoId: memo.id,
@@ -239,10 +270,65 @@ final class WorkspaceStore {
                     tags: memo.tags
                 )
             )
+            movedCount += 1
         }
-        await env.runSyncCycle()
-        clearSelection()
-        reload(env: env)
+        return (movedCount, previousByNotebook)
+    }
+
+    func moveSelection(env: AppEnvironment, notebookId: String) async -> String? {
+        guard let scope = env.session.dataScope else {
+            return env.preferences.t("移动失败，请重试", en: "Could not move notes. Please try again.", pl: "Nie udało się przenieść. Spróbuj ponownie.")
+        }
+        let targetIds = Array(selectedMemoIds)
+        guard !targetIds.isEmpty else { return nil }
+        do {
+            let result = try applyNotebookMove(env: env, scope: scope, memoIds: targetIds, notebookId: notebookId)
+            guard result.movedCount > 0 else {
+                return env.preferences.t("移动失败，请重试", en: "Could not move notes. Please try again.", pl: "Nie udało się przenieść. Spróbuj ponownie.")
+            }
+            await env.runSyncCycle()
+            clearSelection()
+            reload(env: env)
+            let notebookName = notebooks.first { $0.id == notebookId }?.name
+                ?? env.preferences.t("未命名笔记本", en: "Untitled notebook", pl: "Notatnik bez tytułu")
+            let undoGroups = result.previousByNotebook
+                .map { MoveUndoGroup(notebookId: $0.key, memoIds: $0.value) }
+                .sorted { $0.notebookId < $1.notebookId }
+            moveFeedback = MoveFeedback(
+                count: result.movedCount,
+                notebookName: notebookName,
+                undoGroups: undoGroups,
+                isUndone: false
+            )
+            return nil
+        } catch {
+            return env.preferences.t("移动失败，请重试", en: "Could not move notes. Please try again.", pl: "Nie udało się przenieść. Spróbuj ponownie.")
+        }
+    }
+
+    func undoLastMove(env: AppEnvironment) async -> String? {
+        guard let scope = env.session.dataScope,
+              let feedback = moveFeedback,
+              !feedback.isUndone,
+              !feedback.undoGroups.isEmpty else { return nil }
+        isUndoingMove = true
+        defer { isUndoingMove = false }
+        do {
+            for group in feedback.undoGroups {
+                _ = try applyNotebookMove(env: env, scope: scope, memoIds: group.memoIds, notebookId: group.notebookId)
+            }
+            await env.runSyncCycle()
+            reload(env: env)
+            moveFeedback = MoveFeedback(
+                count: feedback.count,
+                notebookName: feedback.notebookName,
+                undoGroups: [],
+                isUndone: true
+            )
+            return nil
+        } catch {
+            return env.preferences.t("撤销失败", en: "Could not undo", pl: "Nie udało się cofnąć")
+        }
     }
 }
 

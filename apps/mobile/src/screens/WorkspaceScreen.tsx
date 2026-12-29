@@ -15,7 +15,9 @@ import type { MemoFilterMode, MemoSortMode } from "@edgeever/client/mobile";
 import { ApiRequestError } from "@edgeever/client/mobile";
 import { Vibration, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Alert } from "../components/LocalizedText";
+import { MOBILE_UI_METRICS } from "@edgeever/shared/mobile-ui";
+import { ActivityIndicator } from "../components/icons";
+import { Alert, Pressable, Text } from "../components/LocalizedText";
 import { DEFAULT_MEMO_TITLE, type MemoDetail } from "@edgeever/shared/mobile-native";
 import { rememberMobileNotebook } from "../lib/preferences";
 import { useMobileClipboardClip } from "../hooks/useMobileClipboardClip";
@@ -71,6 +73,11 @@ import { SettingsView } from "./WorkspaceSettingsView";
 import { MemoDetailModal } from "./WorkspaceMemoDetail";
 import { CreateMemoModal } from "./WorkspaceEditors";
 import { WorkspaceBottomNav, WorkspaceModalsAndSheets } from "./workspace/WorkspaceChromeModals";
+import {
+  buildSelectionMoveUndoGroups,
+  MOVE_FEEDBACK_AUTO_DISMISS_MS,
+  type SelectionMoveFeedback,
+} from "./workspace/selection-move-utils";
 import { useWorkspaceMutations } from "./workspace/useWorkspaceMutations";
 import { useWorkspaceNavigationAndEditors, type RichEditingSession } from "./workspace/useWorkspaceNavigation";
 import { ALL_NOTES_ID, useWorkspacePreferences } from "./workspace/useWorkspacePreferences";
@@ -136,6 +143,19 @@ export const WorkspaceScreen = ({
   const [tagFilterPickerOpen, setTagFilterPickerOpen] = useState(false);
   const [richEditingSession, setRichEditingSession] = useState<RichEditingSession | null>(null);
   const [revisionMemo, setRevisionMemo] = useState<MemoDetail | null>(null);
+  const [moveSelectionError, setMoveSelectionError] = useState<string | null>(null);
+  const [moveFeedback, setMoveFeedback] = useState<SelectionMoveFeedback | null>(null);
+  const moveFeedbackIdRef = useRef(0);
+  useEffect(() => {
+    if (!moveFeedback) {
+      return;
+    }
+    const feedbackId = moveFeedback.id;
+    const timer = setTimeout(() => {
+      setMoveFeedback((current) => (current?.id === feedbackId ? null : current));
+    }, MOVE_FEEDBACK_AUTO_DISMISS_MS);
+    return () => clearTimeout(timer);
+  }, [moveFeedback]);
   const {
     clearSelection,
     enterSelectionMode,
@@ -669,6 +689,20 @@ export const WorkspaceScreen = ({
     client,
     dataScope,
     memoView,
+    onMoveError: (message) => setMoveSelectionError(message),
+    onMoveSuccess: ({ count, notebookId, previousMoves }) => {
+      setMoveSelectionError(null);
+      const targetName = notebooks.find((notebook) => notebook.id === notebookId)?.name ?? localizeMissingNotebookName(resolvedLocale);
+      const undoGroups = buildSelectionMoveUndoGroups(previousMoves, notebookId);
+      moveFeedbackIdRef.current += 1;
+      setMoveFeedback({
+        id: moveFeedbackIdRef.current,
+        kind: "moved",
+        count,
+        notebookName: targetName,
+        undoGroups,
+      });
+    },
     queryClient,
     refreshSyncQueueItems,
     resolvedLocale,
@@ -875,6 +909,7 @@ export const WorkspaceScreen = ({
           memoListDensity={preferences.memoListDensity}
           memoSortMode={memoSortMode}
           memoView={memoView}
+          moveSelectionError={moveSelectionError}
           nextSelectionPinValue={nextSelectionPinValue}
           notebooks={notebooks}
           notesActionsOpen={notesActionsOpen}
@@ -882,16 +917,29 @@ export const WorkspaceScreen = ({
           onCloseNotesActions={() => setNotesActionsOpen(false)}
           onCloseRevision={() => setRevisionMemo(null)}
           onCloseSelectionMore={() => setSelectionMoreOpen(false)}
-          onCloseSelectionMove={() => setSelectionMoveOpen(false)}
+          onCloseSelectionMove={() => {
+            setMoveSelectionError(null);
+            setSelectionMoveOpen(false);
+          }}
           onCloseTagFilter={() => setTagFilterPickerOpen(false)}
           onCloseTemplatePicker={() => setTemplatePickerOpen(false)}
           onClipFromClipboard={() => void clipboardClip.handleClipFromClipboard()}
           onCreateBlank={() => openCreateMemo()}
           onCreateFromTemplate={openCreateFromTemplate}
           onCreateWithSeed={(seed) => openCreateMemo(seed)}
-          onMoveSelection={(notebookId) => mutations.moveMemosMutation.mutate({ memoIds: selectedMemoIdList, notebookId })}
+          onMoveSelection={(notebookId) => {
+            setMoveSelectionError(null);
+            mutations.moveMemosMutation.mutate({
+              memoIds: selectedMemoIdList,
+              notebookId,
+              previousMoves: selectedMemos.map((memo) => ({ memoId: memo.id, notebookId: memo.notebookId })),
+            });
+          }}
           onOpenSelectionMore={() => setSelectionMoreOpen(true)}
-          onOpenSelectionMove={() => setSelectionMoveOpen(true)}
+          onOpenSelectionMove={() => {
+            setMoveSelectionError(null);
+            setSelectionMoveOpen(true);
+          }}
           onOpenTagFilter={() => setTagFilterPickerOpen(true)}
           onPinSelection={() => mutations.pinMemosMutation.mutate({ memoIds: selectedMemoIdList, isPinned: nextSelectionPinValue })}
           onSelectTagFilter={(tag) => {
@@ -924,6 +972,46 @@ export const WorkspaceScreen = ({
           toggleVisibleSelection={toggleVisibleSelection}
           visibleMemos={visibleMemos}
         />
+
+        {!selectionMode && moveFeedback && !(activeView === "settings" && inSettingsSubpage) ? (
+          <View
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.moveFeedbackBanner,
+              { bottom: MOBILE_UI_METRICS.bottomNavigationHeight + safeAreaInsets.bottom + 10 },
+            ]}
+          >
+            <Text numberOfLines={2} style={styles.moveFeedbackText}>
+              {moveFeedback.kind === "undone"
+                ? "已撤销移动"
+                : `已将 ${moveFeedback.count} 条笔记移动到「${moveFeedback.notebookName}」`}
+            </Text>
+            {moveFeedback.kind === "moved" && moveFeedback.undoGroups.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={mutations.undoMoveMemosMutation.isPending}
+                onPress={() => {
+                  const groups = moveFeedback.undoGroups;
+                  void mutations.undoMoveMemosMutation.mutateAsync(groups).then(() => {
+                    moveFeedbackIdRef.current += 1;
+                    setMoveFeedback({
+                      id: moveFeedbackIdRef.current,
+                      kind: "undone",
+                      count: moveFeedback.count,
+                      notebookName: moveFeedback.notebookName,
+                      undoGroups: [],
+                    });
+                  }).catch(() => undefined);
+                }}
+                style={[styles.moveFeedbackUndoButton, mutations.undoMoveMemosMutation.isPending && styles.buttonDisabled]}
+              >
+                {mutations.undoMoveMemosMutation.isPending
+                  ? <ActivityIndicator color="#2a3037" size="small" />
+                  : <Text style={styles.moveFeedbackUndoText}>撤销</Text>}
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
 
         {!selectionMode && !(activeView === "settings" && inSettingsSubpage) ? (
           <WorkspaceBottomNav

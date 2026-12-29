@@ -112,6 +112,15 @@ struct WorkspaceView: View {
                 .background(AppTheme.background)
                 .padding(.bottom, showsBottomChrome ? bottomChromeHeight : 0)
 
+                if !store.selectionMode,
+                   path.isEmpty,
+                   !showSettings,
+                   let feedback = store.moveFeedback {
+                    moveFeedbackBanner(feedback)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, bottomChromeHeight + 10)
+                }
+
                 if store.selectionMode {
                     selectionBar
                 } else if path.isEmpty {
@@ -198,11 +207,19 @@ struct WorkspaceView: View {
                 .presentationDetents([.medium, .large])
             }
             .sheet(isPresented: $showMoveSheet) {
-                MoveNotebookSheet(notebooks: store.notebooks) { notebookId in
-                    Task {
-                        await store.moveSelection(env: env, notebookId: notebookId)
-                        showMoveSheet = false
-                    }
+                MoveNotebookSheet(
+                    notebooks: store.notebooks,
+                    selectedNotebookId: store.commonSelectionNotebookId
+                ) { notebookId in
+                    await store.moveSelection(env: env, notebookId: notebookId)
+                }
+            }
+            .task(id: store.moveFeedback?.id) {
+                guard let feedbackId = store.moveFeedback?.id else { return }
+                try? await Task.sleep(nanoseconds: 4_500_000_000)
+                guard !Task.isCancelled else { return }
+                if store.moveFeedback?.id == feedbackId {
+                    store.moveFeedback = nil
                 }
             }
             .sheet(isPresented: $showSelectionMore, onDismiss: {
@@ -787,6 +804,61 @@ struct WorkspaceView: View {
             Rectangle().fill(AppTheme.border).frame(height: 1)
         }
         .accessibilityIdentifier("selectionBar")
+    }
+
+    private func moveFeedbackBanner(_ feedback: WorkspaceStore.MoveFeedback) -> some View {
+        HStack(spacing: 10) {
+            Text(
+                feedback.isUndone
+                    ? env.preferences.t("已撤销移动", en: "Move undone", pl: "Cofnięto przeniesienie")
+                    : env.preferences.t(
+                        "已将 \(feedback.count) 条笔记移动到「\(feedback.notebookName)」",
+                        en: "Moved \(feedback.count) note(s) to \"\(feedback.notebookName)\"",
+                        pl: "Przeniesiono \(feedback.count) notatek do „\(feedback.notebookName)”"
+                    )
+            )
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(AppTheme.title)
+            .lineLimit(2)
+            Spacer(minLength: 8)
+            if !feedback.isUndone, !feedback.undoGroups.isEmpty {
+                Button {
+                    Task {
+                        if let error = await store.undoLastMove(env: env) {
+                            shareImportAlert = ShareImportAlert(
+                                title: env.preferences.t("撤销失败", en: "Could not undo", pl: "Nie udało się cofnąć"),
+                                message: error
+                            )
+                        }
+                    }
+                } label: {
+                    if store.isUndoingMove {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(AppTheme.title)
+                    } else {
+                        Text(env.preferences.t("撤销", en: "Undo", pl: "Cofnij"))
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(AppTheme.title)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(store.isUndoingMove)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 30)
+                .background(AppTheme.searchFill)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(AppTheme.card)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(AppTheme.border, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .shadow(color: Color.black.opacity(0.08), radius: 10, x: 0, y: 4)
     }
 
     /// Quiet indicator for incremental sync only.

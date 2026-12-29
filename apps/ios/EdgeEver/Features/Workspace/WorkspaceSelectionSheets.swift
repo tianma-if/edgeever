@@ -133,9 +133,12 @@ struct SelectionMoreSheet: View {
 struct MoveNotebookSheet: View {
     @Environment(AppEnvironment.self) private var env
     let notebooks: [Notebook]
-    var onPick: (String) -> Void
+    let selectedNotebookId: String?
+    var onPick: (String) async -> String?
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var pendingNotebookId: String?
+    @State private var moveError: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -170,25 +173,76 @@ struct MoveNotebookSheet: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
 
+            if let moveError {
+                Text(moveError)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.red.opacity(0.08))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+            }
+
             ScrollView {
                 let items = NotebookHierarchy.treeItems(from: notebooks)
                 let visible = NotebookHierarchy.searchVisibleIds(notebooks: notebooks, searchText: query)
-                VStack(spacing: 0) {
+                VStack(spacing: 2) {
                     ForEach(items.filter { visible.contains($0.id) }) { item in
+                        let isPending = pendingNotebookId == item.id
+                        let isSelected = selectedNotebookId == item.id
+                        let isHighlighted = isPending || isSelected
                         Button {
-                            onPick(item.id)
+                            guard pendingNotebookId == nil else { return }
+                            pendingNotebookId = item.id
+                            moveError = nil
+                            Task {
+                                let error = await onPick(item.id)
+                                await MainActor.run {
+                                    pendingNotebookId = nil
+                                    if let error {
+                                        moveError = error
+                                    } else {
+                                        dismiss()
+                                    }
+                                }
+                            }
                         } label: {
-                            Text(item.name)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(AppTheme.title)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.leading, CGFloat(min(item.depth * 18, 54)))
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 48)
+                            HStack(spacing: 10) {
+                                Image(systemName: "folder")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(isHighlighted ? AppTheme.title : AppTheme.secondary)
+                                Text(item.name)
+                                    .font(.system(size: 15, weight: isHighlighted ? .bold : .semibold))
+                                    .foregroundStyle(AppTheme.title)
+                                    .lineLimit(1)
+                                Spacer(minLength: 8)
+                                if isPending {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                        .tint(AppTheme.title)
+                                } else if isSelected {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(AppTheme.title)
+                                }
+                            }
+                            .padding(.leading, CGFloat(min(item.depth * 18, 54)))
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 46)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(isHighlighted ? AppTheme.searchFill : Color.clear)
+                            )
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .disabled(pendingNotebookId != nil)
                     }
                 }
+                .padding(.horizontal, 8)
             }
         }
         .background(AppTheme.card)

@@ -198,4 +198,13 @@ describe("mobile locale translation", () => {
       expect({ locale, untranslated }).toEqual({ locale, untranslated: [] });
     }
   });
+
+  test("translates batch move feedback and error copy", () => {
+    for (const locale of ["en-US", "ja", "pl", "zh-TW"]) {
+      expect(translateMobileText("移动失败，请重试", locale)).not.toBe("移动失败，请重试");
+      expect(translateMobileText("已将 3 条笔记移动到「旅行」", locale)).not.toBe("已将 3 条笔记移动到「旅行」");
+      expect(translateMobileText("已撤销移动", locale)).not.toBe("已撤销移动");
+      expect(translateMobileText("撤销失败", locale)).not.toBe("撤销失败");
+    }
+  });
 });

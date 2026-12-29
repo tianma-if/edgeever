@@ -797,6 +797,7 @@ export const TagPickerModal = ({
 
 export const MoveSelectionModal = ({
   bottomOffset: _bottomOffset,
+  errorMessage,
   isMoving,
   notebooks,
   onClose,
@@ -806,6 +807,7 @@ export const MoveSelectionModal = ({
   visible,
 }: {
   bottomOffset?: number;
+  errorMessage?: string | null;
   isMoving: boolean;
   notebooks: Notebook[];
   onClose: () => void;
@@ -816,14 +818,23 @@ export const MoveSelectionModal = ({
 }) => {
   const safeAreaInsets = useSafeAreaInsets();
   const [searchText, setSearchText] = useState("");
+  const [pendingNotebookId, setPendingNotebookId] = useState<string | null>(null);
   const notebookOptions = flattenNotebooks(notebooks);
   const selectedScroll = useAutoCenterSelectedScrollRow(visible, selectedNotebookId);
 
   useEffect(() => {
     if (visible) {
       setSearchText("");
+    } else {
+      setPendingNotebookId(null);
     }
   }, [visible]);
+
+  useEffect(() => {
+    if (!isMoving) {
+      setPendingNotebookId(null);
+    }
+  }, [isMoving]);
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
@@ -860,6 +871,11 @@ export const MoveSelectionModal = ({
                 </Pressable>
               ) : null}
             </View>
+            {errorMessage ? (
+              <View accessibilityLiveRegion="polite" style={styles.moveSelectionErrorBanner}>
+                <Text style={styles.moveSelectionErrorText}>{errorMessage}</Text>
+              </View>
+            ) : null}
           </View>
           <ScrollView
             contentContainerStyle={styles.moveSelectionList}
@@ -874,15 +890,18 @@ export const MoveSelectionModal = ({
               disabled={isMoving}
               emptyIconSize={28}
               notebooks={notebooks}
-              onSelect={onMove}
+              onSelect={(notebookId) => {
+                setPendingNotebookId(notebookId);
+                onMove(notebookId);
+              }}
               options={notebookOptions}
+              pendingNotebookId={isMoving ? pendingNotebookId : null}
               searchText={searchText}
               showDepthPrefix={false}
               showMemoCount={false}
               selectedNotebookId={selectedNotebookId}
               onRowLayout={selectedScroll.onRowLayout}
             />
-            {isMoving ? <ActivityIndicator color="#525b66" style={styles.listLoadingFooter} /> : null}
           </ScrollView>
         </Pressable>
       </Pressable>
@@ -899,6 +918,7 @@ const NotebookTreeOptionRows = ({
   onRowLayout,
   onSelect,
   options,
+  pendingNotebookId = null,
   searchText,
   selectedNotebookId,
   showDepthPrefix = true,
@@ -912,6 +932,7 @@ const NotebookTreeOptionRows = ({
   onRowLayout?: (notebookId: string, event: LayoutChangeEvent) => void;
   onSelect: (notebookId: string) => void;
   options: NotebookOption[];
+  pendingNotebookId?: string | null;
   searchText: string;
   selectedNotebookId: string;
   showDepthPrefix?: boolean;
@@ -949,15 +970,19 @@ const NotebookTreeOptionRows = ({
 
   return (
     <View style={[styles.notebookTreeRows, compact && styles.notebookTreeRowsCompact]}>
-      {visibleNotebookOptions.map(({ depth, notebook }) => (
+      {visibleNotebookOptions.map(({ depth, notebook }) => {
+        const isPending = pendingNotebookId === notebook.id;
+        const isSelected = selectedNotebookId === notebook.id;
+        const isHighlighted = isPending || isSelected;
+        return (
         <View
           key={notebook.id}
           onLayout={onRowLayout ? (event) => onRowLayout(notebook.id, event) : undefined}
           style={[
             styles.moveNotebookRow,
             compact && styles.moveNotebookRowCompact,
-            selectedNotebookId === notebook.id && styles.moveNotebookRowActive,
-            compact && selectedNotebookId === notebook.id && styles.moveNotebookRowCompactActive,
+            isHighlighted && styles.moveNotebookRowActive,
+            compact && isHighlighted && styles.moveNotebookRowCompactActive,
             depth > 0 && { marginLeft: Math.min(depth * 14, 42) },
           ]}
         >
@@ -967,20 +992,21 @@ const NotebookTreeOptionRows = ({
             </Pressable>
           ) : !collapsible ? (
             <View style={styles.notebookTreeTogglePlaceholder}>
-              <Folder color={selectedNotebookId === notebook.id ? "#2a3037" : "#64748b"} size={17} />
+              <Folder color={isHighlighted ? "#2a3037" : "#64748b"} size={17} />
             </View>
           ) : (
             <View style={styles.notebookTreeTogglePlaceholder} />
           )}
-          <Pressable disabled={disabled} onPress={() => onSelect(notebook.id)} style={[styles.moveNotebookSelectArea, disabled && styles.buttonDisabled]}>
-            <Text numberOfLines={1} style={[styles.panelValue, compact && selectedNotebookId === notebook.id && styles.moveNotebookTextCompactActive]}>
+          <Pressable disabled={disabled} onPress={() => onSelect(notebook.id)} style={[styles.moveNotebookSelectArea, disabled && !isPending && styles.buttonDisabled]}>
+            <Text numberOfLines={1} style={[styles.panelValue, compact && isHighlighted && styles.moveNotebookTextCompactActive]}>
               {showDepthPrefix && depth > 0 ? `${"· ".repeat(depth)}${notebook.name}` : notebook.name}
             </Text>
             {showMemoCount ? <Text style={styles.panelLabel}>{notebook.memoCount} 条笔记</Text> : null}
           </Pressable>
-          {selectedNotebookId === notebook.id ? <Check color="#2a3037" size={18} /> : null}
+          {isPending ? <ActivityIndicator color="#2a3037" size="small" /> : isSelected ? <Check color="#2a3037" size={18} /> : null}
         </View>
-      ))}
+        );
+      })}
     </View>
   );
 };
