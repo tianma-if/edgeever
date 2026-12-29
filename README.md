@@ -38,7 +38,7 @@ EdgeEver is a modern, open-source notes and knowledge base workspace. It preserv
 > 💡 **Serverless & 100% Free to Self-Host**: Run EdgeEver within Cloudflare's free quotas with no server costs, or self-host the same app on your own VPS, NAS, or home server via Docker.
 
 > ☁️ **Prefer zero setup or maintenance? Use Official Hosted EdgeEver**<br />
-> One-click sign-in, instant all-device sync, and automatic updates—no setup, upgrades, or backups to worry about. Start with a **30-day free trial (no credit card)**; annual one-time pass, manual renewal only. 🎉 **New Year Early-Bird 25% Off** through Jan 15, 2027 (auto-applied at checkout, from **$36/yr** / $3/mo) — [Start Free Trial →](https://app.edgeever.app/) · [View Pricing](https://edgeever.org/en/pricing/)
+> One-click sign-in, instant all-device sync, and automatic updates—no setup, upgrades, or backups to worry about. Start with a **30-day free trial**; annual one-time pass, manual renewal only. 🎉 **New Year Early-Bird 25% Off** through Jan 15, 2027 (auto-applied at checkout, from **$36/yr** / $3/mo) — [Start Free Trial →](https://app.edgeever.app/) · [View Pricing](https://edgeever.org/en/pricing/)
 
 > ⭐ If EdgeEver is useful to you, consider giving it a Star. Your support helps more people discover the project.
 
@@ -117,7 +117,7 @@ Beyond personal notes and a knowledge base, EdgeEver also scales on demand into:
 
 ## Deployment
 
-> ☁️ **Rather skip Cloudflare or Docker setup?** Use official hosted EdgeEver: one-click sign-in, **30-day free trial (no credit card)**, and lossless ZIP export anytime if you later switch to self-hosting. 🎉 **New Year Early-Bird 25% Off** through Jan 15, 2027 (from **$36/yr**, manual renewal only) — [Start Free Trial →](https://app.edgeever.app/) · [View Pricing](https://edgeever.org/en/pricing/)
+> ☁️ **Rather skip Cloudflare or Docker setup?** Use official hosted EdgeEver: one-click sign-in, **30-day free trial**, and lossless ZIP export anytime if you later switch to self-hosting. 🎉 **New Year Early-Bird 25% Off** through Jan 15, 2027 (from **$36/yr**, manual renewal only) — [Start Free Trial →](https://app.edgeever.app/) · [View Pricing](https://edgeever.org/en/pricing/)
 
 Cloudflare is the recommended zero-server deployment. Docker is available for users who prefer a VPS, NAS, or home server.
 
