@@ -2293,6 +2293,7 @@ export const zhCN = {
     cloudTrial: "试用中",
     cloudTrialDaysLeft: "试用剩余 {{days}} 天",
     cloudTrialBuy: "购买",
+    cloudReadOnly: "只读模式",
     cloudPromo: {
       campaigns: {
         new_year_early_bird: "元旦早鸟特惠",

@@ -122,6 +122,7 @@ export const NotebookPane = ({
   onDiscardConflicts,
   demoMode = false,
   cloud = null,
+  cloudReadOnly = false,
   onResetDemo,
   isResettingDemo = false,
   collapsed = false,
@@ -171,6 +172,7 @@ export const NotebookPane = ({
   isLoggingOut: boolean;
   demoMode?: boolean;
   cloud?: CloudInstanceInfo | null;
+  cloudReadOnly?: boolean;
   onResetDemo?: () => void;
   isResettingDemo?: boolean;
   collapsed?: boolean;
@@ -215,8 +217,16 @@ export const NotebookPane = ({
   const desktopClient = typeof window !== "undefined" && window.edgeeverDesktop?.isAvailable === true;
   const sidebarBillingLink = isMobileAppShell() ? null : resolveBillingLink(cloud?.billingUrl, desktopClient);
   const trialDaysRemaining = cloudTier === "trial" ? computeTrialDaysRemaining(cloud?.trialEndsAt) : null;
-  const showSidebarTrialLink = cloudTier === "trial" && Boolean(sidebarBillingLink);
-  const trialEndingSoon = trialDaysRemaining !== null && trialDaysRemaining <= 3;
+  const showSidebarTrialLink =
+    (cloudTier === "trial" || cloudTier === "free" || cloudReadOnly) && Boolean(sidebarBillingLink);
+  const trialEndingSoon = cloudReadOnly || (trialDaysRemaining !== null && trialDaysRemaining <= 3);
+  const sidebarBillingStatusLabel = cloudReadOnly
+    ? t("accountInfo.cloudReadOnly")
+    : cloudTier === "trial"
+      ? (trialDaysRemaining !== null
+        ? t("accountInfo.cloudTrialDaysLeft", { days: trialDaysRemaining })
+        : t("accountInfo.cloudTrial"))
+      : t("accountInfo.cloudPlans.free");
   const activeCloudPromo = showSidebarTrialLink ? resolveActiveCloudPromo(cloud?.promo) : null;
   const promoCampaignLabel = activeCloudPromo
     ? t(`accountInfo.cloudPromo.campaigns.${activeCloudPromo.campaign}`)
@@ -716,6 +726,7 @@ export const NotebookPane = ({
               onClick={(event) => handleCloudBillingLinkClick(event, sidebarBillingLink)}
               title={promoTooltip}
               data-cloud-trial-entry="true"
+              data-cloud-readonly-entry={cloudReadOnly ? "true" : undefined}
               data-cloud-promo-active={activeCloudPromo ? "true" : undefined}
               className={cn(
                 "group w-full rounded-lg border px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70",
@@ -744,9 +755,7 @@ export const NotebookPane = ({
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[11px] leading-4">
                     <span className="min-w-0 truncate text-slate-500 dark:text-slate-400">
-                      {trialDaysRemaining !== null
-                        ? t("accountInfo.cloudTrialDaysLeft", { days: trialDaysRemaining })
-                        : t("accountInfo.cloudTrial")}
+                      {sidebarBillingStatusLabel}
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-slate-900 underline decoration-slate-900/45 underline-offset-[3px] transition-colors group-hover:decoration-slate-900 dark:text-slate-100 dark:decoration-slate-100/45 dark:group-hover:decoration-slate-100">
                       <span>{t("accountInfo.cloudTrialBuy")}</span>
@@ -761,9 +770,7 @@ export const NotebookPane = ({
               ) : (
                 <>
                   <span className="min-w-0 truncate text-slate-600">
-                    {trialDaysRemaining !== null
-                      ? t("accountInfo.cloudTrialDaysLeft", { days: trialDaysRemaining })
-                      : t("accountInfo.cloudTrial")}
+                    {sidebarBillingStatusLabel}
                   </span>
                   <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-slate-900 underline decoration-slate-900/45 underline-offset-[3px] transition-colors group-hover:decoration-slate-900">
                     <span>{t("accountInfo.cloudTrialBuy")}</span>

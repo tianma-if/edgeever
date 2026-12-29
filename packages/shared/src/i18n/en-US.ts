@@ -2268,6 +2268,7 @@ export const enUS = {
     cloudTrial: "Trial",
     cloudTrialDaysLeft: "Trial {{days}}d left",
     cloudTrialBuy: "Buy",
+    cloudReadOnly: "Read-only",
     cloudPromo: {
       campaigns: {
         new_year_early_bird: "New Year Early-Bird",

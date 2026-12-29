@@ -2282,6 +2282,7 @@ export const pl = {
     cloudTrial: "Okres próbny",
     cloudTrialDaysLeft: "Test: jeszcze {{days}} d.",
     cloudTrialBuy: "Kup",
+    cloudReadOnly: "Tylko do odczytu",
     cloudPromo: {
       campaigns: {
         new_year_early_bird: "Oferta Noworoczna",

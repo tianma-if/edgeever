@@ -2282,6 +2282,7 @@ export const ja = {
     cloudTrial: "トライアル中",
     cloudTrialDaysLeft: "試用残り{{days}}日",
     cloudTrialBuy: "購入",
+    cloudReadOnly: "読み取り専用",
     cloudPromo: {
       campaigns: {
         new_year_early_bird: "新年アーリーバード",

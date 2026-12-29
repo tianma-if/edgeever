@@ -2442,6 +2442,7 @@ export const fr = {
     cloudTrial: "Essai",
     cloudTrialDaysLeft: "Essai : {{days}} j",
     cloudTrialBuy: "Acheter",
+    cloudReadOnly: "Lecture seule",
     cloudPromo: {
       campaigns: {
         new_year_early_bird: "Offre Nouvel An",

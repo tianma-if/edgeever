@@ -2293,6 +2293,7 @@ export const ru = {
     cloudTrial: "Пробный период",
     cloudTrialDaysLeft: "Пробный: {{days}} дн.",
     cloudTrialBuy: "Купить",
+    cloudReadOnly: "Только чтение",
     cloudPromo: {
       campaigns: {
         new_year_early_bird: "Новогодняя акция",

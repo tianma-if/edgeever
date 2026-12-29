@@ -56,6 +56,7 @@ type WorkspaceSidebarAndListProps = {
   authRequired: boolean;
   user: AuthUser | null;
   cloud?: CloudInstanceInfo | null;
+  cloudReadOnly?: boolean;
   demoMode: boolean;
   isLoggingOut: boolean;
   onLogout: () => void;
@@ -122,6 +123,7 @@ export const WorkspaceSidebarAndList = ({
   authRequired,
   user,
   cloud = null,
+  cloudReadOnly = false,
   demoMode,
   isLoggingOut,
   onLogout,
@@ -215,6 +217,7 @@ export const WorkspaceSidebarAndList = ({
                     authRequired={authRequired}
                     user={user}
                     cloud={cloud}
+                    cloudReadOnly={cloudReadOnly}
                     selectedNotebookId={selection.selectedNotebookId}
                     view={memoView}
                     canCreateMemo={queries.canCreateMemo}

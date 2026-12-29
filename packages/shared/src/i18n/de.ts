@@ -2442,6 +2442,7 @@ export const de = {
     "cloudTrial": "Testphase",
     "cloudTrialDaysLeft": "Test: noch {{days}} T.",
     "cloudTrialBuy": "Kaufen",
+    "cloudReadOnly": "Schreibgeschützt",
     "cloudPromo": {
       "campaigns": {
         "new_year_early_bird": "Neujahrs-Early-Bird",

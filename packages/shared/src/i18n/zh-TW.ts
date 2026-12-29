@@ -2293,6 +2293,7 @@ export const zhTW = {
     cloudTrial: "試用中",
     cloudTrialDaysLeft: "試用剩餘 {{days}} 天",
     cloudTrialBuy: "購買",
+    cloudReadOnly: "唯讀模式",
     cloudPromo: {
       campaigns: {
         new_year_early_bird: "新年早鳥特惠",

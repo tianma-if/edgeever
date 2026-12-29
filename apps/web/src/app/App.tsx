@@ -470,6 +470,7 @@ const AuthenticatedWorkspace = ({
           demoMode={session.demoMode}
           allowExternalObjectStorage={session.allowExternalObjectStorage ?? true}
           cloud={session.cloud ?? null}
+          cloudReadOnly={session.readOnly === true}
           isLoggingOut={logoutMutation.isPending}
           user={session.user}
           onLogout={() => logoutMutation.mutate()}
