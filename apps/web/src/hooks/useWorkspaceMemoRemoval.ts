@@ -30,6 +30,7 @@ type UseWorkspaceMemoRemovalOptions = {
   activePane: Pane;
   clearMemoSelection: () => void;
   memos: MemoSummary[];
+  onDeletingMemoIds?: (memoIds: ReadonlySet<string>) => void;
   queryClient: QueryClient;
   repository: Pick<EdgeEverRepository, "deleteMemos" | "deleteMemo" | "emptyTrash">;
   selectedMemoId: string | null;
@@ -44,6 +45,7 @@ export const useWorkspaceMemoRemoval = ({
   activePane,
   clearMemoSelection,
   memos,
+  onDeletingMemoIds,
   queryClient,
   repository,
   selectedMemoId,
@@ -57,6 +59,7 @@ export const useWorkspaceMemoRemoval = ({
     mutationFn: repository.deleteMemos,
     onMutate: async (variables): Promise<MemoDeleteOptimisticContext> => {
       const deletedMemoIds = new Set(variables.memoIds);
+      onDeletingMemoIds?.(deletedMemoIds);
       await Promise.all([
         queryClient.cancelQueries({ queryKey: ["memos"] }),
         queryClient.cancelQueries({ queryKey: ["memo"] }),
@@ -106,6 +109,7 @@ export const useWorkspaceMemoRemoval = ({
     },
     onMutate: async (variables): Promise<MemoDeleteOptimisticContext> => {
       const deletedMemoIds = new Set([variables.memoId]);
+      onDeletingMemoIds?.(deletedMemoIds);
       await Promise.all([
         queryClient.cancelQueries({ queryKey: ["memos"] }),
         queryClient.cancelQueries({ queryKey: ["memo", variables.memoId] }),

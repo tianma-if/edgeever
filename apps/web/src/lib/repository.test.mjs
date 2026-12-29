@@ -1549,6 +1549,33 @@ describe("web repository note reads and writes", () => {
     }
   });
 
+  test("does not resurrect a pending local deletion when a remote getMemo snapshot arrives", async () => {
+    const restoreNetwork = installNetwork({ online: true });
+    const memo = { ...remoteMemoFixture("memo-del-race", { title: null, contentMarkdown: "" }), scope: SCOPE };
+    await localDb.memos.put(memo);
+    const repository = createWebRepository(SCOPE);
+    await repository.deleteMemo(memo.id);
+
+    let refreshedEvents = 0;
+    const onRefreshed = () => { refreshedEvents += 1; };
+    window.addEventListener("edgeever:memo-detail-refreshed", onRefreshed);
+    const restoreApi = stubApi({
+      getMemo: async (id) => ({
+        memo: remoteMemoFixture(id, { title: null, contentMarkdown: "", isDeleted: false, updatedAt: memo.updatedAt }),
+      }),
+    });
+    try {
+      await repository.getMemo(memo.id, false);
+      await tick(20);
+      expect((await localDb.memos.get([SCOPE, memo.id]))?.isDeleted).toBe(true);
+      expect(refreshedEvents).toBe(0);
+    } finally {
+      window.removeEventListener("edgeever:memo-detail-refreshed", onRefreshed);
+      restoreApi();
+      restoreNetwork();
+    }
+  });
+
   test("loads revisions from the server on a cold mirror and from the mirror afterwards", async () => {
     const restoreNetwork = installNetwork({ online: true });
     const revision = { id: "rev-1", memoId: "memo-1", revision: 1, title: "Old", contentMarkdown: "Old body", tags: [], createdAt: "2026-01-01T00:00:00.000Z" };

@@ -469,6 +469,12 @@ export function useWorkspaceMutations({
     activePane,
     clearMemoSelection,
     memos,
+    onDeletingMemoIds: (deletedMemoIds) => {
+      if (pendingCreatedMemoIdRef.current && deletedMemoIds.has(pendingCreatedMemoIdRef.current)) {
+        clearPendingCreatedMemo();
+      }
+      setCreatedMemoEditId((current) => (current && deletedMemoIds.has(current) ? null : current));
+    },
     queryClient,
     repository,
     selectedMemoId,

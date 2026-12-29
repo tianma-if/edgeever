@@ -160,9 +160,16 @@ export const useWorkspaceQueuedSync = ({
           }
           if (item.kind === "memo.create") {
             const remappedMemo = await getLocalMemo(localDataScope, memo.id);
-            applyMemoIdMappings(new Map([[item.memoId, memo.id]]));
-            if (remappedMemo) {
-              queryClient.setQueryData(["memo", memo.id, remappedMemo.isDeleted ? "trash" : "notebook"], { memo: remappedMemo });
+            if (remappedMemo?.isDeleted) {
+              if (pendingCreatedMemoIdRef.current === item.memoId || pendingCreatedMemoIdRef.current === memo.id) {
+                pendingCreatedMemoIdRef.current = null;
+              }
+              setCreatedMemoEditId((current) => (current === item.memoId || current === memo.id ? null : current));
+            } else {
+              applyMemoIdMappings(new Map([[item.memoId, memo.id]]));
+              if (remappedMemo) {
+                queryClient.setQueryData(["memo", memo.id, "notebook"], { memo: remappedMemo });
+              }
             }
           } else if (item.kind === "memo.update") {
             if (await putSyncedMemoUpdate(localDataScope, memo)) {

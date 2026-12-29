@@ -83,6 +83,14 @@ describe("desktop create-note wiring", () => {
     expect(editorSource).toContain("updateEditorMemoFieldsForRenderedMemo(");
   });
 
+  test("clears pending created-note selection on delete and ignores deleted remaps", () => {
+    const removalSource = readFileSync(new URL("../hooks/useWorkspaceMemoRemoval.ts", import.meta.url), "utf8");
+    expect(removalSource).toContain("onDeletingMemoIds?.(deletedMemoIds)");
+    expect(workspaceSource).toContain("clearPendingCreatedMemo()");
+    expect(workspaceSource).toContain("setCreatedMemoEditId");
+    expect(queuedSyncSource).toContain("if (remappedMemo?.isDeleted)");
+  });
+
   test("shows a content-area overlay while a WeChat chat import is pending or running", () => {
     const rightPaneSource = readFileSync(new URL("./workspace/WorkspaceRightPane.tsx", import.meta.url), "utf8");
     const combinedWorkspaceSource = `${workspaceSource}\n${rightPaneSource}`;
