@@ -3,7 +3,7 @@
     <img src="../../assets/brand/edgeever-icon.svg" alt="Logo EdgeEver" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>Ứng dụng ghi chú tích hợp AI nguyên bản & giải pháp thay thế Notion / Obsidian / Evernote. Đồng bộ tức thì đa nền tảng, ghi chú đa định dạng (bảng, bảng trắng, sơ đồ tư duy, biểu đồ, poster), trình kết nối ngoài, Web Clipper & MCP. Miễn phí 100% trên Cloudflare hoặc tự triển khai với Docker.</b>
+    <b>Ứng dụng ghi chú tích hợp AI nguyên bản & giải pháp thay thế Notion / Obsidian / Evernote. Đồng bộ tức thì đa nền tảng, ghi chú đa định dạng (bảng, bảng trắng, sơ đồ tư duy, biểu đồ, poster), trình kết nối ngoài, Web Clipper & MCP. Dùng ngay trên đám mây chính thức hoặc tự lưu trữ mã nguồn mở trên Cloudflare / Docker.</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -23,7 +23,7 @@
   <p>
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Nhóm Telegram</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 Bản Demo trực tuyến</a> &nbsp;|&nbsp;
-    <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud (Sắp ra mắt)</a> &nbsp;|&nbsp;
+    <a href="https://edgeever.org/en/pricing/?ref=gh-readme-nav">☁️ EdgeEver Cloud (Dùng thử 30 ngày · Giảm 25%)</a> &nbsp;|&nbsp;
     <a href="#ứng-dụng-đa-nền-tảng-và-tiện-ích-trình-duyệt">📱 Ứng dụng & Tiện ích</a> &nbsp;|&nbsp;
     <a href="#features">Bảng tính năng & Khả năng</a> &nbsp;|&nbsp;
     <a href="../../docs/note-migration-guide.en-US.md">📥 Di chuyển ghi chú</a>
@@ -35,12 +35,11 @@
 
 EdgeEver là không gian làm việc ghi chú và cơ sở tri thức mã nguồn mở hiện đại. Dự án giữ nguyên quy trình làm việc ba khung kinh điển, hiệu suất cao (Cây thư mục · Danh sách ghi chú · Trình soạn thảo), đồng thời mang đến kiến trúc dữ liệu mở và khả năng tích hợp AI Agent liền mạch để bạn toàn quyền làm chủ dữ liệu và nâng cao năng suất thông minh.
 
-> 💡 **Serverless & Miễn phí 100% mãi mãi**
-> EdgeEver có thể vận hành hoàn toàn trong hạn mức miễn phí của Cloudflare mà không cần mua máy chủ hay bảo trì VPS. Nếu muốn dùng VPS, NAS hoặc máy chủ tại nhà, bạn có thể triển khai cùng ứng dụng này bằng Docker.
->
-> Không muốn tự triển khai hay bảo trì? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** sắp ra mắt, sẵn sàng dùng ngay.
+> ☁️ **Không cần cấu hình, dùng được ngay: EdgeEver Cloud chính thức (Dùng thử miễn phí 30 ngày)**<br />
+> **Không cần kiến thức kỹ thuật — đăng nhập một chạm và dùng ngay như mọi ứng dụng ghi chú đám mây quen thuộc**, **đồng bộ tức thì trên máy tính, điện thoại và trình duyệt không giới hạn thiết bị**, đã bao gồm tự động cập nhật, chia sẻ công khai và sao lưu đám mây. **Không khóa dữ liệu**: xuất toàn bộ chỉ với một cú nhấp hoặc chuyển sang tự lưu trữ bất cứ lúc nào.<br />
+> 🎉 **Ưu đãi Năm Mới giảm 25%** (đến 15/01/2027): ~~$48~~ **$36/năm** ($3/tháng, thanh toán năm một lần **không tự động gia hạn** & hoàn tiền 100% trong 14 ngày) 👉 **[Dùng thử miễn phí 30 ngày →](https://app.edgeever.app/?ref=gh-readme-top)** · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 
-> ⭐ Nếu EdgeEver hữu ích với bạn, hãy tặng dự án một ngôi sao (Star). Sự ủng hộ của bạn giúp nhiều người biết đến dự án hơn.
+> 💡 **Thích tự triển khai? Tự lưu trữ mã nguồn mở**: Triển khai chính mã nguồn đầy đủ này lên tài khoản Cloudflare cá nhân hoặc chạy bằng Docker trên VPS / NAS riêng ([xem hướng dẫn triển khai bên dưới](#triển-khai)). Nếu EdgeEver hữu ích, hãy tặng dự án một ⭐ **Star**!
 
 ## Tại sao chọn EdgeEver
 
@@ -117,7 +116,7 @@ Bên cạnh ghi chú cá nhân và cơ sở tri thức, EdgeEver còn mở rộn
 
 ## Triển khai
 
-> ☁️ Chỉ muốn tập trung viết lách và quản lý kiến thức mà không phải bận tâm đến việc triển khai hay bảo trì? Hãy theo dõi phiên bản lưu trữ chính thức sắp ra mắt **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** — sẵn sàng sử dụng ngay.
+> ☁️ **Không muốn tự làm các bước triển khai bên dưới?** **[Dùng ngay EdgeEver Cloud chính thức →](https://app.edgeever.app/?ref=gh-readme-deploy)** (**dùng thử miễn phí 30 ngày**, đồng bộ mọi thiết bị không cần cấu hình, xuất toàn bộ dữ liệu về tự lưu trữ bất cứ lúc nào; 🎉 **giảm 25% dịp Năm Mới** đến 15/01/2027: ~~$48~~ **$36/năm**, không tự động trừ tiền · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-deploy))
 
 Cloudflare là phương án triển khai không cần máy chủ được khuyến nghị. Docker dành cho người dùng muốn chạy trên VPS, NAS hoặc máy chủ tại nhà.
 

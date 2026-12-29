@@ -18,6 +18,8 @@ const termsHref = getCanonicalContentPath(siteLocale, "/terms");
 const privacyHref = getLocalizedPath(siteLocale, "/privacy");
 const refundHref = getCanonicalContentPath(siteLocale, "/refund");
 const contactHref = getLocalizedPath(siteLocale, "/contact");
+const pricingCloudAppHref = `${OFFICIAL_LINKS.cloudApp}?ref=site-pricing`;
+const pricingCloudBillingHref = `${OFFICIAL_LINKS.cloudBilling}?ref=site-pricing`;
 
 interface PricingPlan {
   id: string;
@@ -107,10 +109,10 @@ const copy: {
           promoTag: "新年早鸟 75 折",
           sub: "折合 ¥8.0/月 · 结算自动应用 75 折（至 2027-01-15）· 海外 $36/年（原价 $48）",
           cta: "免费试用 30 天 · 开通 Pro",
-          ctaHref: OFFICIAL_LINKS.cloudBilling,
+          ctaHref: pricingCloudBillingHref,
           ctaExternal: true,
           secondaryLabel: "或直接进入云端工作区",
-          secondaryHref: OFFICIAL_LINKS.cloudApp,
+          secondaryHref: pricingCloudAppHref,
           secondaryExternal: true,
           highlighted: true,
           features: [
@@ -133,10 +135,10 @@ const copy: {
           promoTag: "新年早鸟 75 折",
           sub: "折合 ¥16.1/月 · 结算自动应用 75 折（至 2027-01-15）· 海外 $72/年（原价 $96）",
           cta: "免费试用 30 天 · 开通 Ultra",
-          ctaHref: OFFICIAL_LINKS.cloudBilling,
+          ctaHref: pricingCloudBillingHref,
           ctaExternal: true,
           secondaryLabel: "或直接进入云端工作区",
-          secondaryHref: OFFICIAL_LINKS.cloudApp,
+          secondaryHref: pricingCloudAppHref,
           secondaryExternal: true,
           highlighted: false,
           features: [
@@ -229,10 +231,10 @@ const copy: {
           promoTag: "New Year · 25% off",
           sub: "$3/mo equivalent · Auto-applied through Jan 15, 2027 (reg. $48/yr) · No auto-renewal",
           cta: "Start 30-Day Free Trial · Get Pro",
-          ctaHref: OFFICIAL_LINKS.cloudBilling,
+          ctaHref: pricingCloudBillingHref,
           ctaExternal: true,
           secondaryLabel: "or open cloud workspace directly",
-          secondaryHref: OFFICIAL_LINKS.cloudApp,
+          secondaryHref: pricingCloudAppHref,
           secondaryExternal: true,
           highlighted: true,
           features: [
@@ -255,10 +257,10 @@ const copy: {
           promoTag: "New Year · 25% off",
           sub: "$6/mo equivalent · Auto-applied through Jan 15, 2027 (reg. $96/yr) · No auto-renewal",
           cta: "Start 30-Day Free Trial · Get Ultra",
-          ctaHref: OFFICIAL_LINKS.cloudBilling,
+          ctaHref: pricingCloudBillingHref,
           ctaExternal: true,
           secondaryLabel: "or open cloud workspace directly",
-          secondaryHref: OFFICIAL_LINKS.cloudApp,
+          secondaryHref: pricingCloudAppHref,
           secondaryExternal: true,
           highlighted: false,
           features: [
@@ -331,7 +333,7 @@ const copy: {
         </div>
 
         <a
-          href={OFFICIAL_LINKS.cloudApp}
+          href={pricingCloudAppHref}
           target="_blank"
           rel="noopener noreferrer"
           class="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
@@ -473,7 +475,7 @@ const copy: {
 
         <div class="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
           <a
-            href={OFFICIAL_LINKS.cloudApp}
+            href={pricingCloudAppHref}
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-brand px-7 py-3 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
@@ -482,7 +484,7 @@ const copy: {
             <Icon class="h-4 w-4" name="bx:bx-right-arrow-alt" aria-hidden="true" />
           </a>
           <a
-            href={OFFICIAL_LINKS.cloudBilling}
+            href={pricingCloudBillingHref}
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-surface px-6 py-3 text-sm font-semibold text-ink hover:bg-surface-strong transition-colors"

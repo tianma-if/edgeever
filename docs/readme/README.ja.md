@@ -3,7 +3,7 @@
     <img src="../../assets/brand/edgeever-icon.svg" alt="EdgeEver のロゴ" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>AI ネイティブノートアプリ＆ Notion / Obsidian / Evernote 代替ツール。全プラットフォーム瞬時同期、多彩なノート形式（テーブル、ホワイトボード、マインドマップ、図表、ポスター）、外部コネクタ、Web クリッパー、MCP に対応。Cloudflare で 100% 無料運用または Docker 自前運用。</b>
+    <b>AI ネイティブノートアプリ＆ Notion / Obsidian / Evernote 代替ツール。全プラットフォーム瞬時同期、多彩なノート形式（テーブル、ホワイトボード、マインドマップ、図表、ポスター）、外部コネクタ、Web クリッパー、MCP に対応。公式クラウドですぐ使えるほか、Cloudflare や Docker での OSS セルフホストにも対応。</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -23,7 +23,7 @@
   <p>
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram グループ</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 オンラインデモ</a> &nbsp;|&nbsp;
-    <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud（近日公開）</a> &nbsp;|&nbsp;
+    <a href="https://edgeever.org/en/pricing/?ref=gh-readme-nav">☁️ 公式マネージド版（30日間無料・25%オフ）</a> &nbsp;|&nbsp;
     <a href="#全プラットフォームクライアントと拡張機能">📱 クライアントと拡張機能</a> &nbsp;|&nbsp;
     <a href="#features">機能とワークフローマトリクス</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.md">📥 ノート移行ガイド</a>
@@ -35,12 +35,11 @@
 
 EdgeEver は、オープンソースのノートと知識ベースの作業領域です。クラシックで高効率な三ペインの作業体験（ツリー階層・ノート一覧・エディタ）を継承しつつ、データを自分で持ち、AI Agent と連携できます。
 
-> 💡 **サーバーレス、ずっと無料**
-> EdgeEver は Cloudflare の無料枠内で動かせ、サーバーを借りたり保守したりする必要はありません。VPS、NAS、自宅サーバーを使いたい場合は、同じアプリを Docker で導入できます。
->
-> 構築や運用なしでそのまま使いたい場合は、すぐに使い始められる公式マネージド版 **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** が近日公開予定です。
+> ☁️ **設定不要ですぐ使える：公式マネージド版 EdgeEver（30日間無料トライアル）**<br />
+> **専門知識は一切不要。一般的なクラウドノートと同じようにワンクリックでログインするだけ**で、**PC・スマホ・Web を台数無制限でリアルタイム同期**でき、自動アップデート・公開共有・クラウド復元バックアップまですべてお任せ。**データの囲い込みなし**で、いつでも一括エクスポートやセルフホストへの移行が可能です。<br />
+> 🎉 **新年早割 25% OFF**（2027-01-15 まで）：~~$48~~ **$36/年**〜（月あたり $3・**自動更新なしの年額パス**・14日間全額返金保証） 👉 **[30日間無料で試す →](https://app.edgeever.app/?ref=gh-readme-top)** · [料金プランを見る](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 
-> ⭐ EdgeEver が役に立ったら、Star をお願いします。発見のきっかけになります。
+> 💡 **自分で構築したい方は OSS セルフホストも可能**：同じ完全なコードベースをご自身の Cloudflare アカウントや、自宅 VPS / NAS の Docker にデプロイできます（[下記の導入ガイドを見る](#導入)）。役に立ったらぜひ ⭐ **Star** をお願いします！
 
 ## なぜ EdgeEver か
 
@@ -117,7 +116,7 @@ EdgeEver は、オープンソースのノートと知識ベースの作業領�
 
 ## 導入
 
-> ☁️ 構築や運用の手間を気にせず、執筆とナレッジ管理に集中したい方へ。近日公開予定の公式マネージド版 **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** をぜひチェックしてみてください。すぐに使い始められます。
+> ☁️ **下記の導入手順をスキップしたい方へ：** **[公式マネージド版をすぐ始める →](https://app.edgeever.app/?ref=gh-readme-deploy)**（**30日間無料トライアル**・設定ゼロで全端末同期、後からいつでもセルフホストへ完全エクスポート移行可能。🎉 **2027-01-15 まで新年早割 25% OFF**：~~$48~~ **$36/年**〜、自動更新なし · [料金プラン](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)）
 
 Cloudflare が、サーバーを持たない導入の推奨です。VPS、NAS、自宅サーバーなら Docker も使えます。
 

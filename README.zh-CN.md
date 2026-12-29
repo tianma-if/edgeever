@@ -3,7 +3,7 @@
     <img src="assets/brand/edgeever-icon.svg" alt="EdgeEver Logo" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>AI 原生笔记应用与 Notion / Obsidian / 印象笔记替代方案。支持全平台瞬时同步、多形态富笔记（多维表格、白板、思维导图、图表、海报）、外部连接器、网页剪藏与原生 MCP。Cloudflare 100% 免费托管或 Docker 自托管。</b>
+    <b>AI 原生笔记应用与 Notion / Obsidian / 印象笔记替代方案。支持全平台瞬时同步、多形态富笔记（多维表格、白板、思维导图、图表、海报）、外部连接器、网页剪藏与原生 MCP。支持官方云开箱即用，也可通过 Cloudflare 或 Docker 开源自托管。</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -23,7 +23,7 @@
   <p>
     <a href="#wechat-group"><img src="assets/readme/community/wechat.svg" alt="WeChat" width="16" height="16" align="absmiddle" /> 微信交流群</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 在线演示</a> &nbsp;|&nbsp;
-    <a href="https://edgeever.org/pricing/">☁️ 官方托管版（30 天试用 · 元旦 75 折）</a> &nbsp;|&nbsp;
+    <a href="https://edgeever.org/pricing/?ref=gh-readme-nav">☁️ 官方托管版（30 天免费试用 · 元旦 75 折）</a> &nbsp;|&nbsp;
     <a href="#全平台客户端与浏览器插件">📱 客户端与插件下载</a> &nbsp;|&nbsp;
     <a href="#features">核心功能与场景矩阵</a> &nbsp;|&nbsp;
     <a href="docs/note-migration-guide.md">📥 第三方笔记迁入</a>
@@ -35,12 +35,11 @@
 
 EdgeEver 是一款现代化的开源笔记与个人知识库工作区。它保留经典高效的三栏工作区体验（目录树 · 笔记列表 · 编辑写作），同时具备完全开放的数据架构与原生 AI Agent 联动能力，让个人知识沉淀更轻量、更自由。
 
-> 💡 **终身免服务器，100% 免费自托管**：EdgeEver 可免费运行在 Cloudflare 配额内，无需购买或维护服务器；也支持通过 Docker 部署到私有 VPS、NAS 或家庭服务器。
+> ☁️ **零配置开箱即用：直接使用官方托管版（免费试用 30 天）**<br />
+> **无需任何技术背景，像普通云笔记一样一键登录即用**——即刻开启**电脑、手机、网页不限设备实时同步**，自动更新、公开分享与云端防误删备份全包；**数据不锁定**，随时可一键完整导出或无损迁回自托管。<br />
+> 🎉 **元旦早鸟 75 折**（至 2027-01-15）：~~¥128~~ **¥96/年** 起（折合 **¥8/月**，单次年付**绝不自动扣费**，支持微信支付与 14 天无理由退款） 👉 **[立即免费试用 30 天 →](https://app.edgeever.app/?ref=gh-readme-top)** · [查看方案与定价](https://edgeever.org/pricing/?ref=gh-readme-top)
 
-> ☁️ **不想折腾部署与运维？直接使用官方托管版**<br />
-> 一键登录即用，免去配置、升级与备份烦恼，全端实时同步。享 **30 天免费试用**，一次性按年买断、到期手动续费。🎉 **元旦早鸟 75 折**（至 2027-01-15，结算自动立减，**¥96/年** 起，折合 ¥8/月）—— [立即免费试用 →](https://app.edgeever.app/) · [查看方案与定价](https://edgeever.org/pricing/)
-
-> ⭐ 如果 EdgeEver 对你有帮助，欢迎点个 Star。你的支持会帮助更多人发现这个项目。
+> 💡 **偏爱自己动手？也可开源自托管**：同一套完整代码支持部署到个人 Cloudflare 账号，或通过 Docker 运行在私有 VPS / NAS（[查看下方部署指南](#部署)）。如果 EdgeEver 对你有帮助，欢迎点个 ⭐ **Star** 支持！
 
 ## 为什么做 EdgeEver
 
@@ -117,7 +116,7 @@ EdgeEver 是一款现代化的开源笔记与个人知识库工作区。它保�
 
 ## 部署
 
-> ☁️ **不想自己配置 Cloudflare 或 Docker？** 直接使用官方托管版：一键登录即开即用，享 **30 天免费试用**，随时可导出原生 ZIP 无损迁回自托管。🎉 **元旦早鸟 75 折**（至 2027-01-15，**¥96/年** 起，到期手动续费）—— [立即免费试用 →](https://app.edgeever.app/) · [查看方案与定价](https://edgeever.org/pricing/)
+> ☁️ **不想折腾下方部署步骤？** **[一键开通官方托管版 →](https://app.edgeever.app/?ref=gh-readme-deploy)**（享 **30 天免费试用**，无需任何配置即可全端同步，以后想自建随时可一键完整导出无损搬家；🎉 **元旦早鸟 75 折**至 2027-01-15，~~¥128~~ **¥96/年** 起，单次年付不自动扣费 · [查看方案与定价](https://edgeever.org/pricing/?ref=gh-readme-deploy)）
 
 Cloudflare 是推荐的零服务器部署方式；希望使用 VPS、NAS 或家庭服务器的用户也可以选择 Docker。
 

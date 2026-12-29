@@ -314,6 +314,118 @@ const localePreferenceScript = `(() => {
     <meta name="twitter:image:alt" content={imageAlt} />
 
     <script is:inline set:html={localePreferenceScript} />
+    <script is:inline>
+      (() => {
+        const ATTR_KEY = "edgeever.attribution.v1";
+        const ATTR_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+        const cleanToken = (raw) => {
+          if (typeof raw !== "string") return null;
+          const cleaned = raw.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9._-]/g, "").slice(0, 64);
+          return /^[a-z0-9][a-z0-9._-]{0,63}$/.test(cleaned) ? cleaned : null;
+        };
+
+        const cleanPromo = (raw) => {
+          if (typeof raw !== "string") return null;
+          const cleaned = raw.trim().toUpperCase().replace(/\s+/g, "").replace(/[^A-Z0-9_-]/g, "").slice(0, 40);
+          return /^[A-Z0-9][A-Z0-9_-]{1,39}$/.test(cleaned) ? cleaned : null;
+        };
+
+        const readStored = () => {
+          try {
+            const raw = window.localStorage.getItem(ATTR_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object") return null;
+            if (typeof parsed.ts === "number" && Date.now() - parsed.ts > ATTR_TTL_MS) {
+              window.localStorage.removeItem(ATTR_KEY);
+              return null;
+            }
+            const attr = {
+              signupRef: cleanToken(parsed.signupRef),
+              utmSource: cleanToken(parsed.utmSource),
+              utmCampaign: cleanToken(parsed.utmCampaign),
+              signupPromo: cleanPromo(parsed.signupPromo),
+            };
+            return attr.signupRef || attr.utmSource || attr.utmCampaign || attr.signupPromo ? attr : null;
+          } catch {
+            return null;
+          }
+        };
+
+        const captureFromUrl = () => {
+          try {
+            const params = new URLSearchParams(window.location.search);
+            const incoming = {
+              signupRef: cleanToken(params.get("ref") || params.get("via")),
+              utmSource: cleanToken(params.get("utm_source")),
+              utmCampaign: cleanToken(params.get("utm_campaign")),
+              signupPromo: cleanPromo(params.get("promo") || params.get("discount")),
+            };
+            if (incoming.signupRef || incoming.utmSource || incoming.utmCampaign || incoming.signupPromo) {
+              const prev = readStored() || {};
+              window.localStorage.setItem(
+                ATTR_KEY,
+                JSON.stringify({
+                  signupRef: incoming.signupRef || prev.signupRef || null,
+                  utmSource: incoming.utmSource || prev.utmSource || null,
+                  utmCampaign: incoming.utmCampaign || prev.utmCampaign || null,
+                  signupPromo: incoming.signupPromo || prev.signupPromo || null,
+                  ts: Date.now(),
+                }),
+              );
+            }
+          } catch {
+            // Ignore storage errors in restricted contexts.
+          }
+        };
+
+        const decorateAnchor = (anchor) => {
+          if (!(anchor instanceof HTMLAnchorElement) || !anchor.href) return;
+          const stored = readStored();
+          if (!stored) return;
+          try {
+            const url = new URL(anchor.href, window.location.origin);
+            if (url.hostname !== "app.edgeever.app") return;
+            const currentRef = url.searchParams.get("ref");
+            if (stored.signupRef && (!currentRef || currentRef === "site-pricing")) {
+              url.searchParams.set("ref", stored.signupRef);
+            }
+            if (stored.utmSource && !url.searchParams.get("utm_source")) {
+              url.searchParams.set("utm_source", stored.utmSource);
+            }
+            if (stored.utmCampaign && !url.searchParams.get("utm_campaign")) {
+              url.searchParams.set("utm_campaign", stored.utmCampaign);
+            }
+            if (stored.signupPromo && !url.searchParams.get("promo") && !url.searchParams.get("discount")) {
+              url.searchParams.set("promo", stored.signupPromo);
+            }
+            anchor.href = url.toString();
+          } catch {
+            // Ignore malformed hrefs.
+          }
+        };
+
+        const syncAll = () => {
+          captureFromUrl();
+          document.querySelectorAll('a[href*="app.edgeever.app"]').forEach(decorateAnchor);
+        };
+
+        captureFromUrl();
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", syncAll);
+        } else {
+          syncAll();
+        }
+        document.addEventListener("astro:page-load", syncAll);
+        const onLinkActivate = (event) => {
+          const anchor = event.target instanceof Element ? event.target.closest('a[href*="app.edgeever.app"]') : null;
+          if (anchor) decorateAnchor(anchor);
+        };
+        document.addEventListener("click", onLinkActivate, { capture: true });
+        document.addEventListener("auxclick", onLinkActivate, { capture: true });
+      })();
+    </script>
     {
       structuredData && (
         <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />

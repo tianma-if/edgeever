@@ -3,7 +3,7 @@
     <img src="../../assets/brand/edgeever-icon.svg" alt="Logo EdgeEver" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>Application de prise de notes native pour l'IA et alternative à Notion/Obsidian/Evernote. Synchronisation instantanée multiplateforme, notes riches (tableaux, tableaux blancs, cartes mentales, diagrammes, posters), connecteurs externes, web clipper et MCP. 100 % gratuit sur Cloudflare ou avec Docker.</b>
+    <b>Application de prise de notes native pour l'IA et alternative à Notion/Obsidian/Evernote. Synchronisation instantanée multiplateforme, notes riches (tableaux, tableaux blancs, cartes mentales, diagrammes, posters), connecteurs externes, web clipper et MCP. Prêt à l'emploi sur le cloud officiel ou auto-hébergé en open source sur Cloudflare ou Docker.</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -23,7 +23,7 @@
   <p>
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Groupe Telegram</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 Démo en ligne</a> &nbsp;|&nbsp;
-    <a href="https://edgeever.org/en/pricing/">☁️ EdgeEver Cloud (Bientôt)</a> &nbsp;|&nbsp;
+    <a href="https://edgeever.org/en/pricing/?ref=gh-readme-nav">☁️ EdgeEver Cloud (Essai gratuit 30 j · -25 %)</a> &nbsp;|&nbsp;
     <a href="#all-platform-clients--browser-extension">📱 Clients et extension</a> &nbsp;|&nbsp;
     <a href="#features">Matrice des fonctionnalités et capacités</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Migration de notes</a>
@@ -35,12 +35,11 @@
 
 EdgeEver est un espace de travail moderne et open source pour vos notes et votre base de connaissances. Il préserve le flux de travail classique et ultra-efficace à trois volets (Arborescence · Liste des notes · Éditeur), tout en offrant une architecture de données ouverte et une intégration fluide d'agents IA pour un contrôle total de vos données et une productivité intelligente.
 
-> 💡 **Serverless & 100 % gratuit pour toujours**
-> EdgeEver fonctionne dans les limites des quotas gratuits de Cloudflare, sans achat de serveur ni maintenance de VPS. Les utilisateurs préférant un VPS, un NAS ou un serveur domestique peuvent déployer la même application avec Docker.
->
-> Vous préférez éviter le déploiement et la maintenance ? **[EdgeEver Cloud](https://edgeever.org/en/pricing/)** arrive bientôt, prêt à l'emploi.
+> ☁️ **Zéro configuration, prêt à l'emploi : EdgeEver Cloud officiel (essai gratuit 30 jours)**<br />
+> **Aucune compétence technique requise : connectez-vous en un clic comme sur n'importe quelle application de notes cloud** pour **synchroniser instantanément vos notes sur un nombre illimité d'appareils (ordinateur, mobile et web)**, avec mises à jour automatiques, liens de partage et sauvegardes cloud inclus. **Zéro verrouillage de vos données** : exportez tout en un clic ou passez à l'auto-hébergement à tout moment.<br />
+> 🎉 **Offre Nouvel An -25 %** (jusqu'au 15/01/2027) : ~~$48~~ **$36/an** ($3/mois, pass annuel unique **sans renouvellement automatique** & garantie de remboursement de 14 jours) 👉 **[Essayer gratuitement 30 jours →](https://app.edgeever.app/?ref=gh-readme-top)** · [Voir les tarifs](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 
-> ⭐ Si EdgeEver vous est utile, n'hésitez pas à lui attribuer une étoile (Star) sur GitHub. Votre soutien aide d'autres utilisateurs à découvrir le projet.
+> 💡 **Vous préférez gérer votre infra ? Auto-hébergement open source** : Déployez exactement le même code complet sur votre compte Cloudflare, ou sur votre VPS, NAS ou serveur domestique via Docker ([voir le guide de déploiement ci-dessous](#déploiement)). Si EdgeEver vous est utile, pensez à lui donner une ⭐ **Star** !
 
 ## Pourquoi EdgeEver
 
@@ -119,7 +118,7 @@ Au-delà des notes personnelles et de la base de connaissances, EdgeEver s'adapt
 
 ## Déploiement
 
-> ☁️ Vous voulez simplement vous concentrer sur l'écriture et la gestion de vos connaissances, sans vous soucier du déploiement ni de la maintenance ? Découvrez la prochaine offre gérée **[EdgeEver Cloud](https://edgeever.org/en/pricing/)**, prête à l'emploi.
+> ☁️ **Envie d'éviter les étapes de déploiement ci-dessous ?** **[Démarrer avec EdgeEver Cloud officiel →](https://app.edgeever.app/?ref=gh-readme-deploy)** (**essai gratuit 30 jours**, synchronisation multi-appareils sans configuration et export complet à tout moment vers l'auto-hébergement ; 🎉 **-25 % Nouvel An** jusqu'au 15/01/2027 : ~~$48~~ **$36/an**, sans renouvellement auto · [Voir les tarifs](https://edgeever.org/en/pricing/?ref=gh-readme-deploy))
 
 Cloudflare est l'option recommandée pour un déploiement serverless sans infrastructure à gérer. Docker est disponible pour les utilisateurs qui préfèrent un VPS, un NAS ou un serveur domestique.
 
