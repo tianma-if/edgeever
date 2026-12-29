@@ -9,6 +9,9 @@ export const OFFICIAL_LINKS = {
   github: "https://github.com/tianma-if/edgeever",
   releasesLatest: "https://github.com/tianma-if/edgeever/releases/latest",
   demo: "https://demo.edgeever.org/",
+  cloudApp: "https://app.edgeever.app/",
+  cloudBilling: "https://app.edgeever.app/_cloud/billing",
+  cloudStatus: "https://cloud.edgeever.org/status",
   googlePlay: "https://play.google.com/store/apps/details?id=org.edgeever.mobile",
   appStore: "https://apps.apple.com/us/app/edgeever/id6792625631",
   chromeWebStore:

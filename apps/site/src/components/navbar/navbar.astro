@@ -24,6 +24,17 @@ const pricingLabelByLocale: Record<SiteLocale, string> = {
   pl: "Cennik",
   ru: "Тарифы",
 };
+const cloudLabelByLocale: Record<SiteLocale, string> = {
+  "zh-CN": "云端版",
+  "zh-TW": "雲端版",
+  "en-US": "Cloud",
+  es: "Cloud",
+  de: "Cloud",
+  fr: "Cloud",
+  ja: "クラウド",
+  pl: "Cloud",
+  ru: "Облако",
+};
 const focusRingClass =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2";
 
@@ -127,9 +138,17 @@ const menuitems = [
           href="https://demo.edgeever.org"
           target="_blank"
           rel="noopener noreferrer"
-          class={`inline-flex h-9 items-center gap-1.5 px-4 text-[13.5px] font-semibold text-white bg-ink hover:bg-brand-hover rounded-full transition-colors whitespace-nowrap ${focusRingClass}`}
+          class={`inline-flex h-9 items-center gap-1.5 px-3 text-[13.5px] font-medium text-ink-body hover:text-ink rounded-full hover:bg-surface transition-colors whitespace-nowrap ${focusRingClass}`}
         >
           <span>{copy.demo}</span>
+        </a>
+        <a
+          href="https://app.edgeever.app/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`inline-flex h-9 items-center gap-1.5 px-4 text-[13.5px] font-semibold text-white bg-ink hover:bg-brand-hover rounded-full transition-colors whitespace-nowrap ${focusRingClass}`}
+        >
+          <span>{cloudLabelByLocale[locale]}</span>
         </a>
       </div>
 
@@ -197,10 +216,18 @@ const menuitems = [
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <a
-            href="https://demo.edgeever.org"
+            href="https://app.edgeever.app/"
             target="_blank"
             rel="noopener noreferrer"
             class={`inline-flex min-h-11 items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-ink hover:bg-brand-hover rounded-full shrink-0 whitespace-nowrap ${focusRingClass}`}
+          >
+            <span>{cloudLabelByLocale[locale]}</span>
+          </a>
+          <a
+            href="https://demo.edgeever.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            class={`inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-ink bg-surface hover:bg-surface-strong rounded-full shrink-0 whitespace-nowrap ${focusRingClass}`}
           >
             <span>{copy.demo}</span>
           </a>
