@@ -21,25 +21,28 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <b>日本語</b> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram グループ</a> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ 公式クラウドを試す</a></strong> &nbsp;|&nbsp;
+    <a href="#導入">🛠️ セルフホスト</a> &nbsp;|&nbsp;
     <a href="https://demo.edgeever.org">🌐 オンラインデモ</a> &nbsp;|&nbsp;
-    <a href="https://edgeever.org/en/pricing/?ref=gh-readme-nav">☁️ 公式マネージド版（30日間無料・25%オフ）</a> &nbsp;|&nbsp;
     <a href="#全プラットフォームクライアントと拡張機能">📱 クライアントと拡張機能</a> &nbsp;|&nbsp;
-    <a href="#features">機能とワークフローマトリクス</a> &nbsp;|&nbsp;
-    <a href="../note-migration-guide.md">📥 ノート移行ガイド</a>
+    <a href="../note-migration-guide.md">📥 ノート移行</a> &nbsp;|&nbsp;
+    <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram</a>
   </p>
   <p align="center">
-    <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver ワークスペースプレビュー" width="800" />
+    <a href="https://app.edgeever.app/?ref=gh-readme-hero">
+      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver ワークスペースプレビュー — 公式クラウドを試す" width="800" />
+    </a>
   </p>
 </div>
 
 EdgeEver は、オープンソースのノートと知識ベースの作業領域です。クラシックで高効率な三ペインの作業体験（ツリー階層・ノート一覧・エディタ）を継承しつつ、データを自分で持ち、AI Agent と連携できます。
 
-> ☁️ **設定不要ですぐ使える：公式マネージド版 EdgeEver（30日間無料トライアル）**<br />
-> **専門知識は一切不要。一般的なクラウドノートと同じようにワンクリックでログインするだけ**で、**PC・スマホ・Web を台数無制限でリアルタイム同期**でき、自動アップデート・公開共有・クラウド復元バックアップまですべてお任せ。**データの囲い込みなし**で、いつでも一括エクスポートやセルフホストへの移行が可能です。<br />
-> 🎉 **新年早割 25% OFF**（2027-01-15 まで）：~~$48~~ **$36/年**〜（月あたり $3・**自動更新なしの年額パス**・14日間全額返金保証） 👉 **[30日間無料で試す →](https://app.edgeever.app/?ref=gh-readme-top)** · [料金プランを見る](https://edgeever.org/en/pricing/?ref=gh-readme-top)
-
-> 💡 **自分で構築したい方は OSS セルフホストも可能**：同じ完全なコードベースをご自身の Cloudflare アカウントや、自宅 VPS / NAS の Docker にデプロイできます（[下記の導入ガイドを見る](#導入)）。役に立ったらぜひ ⭐ **Star** をお願いします！
+> [!TIP]
+> **サーバー管理なしで今すぐ使いたい方へ：** **[EdgeEver 公式クラウド](https://app.edgeever.app/?ref=gh-readme-top)** なら、ログインするだけで PC・スマホ・Web を台数無制限で即時同期。自動アップデートやクラウド復元バックアップも標準搭載です。
+> - 30日間の無料トライアル付き · いつでもロスレスで全データ書き出し・セルフホストへ移行可能。**データの囲い込みなし、ノートを AI 学習に使うこともありません。**
+> - 🎉 **新年早割 25% OFF**（2027-01-15 まで）：~~$48~~ **$36/年**（月 $3・**自動更新なしの年額パス**・14日間全額返金保証）· **[無料で試す →](https://app.edgeever.app/?ref=gh-readme-top)** · [料金プランを見る](https://edgeever.org/en/pricing/?ref=gh-readme-top)
+>
+> **自分で構築したい方へ：** 同じ AGPL-3.0 オープンソースコードを、ご自身の Cloudflare アカウントや VPS / NAS（Docker）へ**完全無料でセルフホスト**できます（[導入ガイドを見る](#導入)）。役に立ったらぜひ ⭐ **Star** をお願いします！
 
 ## なぜ EdgeEver か
 
@@ -59,7 +62,8 @@ EdgeEver は、オープンソースのノートと知識ベースの作業領�
 
 - Demo: [https://demo.edgeever.org](https://demo.edgeever.org)
 
-公開デモは毎日 3:00（中国標準時）にリセットされ、サンプルノートが戻ります。非公開の内容は置かないでください。
+公開デモは毎日 3:00（中国標準時）にリセットされ、サンプルノートが戻ります。非公開の内容は置かないでください。  
+全端末で即時同期できる**自分専用の永続ワークスペース**が欲しくなったら、**[公式クラウドを無料で試す](https://app.edgeever.app/?ref=gh-readme-demo)** か、下記の **[無料セルフホスト](#導入)** をお試しください。
 
 ## 全プラットフォームクライアントと拡張機能
 
@@ -114,9 +118,18 @@ EdgeEver は、オープンソースのノートと知識ベースの作業領�
 - **AI 自動コンテンツ基盤**：ネイティブ MCP / ACP、外部コネクタ、定期実行プラグイン、多形態リッチノートを組み合わせ、「素材蓄積 → 自動生成 → 人のレビュー → ワンクリック公開」の一連のワークフローを駆動します。
 - **カスタム業務ワークベンチ**：プラグインのカスタムサイドバーとワークベンチキャンバスで、ダッシュボード・多次元テーブル・ネイティブ文書を自由に組み合わせ、プロジェクト管理、軽量 CRM、運用ダッシュボードなどを構築できます（未導入時はゼロ干渉）。
 
-## 導入
+<a id="導入"></a>
+## はじめに
 
-> ☁️ **下記の導入手順をスキップしたい方へ：** **[公式マネージド版をすぐ始める →](https://app.edgeever.app/?ref=gh-readme-deploy)**（**30日間無料トライアル**・設定ゼロで全端末同期、後からいつでもセルフホストへ完全エクスポート移行可能。🎉 **2027-01-15 まで新年早割 25% OFF**：~~$48~~ **$36/年**〜、自動更新なし · [料金プラン](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)）
+公式クラウドとセルフホスト版は**完全に同一の機能セット**で動作し、双方向にロスレスでデータを移行できます。
+
+- **☁️ 公式マネージドクラウド（設定不要ですぐ使いたい方向け）**  
+  Cloudflare の登録や R2 有効化のためのカード登録、独自ドメイン管理、VPS / NAS の保守をしたくない方に最適です。ログインしてすぐ書き始められ、10 GB（Pro）/ 50 GB（Ultra）の添付ストレージ、独立した公開共有ドメイン、クラウド復元バックアップを備えています（**有料ユーザーのデータは期限切れ後も自動削除されません**）。  
+  30日間の無料トライアル付き。新年早割 25% OFF（2027-01-15 まで）で **$36/年**〜（**自動更新なしの年額パス**・14日間全額返金保証）。オープンソース開発の継続を支援する最も直接的な方法でもあります。  
+  👉 **[無料で試す →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [料金プランを見る](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
+
+- **🛠️ オープンソース・セルフホスト（自前環境をお持ちの方向け）**  
+  Cloudflare＋独自ドメイン、またはお手元の VPS / NAS に慣れている方は、下記の手順に沿って数分で導入でき、すべてのデータを自分のインフラ上に保持できます。
 
 Cloudflare が、サーバーを持たない導入の推奨です。VPS、NAS、自宅サーバーなら Docker も使えます。
 
@@ -335,10 +348,13 @@ EdgeEver コミュニティへようこそ。Vibe Coding や AI を探求する�
 
 **ボランティア開発だけでは続かず、ある日突然メンテナンスが止まってしまわないか？**
 
-EdgeEver のコア製品とセルフホスト機能は**今後もずっと AGPL-3.0 の下で無料・オープンソースであり続け、既存機能の引き上げや制限は行わず、ネイティブ形式でのロスレスなデータ書き出しを保証します**。一方で、全プラットフォーム（macOS、Windows、Linux、iOS、Android）にわたる継続的な研究開発とエコシステムの進化を支えるため、将来的には**任意の公式マネージドホスティング**（セルフホストの手間を省きたい方向け）や**任意のクリエイター向けアドオン**（マルチプラットフォーム配信、洗練されたビジュアル・サイトテンプレートなど）を通じて健全で持続可能な収益基盤を築いていく計画です。
+EdgeEver のコア製品とセルフホスト機能は**今後もずっと AGPL-3.0 の下で無料・オープンソースであり続け、既存機能の引き上げや制限は行わず、ネイティブ形式でのロスレスなデータ書き出しを保証します**。全プラットフォーム（Web、macOS、Windows、Linux、iOS、Android）にわたる継続的な専任開発を支えるため、セルフホストの手間を省きたい方向けに **[EdgeEver 公式クラウド](https://edgeever.org/en/pricing/?ref=gh-readme-sponsor)** を提供しています（今後、マルチプラットフォーム配信や洗練されたビジュアル・サイトテンプレートなどの任意アドオンも展開予定です）。
 
-- [EdgeEver を支援する](../sponsor.md) — WeChat Pay または Alipay による自发的な寄付
-- [スポンサーとパートナー](../partners.md) — インフラ、開発ツール、サービス、コミュニティ連携の支援
+**公式クラウドのご利用は、オープンソース開発を長期的に支える最も直接的な方法です：**
+
+- **[EdgeEver 公式クラウド](https://app.edgeever.app/?ref=gh-readme-sponsor)** — 設定・運用不要、自動更新なしの年額パス
+- **[EdgeEver を支援する](../sponsor.md)** — WeChat Pay または Alipay による自発的な一回限りの寄付
+- **[スポンサーとパートナー](../partners.md)** — インフラ、開発ツール、サービス、コミュニティ連携の支援
 
 ## 謝辞
 

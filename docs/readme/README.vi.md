@@ -21,25 +21,28 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <b>Tiếng Việt</b> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Nhóm Telegram</a> &nbsp;|&nbsp;
-    <a href="https://demo.edgeever.org">🌐 Bản Demo trực tuyến</a> &nbsp;|&nbsp;
-    <a href="https://edgeever.org/en/pricing/?ref=gh-readme-nav">☁️ EdgeEver Cloud (Dùng thử 30 ngày · Giảm 25%)</a> &nbsp;|&nbsp;
-    <a href="#ứng-dụng-đa-nền-tảng-và-tiện-ích-trình-duyệt">📱 Ứng dụng & Tiện ích</a> &nbsp;|&nbsp;
-    <a href="#features">Bảng tính năng & Khả năng</a> &nbsp;|&nbsp;
-    <a href="../../docs/note-migration-guide.en-US.md">📥 Di chuyển ghi chú</a>
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ Dùng thử Cloud chính thức</a></strong> &nbsp;|&nbsp;
+    <a href="#triển-khai">🛠️ Tự lưu trữ</a> &nbsp;|&nbsp;
+    <a href="https://demo.edgeever.org">🌐 Bản Demo</a> &nbsp;|&nbsp;
+    <a href="#ứng-dụng-đa-nền-tảng-và-tiện-ích-trình-duyệt">📱 Ứng dụng &amp; Tiện ích</a> &nbsp;|&nbsp;
+    <a href="../../docs/note-migration-guide.en-US.md">📥 Di chuyển ghi chú</a> &nbsp;|&nbsp;
+    <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram</a>
   </p>
   <p align="center">
-    <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Xem trước không gian làm việc EdgeEver" width="800" />
+    <a href="https://app.edgeever.app/?ref=gh-readme-hero">
+      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Xem trước không gian làm việc EdgeEver — Dùng thử Cloud chính thức" width="800" />
+    </a>
   </p>
 </div>
 
 EdgeEver là không gian làm việc ghi chú và cơ sở tri thức mã nguồn mở hiện đại. Dự án giữ nguyên quy trình làm việc ba khung kinh điển, hiệu suất cao (Cây thư mục · Danh sách ghi chú · Trình soạn thảo), đồng thời mang đến kiến trúc dữ liệu mở và khả năng tích hợp AI Agent liền mạch để bạn toàn quyền làm chủ dữ liệu và nâng cao năng suất thông minh.
 
-> ☁️ **Không cần cấu hình, dùng được ngay: EdgeEver Cloud chính thức (Dùng thử miễn phí 30 ngày)**<br />
-> **Không cần kiến thức kỹ thuật — đăng nhập một chạm và dùng ngay như mọi ứng dụng ghi chú đám mây quen thuộc**, **đồng bộ tức thì trên máy tính, điện thoại và trình duyệt không giới hạn thiết bị**, đã bao gồm tự động cập nhật, chia sẻ công khai và sao lưu đám mây. **Không khóa dữ liệu**: xuất toàn bộ chỉ với một cú nhấp hoặc chuyển sang tự lưu trữ bất cứ lúc nào.<br />
-> 🎉 **Ưu đãi Năm Mới giảm 25%** (đến 15/01/2027): ~~$48~~ **$36/năm** ($3/tháng, thanh toán năm một lần **không tự động gia hạn** & hoàn tiền 100% trong 14 ngày) 👉 **[Dùng thử miễn phí 30 ngày →](https://app.edgeever.app/?ref=gh-readme-top)** · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-top)
-
-> 💡 **Thích tự triển khai? Tự lưu trữ mã nguồn mở**: Triển khai chính mã nguồn đầy đủ này lên tài khoản Cloudflare cá nhân hoặc chạy bằng Docker trên VPS / NAS riêng ([xem hướng dẫn triển khai bên dưới](#triển-khai)). Nếu EdgeEver hữu ích, hãy tặng dự án một ⭐ **Star**!
+> [!TIP]
+> **Muốn dùng EdgeEver mà không cần quản trị máy chủ?** Hãy thử **[EdgeEver Cloud chính thức](https://app.edgeever.app/?ref=gh-readme-top)** — chỉ cần đăng nhập để đồng bộ tức thì trên không giới hạn thiết bị máy tính, di động và web, sẵn tự động cập nhật và sao lưu khôi phục đám mây.
+> - Kèm dùng thử miễn phí 30 ngày · Xuất toàn bộ dữ liệu không mất mát hoặc chuyển sang tự lưu trữ bất cứ lúc nào. **Không khóa dữ liệu và ghi chú của bạn không bao giờ được dùng để huấn luyện AI.**
+> - 🎉 **Ưu đãi Năm Mới giảm 25%** (đến 15/01/2027): ~~$48~~ **$36/năm** ($3/tháng, thanh toán năm một lần **không tự động gia hạn** & hoàn tiền 100% trong 14 ngày) · **[Dùng thử miễn phí →](https://app.edgeever.app/?ref=gh-readme-top)** · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-top)
+>
+> **Thích tự lưu trữ?** Triển khai chính bộ mã nguồn mở AGPL-3.0 này hoàn toàn miễn phí trên tài khoản Cloudflare của bạn hoặc qua Docker trên VPS / NAS ([Hướng dẫn triển khai](#triển-khai)). Nếu EdgeEver hữu ích, hãy tặng dự án một ⭐ **Star**!
 
 ## Tại sao chọn EdgeEver
 
@@ -59,7 +62,8 @@ Nhiều người dùng **ứng dụng ghi chú và cơ sở tri thức cá nhân
 
 - Demo: [https://demo.edgeever.org](https://demo.edgeever.org)
 
-Bản demo công khai được đặt lại hằng ngày vào lúc 3:00 sáng (giờ chuẩn Trung Quốc, UTC+8) và khôi phục các ghi chú mẫu. Vui lòng không lưu nội dung riêng tư tại đây.
+Bản demo công khai được đặt lại hằng ngày vào lúc 3:00 sáng (giờ chuẩn Trung Quốc, UTC+8) và khôi phục các ghi chú mẫu. Vui lòng không lưu nội dung riêng tư tại đây.  
+Sẵn sàng cho một **không gian riêng tư, lưu trữ lâu dài** đồng bộ trên mọi thiết bị? **[Dùng thử Cloud chính thức miễn phí](https://app.edgeever.app/?ref=gh-readme-demo)**, hoặc **[tự lưu trữ miễn phí bên dưới](#triển-khai)**.
 
 ## Ứng dụng đa nền tảng và Tiện ích trình duyệt
 
@@ -114,9 +118,18 @@ Bên cạnh ghi chú cá nhân và cơ sở tri thức, EdgeEver còn mở rộn
 - **Nền tảng sáng tạo nội dung tự động bằng AI**: Kết hợp MCP / ACP nguyên bản, trình kết nối ngoài, plugin định kỳ và ghi chú đa định dạng để vận hành trọn vẹn quy trình từ thu thập tư liệu, tạo nội dung đến duyệt bài và xuất bản chỉ với một cú nhấp.
 - **Bàn làm việc nghiệp vụ tùy biến**: Dùng thanh bên tùy chỉnh và khung làm việc của plugin để kết hợp bảng điều khiển, bảng đa chiều và tài liệu gốc cho quản lý dự án, CRM gọn nhẹ hoặc điều hành (hoàn toàn tinh gọn khi chưa cài plugin).
 
-## Triển khai
+<a id="triển-khai"></a>
+## Bắt đầu
 
-> ☁️ **Không muốn tự làm các bước triển khai bên dưới?** **[Dùng ngay EdgeEver Cloud chính thức →](https://app.edgeever.app/?ref=gh-readme-deploy)** (**dùng thử miễn phí 30 ngày**, đồng bộ mọi thiết bị không cần cấu hình, xuất toàn bộ dữ liệu về tự lưu trữ bất cứ lúc nào; 🎉 **giảm 25% dịp Năm Mới** đến 15/01/2027: ~~$48~~ **$36/năm**, không tự động trừ tiền · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-deploy))
+Cloud chính thức và bản tự lưu trữ chạy **hoàn toàn giống nhau về tính năng**, hỗ trợ xuất và di chuyển dữ liệu không mất mát theo cả hai chiều.
+
+- **☁️ EdgeEver Cloud chính thức (Tốt nhất nếu muốn dùng ngay không cần cấu hình)**  
+  Không muốn thiết lập Cloudflare, thêm thẻ để bật R2, quản lý tên miền riêng hay bảo trì VPS / NAS? Đăng nhập và viết ngay lập tức — kèm 10 GB (Pro) / 50 GB (Ultra) dung lượng lưu trữ, tên miền chia sẻ công khai tách biệt và sao lưu khôi phục đám mây (**dữ liệu của người dùng trả phí không bao giờ bị tự động xóa sau khi hết hạn**).  
+  Kèm dùng thử miễn phí 30 ngày; ưu đãi Năm Mới giảm 25% (đến 15/01/2027) từ **$36/năm** (**thanh toán năm một lần không tự động gia hạn**, hoàn tiền 100% trong 14 ngày) — đồng thời là cách trực tiếp nhất để duy trì phát triển mã nguồn mở lâu dài.  
+  👉 **[Dùng thử miễn phí →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
+
+- **🛠️ Tự lưu trữ mã nguồn mở (Tốt nhất nếu bạn đã có sẵn hạ tầng riêng)**  
+  Đã quen với Cloudflare + tên miền riêng, hoặc có sẵn VPS / NAS? Làm theo hướng dẫn bên dưới để triển khai chỉ trong vài phút và giữ toàn bộ dữ liệu trên hạ tầng của riêng bạn.
 
 Cloudflare là phương án triển khai không cần máy chủ được khuyến nghị. Docker dành cho người dùng muốn chạy trên VPS, NAS hoặc máy chủ tại nhà.
 
@@ -334,10 +347,13 @@ Chào mừng đến với cộng đồng EdgeEver, nơi quy tụ các lập trì
 
 **Lỡ dự án chỉ làm vì đam mê rồi kiệt sức và bất ngờ ngừng bảo trì thì sao?**
 
-Phần lõi và khả năng tự lưu trữ của EdgeEver sẽ **luôn miễn phí và mã nguồn mở theo giấy phép AGPL-3.0**, không thu hồi hay cắt giảm tính năng hiện có và luôn đảm bảo xuất dữ liệu gốc không mất mát. Đồng thời, để duy trì đầu tư nghiên cứu, phát triển và mở rộng hệ sinh thái trên mọi nền tảng (macOS, Windows, Linux, iOS, Android), chúng tôi dự kiến triển khai **dịch vụ lưu trữ đám mây chính thức tùy chọn** (dành cho người dùng không muốn tự triển khai) và **các gói mở rộng tùy chọn cho nhà sáng tạo** (như phân phối đa nền tảng và bộ mẫu thiết kế/trang web tinh tuyển) nhằm xây dựng nguồn thu bền vững lâu dài.
+Phần lõi và khả năng tự lưu trữ của EdgeEver sẽ **luôn miễn phí và mã nguồn mở theo giấy phép AGPL-3.0**, không thu hồi hay cắt giảm tính năng hiện có và luôn đảm bảo xuất dữ liệu gốc không mất mát. Để duy trì phát triển toàn thời gian bền vững trên mọi nền tảng (Web, macOS, Windows, Linux, iOS, Android), chúng tôi cung cấp **[EdgeEver Cloud chính thức](https://edgeever.org/en/pricing/?ref=gh-readme-sponsor)** cho người dùng không muốn tự triển khai (bên cạnh các gói mở rộng tùy chọn sắp ra mắt cho nhà sáng tạo như phân phối đa nền tảng và bộ mẫu thiết kế/trang web tinh tuyển).
 
-- [Hỗ trợ EdgeEver](../../docs/sponsor.md) — Ủng hộ tự nguyện qua WeChat Pay hoặc Alipay
-- [Nhà tài trợ & Đối tác](../../docs/partners.md) — Hỗ trợ hạ tầng, công cụ phát triển, dịch vụ hoặc hợp tác cộng đồng
+**Sử dụng Cloud chính thức là cách trực tiếp nhất để ủng hộ việc duy trì dự án mã nguồn mở lâu dài:**
+
+- **[EdgeEver Cloud chính thức](https://app.edgeever.app/?ref=gh-readme-sponsor)** — không cần cài đặt hay bảo trì, thanh toán năm một lần không tự động gia hạn
+- **[Hỗ trợ EdgeEver](../../docs/sponsor.md)** — Ủng hộ tự nguyện một lần qua WeChat Pay hoặc Alipay
+- **[Nhà tài trợ & Đối tác](../../docs/partners.md)** — Hỗ trợ hạ tầng, công cụ phát triển, dịch vụ hoặc hợp tác cộng đồng
 
 ## Lời cảm ơn
 
