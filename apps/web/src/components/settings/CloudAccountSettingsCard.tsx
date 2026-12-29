@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Download,
   ExternalLink,
   KeyRound,
   LoaderCircle,
-  LogOut,
   Mail,
   ShieldAlert,
   ShieldCheck,
@@ -32,10 +30,8 @@ import {
   buildCloudIdentityLinkAction,
   CloudAccountRequestError,
   deleteCloudAccount,
-  exportCloudAccountMetadata,
   fetchCloudAccountStatus,
   isDesktopAppShell,
-  revokeAllCloudSessions,
   unlinkCloudIdentity,
   updateCloudAccountPreferences,
   type CloudAccountStatus,
@@ -69,11 +65,9 @@ export const CloudAccountSettingsCard = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const [identityFeedback, setIdentityFeedback] = useState<{ kind: "ok" | "error"; message: string } | null>(null);
   const [securityFeedback, setSecurityFeedback] = useState<{ kind: "ok" | "error"; message: string } | null>(null);
-  const [revokeDialogOpen, setRevokeDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmEmail, setDeleteConfirmEmail] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
   const desktopClient = isDesktopAppShell();
 
   const queryKey = ["cloud", "account-status", cloud.billingUrl ?? "same-origin"] as const;
@@ -163,26 +157,6 @@ export const CloudAccountSettingsCard = ({
     },
   });
 
-  const revokeAllMutation = useMutation({
-    mutationFn: () => revokeAllCloudSessions(cloud),
-    onSuccess: () => {
-      setRevokeDialogOpen(false);
-      clearCachedDesktopSession();
-      if (desktopClient) {
-        onLogout();
-      } else {
-        window.location.replace("/");
-      }
-    },
-    onError: (error) => {
-      const message = error instanceof CloudAccountRequestError && error.message
-        ? error.message
-        : t("cloudAccount.actionFailed");
-      setSecurityFeedback({ kind: "error", message });
-      setRevokeDialogOpen(false);
-    },
-  });
-
   const deleteAccountMutation = useMutation({
     mutationFn: (email: string) => deleteCloudAccount(email, cloud),
     onSuccess: () => {
@@ -201,22 +175,6 @@ export const CloudAccountSettingsCard = ({
       setDeleteError(message);
     },
   });
-
-  const handleExportMetadata = async () => {
-    if (exporting) return;
-    setExporting(true);
-    setSecurityFeedback(null);
-    try {
-      await exportCloudAccountMetadata(cloud);
-    } catch (error) {
-      const message = error instanceof CloudAccountRequestError && error.message
-        ? error.message
-        : t("cloudAccount.actionFailed");
-      setSecurityFeedback({ kind: "error", message });
-    } finally {
-      setExporting(false);
-    }
-  };
 
   const accountEmail = statusQuery.data?.account.email ?? "";
   const identitiesByProvider = new Map(
@@ -399,45 +357,6 @@ export const CloudAccountSettingsCard = ({
                 />
               </div>
 
-              {/* Export account metadata */}
-              <div className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <Download className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-                  <p className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("cloudAccount.exportMetaTitle")}</p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="shrink-0"
-                  disabled={exporting}
-                  onClick={() => void handleExportMetadata()}
-                >
-                  {exporting ? t("cloudAccount.exporting") : t("cloudAccount.exportMetaAction")}
-                </Button>
-              </div>
-
-              {/* Sign out all devices */}
-              <div className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <LogOut className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-                  <p className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("cloudAccount.revokeAllTitle")}</p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="shrink-0"
-                  disabled={revokeAllMutation.isPending}
-                  onClick={() => {
-                    setSecurityFeedback(null);
-                    setRevokeDialogOpen(true);
-                  }}
-                >
-                  {t("cloudAccount.revokeAllAction")}
-                </Button>
-              </div>
-
               {securityFeedback ? (
                 <div className="px-4 py-2.5">
                   <p
@@ -480,41 +399,6 @@ export const CloudAccountSettingsCard = ({
           </Card>
         ) : null}
       </div>
-
-      {/* Revoke all sessions dialog */}
-      <Dialog
-        open={revokeDialogOpen}
-        onOpenChange={(open) => {
-          if (!revokeAllMutation.isPending) setRevokeDialogOpen(open);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("cloudAccount.revokeAllConfirmTitle")}</DialogTitle>
-            <DialogDescription>{t("cloudAccount.revokeAllConfirmDescription")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={revokeAllMutation.isPending}
-              onClick={() => setRevokeDialogOpen(false)}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="solid"
-              disabled={revokeAllMutation.isPending}
-              onClick={() => revokeAllMutation.mutate()}
-            >
-              {revokeAllMutation.isPending
-                ? t("cloudAccount.revokingAll")
-                : t("cloudAccount.revokeAllConfirmAction")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Delete account dialog */}
       <Dialog

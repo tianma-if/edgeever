@@ -16,10 +16,6 @@ struct CloudAccountSettingsPanel: View {
     @State private var unlinkingProvider: CloudOAuthProvider?
     @State private var pendingUnlinkProvider: CloudOAuthProvider?
 
-    @State private var securityError: String?
-    @State private var revokingAll = false
-    @State private var showRevokeConfirm = false
-
     @State private var showDeleteSheet = false
     @State private var confirmEmail = ""
     @State private var deleting = false
@@ -97,30 +93,6 @@ struct CloudAccountSettingsPanel: View {
                     pl: "Nie będzie już można logować się przez \(provider.displayName), ale pozostałe połączone metody nadal będą działać."
                 ))
             }
-        }
-        .alert(
-            env.preferences.t(
-                "确认让所有设备退出登录？",
-                en: "Sign out all devices?",
-                ja: "すべての端末からサインアウトしますか？",
-                pl: "Wylogować wszystkie urządzenia?"
-            ),
-            isPresented: $showRevokeConfirm
-        ) {
-            Button(env.preferences.t("取消", en: "Cancel", ja: "キャンセル", pl: "Anuluj"), role: .cancel) {}
-            Button(
-                env.preferences.t("确认全部下线", en: "Sign out all devices", ja: "すべてサインアウト", pl: "Wyloguj wszystkie"),
-                role: .destructive
-            ) {
-                Task { await performRevokeAll() }
-            }
-        } message: {
-            Text(env.preferences.t(
-                "所有设备上的云端会话将立即失效，当前设备也会返回登录页。",
-                en: "All active cloud sessions on every device will be revoked immediately, including this one.",
-                ja: "すべての端末のクラウドセッションが直ちに無効になり、この端末もログイン画面に戻ります。",
-                pl: "Wszystkie aktywne sesje w chmurze na każdym urządzeniu zostaną natychmiast unieważnione."
-            ))
         }
         .sheet(isPresented: $showDeleteSheet) {
             deleteAccountSheet
@@ -484,53 +456,12 @@ struct CloudAccountSettingsPanel: View {
         .padding(.vertical, 12)
     }
 
-    // MARK: - Sessions & Account (Revoke All + App Store 5.1.1(v) Delete Account)
+    // MARK: - Account (App Store 5.1.1(v) Delete Account)
 
     private var securitySection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            sectionEyebrow(env.preferences.t("会话与账号", en: "Sessions & Account", ja: "セッションとアカウント", pl: "Sesje i konto"))
+            sectionEyebrow(env.preferences.t("账号", en: "Account", ja: "アカウント", pl: "Konto"))
             VStack(spacing: 0) {
-                Button {
-                    securityError = nil
-                    showRevokeConfirm = true
-                } label: {
-                    HStack(spacing: 12) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(AppTheme.searchFill)
-                                .frame(width: 32, height: 32)
-                            Image(systemName: "iphone.and.arrow.forward")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(AppTheme.meta)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(env.preferences.t("踢出所有设备登录", en: "Sign out all devices", ja: "すべての端末からサインアウト", pl: "Wyloguj wszystkie urządzenia"))
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(AppTheme.title)
-                            Text(env.preferences.t("立即撤销所有已登录设备的会话", en: "Revoke all active cloud sessions", ja: "すべてのアクティブセッションを無効化", pl: "Unieważnij wszystkie aktywne sesje"))
-                                .font(.system(size: 12))
-                                .foregroundStyle(AppTheme.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 8)
-                        if revokingAll {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(AppTheme.muted)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(revokingAll)
-
-                Divider()
-                    .padding(.leading, 60)
-
                 Button {
                     confirmEmail = ""
                     deleteError = nil
@@ -569,14 +500,6 @@ struct CloudAccountSettingsPanel: View {
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(AppTheme.border, lineWidth: 1))
             .shadow(color: Color.black.opacity(0.04), radius: 3, x: 0, y: 1)
-
-            if let securityError {
-                Text(securityError)
-                    .font(.system(size: 12))
-                    .foregroundStyle(AppTheme.danger)
-                    .padding(.horizontal, 6)
-                    .padding(.top, 8)
-            }
         }
     }
 
@@ -703,19 +626,6 @@ struct CloudAccountSettingsPanel: View {
             )
         } catch {
             identityFeedback = (true, error.localizedDescription)
-        }
-    }
-
-    private func performRevokeAll() async {
-        guard let session = env.session.session else { return }
-        revokingAll = true
-        securityError = nil
-        defer { revokingAll = false }
-        do {
-            try await CloudAccountService.revokeAllSessions(baseUrl: session.baseUrl, token: session.token)
-            onSignOut()
-        } catch {
-            securityError = error.localizedDescription
         }
     }
 
