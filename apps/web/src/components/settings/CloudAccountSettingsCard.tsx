@@ -4,7 +4,6 @@ import {
   ExternalLink,
   KeyRound,
   LoaderCircle,
-  Mail,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -24,7 +23,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { clearCachedDesktopSession } from "@/lib/api";
 import {
   buildCloudIdentityLinkAction,
@@ -33,7 +31,6 @@ import {
   fetchCloudAccountStatus,
   isDesktopAppShell,
   unlinkCloudIdentity,
-  updateCloudAccountPreferences,
   type CloudAccountStatus,
   type CloudAuthProvider,
 } from "@/lib/cloud-account";
@@ -41,7 +38,6 @@ import {
   SETTINGS_CARD_HEADER_CLASSNAME,
   SETTINGS_CARD_ICON_CLASSNAME,
   SETTINGS_CARD_TITLE_CLASSNAME,
-  SETTINGS_ITEM_TITLE_CLASSNAME,
 } from "./settings-ui";
 
 const CLOUD_PROVIDERS: Array<{ key: CloudAuthProvider; label: string }> = [
@@ -64,7 +60,6 @@ export const CloudAccountSettingsCard = ({
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [identityFeedback, setIdentityFeedback] = useState<{ kind: "ok" | "error"; message: string } | null>(null);
-  const [securityFeedback, setSecurityFeedback] = useState<{ kind: "ok" | "error"; message: string } | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmEmail, setDeleteConfirmEmail] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -132,31 +127,6 @@ export const CloudAccountSettingsCard = ({
     },
   });
 
-  const preferencesMutation = useMutation({
-    mutationFn: (marketingConsent: boolean) =>
-      updateCloudAccountPreferences({ marketingConsent }, cloud),
-    onSuccess: (_result, marketingConsent) => {
-      setSecurityFeedback({ kind: "ok", message: t("cloudAccount.preferencesSaved") });
-      queryClient.setQueryData<CloudAccountStatus | undefined>(queryKey, (previous) =>
-        previous
-          ? {
-              ...previous,
-              account: {
-                ...previous.account,
-                marketingConsent,
-              },
-            }
-          : previous,
-      );
-    },
-    onError: (error) => {
-      const message = error instanceof CloudAccountRequestError && error.message
-        ? error.message
-        : t("cloudAccount.actionFailed");
-      setSecurityFeedback({ kind: "error", message });
-    },
-  });
-
   const deleteAccountMutation = useMutation({
     mutationFn: (email: string) => deleteCloudAccount(email, cloud),
     onSuccess: () => {
@@ -181,7 +151,6 @@ export const CloudAccountSettingsCard = ({
     (statusQuery.data?.account.identities ?? []).map((item) => [item.provider, item] as const),
   );
   const linkedCount = identitiesByProvider.size;
-  const marketingConsent = Boolean(statusQuery.data?.account.marketingConsent);
   const canConfirmDelete =
     Boolean(accountEmail) &&
     deleteConfirmEmail.trim().toLowerCase() === accountEmail.trim().toLowerCase();
@@ -339,46 +308,19 @@ export const CloudAccountSettingsCard = ({
               </CardTitle>
             </CardHeader>
 
-            <CardContent className="divide-y divide-slate-100 border-t border-slate-100 p-0 dark:divide-slate-800 dark:border-slate-800">
-              {/* Email notifications */}
-              <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Mail className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-                  <p className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("cloudAccount.marketingTitle")}</p>
-                </div>
-                <Switch
-                  checked={marketingConsent}
-                  disabled={preferencesMutation.isPending}
-                  aria-label={t("cloudAccount.marketingTitle")}
-                  onCheckedChange={(checked) => {
-                    setSecurityFeedback(null);
-                    preferencesMutation.mutate(Boolean(checked));
-                  }}
-                />
-              </div>
-
-              {securityFeedback ? (
-                <div className="px-4 py-2.5">
-                  <p
-                    role={securityFeedback.kind === "error" ? "alert" : "status"}
-                    className={
-                      securityFeedback.kind === "error"
-                        ? "text-xs leading-5 text-rose-600"
-                        : "text-xs leading-5 text-slate-600 dark:text-slate-300"
-                    }
-                  >
-                    {securityFeedback.message}
-                  </p>
-                </div>
-              ) : null}
-
+            <CardContent className="border-t border-slate-100 p-0 dark:border-slate-800">
               {/* Danger zone: delete account */}
               <div className="flex items-center justify-between gap-3 bg-rose-50/35 px-4 py-3 dark:bg-rose-950/15">
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-                  <p className="text-xs font-medium leading-5 text-rose-700 dark:text-rose-300">
-                    {t("cloudAccount.deleteTitle")}
-                  </p>
+                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium leading-5 text-rose-700 dark:text-rose-300">
+                      {t("cloudAccount.deleteTitle")}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                      {t("cloudAccount.deleteDescription")}
+                    </p>
+                  </div>
                 </div>
                 <Button
                   type="button"

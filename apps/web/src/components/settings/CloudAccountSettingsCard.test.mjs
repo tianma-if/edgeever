@@ -45,7 +45,7 @@ const sampleStatus = {
 };
 
 describe("cloud settings cards", () => {
-  test("CloudAccountSettingsCard renders linked providers, preferences, and delete actions without redundant export or revoke-all", async () => {
+  test("CloudAccountSettingsCard renders linked providers and delete account action without redundant controls", async () => {
     const i18n = createInstance();
     await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
     const previousWindow = globalThis.window;
@@ -96,6 +96,7 @@ describe("cloud settings cards", () => {
       expect(appleLink?.getAttribute("href")).toBe(
         "/_cloud/auth/apple/start?mode=link&return_to=%2Fsettings%3Ftab%3Daccount",
       );
+      expect(text).not.toContain(enUS.cloudAccount.marketingTitle);
       expect(text).not.toContain(enUS.cloudAccount.exportMetaAction);
       expect(text).not.toContain(enUS.cloudAccount.revokeAllAction);
       expect(text).toContain(enUS.cloudAccount.deleteAction);
