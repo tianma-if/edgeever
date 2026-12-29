@@ -116,12 +116,14 @@ const pageHeaders = (contentType: string) => {
   return headers;
 };
 
+// `#root` may hold a boot loader with nested elements, so only its opening tag is matched.
+// The note goes first inside `#root`; React replaces it together with the loader on mount.
 const injectArticle = (html: string, article: string) => {
   if (!article) return html;
   let injected = false;
-  const withRoot = html.replace(/<div\b([^>]*\bid=["']root["'][^>]*)>\s*<\/div>/i, (_match, attrs: string) => {
+  const withRoot = html.replace(/<div\b[^>]*\bid=["']root["'][^>]*>/i, (openTag: string) => {
     injected = true;
-    return `<div${attrs}>${article}</div>`;
+    return `${openTag}${article}`;
   });
   if (injected) return withRoot;
   if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, () => `${article}</body>`);
