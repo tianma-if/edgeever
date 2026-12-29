@@ -312,7 +312,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         body: JSON.stringify({}),
       }),
 
-    listNotebooks: () => request<ListNotebooksResponse>("/api/v1/notebooks"),
+    listNotebooks: (signal?: AbortSignal) => request<ListNotebooksResponse>("/api/v1/notebooks", signal && { signal }),
 
     syncBootstrap: (params?: { afterId?: string | null; limit?: number }) => {
       const search = new URLSearchParams();
@@ -637,7 +637,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         method: "DELETE",
       }),
 
-    getMarkdownExportPage: (offset = 0, limit = 50, memoIds?: string[], cursor?: string) => {
+    getMarkdownExportPage: (offset = 0, limit = 50, memoIds?: string[], cursor?: string, scope?: { notebookId: string; signal: AbortSignal }) => {
       const search = new URLSearchParams({
         offset: String(offset),
         limit: String(limit),
@@ -647,7 +647,8 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       }
       if (offset > 0) search.set("includeTotal", "0");
       if (cursor !== undefined) search.set("cursor", cursor);
-      return request<MarkdownExportPage>(`/api/v1/exports/markdown?${search.toString()}`);
+      if (scope) search.set("notebookId", scope.notebookId);
+      return request<MarkdownExportPage>(`/api/v1/exports/markdown?${search.toString()}`, scope && { signal: scope.signal });
     },
 
     getJsonBackupPage: (offset = 0, limit = 25, cursor?: string) => {
@@ -659,9 +660,9 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
 
     getJsonBackupState: () => request<BackupState>("/api/v1/backups/state"),
 
-    getJsonBackupData: <T>(version: BackupVersion, query: Record<string, string>) => {
+    getJsonBackupData: <T>(version: BackupVersion, query: Record<string, string>, signal?: AbortSignal) => {
       const search = new URLSearchParams({ ...query, identity: version.identity, revision: version.backupRevision });
-      return request<T>(`/api/v1/backups/data?${search}`);
+      return request<T>(`/api/v1/backups/data?${search}`, signal && { signal });
     },
 
     ...backupRestore,

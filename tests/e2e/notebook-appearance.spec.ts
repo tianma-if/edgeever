@@ -75,6 +75,18 @@ const createAppearanceNotebook = async (page: Page, createNotebook: CreateNotebo
   };
 };
 
+test("keeps the actions trigger visible when the pointer enters the menu", async ({ page, createNotebook }) => {
+  const { row } = await createAppearanceNotebook(page, createNotebook);
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await row.hover();
+  const trigger = row.getByRole("button", { name: /^Open actions for / });
+  await trigger.click();
+  await page.getByRole("button", { name: "Appearance", exact: true }).hover();
+  await expect(trigger).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
 test("selects a notebook icon with the mouse after searching and persists it across reloads", async ({ page, createNotebook }) => {
   const { row, dialog, read, open } = await createAppearanceNotebook(page, createNotebook);
   await open();

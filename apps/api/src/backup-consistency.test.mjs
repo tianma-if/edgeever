@@ -139,7 +139,7 @@ describe("consistent backup reads across a real schema upgrade", () => {
     db.sqlite.exec(readFileSync("migrations/0085_export_cursor_index.sql", "utf8"));
     expect(snapshot()).toEqual(before);
     const expected = db.sqlite.query("SELECT id FROM memos WHERE workspace_id='ws_default' AND is_deleted=0 ORDER BY created_at,id").all().map(row => row.id);
-    for (const endpoint of ["backups/json", "exports/markdown"]) {
+    for (const [endpoint, notebookId] of [["backups/json"], ["exports/markdown"], ["exports/markdown", db.inbox]]) {
       const queries = [], prepare = db.storage.db.prepare.bind(db.storage.db);
       db.storage.db.prepare = sql => {
         const statement = prepare(sql), bind = statement.bind.bind(statement);
@@ -153,6 +153,7 @@ describe("consistent backup reads across a real schema upgrade", () => {
       const ids = [];
       do {
         const search = new URLSearchParams({ limit: "7", offset: String(offset) });
+        if (notebookId) search.set("notebookId", notebookId);
         if (cursor) search.set("cursor", cursor);
         const response = await db.request(`/api/v1/${endpoint}?${search}`);
         expect(response.status).toBe(200);
@@ -169,8 +170,11 @@ describe("consistent backup reads across a real schema upgrade", () => {
         expect(sql).not.toContain("OFFSET");
         const plan = db.sqlite.query(`EXPLAIN QUERY PLAN ${sql}`).all(...values).map(row => row.detail).join("\n");
         expect(plan).toContain("idx_memos_workspace_created_export");
+        if (notebookId) expect(plan).toContain("idx_notebooks_workspace_parent");
         expect(plan).not.toContain("TEMP B-TREE");
       }
+      db.storage.db.prepare = prepare;
+      if (notebookId) continue;
       // Old clients still receive their historical fields and creation-time order.
       const legacy = await (await db.request(`/api/v1/${endpoint}?limit=7&offset=7`)).json();
       expect(legacy.totalCount).toBe(expected.length);
@@ -189,7 +193,6 @@ describe("consistent backup reads across a real schema upgrade", () => {
         cursor = page.nextCursor;
       } while (cursor);
       expect(selected).toEqual(endpoint === "exports/markdown" ? selectedIds : expected);
-      db.storage.db.prepare = prepare;
     }
   });
 
@@ -380,6 +383,51 @@ describe("consistent backup reads across a real schema upgrade", () => {
     db.setAuth({ ...auth, kind: "agent", scopes: ["read:memos", "read:resources"] });
     expect((await db.request(pageUrl(state, "prompts"))).status).toBe(403);
     expect((await db.request(pageUrl(state, "notebooks"))).status).toBe(403);
+    expect((await db.request("/api/v1/exports/markdown?notebookId=root")).status).toBe(403);
     expect((await db.request("/api/v1/backups/json")).status).toBe(200);
   });
+});
+
+test("Markdown notebook cursor covers a live workspace subtree exactly once across equal timestamps", async () => {
+  const db = await installation();
+  db.sqlite.exec(`
+    INSERT INTO workspaces(id,name) VALUES('other','Other');
+    INSERT INTO notebooks(id, workspace_id, parent_id, name, is_deleted) VALUES
+      ('root','ws_default',NULL,'Root',0), ('child','ws_default','root','Child',0),
+      ('leaf','ws_default','child','Leaf',0), ('deleted','ws_default','root','Deleted',1),
+      ('foreign','other','root','Foreign',0);
+  `);
+  const insert = db.sqlite.query("INSERT INTO memos(id, workspace_id, notebook_id, title, created_at, is_deleted) VALUES(?,?,?,?,?,?)");
+  const content = db.sqlite.query("INSERT INTO memo_contents(memo_id,content_json,content_markdown,content_text,content_hash,revision) VALUES(?, '{}','body','body','hash',1)");
+  const expected = [];
+  for (let i = 0; i < 109; i++) {
+    const id = `memo_${String(i).padStart(3, "0")}`;
+    const notebook = i === 106 ? "deleted" : i === 107 ? "foreign" : ["root", "child", "leaf"][i % 3];
+    insert.run(id, notebook === "foreign" ? "other" : "ws_default", notebook, "Duplicate", "2026-01-01", Number(i === 108));
+    content.run(id);
+    if (i < 106) expected.push(id);
+  }
+  const url = "/api/v1/exports/markdown?notebookId=";
+  const actual = [];
+  let initialVersion;
+  let cursor = "";
+  do {
+    const response = await db.request(url + "root&limit=50" + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""));
+    expect(response.status).toBe(200);
+    const page = await response.json();
+    expect(page.notebookId).toBe("root");
+    if (!cursor) initialVersion = page.version;
+    expect(page.totalCount).toBe(cursor ? undefined : 106);
+    actual.push(...page.memos.map((memo) => memo.id));
+    cursor = page.nextCursor;
+  } while (cursor);
+  expect(actual).toEqual(expected);
+  const check = pageUrl(initialVersion, "check");
+  expect((await db.request(check)).status).toBe(200);
+  db.sqlite.exec("UPDATE memos SET notebook_id = 'root' WHERE id = 'memo_001'");
+  expect((await db.request(check)).status).toBe(409);
+  for (const id of ["foreign", "missing", "deleted"]) expect((await (await db.request(url + id)).json()).memos).toEqual([]);
+  for (const query of ["", "root&ids=memo_000"]) expect((await db.request(url + query)).status).toBe(400);
+  db.setAuth({ ...auth, kind: "agent", scopes: ["read:memos", "read:resources", "read:notebooks"], notebookAccess: [] });
+  expect((await db.request(url + "root")).status).toBe(403);
 });
