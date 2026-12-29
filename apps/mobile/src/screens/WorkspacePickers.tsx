@@ -1,5 +1,5 @@
 import Feather from "@expo/vector-icons/Feather";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ApiRequestError } from "@edgeever/client/mobile";
 import { useQuery } from "@tanstack/react-query";
 import type { Notebook } from "@edgeever/shared";
@@ -14,7 +14,6 @@ import {
   ChevronRight,
   Folder,
   Plus,
-  Search,
   Sliders,
   Tag,
   TagPlus,
@@ -22,11 +21,9 @@ import {
 } from "../components/icons";
 import {
   type LayoutChangeEvent,
-  Modal,
   ScrollView,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Alert, Pressable, Text, TextInput } from "../components/LocalizedText";
 import { NotebookAppearanceBadge } from "../components/NotebookAppearanceBadge";
 import { useMobileLocale } from "../lib/mobile-locale";
@@ -49,12 +46,16 @@ import {
   parseTags,
   type NotebookOption,
 } from "./workspace-utils";
+import { PickerModal, PickerSearchBar, usePickerSearch } from "./workspace/PickerSearch";
 import { styles } from "./workspace-styles";
 
 const ALL_NOTES_ID = "all";
 
-const useAutoCenterSelectedScrollRow = (visible: boolean, selectedKey: string) => {
-  const scrollRef = useRef<ScrollView>(null);
+const useAutoCenterSelectedScrollRow = (
+  enabled: boolean,
+  selectedKey: string,
+  scrollRef: RefObject<ScrollView | null>,
+) => {
   const viewportHeightRef = useRef(0);
   const rowLayoutsRef = useRef(new Map<string, { height: number; y: number }>());
   const hasCenteredRef = useRef(false);
@@ -62,14 +63,14 @@ const useAutoCenterSelectedScrollRow = (visible: boolean, selectedKey: string) =
   const centerSelectedRow = useCallback(() => {
     const selectedLayout = rowLayoutsRef.current.get(selectedKey);
     const viewportHeight = viewportHeightRef.current;
-    if (!visible || hasCenteredRef.current || !selectedLayout || viewportHeight <= 0) {
+    if (!enabled || hasCenteredRef.current || !selectedLayout || viewportHeight <= 0) {
       return;
     }
 
     hasCenteredRef.current = true;
     const y = getMobileCenteredScrollOffset(selectedLayout.y, selectedLayout.height, viewportHeight);
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ animated: false, y }));
-  }, [selectedKey, visible]);
+  }, [enabled, scrollRef, selectedKey]);
 
   useLayoutEffect(() => {
     hasCenteredRef.current = false;
@@ -92,7 +93,7 @@ const useAutoCenterSelectedScrollRow = (visible: boolean, selectedKey: string) =
     }
   }, [centerSelectedRow, selectedKey]);
 
-  return { onRowLayout, onViewportLayout, scrollRef };
+  return { onRowLayout, onViewportLayout };
 };
 
 export type NotebookAppearanceDraft = {
@@ -211,8 +212,8 @@ export const NotebookPickerModal = ({
 }) => {
   const { translate } = useMobileLocale();
   const { resolvedTheme } = useMobileTheme();
-  const safeAreaInsets = useSafeAreaInsets();
-  const [searchText, setSearchText] = useState("");
+  const search = usePickerSearch(visible);
+  const { isSearching, scrollRef, searchText } = search;
   const [creating, setCreating] = useState(false);
   const [newNotebookName, setNewNotebookName] = useState("");
   const [newNotebookParentId, setNewNotebookParentId] = useState<string | null>(null);
@@ -227,7 +228,7 @@ export const NotebookPickerModal = ({
   const [editingError, setEditingError] = useState("");
   const [isUpdatingAppearance, setIsUpdatingAppearance] = useState(false);
   const [collapsedNotebookIds, setCollapsedNotebookIds] = useState<Set<string>>(() => new Set());
-  const selectedScroll = useAutoCenterSelectedScrollRow(visible, activeNotebookId);
+  const selectedScroll = useAutoCenterSelectedScrollRow(visible && !isSearching && !creating, activeNotebookId, scrollRef);
   const notebookOptions = flattenNotebooks(notebooks);
   const searchQuery = searchText.trim();
   const childNotebookIds = getNotebookParentIdSet(notebooks);
@@ -242,7 +243,6 @@ export const NotebookPickerModal = ({
 
   useEffect(() => {
     if (visible) {
-      setSearchText("");
       setCreating(false);
       setNewNotebookName("");
       setNewNotebookParentId(null);
@@ -329,9 +329,9 @@ export const NotebookPickerModal = ({
   };
 
   return (
-    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+    <PickerModal onClose={onClose} visible={visible}>
       <Pressable onPress={onClose} style={styles.actionSheetBackdrop}>
-        <Pressable onPress={(event) => event.stopPropagation()} style={[styles.actionSheet, styles.notebookPickerSheet, { paddingBottom: Math.max(12, safeAreaInsets.bottom) }]}>
+        <Pressable onPress={(event) => event.stopPropagation()} style={[styles.actionSheet, styles.notebookPickerSheet, search.sheetStyle]}>
           <View style={styles.actionSheetHandle} />
           <View style={styles.notebookPickerHeader}>
             <View style={styles.notebookPickerHeaderText}>
@@ -343,7 +343,16 @@ export const NotebookPickerModal = ({
             </Pressable>
           </View>
 
-          {onCreate ? (
+          <PickerSearchBar onFocus={() => setCreating(false)} search={search} />
+          <ScrollView
+            contentContainerStyle={styles.notebookPickerContent}
+            keyboardShouldPersistTaps="handled"
+            onLayout={selectedScroll.onViewportLayout}
+            ref={scrollRef}
+            showsVerticalScrollIndicator={false}
+            style={isSearching ? styles.viewBody : styles.notebookPickerScroll}
+          >
+          {!isSearching && onCreate ? (
             <View style={styles.notebookCreateWrap}>
               <Pressable accessibilityLabel="新建笔记本" accessibilityRole="button" onPress={() => { setCreating((value) => !value); setCreateError(""); }} style={styles.notebookCreateToggle}>
                 <Plus color="#2a3037" size={18} />
@@ -377,33 +386,7 @@ export const NotebookPickerModal = ({
             </View>
           ) : null}
 
-          <ScrollView
-            contentContainerStyle={styles.notebookPickerContent}
-            onLayout={selectedScroll.onViewportLayout}
-            ref={selectedScroll.scrollRef}
-            showsVerticalScrollIndicator={false}
-            style={styles.notebookPickerScroll}
-          >
-          <View style={styles.notebookPickerSearchBox}>
-            <Search color="#64748b" size={18} />
-            <TextInput
-              accessibilityLabel="搜索笔记本"
-              autoCapitalize="none"
-              autoCorrect={false}
-              onChangeText={setSearchText}
-              placeholder="搜索笔记本"
-              placeholderTextColor="#94a3b8"
-              style={styles.notebookPickerSearchInput}
-              value={searchText}
-            />
-            {searchText ? (
-              <Pressable onPress={() => setSearchText("")}>
-                <X color="#64748b" size={18} />
-              </Pressable>
-            ) : null}
-          </View>
-
-          {includeAllNotes ? (
+          {!isSearching && includeAllNotes ? (
           <Pressable
             accessibilityLabel={activeNotebookId === ALL_NOTES_ID ? "当前：全部笔记" : "切换到全部笔记"}
             accessibilityRole="button"
@@ -421,28 +404,29 @@ export const NotebookPickerModal = ({
           </Pressable>
           ) : null}
 
-          <View style={styles.notebookPickerSectionHeader}>
-            <Text style={styles.label}>{searchQuery ? "匹配的笔记本" : "笔记本"}</Text>
-            {!searchQuery && childNotebookIds.size > 0 ? (
-              <Pressable
-                accessibilityLabel={allNotebookBranchesExpanded ? "收起全部笔记本" : "展开全部笔记本"}
-                accessibilityRole="button"
-                onPress={toggleAllNotebookBranches}
-                style={styles.notebookPickerToggleAll}
-              >
-                <Text style={styles.notebookPickerToggleAllText}>{allNotebookBranchesExpanded ? "收起全部" : "展开全部"}</Text>
-              </Pressable>
-            ) : null}
-          </View>
+          {!isSearching ? (
+            <View style={styles.notebookPickerSectionHeader}>
+              <Text style={styles.label}>笔记本</Text>
+              {childNotebookIds.size > 0 ? (
+                <Pressable
+                  accessibilityLabel={allNotebookBranchesExpanded ? "收起全部笔记本" : "展开全部笔记本"}
+                  accessibilityRole="button"
+                  onPress={toggleAllNotebookBranches}
+                  style={styles.notebookPickerToggleAll}
+                >
+                  <Text style={styles.notebookPickerToggleAllText}>{allNotebookBranchesExpanded ? "收起全部" : "展开全部"}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
           {visibleNotebookOptions.map(({ depth, notebook }) => {
             const presentation = resolveMobileNotebookPresentation(notebook, {
               dark: resolvedTheme === "dark",
             });
             const isEditingAppearance = editingNotebookId === notebook.id;
             return (
-              <View key={notebook.id}>
+              <View key={notebook.id} onLayout={(event) => selectedScroll.onRowLayout(notebook.id, event)}>
                 <View
-                  onLayout={(event) => selectedScroll.onRowLayout(notebook.id, event)}
                   style={[
                     styles.notebookPickerRow,
                     activeNotebookId === notebook.id && styles.notebookPickerRowActive,
@@ -544,7 +528,7 @@ export const NotebookPickerModal = ({
           </ScrollView>
         </Pressable>
       </Pressable>
-    </Modal>
+    </PickerModal>
   );
 };
 
@@ -672,8 +656,8 @@ export const TagPickerModal = ({
   visible: boolean;
 }) => {
   const { translate } = useMobileLocale();
-  const safeAreaInsets = useSafeAreaInsets();
-  const [searchText, setSearchText] = useState("");
+  const search = usePickerSearch(visible);
+  const { isSearching, scrollRef, searchText } = search;
   const tagsQuery = useQuery({
     queryKey: ["mobile-tags", dataScope],
     queryFn: () => listLocalTags(dataScope),
@@ -683,12 +667,6 @@ export const TagPickerModal = ({
   const tags = tagsQuery.data?.tags ?? [];
   const visibleTags = tags.filter((tag) => tag.name.toLocaleLowerCase().includes(normalizedSearch.toLocaleLowerCase()));
   const exactMatch = tags.some((tag) => tag.name.toLocaleLowerCase() === normalizedSearch.toLocaleLowerCase());
-
-  useEffect(() => {
-    if (visible) {
-      setSearchText("");
-    }
-  }, [visible]);
 
   const commit = (nextTags: string[]) => onChange(Array.from(new Set(nextTags)).slice(0, maxSelections));
   const toggleTag = (name: string) => {
@@ -702,15 +680,15 @@ export const TagPickerModal = ({
     const additions = parseTags(normalizedSearch);
     if (additions.length === 0) return;
     commit([...selectedTags, ...additions]);
-    setSearchText("");
+    search.setSearchText("");
   };
 
   const isSingleSelect = maxSelections === 1;
 
   return (
-    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+    <PickerModal onClose={onClose} visible={visible}>
       <Pressable onPress={onClose} style={styles.actionSheetBackdrop}>
-        <Pressable onPress={(event) => event.stopPropagation()} style={[styles.actionSheet, styles.notebookPickerSheet, { paddingBottom: Math.max(12, safeAreaInsets.bottom) }]}>
+        <Pressable onPress={(event) => event.stopPropagation()} style={[styles.actionSheet, styles.notebookPickerSheet, search.sheetStyle]}>
           <View style={styles.actionSheetHandle} />
           <View style={styles.notebookPickerHeader}>
             <View style={styles.notebookPickerHeaderText}>
@@ -722,8 +700,26 @@ export const TagPickerModal = ({
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.notebookPickerContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.notebookPickerScroll}>
-            {headerContent}
+          <PickerSearchBar
+            disabled={disabled}
+            onSubmitEditing={allowCreate ? createTag : undefined}
+            placeholder={allowCreate ? "搜索或输入新标签" : "搜索标签"}
+            search={search}
+          >
+            {allowCreate && normalizedSearch && !exactMatch && selectedTags.length < maxSelections ? (
+              <Pressable accessibilityLabel={`新建标签 ${normalizedSearch}`} accessibilityRole="button" disabled={disabled} onPress={createTag}>
+                <Text style={styles.tagPickerCreateText}>{translate("新建")}</Text>
+              </Pressable>
+            ) : null}
+          </PickerSearchBar>
+          <ScrollView
+            contentContainerStyle={styles.notebookPickerContent}
+            keyboardShouldPersistTaps="handled"
+            ref={scrollRef}
+            showsVerticalScrollIndicator={false}
+            style={isSearching ? styles.viewBody : styles.notebookPickerScroll}
+          >
+            {!isSearching ? headerContent : null}
             {selectedTags.length > 0 ? (
               <View accessibilityLabel="已选标签" style={styles.tagPickerSelectedList}>
                 {selectedTags.map((tag) => (
@@ -734,28 +730,6 @@ export const TagPickerModal = ({
                 ))}
               </View>
             ) : null}
-
-            <View style={styles.notebookPickerSearchBox}>
-              <Search color="#64748b" size={18} />
-              <TextInput
-                accessibilityLabel={allowCreate ? "搜索或输入新标签" : "搜索标签"}
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!disabled}
-                onChangeText={setSearchText}
-                onSubmitEditing={allowCreate ? createTag : undefined}
-                placeholder={allowCreate ? "搜索或输入新标签" : "搜索标签"}
-                placeholderTextColor="#94a3b8"
-                returnKeyType={allowCreate ? "done" : "search"}
-                style={styles.notebookPickerSearchInput}
-                value={searchText}
-              />
-              {allowCreate && normalizedSearch && !exactMatch && selectedTags.length < maxSelections ? (
-                <Pressable accessibilityLabel={`新建标签 ${normalizedSearch}`} accessibilityRole="button" disabled={disabled} onPress={createTag}>
-                  <Text style={styles.tagPickerCreateText}>{translate("新建")}</Text>
-                </Pressable>
-              ) : null}
-            </View>
 
             {tagsQuery.isLoading ? (
               <ActivityIndicator color="#525b66" style={styles.tagPickerLoading} />
@@ -791,7 +765,7 @@ export const TagPickerModal = ({
           {footerContent}
         </Pressable>
       </Pressable>
-    </Modal>
+    </PickerModal>
   );
 };
 
@@ -816,16 +790,14 @@ export const MoveSelectionModal = ({
   selectedNotebookId: string;
   visible: boolean;
 }) => {
-  const safeAreaInsets = useSafeAreaInsets();
-  const [searchText, setSearchText] = useState("");
+  const search = usePickerSearch(visible);
+  const { isSearching, scrollRef, searchText } = search;
   const [pendingNotebookId, setPendingNotebookId] = useState<string | null>(null);
   const notebookOptions = flattenNotebooks(notebooks);
-  const selectedScroll = useAutoCenterSelectedScrollRow(visible, selectedNotebookId);
+  const selectedScroll = useAutoCenterSelectedScrollRow(visible && !isSearching, selectedNotebookId, scrollRef);
 
   useEffect(() => {
-    if (visible) {
-      setSearchText("");
-    } else {
+    if (!visible) {
       setPendingNotebookId(null);
     }
   }, [visible]);
@@ -837,11 +809,11 @@ export const MoveSelectionModal = ({
   }, [isMoving]);
 
   return (
-    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+    <PickerModal onClose={onClose} visible={visible}>
       <Pressable onPress={onClose} style={styles.actionSheetBackdrop}>
         <Pressable
           onPress={(event) => event.stopPropagation()}
-          style={[styles.listActionSheet, styles.moveSelectionSheet, { paddingBottom: Math.max(12, safeAreaInsets.bottom) }]}
+          style={[styles.listActionSheet, styles.moveSelectionSheet, search.sheetStyle]}
         >
           <View style={styles.actionSheetHandle} />
           <View style={styles.listActionSheetHeader}>
@@ -853,36 +825,19 @@ export const MoveSelectionModal = ({
               <X color="#2a3037" size={18} />
             </Pressable>
           </View>
-          <View style={styles.moveSelectionSearch}>
-            <View style={styles.notebookPickerSearchBox}>
-              <Search color="#64748b" size={18} />
-              <TextInput
-                autoCapitalize="none"
-                autoCorrect={false}
-                onChangeText={setSearchText}
-                placeholder="搜索笔记本"
-                placeholderTextColor="#94a3b8"
-                style={styles.notebookPickerSearchInput}
-                value={searchText}
-              />
-              {searchText ? (
-                <Pressable hitSlop={6} onPress={() => setSearchText("")}>
-                  <X color="#64748b" size={18} />
-                </Pressable>
-              ) : null}
+          <PickerSearchBar search={search} />
+          {errorMessage ? (
+            <View accessibilityLiveRegion="polite" style={styles.moveSelectionErrorBanner}>
+              <Text style={styles.moveSelectionErrorText}>{errorMessage}</Text>
             </View>
-            {errorMessage ? (
-              <View accessibilityLiveRegion="polite" style={styles.moveSelectionErrorBanner}>
-                <Text style={styles.moveSelectionErrorText}>{errorMessage}</Text>
-              </View>
-            ) : null}
-          </View>
+          ) : null}
           <ScrollView
             contentContainerStyle={styles.moveSelectionList}
+            keyboardShouldPersistTaps="handled"
             onLayout={selectedScroll.onViewportLayout}
-            ref={selectedScroll.scrollRef}
+            ref={scrollRef}
             showsVerticalScrollIndicator={false}
-            style={styles.listActionSheetScroll}
+            style={isSearching ? styles.viewBody : styles.listActionSheetScroll}
           >
             <NotebookTreeOptionRows
               collapsible={false}
@@ -905,7 +860,7 @@ export const MoveSelectionModal = ({
           </ScrollView>
         </Pressable>
       </Pressable>
-    </Modal>
+    </PickerModal>
   );
 };
 
