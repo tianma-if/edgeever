@@ -3,21 +3,26 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
-import { createDesktopCloudOAuthManager, getOrCreateDesktopDeviceId } from "./cloud-oauth.mjs";
+import { buildDesktopCloudUserAgent, createDesktopCloudOAuthManager, getOrCreateDesktopDeviceId } from "./cloud-oauth.mjs";
 
 describe("desktop cloud PKCE OAuth loopback manager", () => {
   test("opens browser with S256 PKCE params, exchanges callback code, and focuses main window", async () => {
     let openedUrl = "";
     let focusedCount = 0;
     let exchangePayload = null;
+    let exchangeHeaders = null;
 
     const tempDir = await mkdtemp(join(tmpdir(), "edgeever-cloud-oauth-did-"));
     try {
       const persistedDeviceId = await getOrCreateDesktopDeviceId(tempDir);
       expect(await getOrCreateDesktopDeviceId(tempDir)).toBe(persistedDeviceId);
+      expect(buildDesktopCloudUserAgent("darwin")).toBe("EdgeEver Desktop (Macintosh; Mac OS X)");
+      expect(buildDesktopCloudUserAgent("win32")).toBe("EdgeEver Desktop (Windows NT)");
+      expect(buildDesktopCloudUserAgent("linux")).toBe("EdgeEver Desktop (Linux)");
 
       const manager = createDesktopCloudOAuthManager({
         cloudOrigin: "https://app.edgeever.app",
+        platform: "darwin",
         openExternal: async (url) => {
           openedUrl = url;
         },
@@ -27,6 +32,7 @@ describe("desktop cloud PKCE OAuth loopback manager", () => {
         getDeviceId: () => getOrCreateDesktopDeviceId(tempDir),
         fetchImpl: async (url, init) => {
           expect(url).toBe("https://app.edgeever.app/_cloud/auth/native/exchange");
+          exchangeHeaders = init.headers;
           exchangePayload = JSON.parse(String(init.body));
           return new Response(
             JSON.stringify({
@@ -76,6 +82,7 @@ describe("desktop cloud PKCE OAuth loopback manager", () => {
       expect(exchangePayload.code).toBe("one_time_auth_code_123456");
       expect(exchangePayload.redirectUri).toBe(redirectUri);
       expect(exchangePayload.deviceId).toBe(persistedDeviceId);
+      expect(exchangeHeaders["User-Agent"]).toBe("EdgeEver Desktop (Macintosh; Mac OS X)");
       const recomputedChallenge = createHash("sha256").update(exchangePayload.codeVerifier).digest("base64url");
       expect(recomputedChallenge).toBe(challenge);
     } finally {

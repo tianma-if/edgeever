@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetch as expoFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
 import { formatMobileLoginError, MISSING_MOBILE_SESSION_MESSAGE } from "./login-error";
 import {
   CLOUD_ENTITLEMENT_HEADER,
@@ -347,6 +348,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
         locale: input.locale,
         redirectUri: input.redirectUri,
         deviceId,
+        platformOs: Platform.OS,
         openAuthSessionAsync: input.openAuthSessionAsync,
         onCallbackReceived: () => {
           setCloudOAuthProgress({ provider: input.provider, stage: "completing" });

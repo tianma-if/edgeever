@@ -241,11 +241,18 @@ export const parseMobileOAuthCallbackUrl = (
   return { ok: true, code };
 };
 
+export const buildMobileCloudUserAgent = (platformOs?: string): string => {
+  if (platformOs === "android") return "EdgeEver Mobile (Android)";
+  if (platformOs === "ios") return "EdgeEver Mobile (iPhone; iOS)";
+  return "EdgeEver Mobile";
+};
+
 export const exchangeMobileCloudOAuthCode = async (input: {
   code: string;
   codeVerifier: string;
   redirectUri?: string;
   deviceId?: string;
+  platformOs?: string;
   fetchImpl?: typeof fetch;
   cloudOrigin?: string;
 }): Promise<
@@ -260,7 +267,7 @@ export const exchangeMobileCloudOAuthCode = async (input: {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "User-Agent": "EdgeEver Mobile",
+        "User-Agent": buildMobileCloudUserAgent(input.platformOs),
       },
       body: JSON.stringify({
         code: input.code,
@@ -371,6 +378,7 @@ export const runMobileCloudOAuth = async (input: {
   locale?: string;
   redirectUri?: string;
   deviceId?: string;
+  platformOs?: string;
   openAuthSessionAsync: (url: string, redirectUrl: string) => Promise<{ type: string; url?: string }>;
   onCallbackReceived?: () => void;
   fetchImpl?: typeof fetch;
@@ -410,6 +418,7 @@ export const runMobileCloudOAuth = async (input: {
     codeVerifier,
     redirectUri,
     deviceId: input.deviceId,
+    platformOs: input.platformOs,
     fetchImpl: input.fetchImpl,
     cloudOrigin: input.cloudOrigin,
   });

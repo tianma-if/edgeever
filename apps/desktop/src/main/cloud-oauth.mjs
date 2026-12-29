@@ -8,6 +8,13 @@ const VALID_PROVIDERS = new Set(["google", "apple", "github"]);
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
 const DEVICE_ID_RE = /^[a-zA-Z0-9._:-]{16,160}$/;
 
+export const buildDesktopCloudUserAgent = (platform = process.platform) => {
+  if (platform === "darwin") return "EdgeEver Desktop (Macintosh; Mac OS X)";
+  if (platform === "win32") return "EdgeEver Desktop (Windows NT)";
+  if (platform === "linux") return "EdgeEver Desktop (Linux)";
+  return "EdgeEver Desktop";
+};
+
 export const getOrCreateDesktopDeviceId = async (userDataDir) => {
   const filePath = join(userDataDir, "cloud-device-id");
   try {
@@ -103,6 +110,7 @@ export const createDesktopCloudOAuthManager = ({
   cloudOrigin = process.env.EDGE_EVER_DESKTOP_CLOUD_ORIGIN || DEFAULT_CLOUD_ORIGIN,
   getLocale = () => "en-US",
   getDeviceId = null,
+  platform = process.platform,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 } = {}) => {
   const origin = normalizeCloudOrigin(cloudOrigin);
@@ -204,7 +212,7 @@ export const createDesktopCloudOAuthManager = ({
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "User-Agent": "EdgeEver Desktop",
+            "User-Agent": buildDesktopCloudUserAgent(platform),
           },
           body: JSON.stringify({
             code,

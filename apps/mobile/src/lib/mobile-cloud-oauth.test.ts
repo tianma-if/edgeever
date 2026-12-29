@@ -71,11 +71,13 @@ describe("mobile cloud PKCE OAuth helper", () => {
 
     for (const callbackPrefix of [appLinkUri, MOBILE_OAUTH_REDIRECT_URI]) {
       let exchangedBody: Record<string, string> | null = null;
+      let exchangedHeaders: Record<string, string> | null = null;
       const res = await runMobileCloudOAuth({
         provider: "google",
         locale: "zh-CN",
         redirectUri: appLinkUri,
         deviceId: "mobile-android-device-001",
+        platformOs: "android",
         openAuthSessionAsync: async (authUrl, redirectUri) => {
           expect(redirectUri).toBe(appLinkUri);
           const parsed = new URL(authUrl);
@@ -87,6 +89,7 @@ describe("mobile cloud PKCE OAuth helper", () => {
           };
         },
         fetchImpl: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+          exchangedHeaders = (init?.headers ?? null) as Record<string, string> | null;
           exchangedBody = JSON.parse(String(init?.body)) as Record<string, string>;
           return new Response(
             JSON.stringify({
@@ -106,6 +109,7 @@ describe("mobile cloud PKCE OAuth helper", () => {
       });
       expect(exchangedBody!.redirectUri).toBe(appLinkUri);
       expect(exchangedBody!.deviceId).toBe("mobile-android-device-001");
+      expect(exchangedHeaders!["User-Agent"]).toBe("EdgeEver Mobile (Android)");
     }
   });
 
