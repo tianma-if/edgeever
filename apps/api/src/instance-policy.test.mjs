@@ -136,6 +136,36 @@ describe("instance policy hooks (P0/P1)", () => {
     }
   });
 
+  it("reports healthy without RESOURCES when external S3 storage is active", async () => {
+    const { env, ctx, sqlite, cleanup } = createTestEnv();
+    try {
+      // 无 R2 绑定的部署（如 Backblaze B2）：resources 缺失但 S3 配置启用。
+      env.storage = { ...env.storage, resources: undefined };
+      sqlite.exec("UPDATE object_storage_configs SET is_active = 0");
+      sqlite.query(
+        `INSERT INTO object_storage_configs (
+           id, provider, display_name, endpoint, region, bucket, access_key_id,
+           secret_access_key_encrypted, force_path_style, object_prefix, is_active
+         ) VALUES ('instance-s3', 's3', 'Backblaze B2', 'https://s3.us-west-004.backblazeb2.com',
+           'us-west-004', 'edgeeveren', 'FAKE-access-key-id', 'encrypted', 1, '', 1)`,
+      ).run();
+
+      const res = await fetchEdgeEverApp(new Request("https://note.example.test/api/health"), env, ctx);
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.ok).toBe(true);
+      expect(body.objectStorageProvider).toBe("s3");
+
+      // S3 未启用且无 RESOURCES 时仍应 503。
+      sqlite.exec("UPDATE object_storage_configs SET is_active = 0");
+      const notReadyRes = await fetchEdgeEverApp(new Request("https://note.example.test/api/health"), env, ctx);
+      expect(notReadyRes.status).toBe(503);
+      expect((await notReadyRes.json()).error.code).toBe("object_storage_not_ready");
+    } finally {
+      cleanup();
+    }
+  });
+
   it("blocks writes in EDGE_EVER_READ_ONLY while allowing reads and exports", async () => {
     const { env, ctx, cleanup } = createTestEnv({
       EDGE_EVER_READ_ONLY: "true",

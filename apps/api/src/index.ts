@@ -275,7 +275,10 @@ app.get("/api/health", async (c) => {
     return authNotConfigured(c);
   }
 
-  if (!c.env.storage.resources) {
+  // 外部 S3 配置启用时同样视为对象存储就绪：无 R2 绑定的部署
+  // （如 Backblaze B2）附件走 S3，不应被健康检查误报 503。
+  const objectStorageProvider = await getActiveObjectStorageProvider(c.env);
+  if (!c.env.storage.resources && objectStorageProvider !== "s3") {
     return c.json(
       {
         error: {
@@ -325,7 +328,7 @@ app.get("/api/health", async (c) => {
       database: c.env.storage.diagnostics.database,
       resources: c.env.storage.diagnostics.resources,
     },
-    objectStorageProvider: await getActiveObjectStorageProvider(c.env),
+    objectStorageProvider,
   });
 });
 
