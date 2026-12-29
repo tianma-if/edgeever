@@ -24,3 +24,9 @@ In WebKit, moving the pointer from the row into the portalled menu leaves the ro
 On Escape the trigger was hidden before default focus restoration, leaving focus on the document. Focus the trigger before dismissal so the existing row focus styles keep it visible.
 
 With built assets, one worker and no retries, all eight baseline WebKit cases passed and four PR cases missed the Appearance dialog. After the fix all nine cases passed in both WebKit and Chromium. WebKit, Chrome and macOS Electron checks covered Appearance, Rename, Escape and short viewports. All six ZIPs from the two entries contained 105 notes and two assets with matching paths, links and asset digests.
+
+## Error reporting at export completion
+
+Moving notes out of the subtree during pagination can mask a workspace revision change with a count mismatch. Check the revision after writing the archive, then verify the count before saving. A changed revision prompts the user to stop editing and retry. A count mismatch with an unchanged revision still blocks saving. Keep cancellation, permissions and buffer limits unchanged. Separate browser saving from client archive logic to exercise unscoped responses, empty notebooks, subtree boundaries, concurrent moves, count mismatches and cancellation against the real API and isolated SQLite. Verify the message, absence of downloads and retry on Web and Electron. Reverting this change restores generic error precedence.
+
+Seven client tests passed locally. Moving one of 105 notes after the first page produced HTTP 409 and the retry message in WebKit, Chrome and macOS Electron. WebKit and Electron produced no download. Chrome left an empty new file. Retrying after restoration yielded 105 IDs, three directory levels, body markers and matching links and digests for two assets in all three archives. WebKit and Electron also covered empty notebooks and cancellation.
