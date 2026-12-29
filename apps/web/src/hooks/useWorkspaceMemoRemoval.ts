@@ -98,6 +98,7 @@ export const useWorkspaceMemoRemoval = ({
         queryClient.invalidateQueries({ queryKey: ["memos"], refetchType }),
         queryClient.invalidateQueries({ queryKey: ["memo"], refetchType }),
         queryClient.invalidateQueries({ queryKey: ["notebooks"], refetchType }),
+        queryClient.invalidateQueries({ queryKey: ["tags"] }),
         queryClient.invalidateQueries({ queryKey: ["resources"], refetchType: _error ? "active" : "all" }),
       ]);
     },

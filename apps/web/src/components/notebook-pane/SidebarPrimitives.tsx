@@ -183,7 +183,7 @@ export const SidebarSectionLabel = ({
     <>
       <span className="flex h-4 w-4 shrink-0 items-center justify-center">{icon}</span>
       <span className="flex min-w-0 items-center gap-1">
-        <span className="truncate">{label}</span>
+        <span className="truncate leading-4">{label}</span>
         {collapsible ? (
           <ChevronDown
             className={cn(

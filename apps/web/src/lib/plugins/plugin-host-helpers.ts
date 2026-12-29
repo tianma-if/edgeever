@@ -417,6 +417,7 @@ export const emitRepositoryMutationEvent = (
   event: RepositoryMutationEvent,
   emit: <K extends keyof PluginEventMap>(event: K, payload: PluginEventMap[K]) => void,
 ) => {
+  if (event.type === "note.adopted") return;
   if (event.type === "note.created") return emit(event.type, {
     note: toPluginNote(event.note),
     ...(event.origin ? { origin: { ...event.origin } } : {}),

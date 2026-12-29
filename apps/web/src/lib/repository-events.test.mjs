@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { emitRepositoryMutationEvent } from "./plugins/plugin-host-helpers.ts";
 import { subscribeRepositoryMutations, withRepositoryMutationEvents } from "./repository-events.ts";
 
 const memo = {
@@ -68,6 +69,40 @@ describe("repository mutation events", () => {
     expect(otherWorkspace).toEqual([]);
     dispose();
     disposeOther();
+  });
+
+  test("marks note updates that keep the same tags", async () => {
+    const tagged = { ...memo, tags: ["work", "home"] };
+    const repository = withRepositoryMutationEvents({
+      updateMemo: async (_memo, input) => ({ memo: { ...tagged, tags: input.tags }, queued: true }),
+    }, "workspace-tags");
+    const unchanged = [];
+    const dispose = subscribeRepositoryMutations("workspace-tags", (event) => unchanged.push(event.tagsUnchanged));
+
+    await repository.updateMemo(tagged, { tags: ["home", "work"] });
+    await repository.updateMemo(tagged, { tags: ["work"] });
+    await repository.updateMemo(tagged, { tags: ["work", "new"] });
+
+    await repository.updateMemo({ ...tagged, tags: ["work", "work"] }, { tags: ["work", "new"] });
+
+    expect(unchanged).toEqual([true, false, false, false]);
+    dispose();
+  });
+
+  test("announces an adopted cloud note to the app but not to plugins", async () => {
+    const repository = withRepositoryMutationEvents({ adoptCloudMemo: async () => ({ memo }) }, "workspace-adopt");
+    const received = [];
+    const forwarded = [];
+    const dispose = subscribeRepositoryMutations("workspace-adopt", (event) => {
+      received.push(event);
+      emitRepositoryMutationEvent(event, (type) => forwarded.push(type));
+    });
+
+    await repository.adoptCloudMemo(memo.id);
+
+    expect(received).toEqual([{ type: "note.adopted", note: memo }]);
+    expect(forwarded).toEqual([]);
+    dispose();
   });
 
   test("does not publish failed mutations", async () => {

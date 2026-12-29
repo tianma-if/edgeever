@@ -1247,6 +1247,23 @@ describe("web repository tags and batch note actions", () => {
     }
   });
 
+  test("trusts an initialized mirror after its last tagged note is deleted", async () => {
+    const restoreNetwork = installNetwork({ online: true });
+    let calls = 0;
+    const restoreApi = stubApi({ listTags: async () => { calls += 1; return { tags: [{ name: "only", memoCount: 1, updatedAt: null }] }; } });
+    const memo = await createLocalMemo(SCOPE, { notebookId: "nb-1", tags: ["only"] });
+    await localDb.syncMeta.put({ scope: SCOPE, key: "identity", value: "sync-1", updatedAt: "" });
+    try {
+      const repository = createWebRepository(SCOPE);
+      await repository.deleteMemos({ memoIds: [memo.id] });
+      expect(await repository.listTags()).toEqual({ tags: [] });
+      expect(calls).toBe(0);
+    } finally {
+      restoreApi();
+      restoreNetwork();
+    }
+  });
+
   test("applies tag renames and deletions locally and queues them", async () => {
     const restoreNetwork = installNetwork({ online: true });
     const memo = await createLocalMemo(SCOPE, { notebookId: "nb-1", tags: ["old", "keep"] });

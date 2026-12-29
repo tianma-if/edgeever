@@ -4,8 +4,10 @@ import type { EdgeEverRepository } from "@/lib/repository";
 
 export type RepositoryMutationEvent =
   | { type: "note.created"; note: MemoDetail; origin?: PluginEventMap["note.created"]["origin"] }
-  | { type: "note.updated"; note: MemoDetail }
+  | { type: "note.updated"; note: MemoDetail; tagsUnchanged?: boolean }
   | { type: "note.deleted"; noteId: string }
+  /** The local note was replaced by the cloud copy. Internal: not sent to plugins. */
+  | { type: "note.adopted"; note: MemoDetail }
   | { type: "tag.changed"; previousName?: string; name?: string; deleted?: boolean }
   | { type: "template.created"; template: MemoTemplate }
   | { type: "template.updated"; template: MemoTemplate }
@@ -14,6 +16,12 @@ export type RepositoryMutationEvent =
   | { type: "resource.updated"; resource: Resource }
   | { type: "resource.deleted"; resourceId: string }
   | { type: "workspace.synced"; bootstrapped: boolean; changed: number };
+
+const haveSameTags = (left: string[], right: string[]) => {
+  const leftTags = new Set(left);
+  const rightTags = new Set(right);
+  return leftTags.size === rightTags.size && [...leftTags].every((tag) => rightTags.has(tag));
+};
 
 type RepositoryMutationListener = (event: RepositoryMutationEvent) => void;
 
@@ -42,7 +50,16 @@ export const withRepositoryMutationEvents = (repository: EdgeEverRepository, sco
   },
   async updateMemo(memo, input, options) {
     const result = await repository.updateMemo(memo, input, options);
-    notifyRepositoryMutation(scope, { type: "note.updated", note: result.memo });
+    notifyRepositoryMutation(scope, {
+      type: "note.updated",
+      note: result.memo,
+      tagsUnchanged: haveSameTags(memo.tags, result.memo.tags),
+    });
+    return result;
+  },
+  async adoptCloudMemo(noteId) {
+    const result = await repository.adoptCloudMemo(noteId);
+    notifyRepositoryMutation(scope, { type: "note.adopted", note: result.memo });
     return result;
   },
   async deleteMemo(noteId, permanent) {

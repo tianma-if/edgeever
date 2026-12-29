@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Pencil, Tag, Trash2 } from "lucide-react";
+import { ChevronLeft, Pencil, Pin, PinOff, Tag, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
@@ -15,11 +15,15 @@ import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterBut
 export const TagsPane = ({
   onClose,
   onSelectTag,
+  pinnedTags,
+  onTogglePinnedTag,
   repository,
   onOpenExecutionCenter,
 }: {
   onClose: () => void;
   onSelectTag: (tag: string) => void;
+  pinnedTags: string[];
+  onTogglePinnedTag: (tag: string) => void;
   repository: EdgeEverRepository;
   onOpenExecutionCenter: () => void;
 }) => {
@@ -28,7 +32,7 @@ export const TagsPane = ({
   const [editingTagName, setEditingTagName] = useState<string | null>(null);
   const [editingTagValue, setEditingTagValue] = useState("");
   const [tagDeleteConfirmation, setTagDeleteConfirmation] = useState<TagSummary | null>(null);
-  const tagsQuery = useQuery({ queryKey: ["tags"], queryFn: () => repository.listTags() });
+  const tagsQuery = useQuery({ queryKey: ["tags"], queryFn: () => repository.listTags(), networkMode: "offlineFirst" });
   const tags = tagsQuery.data?.tags ?? [];
   const invalidateTagData = async () => {
     await Promise.all([
@@ -79,6 +83,8 @@ export const TagsPane = ({
               {tags.map((tag) => {
                 const isEditing = editingTagName === tag.name;
                 const nextName = editingTagValue.trim();
+                const isPinned = pinnedTags.includes(tag.name);
+                const pinLabel = t(isPinned ? "tagsDialog.unpinAria" : "tagsDialog.pinAria", { name: tag.name });
                 return (
                   <div key={tag.name} className={cn("flex min-h-12 items-center gap-3 rounded-md border border-slate-200 bg-card px-3 py-2", isEditing && "border-slate-300 bg-slate-50")}>
                     {isEditing ? (
@@ -100,6 +106,13 @@ export const TagsPane = ({
                       >
                         <><span className="block truncate text-sm font-semibold text-slate-950">#{tag.name}</span><span className="mt-1 block text-xs text-slate-500">{t("tagsDialog.memoCount", { count: tag.memoCount })}{tag.updatedAt ? ` · ${formatDateTime(tag.updatedAt)}` : ""}</span></>
                       </button>
+                    )}
+                    {!isEditing && (
+                      <ButtonTooltip title={pinLabel}>
+                        <Button size="icon" variant="ghost" aria-label={pinLabel} onClick={() => onTogglePinnedTag(tag.name)}>
+                          {isPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                        </Button>
+                      </ButtonTooltip>
                     )}
                     {!isEditing && <><Button size="icon" variant="ghost" title={t("tagsDialog.renameTitle")} aria-label={t("tagsDialog.renameAria", { name: tag.name })} onClick={() => { setEditingTagName(tag.name); setEditingTagValue(tag.name); }}><Pencil className="h-4 w-4" /></Button><Button size="icon" variant="danger" title={t("tagsDialog.deleteTitle")} aria-label={t("tagsDialog.deleteAria", { name: tag.name })} onClick={() => setTagDeleteConfirmation(tag)}><Trash2 className="h-4 w-4" /></Button></>}
                   </div>
