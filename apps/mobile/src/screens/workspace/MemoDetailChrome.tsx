@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Copy,
   Download,
+  FileText,
   History,
   RotateCcw,
   Search,
@@ -336,6 +337,7 @@ export const MemoDetailActionsModal = ({
   canCopyMemoId,
   closeActionsAndRun,
   copyMemoId,
+  copyMemoMarkdown,
   exportMemoImage,
   imageSharePreferencesReady,
   isDeleting,
@@ -359,6 +361,7 @@ export const MemoDetailActionsModal = ({
   canCopyMemoId: boolean;
   closeActionsAndRun: (action: () => void) => void;
   copyMemoId: () => Promise<void>;
+  copyMemoMarkdown: () => Promise<void>;
   exportMemoImage: (format: "jpeg" | "png") => void;
   imageSharePreferencesReady: boolean;
   isDeleting: boolean;
@@ -416,6 +419,11 @@ export const MemoDetailActionsModal = ({
               onPress={() => closeActionsAndRun(onOpenAiAssistant)}
             />
           ) : null}
+          <DetailActionSheetItem
+            icon={<FileText color="#2a3037" size={18} />}
+            label={getMobileCatalog(resolvedLocale).mobile.memoDetail.copyMarkdown}
+            onPress={() => closeActionsAndRun(() => void copyMemoMarkdown())}
+          />
           <DetailActionSheetItem
             disabled={!canCopyMemoId}
             icon={<Copy color="#2a3037" size={18} />}

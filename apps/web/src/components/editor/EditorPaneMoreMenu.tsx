@@ -57,6 +57,9 @@ export type EditorPaneMoreMenuProps = {
   onTogglePhonePreview: () => void;
   onCopyToWeChat: () => void;
   onCopyMemoId: () => void;
+  onCopyMarkdown: () => void;
+  onCopySelectedMarkdown: () => void;
+  hasSelectionInMoreMenu: boolean;
   onDuplicateMemo?: () => void;
   onOpenInNewWindow?: () => void;
   onExportMarkdown: () => void;
@@ -96,6 +99,9 @@ export const EditorPaneMoreMenu = ({
   onTogglePhonePreview,
   onCopyToWeChat,
   onCopyMemoId,
+  onCopyMarkdown,
+  onCopySelectedMarkdown,
+  hasSelectionInMoreMenu,
   onDuplicateMemo,
   onOpenInNewWindow,
   onExportMarkdown,
@@ -237,6 +243,21 @@ export const EditorPaneMoreMenu = ({
               {t(isLocalMemoId(memo.id) ? "editor.openInNewWindowAfterSync" : "editor.openInNewWindow")}
             </DropdownMenuItem>
           )}
+          <DropdownMenuItem
+            className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+            onClick={onCopyMarkdown}
+          >
+            <Copy className="h-4 w-4 text-slate-500" />
+            {t("editor.copyMarkdown")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+            disabled={!hasSelectionInMoreMenu}
+            onClick={onCopySelectedMarkdown}
+          >
+            <Copy className="h-4 w-4 text-slate-500" />
+            {t("editor.copySelectedMarkdown")}
+          </DropdownMenuItem>
           <DropdownMenuItem
             className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
             onClick={onExportMarkdown}

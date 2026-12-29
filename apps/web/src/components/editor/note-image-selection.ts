@@ -1,9 +1,10 @@
-import { markdownToDoc, type TiptapDoc } from "@edgeever/shared";
+import { docToMarkdown, markdownToDoc, type TiptapDoc } from "@edgeever/shared";
 import type { Fragment } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import type { Editor } from "@tiptap/react";
 import type { MarkdownSourceEditorRef } from "./MarkdownSourceEditor";
+import type { MobilePlainTextElement } from "./editor-pane-helpers";
 
 export type NoteImageSelection = Fragment | string;
 
@@ -39,6 +40,17 @@ export const captureRichImageSelection = ({ view, state }: Editor) => {
     : doc.slice(from, to, true).content;
 };
 
+export const captureMobilePlainTextSelection = (element: MobilePlainTextElement | null): string | null => {
+  if (!element) return null;
+  if (element instanceof HTMLTextAreaElement) {
+    const start = element.selectionStart ?? 0;
+    const end = element.selectionEnd ?? 0;
+    return end > start ? element.value.slice(start, end) : null;
+  }
+  const selection = bodySelection(element);
+  return selection ? selection.toString() : null;
+};
+
 export const imageSelectionDocument = (selection: NoteImageSelection): TiptapDoc | null => {
   if (typeof selection === "string") return selection.trim() ? markdownToDoc(selection) : null;
   const text = selection.textBetween(0, selection.size, "", node => node.type.name === "hardBreak" ? "" : "\uFFFC");
@@ -48,5 +60,17 @@ export const imageSelectionDocument = (selection: NoteImageSelection): TiptapDoc
   if (selection.firstChild?.type.spec.tableRole === "row") {
     return { type: "doc", content: [{ type: "table", content }] };
   }
+  if (selection.firstChild?.isInline) {
+    return { type: "doc", content: [{ type: "paragraph", content }] };
+  }
   return { type: "doc", content };
+};
+
+export const selectionToMarkdown = (selection: NoteImageSelection | null): string | null => {
+  if (!selection) return null;
+  if (typeof selection === "string") return selection.trim() ? selection : null;
+  const doc = imageSelectionDocument(selection);
+  if (!doc) return null;
+  const markdown = docToMarkdown(doc);
+  return markdown.trim() ? markdown : null;
 };

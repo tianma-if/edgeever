@@ -1,14 +1,18 @@
+import { Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function SelectionAiActions({
   onExplain,
   onTranslate,
   onAsk,
+  onCopyMarkdown,
 }: {
   onExplain: () => void;
   onTranslate: () => void;
   onAsk: () => void;
+  onCopyMarkdown?: () => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -49,6 +53,27 @@ export function SelectionAiActions({
       >
         {t("aiAssistant.sidebar.selection.ask")}
       </Button>
+      {onCopyMarkdown ? (
+        <>
+          <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-slate-200" />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                className="text-slate-700"
+                aria-label={t("editor.copySelectedMarkdown")}
+                data-selection-ai-action="copy-markdown"
+                onClick={onCopyMarkdown}
+              >
+                <Copy className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("editor.copySelectedMarkdown")}</TooltipContent>
+          </Tooltip>
+        </>
+      ) : null}
     </div>
   );
 }
