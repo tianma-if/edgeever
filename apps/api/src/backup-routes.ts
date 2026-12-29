@@ -262,6 +262,7 @@ const listMarkdownExportPage = async (
   limit: number,
   offset: number,
   memoIds: string[] | null,
+  notebookId: string | undefined,
   includeTotal = true,
   cursor?: ExportCursor,
 ) => {
@@ -269,26 +270,31 @@ const listMarkdownExportPage = async (
     return emptyMarkdownExportPage();
   }
 
-  if (!memoIds) {
+  if (!memoIds && !notebookId) {
     return listBackupPage(database, workspaceId, limit, offset, includeTotal, cursor);
   }
 
-  // json_each keeps the D1 bound-parameter count fixed (workspace + JSON + limit/offset).
-  const memoIdsJson = JSON.stringify(memoIds);
+  const subtree = notebookId ? `WITH RECURSIVE subtree(id) AS (
+    SELECT id FROM notebooks WHERE workspace_id = ? AND id = ? AND is_deleted = 0
+    UNION
+    SELECT n.id FROM subtree s CROSS JOIN notebooks n ON n.parent_id = s.id
+    WHERE n.workspace_id = ? AND n.is_deleted = 0
+  )` : "";
+  const filter = notebookId ? "m.notebook_id IN (SELECT id FROM subtree)" : "m.id IN (SELECT value FROM json_each(?))";
+  const bindings = notebookId ? [workspaceId, notebookId, workspaceId, workspaceId] : [workspaceId, JSON.stringify(memoIds)];
   return Promise.all([
     database.prepare(
-      `${MEMO_EXPORT_SELECT_SQL}
+      `${subtree} ${MEMO_EXPORT_SELECT_SQL}
        WHERE m.workspace_id = ? AND m.is_deleted = 0
-         AND m.id IN (SELECT value FROM json_each(?))
+         AND ${filter}
          ${cursor ? "AND (m.created_at, m.id) > (?, ?)" : ""}
        ORDER BY m.created_at ASC, m.id ASC
        LIMIT ?${cursor ? "" : " OFFSET ?"}`,
-    ).bind(workspaceId, memoIdsJson, ...(cursor ? [cursor.createdAt, cursor.id] : []), includeTotal ? limit : limit + 1, ...(cursor ? [] : [offset])).all<BackupMemoDetailRow>(),
+    ).bind(...bindings, ...(cursor ? [cursor.createdAt, cursor.id] : []), includeTotal ? limit : limit + 1, ...(cursor ? [] : [offset])).all<BackupMemoDetailRow>(),
     includeTotal ? database.prepare(
-      `SELECT COUNT(*) AS count FROM memos
-       WHERE workspace_id = ? AND is_deleted = 0
-         AND id IN (SELECT value FROM json_each(?))`,
-    ).bind(workspaceId, memoIdsJson).first<{ count: number }>() : Promise.resolve(null),
+      `${subtree} SELECT COUNT(*) AS count FROM memos m
+       WHERE m.workspace_id = ? AND m.is_deleted = 0 AND ${filter}`,
+    ).bind(...bindings).first<{ count: number }>() : Promise.resolve(null),
   ]);
 };
 
@@ -440,18 +446,29 @@ export const registerBackupRoutes = (
     const cursor = parseExportCursor(context.req.query("cursor"));
     if (cursor === null) return apiError(context, "invalid_export_cursor", "Invalid export cursor.", 400);
     const offset = cursor?.offset ?? dependencies.clampNumber(Number(context.req.query("offset") ?? 0), 0, 1_000_000);
+    const notebookId = context.req.query("notebookId")?.trim();
+    if (notebookId === "" || (notebookId && context.req.query("ids") !== undefined)) {
+      return badRequest(context, "Specify a notebook or note IDs separately.");
+    }
+    if (notebookId) {
+      const notebookDenied = requireScopes(context, "read:notebooks");
+      if (notebookDenied) return notebookDenied;
+    }
     const parsedIds = parseMarkdownExportMemoIds(context.req.query("ids"));
     const includeTotal = cursor ? context.req.query("includeTotal") === "1" : offset === 0 || context.req.query("includeTotal") !== "0";
     if (parsedIds.error === "too_many") {
       return badRequest(context, `Export at most ${MAX_MARKDOWN_EXPORT_MEMO_IDS} notes at a time.`);
     }
     const workspaceId = getWorkspaceId(context);
+    const version = notebookId && !offset ? await readBackupVersion(context.env.storage.db, workspaceId) : null;
+    if (notebookId) context.header("Cache-Control", "private, no-store");
     const [memoRows, totalRow] = await listMarkdownExportPage(
       context.env.storage.db,
       workspaceId,
       limit,
       offset,
       parsedIds.ids,
+      notebookId,
       includeTotal,
       cursor,
     );
@@ -473,6 +490,8 @@ export const registerBackupRoutes = (
 
     const totalCount = totalRow?.count ?? page.length;
     return context.json({
+      ...(notebookId ? { notebookId } : {}),
+      ...(version ? { version: { identity: version.identity, backupRevision: version.backup_revision } } : {}),
       memos: page.map(dependencies.mapMemoDetail),
       resources,
       ...(includeTotal ? { totalCount } : {}),

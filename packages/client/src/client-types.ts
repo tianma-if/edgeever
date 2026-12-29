@@ -2,6 +2,7 @@ import type {
   AiProvider,
   AiTranscriptionStandard,
   ApiToken,
+  BackupVersion,
   DeploymentMetadata,
   InstanceUser,
   JsonBackupRevision,
@@ -223,6 +224,8 @@ export type NotebookResponse = {
 };
 
 export type MarkdownExportPage = {
+  version?: BackupVersion;
+  notebookId?: string;
   memos: MemoDetail[];
   resources: Resource[];
   totalCount?: number;
