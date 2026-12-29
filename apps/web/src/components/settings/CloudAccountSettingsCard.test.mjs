@@ -7,7 +7,7 @@ import { MemoryRouter } from "react-router";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { enUS } from "@edgeever/shared/i18n/en-US";
-import { CloudAccountSettingsCard } from "./CloudAccountSettingsCard";
+import { CloudAccountDeleteCard, CloudAccountSettingsCard } from "./CloudAccountSettingsCard";
 import { CloudShareDomainCard } from "./CloudShareDomainCard";
 
 const cloud = {
@@ -45,7 +45,7 @@ const sampleStatus = {
 };
 
 describe("cloud settings cards", () => {
-  test("CloudAccountSettingsCard renders linked providers and delete account action without redundant controls", async () => {
+  test("CloudAccountSettingsCard renders linked providers without redundant controls or delete row", async () => {
     const i18n = createInstance();
     await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
     const previousWindow = globalThis.window;
@@ -68,14 +68,15 @@ describe("cloud settings cards", () => {
             createElement(
               QueryClientProvider,
               { client: queryClient },
-              createElement(CloudAccountSettingsCard, { cloud, onLogout() {} }),
+              createElement(CloudAccountSettingsCard, { cloud }),
             ),
           ),
         ),
       );
       const doc = parseHTML(html).document;
       const text = doc.querySelector("div")?.textContent ?? html;
-      expect(text).toContain(enUS.cloudAccount.title);
+      expect(text).toContain(enUS.cloudAccount.identitiesTitle);
+      expect(text).not.toContain(enUS.cloudAccount.title);
       const googleRow = doc.querySelector('[data-identity-provider="google"]');
       const appleRow = doc.querySelector('[data-identity-provider="apple"]');
       const githubRow = doc.querySelector('[data-identity-provider="github"]');
@@ -99,6 +100,46 @@ describe("cloud settings cards", () => {
       expect(text).not.toContain(enUS.cloudAccount.marketingTitle);
       expect(text).not.toContain(enUS.cloudAccount.exportMetaAction);
       expect(text).not.toContain(enUS.cloudAccount.revokeAllAction);
+      expect(text).not.toContain(enUS.cloudAccount.deleteAction);
+      queryClient.clear();
+    } finally {
+      if (previousWindow === undefined) delete globalThis.window;
+      else globalThis.window = previousWindow;
+    }
+  });
+
+  test("CloudAccountDeleteCard renders headerless danger row without redundant card title", async () => {
+    const i18n = createInstance();
+    await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
+    const previousWindow = globalThis.window;
+    try {
+      globalThis.window = {
+        location: { origin: "https://app.edgeever.app" },
+        edgeeverDesktop: { isAvailable: false },
+        localStorage: { getItem: () => null },
+      };
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      queryClient.setQueryData(["cloud", "account-status", cloud.billingUrl], sampleStatus);
+
+      const html = renderToStaticMarkup(
+        createElement(
+          I18nextProvider,
+          { i18n },
+          createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            createElement(CloudAccountDeleteCard, { cloud, onLogout() {} }),
+          ),
+        ),
+      );
+      const doc = parseHTML(html).document;
+      const card = doc.querySelector('[data-cloud-account-danger-card="true"]');
+      expect(card).toBeTruthy();
+      expect(card?.querySelector("h3")).toBeNull();
+      const text = card?.textContent ?? html;
+      expect(text).not.toContain(enUS.cloudAccount.title);
+      expect(text).toContain(enUS.cloudAccount.deleteTitle);
+      expect(text).toContain(enUS.cloudAccount.deleteDescription);
       expect(text).toContain(enUS.cloudAccount.deleteAction);
       queryClient.clear();
     } finally {

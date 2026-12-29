@@ -48,6 +48,7 @@ import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterBut
 // Keep optional settings dependencies off the personal-center entry path.
 const AccountInfoCard = lazy(() => import("./settings/AccountInfoCard").then((module) => ({ default: module.AccountInfoCard })));
 const CloudAccountSettingsCard = lazy(() => import("./settings/CloudAccountSettingsCard").then((module) => ({ default: module.CloudAccountSettingsCard })));
+const CloudAccountDeleteCard = lazy(() => import("./settings/CloudAccountSettingsCard").then((module) => ({ default: module.CloudAccountDeleteCard })));
 const CloudShareDomainCard = lazy(() => import("./settings/CloudShareDomainCard").then((module) => ({ default: module.CloudShareDomainCard })));
 const DesktopScheduledBackupCard = lazy(() => import("./settings/DesktopScheduledBackupCard").then((module) => ({ default: module.DesktopScheduledBackupCard })));
 const DataExportCard = lazy(() => import("./settings/DataExportCard").then((module) => ({ default: module.DataExportCard })));
@@ -410,7 +411,7 @@ export const SettingsPane = ({
               isLoggingOut={isLoggingOut}
               onLogout={onLogout}
             />
-            {cloud && !demoMode ? <CloudAccountSettingsCard cloud={cloud} onLogout={onLogout} /> : null}
+            {cloud && !demoMode ? <CloudAccountSettingsCard cloud={cloud} /> : null}
             {authRequired && !cloud ? (
               <SettingsGroup>
                 <PasswordCard authRequired={authRequired} demoMode={demoMode} />
@@ -420,6 +421,7 @@ export const SettingsPane = ({
             {demoMode ? null : (
               <LoginDevicesCard authRequired={authRequired} />
             )}
+            {cloud && !demoMode ? <CloudAccountDeleteCard cloud={cloud} onLogout={onLogout} /> : null}
           </div>
         );
       case "system":

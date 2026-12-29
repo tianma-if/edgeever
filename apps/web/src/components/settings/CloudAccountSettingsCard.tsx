@@ -4,8 +4,6 @@ import {
   ExternalLink,
   KeyRound,
   LoaderCircle,
-  ShieldAlert,
-  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -49,29 +47,31 @@ const CLOUD_PROVIDERS: Array<{ key: CloudAuthProvider; label: string }> = [
 const formatProviderLabel = (provider: string): string =>
   CLOUD_PROVIDERS.find((item) => item.key === provider)?.label ?? provider;
 
-export const CloudAccountSettingsCard = ({
-  cloud,
-  onLogout,
-}: {
-  cloud: CloudInstanceInfo;
-  onLogout: () => void;
-}) => {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [identityFeedback, setIdentityFeedback] = useState<{ kind: "ok" | "error"; message: string } | null>(null);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deleteConfirmEmail, setDeleteConfirmEmail] = useState("");
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const desktopClient = isDesktopAppShell();
+const getCloudAccountStatusQueryKey = (cloud: CloudInstanceInfo) =>
+  ["cloud", "account-status", cloud.billingUrl ?? "same-origin"] as const;
 
-  const queryKey = ["cloud", "account-status", cloud.billingUrl ?? "same-origin"] as const;
+const useCloudAccountStatusQuery = (cloud: CloudInstanceInfo) => {
+  const desktopClient = isDesktopAppShell();
+  const queryKey = getCloudAccountStatusQueryKey(cloud);
   const statusQuery = useQuery({
     queryKey,
     queryFn: () => fetchCloudAccountStatus(cloud),
     retry: false,
     refetchOnWindowFocus: desktopClient,
   });
+  return { desktopClient, queryKey, statusQuery };
+};
+
+export const CloudAccountSettingsCard = ({
+  cloud,
+}: {
+  cloud: CloudInstanceInfo;
+}) => {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [identityFeedback, setIdentityFeedback] = useState<{ kind: "ok" | "error"; message: string } | null>(null);
+  const { queryKey, statusQuery } = useCloudAccountStatusQuery(cloud);
 
   useEffect(() => {
     const linked = searchParams.get("linked");
@@ -127,45 +127,19 @@ export const CloudAccountSettingsCard = ({
     },
   });
 
-  const deleteAccountMutation = useMutation({
-    mutationFn: (email: string) => deleteCloudAccount(email, cloud),
-    onSuccess: () => {
-      setDeleteDialogOpen(false);
-      clearCachedDesktopSession();
-      if (desktopClient) {
-        onLogout();
-      } else {
-        window.location.replace("/");
-      }
-    },
-    onError: (error) => {
-      const message = error instanceof CloudAccountRequestError && error.message
-        ? error.message
-        : t("cloudAccount.actionFailed");
-      setDeleteError(message);
-    },
-  });
-
-  const accountEmail = statusQuery.data?.account.email ?? "";
   const identitiesByProvider = new Map(
     (statusQuery.data?.account.identities ?? []).map((item) => [item.provider, item] as const),
   );
   const linkedCount = identitiesByProvider.size;
-  const canConfirmDelete =
-    Boolean(accountEmail) &&
-    deleteConfirmEmail.trim().toLowerCase() === accountEmail.trim().toLowerCase();
 
   return (
-    <>
-      <div className="grid gap-4">
-        {/* Sign-in methods card (direct grouped list, no inner card nesting) */}
-        <Card className="w-full min-w-0 overflow-hidden shadow-none">
-          <CardHeader className={SETTINGS_CARD_HEADER_CLASSNAME}>
-            <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
-              <KeyRound className={SETTINGS_CARD_ICON_CLASSNAME} />
-              {t("cloudAccount.identitiesTitle")}
-            </CardTitle>
-          </CardHeader>
+    <Card className="w-full min-w-0 overflow-hidden shadow-none">
+      <CardHeader className={SETTINGS_CARD_HEADER_CLASSNAME}>
+        <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
+          <KeyRound className={SETTINGS_CARD_ICON_CLASSNAME} />
+          {t("cloudAccount.identitiesTitle")}
+        </CardTitle>
+      </CardHeader>
 
           <CardContent className="border-t border-slate-100 p-0 dark:border-slate-800">
             {statusQuery.isPending ? (
@@ -297,50 +271,79 @@ export const CloudAccountSettingsCard = ({
             )}
           </CardContent>
         </Card>
+  );
+};
 
-        {/* Cloud account management & security card */}
-        {!statusQuery.isPending && !statusQuery.isError ? (
-          <Card className="w-full min-w-0 overflow-hidden shadow-none">
-            <CardHeader className={SETTINGS_CARD_HEADER_CLASSNAME}>
-              <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
-                <ShieldCheck className={SETTINGS_CARD_ICON_CLASSNAME} />
-                {t("cloudAccount.title")}
-              </CardTitle>
-            </CardHeader>
+export const CloudAccountDeleteCard = ({
+  cloud,
+  onLogout,
+}: {
+  cloud: CloudInstanceInfo;
+  onLogout: () => void;
+}) => {
+  const { t } = useTranslation();
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmEmail, setDeleteConfirmEmail] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const { desktopClient, statusQuery } = useCloudAccountStatusQuery(cloud);
 
-            <CardContent className="border-t border-slate-100 p-0 dark:border-slate-800">
-              {/* Danger zone: delete account */}
-              <div className="flex items-center justify-between gap-3 bg-rose-50/35 px-4 py-3 dark:bg-rose-950/15">
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium leading-5 text-rose-700 dark:text-rose-300">
-                      {t("cloudAccount.deleteTitle")}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                      {t("cloudAccount.deleteDescription")}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="shrink-0 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/70 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                  onClick={() => {
-                    setDeleteConfirmEmail("");
-                    setDeleteError(null);
-                    setDeleteDialogOpen(true);
-                  }}
-                >
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                  {t("cloudAccount.deleteAction")}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ) : null}
-      </div>
+  const deleteAccountMutation = useMutation({
+    mutationFn: (email: string) => deleteCloudAccount(email, cloud),
+    onSuccess: () => {
+      setDeleteDialogOpen(false);
+      clearCachedDesktopSession();
+      if (desktopClient) {
+        onLogout();
+      } else {
+        window.location.replace("/");
+      }
+    },
+    onError: (error) => {
+      const message = error instanceof CloudAccountRequestError && error.message
+        ? error.message
+        : t("cloudAccount.actionFailed");
+      setDeleteError(message);
+    },
+  });
+
+  if (statusQuery.isPending || statusQuery.isError) return null;
+
+  const accountEmail = statusQuery.data?.account.email ?? "";
+  const canConfirmDelete =
+    Boolean(accountEmail) &&
+    deleteConfirmEmail.trim().toLowerCase() === accountEmail.trim().toLowerCase();
+
+  return (
+    <>
+      <Card
+        data-cloud-account-danger-card="true"
+        className="w-full min-w-0 overflow-hidden shadow-none"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-medium leading-5 text-[#2a3037] dark:text-[#eceff3]">
+              {t("cloudAccount.deleteTitle")}
+            </p>
+            <p className="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              {t("cloudAccount.deleteDescription")}
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="shrink-0 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/70 dark:text-rose-400 dark:hover:bg-rose-950/40"
+            onClick={() => {
+              setDeleteConfirmEmail("");
+              setDeleteError(null);
+              setDeleteDialogOpen(true);
+            }}
+          >
+            <Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            {t("cloudAccount.deleteAction")}
+          </Button>
+        </div>
+      </Card>
 
       {/* Delete account dialog */}
       <Dialog
