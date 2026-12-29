@@ -95,6 +95,7 @@ export const NotebookTreeItem = ({
   const copyIdLabel = t(node.pendingCreation ? "notebookTree.copyIdAfterSync" : "notebookTree.copyId");
   const [dropPosition, setDropPosition] = useState<NotebookDropPosition | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsTriggerRef = useRef<HTMLButtonElement>(null);
   const expandTimerRef = useRef<number | null>(null);
 
   const clearExpandTimer = () => {
@@ -305,9 +306,10 @@ export const NotebookTreeItem = ({
               <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
                 <TooltipProvider><Tooltip><TooltipTrigger asChild><PopoverTrigger asChild>
                   <button
+                    ref={actionsTriggerRef}
                     className={cn(
                       "edgeever-reveal-on-touch h-6 w-6 items-center justify-center rounded-md transition-colors duration-150",
-                      directlyShared ? "flex" : "hidden group-focus-within:flex group-hover:flex",
+                      directlyShared || actionsOpen ? "flex" : "hidden group-focus-within:flex group-hover:flex",
                       selected ? "hover:bg-slate-200" : "hover:bg-slate-100"
                     )}
                     type="button"
@@ -320,7 +322,7 @@ export const NotebookTreeItem = ({
                     <MoreHorizontal className="h-3.5 w-3.5" />
                   </button>
                 </PopoverTrigger></TooltipTrigger><TooltipContent>{t("notebookTree.actions")}</TooltipContent></Tooltip></TooltipProvider>
-                <PopoverContent align="end" className="w-44 border-slate-200 p-1 text-slate-950 shadow-lg">
+                <PopoverContent align="end" onEscapeKeyDown={() => actionsTriggerRef.current?.focus()} className="w-44 border-slate-200 p-1 text-slate-950 shadow-lg">
                   <button
                     className="flex h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-xs outline-none hover:bg-slate-100"
                     type="button"
