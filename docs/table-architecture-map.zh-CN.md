@@ -26,16 +26,17 @@
   - `TableLayout.tsx`：看板与日历视图
   - `TableGalleryView.tsx` / `TableListView.tsx` / `TableRecordCardFields.tsx`：画廊与列表视图
   - `TableChartView.tsx` + `table-chart/{chart-helpers.ts,TableChartCanvases.tsx}`（聚合逻辑见 `apps/web/src/lib/table-chart.ts`）：图表视图
-  - `TableColumnOrder.tsx` / `TableColumnMenu.tsx` / `TableHeaderMoreMenu.tsx` / `TableAutomationButton.tsx`：字段显隐排序、列菜单、顶部更多菜单、自动化入口按钮
+  - `TableColumnOrder.tsx` / `TableColumnMenu.tsx` / `TableHeaderMoreMenu.tsx` / `TableAutomationButton.tsx`：字段显隐排序、列菜单、顶部更多菜单（含 CSV 导入与 CSV/XLSX 导出）、自动化入口按钮
 - **弹窗与扩展页**：
   - `TableRecordDetailDialog.tsx`：记录详情抽屉/弹窗
   - `TableCalculations.tsx` + `TableExpressionEditor.tsx` + `TableConditionOptions.tsx`：公式与自动化规则配置
   - `TableHistoryDialog.tsx`：单行属性变更历史
   - `dialogs/TableFormDialog.tsx` + `PublicTableFormPage.tsx`：表单收集配置与公开填写页
+  - `TableImportCsvDialog.tsx`：从当前表格导入 CSV 映射与预检弹窗
 
 ## 2. 共享领域逻辑与多端代码
 
-- **Shared（`packages/shared/src/`）**：`table.ts`（统一入口与字段/记录构建）+ `table-model.ts`（模型/常量/类型/单元格转换）+ `table-codec.ts`（解析/视图投影/Markdown 与 CSV 序列化/种子）、`table-view.ts`（视图/筛选/排序）、`table-operations.ts`、`table-formula.ts` + `table-formula-text.ts`、`table-group.ts`、`table-summary.ts`、`table-history.ts`、`table-row-ops.ts`、`table-search.ts`、`table-capabilities.ts`、`table-sync.ts`
+- **Shared（`packages/shared/src/`）**：`table.ts`（统一入口与字段/记录构建）+ `table-model.ts`（模型/常量/类型/单元格转换）+ `table-codec.ts`（解析/视图投影/Markdown 与 CSV 序列化/种子）、`table-view.ts`（视图/筛选/排序）、`table-operations.ts`、`table-formula.ts` + `table-formula-text.ts`、`table-group.ts`、`table-summary.ts`、`table-history.ts`、`table-row-ops.ts`、`table-import.ts`、`table-search.ts`、`table-capabilities.ts`、`table-sync.ts`
 - **API（`apps/api/src/`）**：`table-memo-storage.ts`、`table-record-query.ts`、`table-storage-migration.ts`、`table-property-history.ts`、`table-row-pages.ts`、`table-form-routes.ts`、`table-form-service.ts`、`shared-table-store.ts`、`shared-table-routes.ts`、`mcp-table-tools.ts` + `mcp-table-tool-definitions.ts` + `mcp-table-tool-handlers.ts`
 - **移动端**：Android 见 `apps/mobile/src/components/MobileStructuredTableView.tsx` 与 `MobileTableRecordModal.tsx`；iOS 见 `apps/ios/EdgeEver/Features/Workspace/StructuredTableView.swift` 与 `StructuredTableDocument.swift`
 

@@ -1,4 +1,4 @@
-import { csvParseRows } from "d3-dsv";
+import { parseCsvFileRows } from "./csv";
 import { CELL_TEXT_LIMIT, FIELD_NAME_LIMIT, TABLE_FIELD_LIMIT, TABLE_RECORD_LIMIT, TABLE_SCHEMA_VERSION, type LegacyTableDocument } from "@edgeever/shared/table";
 import type { CellObject, WorkBook } from "xlsx";
 
@@ -66,13 +66,7 @@ export async function parseSpreadsheet(file: File) {
     else skipped.push(sheet.name);
   }
   if (/\.csv$/i.test(file.name)) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le"
-      : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
-    let text: string;
-    try { text = new TextDecoder(encoding, { fatal: true }).decode(bytes); }
-    catch { throw new Error("csvEncoding"); }
-    const rows = csvParseRows(text);
+    const rows = await parseCsvFileRows(file);
     const first = rows.findIndex(row => row.some(value => value !== ""));
     add({ name: file.name.slice(0, -4), rows, firstRow: first + 1, missingResults: [], workbook: false });
   } else if (/\.xlsx$/i.test(file.name)) {

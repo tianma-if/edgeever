@@ -26,16 +26,17 @@ Consult this index before modifying structured table features to jump directly t
   - `TableLayout.tsx`: board & calendar views
   - `TableGalleryView.tsx` / `TableListView.tsx` / `TableRecordCardFields.tsx`: gallery & list views
   - `TableChartView.tsx` + `table-chart/{chart-helpers.ts,TableChartCanvases.tsx}` (aggregation helpers in `apps/web/src/lib/table-chart.ts`): chart view
-  - `TableColumnOrder.tsx` / `TableColumnMenu.tsx` / `TableHeaderMoreMenu.tsx` / `TableAutomationButton.tsx`: column visibility/order, column menu, top overflow menu, automation trigger
+  - `TableColumnOrder.tsx` / `TableColumnMenu.tsx` / `TableHeaderMoreMenu.tsx` / `TableAutomationButton.tsx`: column visibility/order, column menu, top overflow menu (CSV import & CSV/XLSX export), automation trigger
 - **Dialogs & public pages**:
   - `TableRecordDetailDialog.tsx`: record detail modal/drawer
   - `TableCalculations.tsx` + `TableExpressionEditor.tsx` + `TableConditionOptions.tsx`: formulas & automation rules
   - `TableHistoryDialog.tsx`: per-record property change history
   - `dialogs/TableFormDialog.tsx` + `PublicTableFormPage.tsx`: form collection config & public submission page
+  - `TableImportCsvDialog.tsx`: CSV-to-current-table column mapping & preflight import dialog
 
 ## 2. Shared Domain Logic & Other Platforms
 
-- **Shared (`packages/shared/src/`)**: `table.ts` (public barrel & field/record builders) + `table-model.ts` (constants/types/cell coercion) + `table-codec.ts` (parse/view projection/Markdown & CSV serialization/seeds), `table-view.ts` (views/filters/sorts), `table-operations.ts`, `table-formula.ts` + `table-formula-text.ts`, `table-group.ts`, `table-summary.ts`, `table-history.ts`, `table-row-ops.ts`, `table-search.ts`, `table-capabilities.ts`, `table-sync.ts`
+- **Shared (`packages/shared/src/`)**: `table.ts` (public barrel & field/record builders) + `table-model.ts` (constants/types/cell coercion) + `table-codec.ts` (parse/view projection/Markdown & CSV serialization/seeds), `table-view.ts` (views/filters/sorts), `table-operations.ts`, `table-formula.ts` + `table-formula-text.ts`, `table-group.ts`, `table-summary.ts`, `table-history.ts`, `table-row-ops.ts`, `table-import.ts`, `table-search.ts`, `table-capabilities.ts`, `table-sync.ts`
 - **API (`apps/api/src/`)**: `table-memo-storage.ts`, `table-record-query.ts`, `table-storage-migration.ts`, `table-property-history.ts`, `table-row-pages.ts`, `table-form-routes.ts`, `table-form-service.ts`, `shared-table-store.ts`, `shared-table-routes.ts`, `mcp-table-tools.ts` + `mcp-table-tool-definitions.ts` + `mcp-table-tool-handlers.ts`
 - **Mobile**: Android in `apps/mobile/src/components/MobileStructuredTableView.tsx` & `MobileTableRecordModal.tsx`; iOS in `apps/ios/EdgeEver/Features/Workspace/StructuredTableView.swift` & `StructuredTableDocument.swift`
 

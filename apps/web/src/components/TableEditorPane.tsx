@@ -7,6 +7,7 @@ import {
   addTableRecord,
   createTableId,
   duplicateTableRecord,
+  importCsvRowsIntoTable,
   insertTableRecordAt,
   isSelectLikeFieldType,
   listTableAttachmentResourceIds,
@@ -46,6 +47,7 @@ import { useTableSelectionMode } from "@/components/useTableSelectionMode";
 import { TableBatchBar } from "@/components/TableBatchBar";
 import { TableAutomationButton } from "@/components/TableAutomationButton";
 import { TableHeaderMoreMenu } from "@/components/TableHeaderMoreMenu";
+import { TableImportCsvDialog } from "@/components/TableImportCsvDialog";
 import { TableRecordDetailDialog } from "@/components/TableRecordDetailDialog";
 import { attachmentItems, ColumnResizeHandle } from "@/components/TableAttachmentCell";
 import { TableHistoryDialog } from "./TableHistoryDialog";
@@ -157,6 +159,7 @@ export const TableEditorPane = ({
   const [activityRow, setActivityRow] = useState<string | null>(null);
   const [detailRecordId, setDetailRecordId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [importCsvOpen, setImportCsvOpen] = useState(false);
   const [automationOpen, setAutomationOpen] = useState(false);
   const [addFieldOpen, setAddFieldOpen] = useState(false);
   const [aiAssistantOpen, setAiAssistantOpenState] = useState(readAiSidebarOpen);
@@ -178,14 +181,15 @@ export const TableEditorPane = ({
   useEffect(() => {
     if (handledAiAssistantOpenTokenRef.current === aiAssistantOpenToken) return;
     handledAiAssistantOpenTokenRef.current = aiAssistantOpenToken;
-    if (readOnly || formOpen || automationOpen || addFieldOpen) return;
+    if (readOnly || formOpen || importCsvOpen || automationOpen || addFieldOpen) return;
     setAiSidebarOpen(true);
     if (dirty) saveRef.current();
-  }, [addFieldOpen, aiAssistantOpenToken, automationOpen, dirty, formOpen, readOnly, saveRef, setAiSidebarOpen]);
+  }, [addFieldOpen, aiAssistantOpenToken, automationOpen, dirty, formOpen, importCsvOpen, readOnly, saveRef, setAiSidebarOpen]);
 
   useEffect(() => {
     setInspecting(null);
     setDetailRecordId(null);
+    setImportCsvOpen(false);
     setAutomationOpen(false);
     setAddFieldOpen(false);
   }, [memo.id, readOnly]);
@@ -228,7 +232,7 @@ export const TableEditorPane = ({
     activeView,
     visibleRecords,
     editingRef,
-    escapeBlocked: Boolean(inspecting || detailRecordId || activityRow || formOpen || automationOpen || addFieldOpen || insert),
+    escapeBlocked: Boolean(inspecting || detailRecordId || activityRow || formOpen || importCsvOpen || automationOpen || addFieldOpen || insert),
     editRecord,
     confirmDelete: (count) => window.confirm(t("structuredTable.batch.confirmDelete", { count })),
   });
@@ -509,6 +513,7 @@ export const TableEditorPane = ({
                 readOnly={readOnly}
                 formAccepting={formAccepting}
                 onOpenForm={() => setFormOpen(true)}
+                onImportCsv={() => setImportCsvOpen(true)}
                 onError={setEditError}
               />
             </div>
@@ -727,6 +732,14 @@ export const TableEditorPane = ({
           open={formOpen}
           onOpenChange={setFormOpen}
         />
+        {!readOnly && (
+          <TableImportCsvDialog
+            document={document}
+            open={importCsvOpen}
+            onOpenChange={setImportCsvOpen}
+            onImport={(prepared) => editRecord((table) => importCsvRowsIntoTable(table, prepared))}
+          />
+        )}
         {!readOnly && (
           <TableCalculations
             key={memo.id}

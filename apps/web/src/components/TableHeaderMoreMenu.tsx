@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { FileSpreadsheet, FileText, Form, Loader2, MoreHorizontal } from "lucide-react";
+import { FileSpreadsheet, FileText, Form, Loader2, MoreHorizontal, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { NamedTableView, TableDocument, TableRecord } from "@edgeever/shared";
 import { Button } from "./ui/button";
@@ -21,6 +21,7 @@ export function TableHeaderMoreMenu({
   readOnly,
   formAccepting,
   onOpenForm,
+  onImportCsv,
   onError,
 }: {
   document: TableDocument;
@@ -30,6 +31,7 @@ export function TableHeaderMoreMenu({
   readOnly: boolean;
   formAccepting: boolean;
   onOpenForm: () => void;
+  onImportCsv?: () => void;
   onError?: (message: string) => void;
 }) {
   const { t } = useTranslation();
@@ -96,6 +98,16 @@ export function TableHeaderMoreMenu({
           )}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        {onImportCsv && (
+          <DropdownMenuItem
+            className="gap-2"
+            disabled={readOnly}
+            onSelect={() => runDialogAction(onImportCsv)}
+          >
+            <Upload className="size-4 text-muted-foreground" />
+            {t("structuredTable.importCsv")}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           className="gap-2"
           disabled={exporting}

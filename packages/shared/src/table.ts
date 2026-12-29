@@ -54,6 +54,7 @@ export * from "./table-summary";
 export * from "./table-group";
 export * from "./table-search";
 export * from "./table-row-ops";
+export * from "./table-import";
 
 export {
   CELL_TEXT_LIMIT,
