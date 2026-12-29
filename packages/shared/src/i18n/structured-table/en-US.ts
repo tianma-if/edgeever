@@ -112,6 +112,7 @@ export const structuredTableEnUS = {
   copyImageFailed: "Couldn't copy the image",
   downloadAttachment: "Download {{name}}",
   removeAttachment: "Remove {{name}}",
+  viewAllAttachments: "View all {{count}} attachments",
   attachmentLimit: "Up to 10 attachments per cell",
   uploading: "Uploading",
   types: {

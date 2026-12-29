@@ -112,6 +112,7 @@ export const structuredTableZhCN = {
   copyImageFailed: "图片复制失败",
   downloadAttachment: "下载 {{name}}",
   removeAttachment: "移除 {{name}}",
+  viewAllAttachments: "查看全部 {{count}} 个附件",
   attachmentLimit: "每格最多 10 个附件",
   uploading: "正在上传",
   types: {

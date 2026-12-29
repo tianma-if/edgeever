@@ -112,6 +112,7 @@ export const structuredTableZhTW = {
   copyImageFailed: "圖片複製失敗",
   downloadAttachment: "下載 {{name}}",
   removeAttachment: "移除 {{name}}",
+  viewAllAttachments: "檢視全部 {{count}} 個附件",
   attachmentLimit: "每格最多 10 個附件",
   uploading: "正在上傳",
   types: {

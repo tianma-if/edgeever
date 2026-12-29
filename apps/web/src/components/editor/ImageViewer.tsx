@@ -2,10 +2,17 @@ import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 
+export type ImageViewerSlide = {
+  alt?: string;
+  src: string;
+};
+
 type ImageViewerProps = {
   alt: string;
   closeLabel: string;
+  initialIndex?: number;
   open: boolean;
+  slides?: readonly ImageViewerSlide[];
   src: string;
   viewerLabel: string;
   zoomInLabel: string;
@@ -16,21 +23,31 @@ type ImageViewerProps = {
 export const ImageViewer = ({
   alt,
   closeLabel,
+  initialIndex = 0,
   open,
+  slides,
   src,
   viewerLabel,
   zoomInLabel,
   zoomOutLabel,
   onClose,
 }: ImageViewerProps) => {
-  if (!open || !src) return null;
+  const resolvedSlides = (slides?.length ? slides : src ? [{ src, alt }] : []).map((slide) => ({
+    src: slide.src,
+    alt: slide.alt || viewerLabel,
+    imageFit: "contain" as const,
+  }));
+  if (!open || resolvedSlides.length === 0) return null;
+
+  const hasMultiple = resolvedSlides.length > 1;
+  const safeIndex = Math.max(0, Math.min(resolvedSlides.length - 1, initialIndex));
 
   return (
     <Lightbox
       open
       close={onClose}
-      index={0}
-      slides={[{ src, alt: alt || viewerLabel, imageFit: "contain" }]}
+      index={safeIndex}
+      slides={resolvedSlides}
       plugins={[Zoom]}
       labels={{
         Close: closeLabel,
@@ -39,12 +56,12 @@ export const ImageViewer = ({
         "Zoom out": zoomOutLabel,
       }}
       toolbar={{ buttons: ["zoom", "close"] }}
-      carousel={{ finite: true, padding: 24, imageFit: "contain" }}
+      carousel={{ finite: !hasMultiple, padding: 24, imageFit: "contain" }}
       controller={{
         closeOnBackdropClick: true,
         closeOnPullDown: false,
         closeOnPullUp: false,
-        disableSwipeNavigation: true,
+        disableSwipeNavigation: !hasMultiple,
       }}
       zoom={{
         maxZoomPixelRatio: 6,
@@ -54,7 +71,7 @@ export const ImageViewer = ({
         scrollToZoom: true,
       }}
       animation={{ fade: 160, zoom: 180 }}
-      render={{
+      render={hasMultiple ? undefined : {
         buttonPrev: () => null,
         buttonNext: () => null,
       }}
