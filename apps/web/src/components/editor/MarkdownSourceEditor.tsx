@@ -55,6 +55,7 @@ export interface MarkdownSourceEditorRef {
 
 export interface MarkdownSourceEditorProps {
   memoId: string;
+  instanceKey?: string;
   value: string;
   onChange: (value: string) => void;
   onPasteFiles?: (files: File[]) => Promise<string>;
@@ -130,6 +131,7 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
   (
     {
       memoId,
+      instanceKey,
       value,
       onChange,
       onPasteFiles,
@@ -151,6 +153,9 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
     const cmRef = useRef<ReactCodeMirrorRef | null>(null);
     const memoIdRef = useRef(memoId);
     memoIdRef.current = memoId;
+    const scrollIdentityKey = instanceKey ?? memoId;
+    const previousScrollIdentityRef = useRef(scrollIdentityKey);
+    const pendingScrollResetRef = useRef<{ valueAtSwitch: string } | null>(null);
     const pendingPastesRef = useRef(new Set<PendingPaste>());
     const onSelectionChangeRef = useRef(onSelectionChange);
     onSelectionChangeRef.current = onSelectionChange;
@@ -167,6 +172,23 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
       const unsubscribe = editorFontLoadState.subscribe(measure);
       return () => { observer.disconnect(); unsubscribe(); };
     }, []);
+
+    useEffect(() => {
+      const identityChanged = previousScrollIdentityRef.current !== scrollIdentityKey;
+      if (identityChanged) {
+        previousScrollIdentityRef.current = scrollIdentityKey;
+        pendingScrollResetRef.current = { valueAtSwitch: value };
+      }
+      const pending = pendingScrollResetRef.current;
+      if (!pending) return;
+      const scrollDom = cmRef.current?.view?.scrollDOM;
+      if (scrollDom) {
+        scrollDom.scrollTop = 0;
+      }
+      if (!identityChanged && value !== pending.valueAtSwitch) {
+        pendingScrollResetRef.current = null;
+      }
+    }, [scrollIdentityKey, value]);
 
     useEffect(() => {
       let frame = 0;

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   getEditorScrollProgress,
+  resetEditorScrollPosition,
   restoreEditorScrollProgress,
 } from "./editor-mode-scroll.ts";
 
@@ -24,5 +25,17 @@ describe("editor mode scroll anchoring", () => {
     expect(editor.scrollTop).toBe(1000);
     restoreEditorScrollProgress(editor, -1);
     expect(editor.scrollTop).toBe(0);
+  });
+
+  test("resets scroll positions across rich, markdown, and plain-text containers", () => {
+    const rich = { scrollTop: 420 };
+    const markdown = { scrollTop: 180 };
+    const mobile = { scrollTop: 95 };
+
+    expect(resetEditorScrollPosition(null, undefined)).toBe(false);
+    expect(resetEditorScrollPosition(rich, null, markdown, mobile)).toBe(true);
+    expect(rich.scrollTop).toBe(0);
+    expect(markdown.scrollTop).toBe(0);
+    expect(mobile.scrollTop).toBe(0);
   });
 });

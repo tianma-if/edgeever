@@ -1,6 +1,19 @@
 type ScrollMetrics = Pick<HTMLElement, "clientHeight" | "scrollHeight" | "scrollTop">;
+export type ResettableScrollElement = Pick<HTMLElement, "scrollTop">;
 
 const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
+
+export const resetEditorScrollPosition = (
+  ...elements: Array<ResettableScrollElement | null | undefined>
+) => {
+  let resetAny = false;
+  for (const element of elements) {
+    if (!element) continue;
+    element.scrollTop = 0;
+    resetAny = true;
+  }
+  return resetAny;
+};
 
 export const getEditorScrollProgress = (element: ScrollMetrics | null) => {
   if (!element) return 0;

@@ -93,6 +93,7 @@ type EditorPaneCanvasProps = {
   markdownMenuAnchorRef: RefObject<HTMLDivElement | null>;
   richTableEditBlocked: boolean;
   markdownSourceEditorRef: MutableRefObject<MarkdownSourceEditorRef | null>;
+  editorInstanceKey: string | null;
   noteSearchHighlightQuery: string;
   noteSearchHighlightIndex: number;
   noteSearchHighlightRegex: boolean;
@@ -159,6 +160,7 @@ export const EditorPaneCanvas = ({
   markdownMenuAnchorRef,
   richTableEditBlocked,
   markdownSourceEditorRef,
+  editorInstanceKey,
   noteSearchHighlightQuery,
   noteSearchHighlightIndex,
   noteSearchHighlightRegex,
@@ -346,6 +348,7 @@ export const EditorPaneCanvas = ({
                   <MarkdownSourceEditor
                     ref={markdownSourceEditorRef}
                     memoId={memo?.id ?? ""}
+                    instanceKey={editorInstanceKey ?? memo?.id ?? ""}
                     searchQuery={noteSearchHighlightQuery}
                     searchIndex={noteSearchHighlightIndex}
                     searchRegex={noteSearchHighlightRegex}
