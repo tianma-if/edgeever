@@ -54,7 +54,7 @@ export class SidecarRpcClient {
     else pending.resolve(message.result);
   }
 
-  waitUntilReady(timeoutMs = 5000) {
+  waitUntilReady(timeoutMs = 15000) {
     if (this.#readyMessage) return Promise.resolve(this.#readyMessage);
     if (this.#readyError) return Promise.reject(this.#readyError);
     if (!this.#ready) {

@@ -367,10 +367,20 @@ fn reconcile_orphans_heals_valid_local_memo_and_fails_missing_memo() {
     let reconciled = call(&mut db, "sync.outbox.reconcileOrphans", json!({})).unwrap();
     assert_eq!(reconciled, json!({ "healed": 1, "failed": 1 }));
 
-    let outbox = call(&mut db, "sync.outbox.list", json!({ "limit": 20, "includeConflicts": true })).unwrap();
+    let outbox = call(
+        &mut db,
+        "sync.outbox.list",
+        json!({ "limit": 20, "includeConflicts": true }),
+    )
+    .unwrap();
     let items = outbox["items"].as_array().unwrap();
-    assert!(items.iter().any(|item| item["kind"] == "memo.create" && item["entityId"] == local_id && item["status"] == "pending"));
-    let failed_orphan = items.iter().find(|item| item["entityId"] == "memo_local_gone").unwrap();
+    assert!(items.iter().any(|item| item["kind"] == "memo.create"
+        && item["entityId"] == local_id
+        && item["status"] == "pending"));
+    let failed_orphan = items
+        .iter()
+        .find(|item| item["entityId"] == "memo_local_gone")
+        .unwrap();
     assert_eq!(failed_orphan["status"], "error");
     assert_eq!(failed_orphan["lastErrorCode"], "memo_not_found");
     assert_eq!(failed_orphan["retryable"], false);
