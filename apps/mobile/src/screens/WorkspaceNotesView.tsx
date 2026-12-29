@@ -609,7 +609,7 @@ const renderMemoTypeIcon = (kind: MobileMemoTypeKind) => {
 const MemoCard = memo(function MemoCard({
   listDensity,
   memo,
-  resolvedTheme,
+  resolvedTheme: _resolvedTheme,
   selectedTag = null,
   sortMode,
   onLongPress,

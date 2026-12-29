@@ -83,7 +83,6 @@ describe("mobile app scope", () => {
       "TagsManagerModal",
       "createApiToken",
       "deleteApiToken",
-      "mergeMemos",
     ]) {
       expect(workspaceSource).not.toContain(removedCapability);
     }

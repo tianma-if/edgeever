@@ -122,7 +122,7 @@ export const WorkspaceBottomNav = ({
 
 export const WorkspaceModalsAndSheets = ({
   activeNotebook,
-  activeNotebookId,
+  activeNotebookId: _activeNotebookId,
   activeView,
   allVisibleMemosSelected,
   canCreateMemo,

@@ -731,7 +731,7 @@ export const NotebookPane = ({
               className={cn(
                 "group w-full rounded-lg border px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70",
                 activeCloudPromo
-                  ? "flex flex-col gap-1 border-slate-300/95 bg-slate-50/95 py-2 hover:border-slate-400 hover:bg-slate-100/90 dark:border-slate-700/90 dark:bg-slate-800/65 dark:hover:border-slate-600 dark:hover:bg-slate-800/90"
+                  ? "flex flex-col gap-1 border-slate-300/95 bg-slate-50/95 py-2 hover:border-slate-400 hover:bg-slate-100/90"
                   : cn(
                     "flex h-8 items-center justify-between gap-2",
                     trialEndingSoon
@@ -743,21 +743,21 @@ export const NotebookPane = ({
               {activeCloudPromo && promoCampaignLabel && promoDiscountLabel ? (
                 <>
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="min-w-0 truncate font-medium text-[#2a3037] dark:text-slate-100">
+                    <span className="min-w-0 truncate font-medium text-foreground">
                       {promoCampaignLabel}
                     </span>
                     <span
                       data-cloud-promo-badge="true"
-                      className="inline-flex shrink-0 items-center rounded-full bg-[#2a3037] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white dark:bg-slate-100 dark:text-[#181a1d]"
+                      className="inline-flex shrink-0 items-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground"
                     >
                       {promoDiscountLabel}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[11px] leading-4">
-                    <span className="min-w-0 truncate text-slate-500 dark:text-slate-400">
+                    <span className="min-w-0 truncate text-slate-500">
                       {sidebarBillingStatusLabel}
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-slate-900 underline decoration-slate-900/45 underline-offset-[3px] transition-colors group-hover:decoration-slate-900 dark:text-slate-100 dark:decoration-slate-100/45 dark:group-hover:decoration-slate-100">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-slate-900 underline decoration-slate-900/45 underline-offset-[3px] transition-colors group-hover:decoration-slate-900">
                       <span>{t("accountInfo.cloudTrialBuy")}</span>
                       {sidebarBillingLink.openInNewTab ? (
                         <ArrowUpRight className="h-3 w-3 shrink-0 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
