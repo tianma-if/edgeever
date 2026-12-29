@@ -95,7 +95,9 @@ export const PinnedTagList = ({
                   event.dataTransfer.dropEffect = "move";
                   setDropTarget({ tag, position: getDropPosition(event) });
                 }}
-                onDragLeave={() => setDropTarget(null)}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null);
+                }}
                 onDragEnd={() => setDropTarget(null)}
                 onDrop={(event) => {
                   const draggedTag = event.dataTransfer.getData(PINNED_TAG_DRAG_MIME);

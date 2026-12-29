@@ -349,6 +349,7 @@ export const NotebookPane = ({
   const tagsQuery = useQuery({
     queryKey: ["tags"],
     queryFn: onLoadTags,
+    networkMode: "offlineFirst",
     enabled: pinnedTags.length > 0 && !pinnedTagsSection.collapsed && !collapsed,
   });
   const sharedNotebookIds = useMemo(() => new Set(notebookSharesQuery.data?.shares.map(share => share.notebookId) ?? []), [notebookSharesQuery.data]);

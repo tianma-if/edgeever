@@ -228,6 +228,7 @@ export const EditorTagPicker = ({
   const tagsQuery = useQuery({
     queryKey: ["tags"],
     queryFn: loadTags,
+    networkMode: "offlineFirst",
     enabled: open,
   });
   const normalizedQuery = query.trim().replace(/^#/, "");

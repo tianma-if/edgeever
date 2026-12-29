@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { subscribeRepositoryMutations } from "@/lib/repository-events";
+import { useQueryClient } from "@tanstack/react-query";
+import { subscribeRepositoryMutations, type RepositoryMutationEvent } from "@/lib/repository-events";
 
 const PINNED_TAGS_CHANGED_EVENT = "edgeever:pinned-tags-changed";
 
@@ -40,6 +41,13 @@ export const applyTagChangeToPins = (
   if (!name) return pinned;
   return [...new Set(pinned.map((tag) => (tag === previousName ? name : tag)))];
 };
+
+// Counting tags reads every local note, so an autosave that keeps its tags must not trigger a recount.
+export const changesTagCounts = (event: RepositoryMutationEvent): boolean =>
+  event.type === "note.created"
+  || event.type === "note.deleted"
+  || event.type === "note.adopted"
+  || (event.type === "note.updated" && !event.tagsUnchanged);
 
 // Holds pins while localStorage rejects writes, so pinning still works for this page session.
 const unsavedPins = new Map<string, string>();
@@ -109,6 +117,7 @@ export const usePinnedTagsSection = () => {
 export type PinnedTagsSection = ReturnType<typeof usePinnedTagsSection>;
 
 export const usePinnedTags = (preferenceScope: string, localDataScope: string) => {
+  const queryClient = useQueryClient();
   const stored = useSyncExternalStore(subscribe, () => readStoredPins(preferenceScope), () => null);
   const pinnedTags = useMemo(() => parsePinnedTags(stored), [stored]);
 
@@ -123,11 +132,12 @@ export const usePinnedTags = (preferenceScope: string, localDataScope: string) =
   }, [preferenceScope]);
 
   useEffect(() => subscribeRepositoryMutations(localDataScope, (event) => {
+    if (changesTagCounts(event)) void queryClient.invalidateQueries({ queryKey: ["tags"] });
     if (event.type !== "tag.changed") return;
     const current = readPinnedTags(preferenceScope);
     const next = applyTagChangeToPins(current, event);
     if (next !== current) writePinnedTags(preferenceScope, next);
-  }), [localDataScope, preferenceScope]);
+  }), [localDataScope, preferenceScope, queryClient]);
 
   return { pinnedTags, onTogglePinnedTag, onMovePinnedTag };
 };

@@ -32,7 +32,7 @@ export const TagsPane = ({
   const [editingTagName, setEditingTagName] = useState<string | null>(null);
   const [editingTagValue, setEditingTagValue] = useState("");
   const [tagDeleteConfirmation, setTagDeleteConfirmation] = useState<TagSummary | null>(null);
-  const tagsQuery = useQuery({ queryKey: ["tags"], queryFn: () => repository.listTags() });
+  const tagsQuery = useQuery({ queryKey: ["tags"], queryFn: () => repository.listTags(), networkMode: "offlineFirst" });
   const tags = tagsQuery.data?.tags ?? [];
   const invalidateTagData = async () => {
     await Promise.all([

@@ -126,6 +126,7 @@ export const useWorkspaceNoteWindows = ({
         queryClient.invalidateQueries({ queryKey: ["memo", memoId] }),
         queryClient.invalidateQueries({ queryKey: ["memos"] }),
         queryClient.invalidateQueries({ queryKey: ["notebooks"], refetchType: "inactive" }),
+        queryClient.invalidateQueries({ queryKey: ["tags"] }),
       ]);
       void runQueuedSync();
       return true;

@@ -492,7 +492,7 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
   },
   async listTags() {
     const local = await listLocalTags(scope);
-    if (local.tags.length > 0 || isOffline()) return local;
+    if (local.tags.length > 0 || isOffline() || await isLocalMirrorInitialized(scope)) return local;
     return api.listTags();
   },
   renameTag: async (tag, name) => {

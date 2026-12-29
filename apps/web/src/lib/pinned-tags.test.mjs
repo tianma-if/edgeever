@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   applyTagChangeToPins,
+  changesTagCounts,
   movePinnedTag,
   parsePinnedTags,
   pinnedTagsStorageKey,
@@ -34,6 +35,16 @@ afterEach(() => {
 });
 
 describe("pinned tags", () => {
+  test("recounts tags when notes change them, but not on ordinary autosaves", () => {
+    expect(changesTagCounts({ type: "note.created", note: {} })).toBe(true);
+    expect(changesTagCounts({ type: "note.deleted", noteId: "a" })).toBe(true);
+    expect(changesTagCounts({ type: "note.adopted", note: {} })).toBe(true);
+    expect(changesTagCounts({ type: "note.updated", note: {} })).toBe(true);
+    expect(changesTagCounts({ type: "note.updated", note: {}, tagsUnchanged: false })).toBe(true);
+    expect(changesTagCounts({ type: "note.updated", note: {}, tagsUnchanged: true })).toBe(false);
+    expect(changesTagCounts({ type: "resource.created", resource: {} })).toBe(false);
+  });
+
   test("ignores malformed stored values and duplicates", () => {
     expect(parsePinnedTags(null)).toEqual([]);
     expect(parsePinnedTags("{broken")).toEqual([]);
