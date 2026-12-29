@@ -79,4 +79,26 @@ describe("createMobileEdgeEverClient", () => {
       { url: "https://edgeever.example/api/v1/resources/res_abc/metadata", auth: "Bearer session-token" },
     ]);
   });
+
+  test("posts mergeMemos payload to /api/v1/memos/merge", async () => {
+    const calls = [];
+    const client = createMobileEdgeEverClient({
+      baseUrl: "https://edgeever.example",
+      token: "session-token",
+      fetch: async (url, init) => {
+        calls.push({ url: String(url), method: init?.method, body: init?.body });
+        return jsonResponse({ memo: { id: "memo-merged" } }, 201);
+      },
+    });
+
+    const result = await client.mergeMemos({ memoIds: ["m1", "m2"], notebookId: "nb-1" });
+    expect(result.memo.id).toBe("memo-merged");
+    expect(calls).toEqual([
+      {
+        url: "https://edgeever.example/api/v1/memos/merge",
+        method: "POST",
+        body: JSON.stringify({ memoIds: ["m1", "m2"], notebookId: "nb-1" }),
+      },
+    ]);
+  });
 });

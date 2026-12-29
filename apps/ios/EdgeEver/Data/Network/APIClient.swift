@@ -481,6 +481,20 @@ actor APIClient {
         )
     }
 
+    func mergeMemos(memoIds: [String], notebookId: String? = nil, title: String? = nil) async throws -> MemoDetail {
+        struct Body: Encodable {
+            var memoIds: [String]
+            var notebookId: String?
+            var title: String?
+        }
+        let response: MemoResponse = try await request(
+            path: "/api/v1/memos/merge",
+            method: "POST",
+            body: Body(memoIds: memoIds, notebookId: notebookId, title: title)
+        )
+        return response.memo
+    }
+
     // MARK: - Core request
 
     struct EmptyBody: Encodable {}

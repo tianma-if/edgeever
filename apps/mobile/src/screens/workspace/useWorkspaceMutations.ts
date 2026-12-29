@@ -259,6 +259,32 @@ export function useWorkspaceMutations({
     },
   });
 
+  const mergeMemosMutation = useMutation({
+    mutationFn: async ({ memoIds, notebookId }: { memoIds: string[]; notebookId?: string }) => {
+      if (!client) {
+        throw new Error("Client is not ready");
+      }
+      if (memoIds.some((memoId) => memoId.startsWith("local:"))) {
+        throw new Error("LOCAL_UNSYNCED");
+      }
+
+      return client.mergeMemos({ memoIds, notebookId });
+    },
+    onSuccess: async (data) => {
+      await upsertLocalMemo(dataScope, data.memo);
+      await invalidateWorkspace();
+      clearSelection();
+      setSelectedMemoId(data.memo.id);
+    },
+    onError: (error) => {
+      if (error instanceof Error && error.message === "LOCAL_UNSYNCED") {
+        Alert.alert("合并失败", "请等待笔记同步完成。");
+        return;
+      }
+      Alert.alert("合并失败", error instanceof Error && error.message.trim() ? error.message : "请检查网络后重试");
+    },
+  });
+
   const deleteMemosMutation = useMutation({
     onMutate: async ({ memoIds }) => {
       const cacheSnapshot = await optimisticallyRemoveMemoIds(memoIds);
@@ -466,6 +492,7 @@ export function useWorkspaceMutations({
     shareMemoMutation,
     moveMemosMutation,
     undoMoveMemosMutation,
+    mergeMemosMutation,
     pinMemosMutation,
     deleteMemosMutation,
     handleDeleteMemo,

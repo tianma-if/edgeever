@@ -64,6 +64,7 @@ struct WorkspaceView: View {
     @State private var createLongPressConsumed = false
     @State private var showMoveSheet = false
     @State private var showSelectionMore = false
+    @State private var pendingMergeSelection = false
     @State private var pendingMemoShare: MemoSummary?
     @State private var pendingImageShareMemoId: String?
     @State private var selectionSharePayload: SelectionSharePayload?
@@ -223,6 +224,21 @@ struct WorkspaceView: View {
                 }
             }
             .sheet(isPresented: $showSelectionMore, onDismiss: {
+                if pendingMergeSelection {
+                    pendingMergeSelection = false
+                    Task {
+                        let result = await store.mergeSelection(env: env)
+                        if let merged = result.memo {
+                            path.append(merged.id)
+                        } else if let error = result.error {
+                            shareImportAlert = ShareImportAlert(
+                                title: env.preferences.t("合并失败", en: "Could not merge", pl: "Nie udało się scalić"),
+                                message: error
+                            )
+                        }
+                    }
+                    return
+                }
                 if let memo = pendingMemoShare {
                     pendingMemoShare = nil
                     Task { await shareSelectedMemo(memo) }
@@ -235,10 +251,11 @@ struct WorkspaceView: View {
             }) {
                 SelectionMoreSheet(
                     store: store,
+                    onMerge: { pendingMergeSelection = true },
                     onShare: { memo in pendingMemoShare = memo },
                     onShareImage: { memo in pendingImageShareMemoId = memo.id }
                 )
-                    .presentationDetents([.height(390), .medium])
+                    .presentationDetents([.height(440), .medium])
                     .presentationDragIndicator(.hidden)
             }
             .sheet(item: $selectionSharePayload) { payload in

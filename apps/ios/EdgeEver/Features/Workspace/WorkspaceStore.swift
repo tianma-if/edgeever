@@ -24,6 +24,7 @@ final class WorkspaceStore {
     var showTagFilterPicker = false
     var moveFeedback: MoveFeedback?
     var isUndoingMove = false
+    var isMergingMemos = false
 
     struct MoveUndoGroup: Equatable {
         let notebookId: String
@@ -159,6 +160,11 @@ final class WorkspaceStore {
         let selected = memos.filter { selectedMemoIds.contains($0.id) }
         guard let first = selected.first?.notebookId, !first.isEmpty else { return nil }
         return selected.allSatisfy { $0.notebookId == first } ? first : nil
+    }
+
+    var canMergeSelection: Bool {
+        let selected = memos.filter { selectedMemoIds.contains($0.id) }
+        return selectedMemoIds.count >= 2 && selected.allSatisfy { !$0.isDeleted } && !isMergingMemos
     }
 
     func toggleVisibleSelection() {
@@ -328,6 +334,37 @@ final class WorkspaceStore {
             return nil
         } catch {
             return env.preferences.t("撤销失败", en: "Could not undo", pl: "Nie udało się cofnąć")
+        }
+    }
+
+    func mergeSelection(env: AppEnvironment) async -> (memo: MemoDetail?, error: String?) {
+        guard let scope = env.session.dataScope, selectedMemoIds.count >= 2 else {
+            return (nil, nil)
+        }
+        let ids = memos
+            .filter { selectedMemoIds.contains($0.id) }
+            .map(\.id)
+        let targetIds = ids.count >= 2 ? ids : Array(selectedMemoIds)
+        if targetIds.contains(where: { $0.hasPrefix("local:") }) {
+            return (nil, env.preferences.t("请等待笔记同步完成。", en: "Please wait for notes to finish syncing.", pl: "Poczekaj na zakończenie synchronizacji notatek."))
+        }
+        isMergingMemos = true
+        defer { isMergingMemos = false }
+        do {
+            let merged = try await env.session.client.mergeMemos(
+                memoIds: targetIds,
+                notebookId: selectedNotebookId
+            )
+            try? env.mirror.upsertMemo(scope: scope, memo: merged)
+            for id in targetIds {
+                _ = try? env.mirror.softDeleteMemo(scope: scope, id: id)
+            }
+            await env.runSyncCycle()
+            clearSelection()
+            reload(env: env)
+            return (merged, nil)
+        } catch {
+            return (nil, error.localizedDescription)
         }
     }
 }

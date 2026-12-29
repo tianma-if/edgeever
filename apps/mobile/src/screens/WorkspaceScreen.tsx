@@ -901,9 +901,10 @@ export const WorkspaceScreen = ({
           handleRenderedClipFailed={handleRenderedClipFailed}
           handleRestoreRevision={mutations.handleRestoreRevision}
           incomingClipCaptureUrl={incomingClipCaptureUrl}
+          isMergingMemos={mutations.mergeMemosMutation.isPending}
           isMovingMemos={mutations.moveMemosMutation.isPending}
           isPinningMemos={mutations.pinMemosMutation.isPending}
-          isSelectionActionBusy={mutations.deleteMemosMutation.isPending || mutations.moveMemosMutation.isPending || mutations.pinMemosMutation.isPending}
+          isSelectionActionBusy={mutations.deleteMemosMutation.isPending || mutations.moveMemosMutation.isPending || mutations.pinMemosMutation.isPending || mutations.mergeMemosMutation.isPending}
           isSharingMemo={mutations.shareMemoMutation.isPending}
           listDescription={`${searchActive ? searchQuery.data?.pages[0]?.totalCount ?? searchResults.length : memosQuery.data?.pages[0]?.totalCount ?? memos.length} 条笔记`}
           memoListDensity={preferences.memoListDensity}
@@ -927,6 +928,10 @@ export const WorkspaceScreen = ({
           onCreateBlank={() => openCreateMemo()}
           onCreateFromTemplate={openCreateFromTemplate}
           onCreateWithSeed={(seed) => openCreateMemo(seed)}
+          onMergeSelection={() => mutations.mergeMemosMutation.mutate({
+            memoIds: selectedMemoIdList,
+            notebookId: activeNotebookId !== ALL_NOTES_ID ? activeNotebookId : undefined,
+          })}
           onMoveSelection={(notebookId) => {
             setMoveSelectionError(null);
             mutations.moveMemosMutation.mutate({

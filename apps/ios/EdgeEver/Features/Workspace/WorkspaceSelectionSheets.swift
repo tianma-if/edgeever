@@ -4,6 +4,7 @@ struct SelectionMoreSheet: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
     @Bindable var store: WorkspaceStore
+    let onMerge: () -> Void
     let onShare: (MemoSummary) -> Void
     let onShareImage: (MemoSummary) -> Void
 
@@ -56,6 +57,15 @@ struct SelectionMoreSheet: View {
             ) {
                 store.toggleVisibleSelection()
                 dismiss()
+            }
+
+            selectionAction(
+                icon: "arrow.triangle.merge",
+                label: env.preferences.t("合并笔记", en: "Merge notes", pl: "Scal notatki"),
+                disabled: !store.canMergeSelection
+            ) {
+                dismiss()
+                onMerge()
             }
 
             selectionAction(

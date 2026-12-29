@@ -205,6 +205,8 @@ describe("mobile locale translation", () => {
       expect(translateMobileText("已将 3 条笔记移动到「旅行」", locale)).not.toBe("已将 3 条笔记移动到「旅行」");
       expect(translateMobileText("已撤销移动", locale)).not.toBe("已撤销移动");
       expect(translateMobileText("撤销失败", locale)).not.toBe("撤销失败");
+      expect(translateMobileText("合并笔记", locale)).not.toBe("合并笔记");
+      expect(translateMobileText("合并失败", locale)).not.toBe("合并失败");
     }
   });
 });

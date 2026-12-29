@@ -138,6 +138,7 @@ export const WorkspaceModalsAndSheets = ({
   handleRenderedClipFailed,
   handleRestoreRevision,
   incomingClipCaptureUrl,
+  isMergingMemos,
   isMovingMemos,
   isSelectionActionBusy,
   isSharingMemo,
@@ -161,6 +162,7 @@ export const WorkspaceModalsAndSheets = ({
   onCreateBlank,
   onCreateFromTemplate,
   onCreateWithSeed,
+  onMergeSelection,
   onMoveSelection,
   onOpenSelectionMore,
   onOpenSelectionMove,
@@ -201,6 +203,7 @@ export const WorkspaceModalsAndSheets = ({
   handleRenderedClipFailed: (message: string) => void;
   handleRestoreRevision: (memo: MemoDetail) => Promise<void>;
   incomingClipCaptureUrl: string | null;
+  isMergingMemos: boolean;
   isMovingMemos: boolean;
   isPinningMemos: boolean;
   isSelectionActionBusy: boolean;
@@ -224,6 +227,7 @@ export const WorkspaceModalsAndSheets = ({
   onCreateBlank: () => void;
   onCreateFromTemplate: () => void;
   onCreateWithSeed: (seed: MobileCreateMemoSeed) => void;
+  onMergeSelection: () => void;
   onMoveSelection: (notebookId: string) => void;
   onOpenSelectionMore: () => void;
   onOpenSelectionMove: () => void;
@@ -355,11 +359,16 @@ export const WorkspaceModalsAndSheets = ({
     {selectionMoreOpen ? (
       <SelectionMoreModal
         bottomOffset={58 + safeAreaBottom}
+        canMerge={memoView !== "trash" && selectedMemoIds.size >= 2 && !isMergingMemos}
         canPin={memoView !== "trash" && selectedMemoIds.size > 0 && !isPinningMemos}
         canShare={memoView !== "trash" && selectedMemoIds.size === 1 && selectedMemos.length === 1 && !selectedMemos[0]?.isDeleted && !isSharingMemo}
         canToggleVisibleSelection={canToggleVisibleSelection}
         onClear={clearSelection}
         onClose={onCloseSelectionMore}
+        onMerge={() => {
+          onCloseSelectionMore();
+          onMergeSelection();
+        }}
         onPin={() => {
           onCloseSelectionMore();
           onPinSelection();

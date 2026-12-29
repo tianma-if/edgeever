@@ -376,6 +376,12 @@ export const createMobileEdgeEverClient = (options: EdgeEverClientOptions = {}) 
         body: JSON.stringify(payload),
       }),
 
+    mergeMemos: (payload: { memoIds: string[]; notebookId?: string; title?: string }) =>
+      request<MemoResponse>("/api/v1/memos/merge", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
     createMemoEditSession: (memoId: string) =>
       request<{ editSession: MemoEditSession }>(`/api/v1/memos/${encodeURIComponent(memoId)}/edit-sessions`, {
         method: "POST",

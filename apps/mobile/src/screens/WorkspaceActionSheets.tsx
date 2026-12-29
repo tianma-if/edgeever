@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { MemoSortMode } from "@edgeever/client/mobile";
 import { Modal, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, CheckSquare, Clipboard, FileText, Folder, Image, List, MoreVertical, Share2, Star, Tag, Trash2, X } from "../components/icons";
+import { Check, CheckSquare, Clipboard, FileText, Folder, Image, List, Merge, MoreVertical, Share2, Star, Tag, Trash2, X } from "../components/icons";
 import { Pressable, Text } from "../components/LocalizedText";
 import type { MobileMemoListDensity } from "../lib/preferences";
 import { styles } from "./workspace-styles";
@@ -246,11 +246,13 @@ export const SelectionActionBar = ({
 
 export const SelectionMoreModal = ({
   bottomOffset: _bottomOffset,
+  canMerge,
   canPin,
   canShare,
   canToggleVisibleSelection,
   onClear,
   onClose,
+  onMerge,
   onPin,
   onShare,
   onShareImage,
@@ -261,11 +263,13 @@ export const SelectionMoreModal = ({
   visible,
 }: {
   bottomOffset?: number;
+  canMerge: boolean;
   canPin: boolean;
   canShare: boolean;
   canToggleVisibleSelection: boolean;
   onClear: () => void;
   onClose: () => void;
+  onMerge: () => void;
   onPin: () => void;
   onShare: () => void;
   onShareImage: () => void;
@@ -298,6 +302,12 @@ export const SelectionMoreModal = ({
             icon={<CheckSquare color={canToggleVisibleSelection ? "#2a3037" : "#cbd5e1"} size={18} />}
             label={selectionToggleLabel}
             onPress={onToggleVisibleSelection}
+          />
+          <ActionSheetItem
+            disabled={!canMerge}
+            icon={<Merge color={canMerge ? "#2a3037" : "#cbd5e1"} size={18} />}
+            label="合并笔记"
+            onPress={onMerge}
           />
           <ActionSheetItem
             disabled={!canPin}
