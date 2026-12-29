@@ -13,6 +13,7 @@ import {
   createRendererHibernateController,
   workingSetBytesFromProcessMemoryInfo,
 } from "./renderer-hibernate.mjs";
+import { createRendererLoadRecovery, resolveReloadTargetUrl } from "./renderer-load-recovery.mjs";
 import { createRendererStartupGuard } from "./renderer-startup-guard.mjs";
 import { formatMainStartupFailure } from "./startup-failure.mjs";
 import { createWeChatShareController } from "./wechat-share-import.mjs";
@@ -122,8 +123,19 @@ export const createMainWindowsController = ({
       });
       if (result.response === 0) shell.showItemInFolder(logPath());
       if (result.response === 1 && mainWindow && !mainWindow.isDestroyed()) {
+        rendererLoadRecovery.cancel();
+        rendererReady = false;
         armRendererStartupGuard();
-        mainWindow.webContents.reload();
+        if (details?.kind === "load-failed") {
+          const targetUrl = resolveReloadTargetUrl({
+            validatedURL: details.validatedURL,
+            entryUrl: desktopRendererEntryUrl(),
+            isAllowedAppNavigation,
+          });
+          void mainWindow.loadURL(targetUrl).catch(() => {});
+        } else {
+          mainWindow.webContents.reload();
+        }
       }
     } finally {
       rendererStartupFailureDialogOpen = false;
@@ -223,6 +235,28 @@ export const createMainWindowsController = ({
     armRendererStartupGuard();
     mainWindow.webContents.reload();
   };
+
+  const rendererLoadRecovery = createRendererLoadRecovery({
+    isDevServer: () => !app.isPackaged || Boolean(process.env.EDGE_EVER_DESKTOP_WEB_URL),
+    getEntryUrl: () => desktopRendererEntryUrl(),
+    isAllowedAppNavigation,
+    isQuitting,
+    reloadTarget: (targetUrl) => {
+      if (!mainWindow || mainWindow.isDestroyed() || isQuitting()) return;
+      rendererReady = false;
+      armRendererStartupGuard();
+      void mainWindow.loadURL(targetUrl).catch(() => {});
+    },
+    onRetryScheduled: (details) => {
+      void writeDiagnostic("renderer.load-retry", details);
+    },
+    onTerminalFailure: (details) => {
+      rendererReady = false;
+      if (!rendererStartupGuard?.fail(details)) {
+        void showRendererStartupFailure(details);
+      }
+    },
+  });
 
   const rendererHibernate = createRendererHibernateController({
     getBackgroundState: getRendererHibernateBackgroundState,
@@ -486,6 +520,9 @@ export const createMainWindowsController = ({
         mainWindow.hide();
       }
     });
+    mainWindow.on("closed", () => {
+      rendererLoadRecovery.cancel();
+    });
     attachEditContextMenu(mainWindow.webContents);
     headingShortcutGuard.attach(mainWindow.webContents);
     mainWindow.webContents.on("did-create-window", (childWindow) => attachEditContextMenu(childWindow.webContents));
@@ -511,18 +548,29 @@ export const createMainWindowsController = ({
         validatedURL,
         isMainFrame,
       });
-      if (isMainFrame && errorCode !== -3) {
-        rendererStartupGuard?.fail({ kind: "load-failed", errorCode, errorDescription, validatedURL });
-      }
+      rendererLoadRecovery.handleLoadFailure({
+        errorCode,
+        errorDescription,
+        validatedURL,
+        isMainFrame,
+      });
     });
     mainWindow.webContents.on("preload-error", (_event, preloadPath, error) => {
+      const details = {
+        kind: "preload-error",
+        message: String(error?.message || error).slice(0, 2000),
+      };
       void writeDiagnostic("renderer.preload-error", {
         preloadPath,
-        message: String(error?.message || error).slice(0, 2000),
+        message: details.message,
       });
-      rendererStartupGuard?.fail({ kind: "preload-error", message: String(error?.message || error).slice(0, 2000) });
+      if (!rendererStartupGuard?.fail(details)) {
+        rendererReady = false;
+        void showRendererStartupFailure(details);
+      }
     });
     mainWindow.webContents.on("did-start-loading", () => {
+      rendererLoadRecovery.noteLoadStart();
       globalShortcut.setSuspended(false);
       getMenuBarPreferences()?.setShortcutSuspended(false);
       windowMaterialController?.reset(mainWindow);
@@ -536,6 +584,7 @@ export const createMainWindowsController = ({
       });
     });
     mainWindow.webContents.on("did-finish-load", () => {
+      rendererLoadRecovery.noteLoadFinished();
       void writeDiagnostic("renderer.loaded", { url: mainWindow?.webContents.getURL() || "" });
     });
     mainWindow.webContents.on("render-process-gone", (_event, details) => {
@@ -595,7 +644,10 @@ export const createMainWindowsController = ({
     getMainWindow: () => mainWindow,
     isRendererReady: () => rendererReady,
     setRendererReady: (value) => { rendererReady = value; },
-    completeStartupGuard: () => rendererStartupGuard?.complete() ?? false,
+    completeStartupGuard: () => {
+      rendererLoadRecovery.noteRendererReady();
+      return rendererStartupGuard?.complete() ?? false;
+    },
     clearRendererUnresponsiveTimer,
     revealMainWindow,
     showMainStartupFailure,

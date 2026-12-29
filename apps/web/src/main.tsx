@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { useEffect } from "react";
-import { createRoot } from "react-dom/client";
 import { BrowserRouter, HashRouter } from "react-router";
 import { App, warmWebWorkspace } from "./app/App";
+import { beginAppBootstrap, getOrCreateReactRoot, isCurrentAppBootstrap } from "./lib/react-root";
 import { isWorkspaceNavigation } from "./lib/workspace-route";
 import { bootstrapI18n } from "./i18n";
 import { installChunkLoadRecovery } from "./lib/chunk-load-recovery";
@@ -101,7 +101,7 @@ const mountApp = (queryClient: QueryClient) => {
   applyUiFontPreference();
   const Router = isDesktopRenderer ? HashRouter : BrowserRouter;
 
-  createRoot(root, {
+  getOrCreateReactRoot(root, {
     onUncaughtError(error, errorInfo) {
       console.error("Uncaught React error", error, errorInfo.componentStack);
     },
@@ -122,6 +122,7 @@ const mountApp = (queryClient: QueryClient) => {
 };
 
 const bootstrap = async () => {
+  const generation = beginAppBootstrap();
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -136,9 +137,12 @@ const bootstrap = async () => {
     warmWebWorkspace(queryClient);
   }
   await bootstrapI18n();
+  if (!isCurrentAppBootstrap(generation)) {
+    return;
+  }
   if (import.meta.env.DEV) {
     const reloading = await clearLegacyServiceWorkers({ reloadIfControlled: true });
-    if (reloading) {
+    if (reloading || !isCurrentAppBootstrap(generation)) {
       return;
     }
   } else if (!isDesktopRenderer) {
