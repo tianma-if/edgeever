@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppEnvironment.self) var env
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     let onClose: () -> Void
 
     private enum RootTab: Hashable {
@@ -84,6 +85,9 @@ struct SettingsView: View {
                 .offset(x: tab != nil ? edgeSwipeOffset : 0)
                 .animation(Motion.listContent, value: tab)
             }
+            .refreshable {
+                await refreshCurrentSettingsView()
+            }
             .background(AppTheme.background)
         }
         .background(AppTheme.background.ignoresSafeArea())
@@ -91,11 +95,18 @@ struct SettingsView: View {
         .simultaneousGesture(leftEdgeBackGesture)
         .preferredColorScheme(env.preferences.colorScheme)
         .task(id: tab) {
-            guard tab == .system else { return }
-            await loadInstanceDiagnostics()
+            if tab == .system {
+                await loadInstanceDiagnostics()
+            } else if tab == nil && isCloudSession {
+                await loadCloudAccountStatusIfNeeded()
+            }
         }
         .task(id: env.session.session?.entitlementFingerprint) {
             await loadCloudAccountStatusIfNeeded()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, isCloudSession else { return }
+            Task { await loadCloudAccountStatusIfNeeded() }
         }
         .onChange(of: env.session.session?.token) { _, _ in
             cloudAccountEmail = nil
@@ -335,6 +346,16 @@ struct SettingsView: View {
         } catch {
             // Non-fatal: root card falls back cleanly to session.cloud metadata.
         }
+    }
+
+    private func refreshCurrentSettingsView() async {
+        if tab == .system {
+            await loadInstanceDiagnostics()
+            return
+        }
+        guard isCloudSession else { return }
+        await env.session.refreshSession()
+        await loadCloudAccountStatusIfNeeded()
     }
 
     private var rootMenu: some View {

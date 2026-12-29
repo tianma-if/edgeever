@@ -188,6 +188,10 @@ final class SessionStore {
         session = next
     }
 
+    func refreshSession() async {
+        await refreshSessionForEntitlementChange(observedFingerprint: session?.entitlementFingerprint ?? "")
+    }
+
     func refreshSessionForEntitlementChange(observedFingerprint: String) async {
         guard let current = session, !isRefreshingEntitlement else { return }
         let expectedBaseUrl = current.baseUrl

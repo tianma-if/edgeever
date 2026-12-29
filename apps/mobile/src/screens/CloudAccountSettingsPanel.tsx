@@ -421,7 +421,7 @@ export const CloudAccountSettingsPanel = ({
         fetchImpl: expoFetch as typeof fetch,
       }),
     retry: 1,
-    staleTime: 30_000,
+    staleTime: 10_000,
   });
 
   const resolvedEmail = (

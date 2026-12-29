@@ -81,6 +81,8 @@ type SessionContextValue = {
   completeMfaSignIn: (input: MfaSignInInput) => Promise<void>;
   /** Replaces the restricted session with the rotated token returned by `confirmTotpSetup`. */
   finishMfaRebind: (sessionToken?: string) => Promise<void>;
+  /** Refreshes session metadata (cloud plan, quota, read-only state) from `/api/v1/auth/session`. */
+  refreshSession: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -167,13 +169,13 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
     void persistSession({ ...current, mfaRebindRequired: true });
   }, [persistSession]);
 
-  const refreshCloudEntitlementSession = useCallback(async (observedFingerprint: string) => {
+  const refreshCloudEntitlementSession = useCallback(async (observedFingerprint?: string) => {
     const current = sessionRef.current;
     if (!current || entitlementRefreshInFlightRef.current) return;
     entitlementRefreshInFlightRef.current = true;
     const expectedBaseUrl = current.baseUrl;
     const expectedToken = current.token;
-    let latestFingerprint = observedFingerprint;
+    let latestFingerprint = observedFingerprint ?? current.entitlementFingerprint ?? "";
     try {
       const refreshClient = createMobileEdgeEverClient({
         baseUrl: expectedBaseUrl,
@@ -190,12 +192,14 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       if (!latest || latest.baseUrl !== expectedBaseUrl || latest.token !== expectedToken || !authSession.authenticated) {
         return;
       }
-      entitlementTrackerRef.current.observe({
-        scope: `${expectedBaseUrl}\0${expectedToken}`,
-        pathname: "/api/v1/auth/session",
-        headerValue: latestFingerprint,
-        isCloudSession: Boolean(authSession.cloud ?? latest.cloud),
-      });
+      if (latestFingerprint) {
+        entitlementTrackerRef.current.observe({
+          scope: `${expectedBaseUrl}\0${expectedToken}`,
+          pathname: "/api/v1/auth/session",
+          headerValue: latestFingerprint,
+          isCloudSession: Boolean(authSession.cloud ?? latest.cloud),
+        });
+      }
       await persistSession({
         ...latest,
         user: authSession.user ?? latest.user,
@@ -211,7 +215,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
         storageUsedBytes: authSession.storageUsedBytes !== undefined
           ? authSession.storageUsedBytes
           : latest.storageUsedBytes,
-        entitlementFingerprint: latestFingerprint,
+        ...(latestFingerprint ? { entitlementFingerprint: latestFingerprint } : {}),
       });
       void queryClient.invalidateQueries({ queryKey: ["mobile", "cloud-account-status"] });
     } catch {
@@ -220,6 +224,10 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       entitlementRefreshInFlightRef.current = false;
     }
   }, [persistSession, queryClient]);
+
+  const refreshSession = useCallback(async () => {
+    await refreshCloudEntitlementSession();
+  }, [refreshCloudEntitlementSession]);
 
   const handleEntitlementHeader = useCallback((pathname: string, headerValue: string | null) => {
     const current = sessionRef.current;
@@ -423,9 +431,10 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       signInWithCloudOAuth,
       completeMfaSignIn,
       finishMfaRebind,
+      refreshSession,
       signOut,
     }),
-    [clearCloudOAuthError, client, cloudOAuthError, cloudOAuthProgress, completeMfaSignIn, finishMfaRebind, isLoading, session, signIn, signInWithCloudOAuth, signInWithCloudToken, signOut]
+    [clearCloudOAuthError, client, cloudOAuthError, cloudOAuthProgress, completeMfaSignIn, finishMfaRebind, isLoading, refreshSession, session, signIn, signInWithCloudOAuth, signInWithCloudToken, signOut]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
