@@ -49,5 +49,8 @@ export function writeReaderPreferences(value: ReaderPreferences) {
 export function readingProgress({ scrollTop, scrollHeight, clientHeight }: Pick<HTMLElement, "scrollTop" | "scrollHeight" | "clientHeight">) {
   const distance = scrollHeight - clientHeight;
   if (distance <= 0) return null;
-  return Math.round(Math.min(1, Math.max(0, scrollTop / distance)) * 100);
+  // Reserve 100% for the bottom, allowing for fractional CSS pixels.
+  if (scrollTop <= 0) return 0;
+  if (scrollTop >= distance - 1) return 100;
+  return Math.max(1, Math.min(99, Math.round(scrollTop / distance * 100)));
 }

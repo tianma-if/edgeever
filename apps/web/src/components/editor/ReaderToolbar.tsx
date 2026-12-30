@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowUp, BookOpen } from "lucide-react";
+﻿import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { readingProgress } from "@/lib/reader-preferences";
@@ -17,6 +17,7 @@ type Props = {
 export function ReaderToolbar({ container, title, pinned, children, onClose }: Props) {
   const { t } = useTranslation();
   const toolbar = useRef<HTMLElement>(null);
+  const progress = useRef<HTMLDivElement>(null);
   const [percent, setPercent] = useState<number | null>(null);
   const [retracted, setRetracted] = useState(false);
   const [pastTitle, setPastTitle] = useState(false);
@@ -24,23 +25,64 @@ export function ReaderToolbar({ container, title, pinned, children, onClose }: P
 
   useEffect(() => {
     if (!container) return;
-    // Accumulate small trackpad deltas. A direction change needs intent before
-    // moving the controls, and the article never changes height with the bar.
+    const heading = container.querySelector("article > header h1");
+    // Accumulate small trackpad deltas. The article never changes height with the bar.
     let previous = container.scrollTop;
-    const reveal = () => setRetracted(false);
+    let lastDistance = container.scrollHeight - container.clientHeight;
+    let settling: number | undefined;
+    const reveal = () => {
+      window.clearTimeout(settling);
+      setRetracted(false);
+    };
+    let idle: number | undefined;
     const update = () => {
       const top = container.scrollTop;
-      setPercent(readingProgress(container));
-      setPastTitle(top > 120);
-      if (top < 120 || top + container.clientHeight >= container.scrollHeight - 2) {
+      const distance = container.scrollHeight - container.clientHeight;
+      const value = readingProgress(container);
+      setPercent(value);
+      // Keep the hairline continuous even on a document many screens long.
+      const ratio = distance > 0 ? Math.max(0, Math.min(1, top / distance)) : 0;
+      setPastTitle(heading ? heading.getBoundingClientRect().bottom <= 56 : top > 120);
+      if (progress.current) progress.current.style.transform = `scaleX(${ratio})`;
+      // Late images, code blocks and type changes shift the scroll anchor without user input.
+      if (distance !== lastDistance) {
+        previous = top;
+        lastDistance = distance;
+      }
+      if (top < 100 || value === 100 || pinned) {
         reveal();
+        // Offer the way back at the end, then uncover the last page.
+        if (value === 100 && top >= 100 && !pinned) {
+          settling = window.setTimeout(() => {
+            if (readingProgress(container) === 100 && !toolbar.current?.matches(":hover, :focus-within")) {
+              setRetracted(true);
+            }
+          }, 2400);
+        }
       } else if (Math.abs(top - previous) < 36) {
         return;
       } else {
-        const focused = toolbar.current?.querySelector(":focus-visible");
-        setRetracted(top > previous && !focused && !pinned);
+        setRetracted(top > previous && !toolbar.current?.querySelector(":focus-visible"));
       }
       previous = top;
+    };
+    const onScroll = () => {
+      const distance = lastDistance;
+      update();
+      if (pinned || distance !== lastDistance) return;
+      progress.current?.toggleAttribute("data-scrolling", true);
+      window.clearTimeout(idle);
+      idle = window.setTimeout(() => progress.current?.removeAttribute("data-scrolling"), 600);
+    };
+    let dismissing = false;
+    const onPress = () => {
+      dismissing = !!container.parentElement?.querySelector("[data-reader-selection]");
+    };
+    const onTap = (event: MouseEvent) => {
+      if (dismissing || pinned || container.scrollTop < 100 || window.getSelection()?.isCollapsed === false) return;
+      if (event.target instanceof Element && event.target.closest("a, button, input, img, video, summary, [role=button], [data-reader-highlight]")) return;
+      window.clearTimeout(settling);
+      setRetracted((current) => !current);
     };
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === "mouse" && event.clientY < 48) reveal();
@@ -48,66 +90,66 @@ export function ReaderToolbar({ container, title, pinned, children, onClose }: P
     const resize = new ResizeObserver(update);
     resize.observe(container);
     if (container.firstElementChild) resize.observe(container.firstElementChild);
-    container.addEventListener("scroll", update, { passive: true });
+    container.addEventListener("scroll", onScroll, { passive: true });
     container.addEventListener("pointermove", onPointerMove);
-    container.addEventListener("click", reveal);
+    container.addEventListener("pointerdown", onPress, true);
+    container.addEventListener("click", onTap);
     update();
     return () => {
       resize.disconnect();
-      container.removeEventListener("scroll", update);
+      window.clearTimeout(settling);
+      container.removeEventListener("pointerdown", onPress, true);
+      window.clearTimeout(idle);
+      progress.current?.removeAttribute("data-scrolling");
+      container.removeEventListener("scroll", onScroll);
       container.removeEventListener("pointermove", onPointerMove);
-      container.removeEventListener("click", reveal);
+      container.removeEventListener("click", onTap);
     };
   }, [container, pinned]);
 
+  const backToTop = () => {
+    container?.focus({ preventScroll: true });
+    container?.scrollTo({
+      top: 0,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  };
+
   return (
     <>
-      <header
-        ref={toolbar}
-        onFocusCapture={() => setRetracted(false)}
-        data-retracted={hidden}
+      <header ref={toolbar} data-retracted={hidden} onFocusCapture={() => setRetracted(false)}
         className={cn(
-          "absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-1 px-3 text-muted-foreground sm:gap-2 sm:px-6",
-          "before:absolute before:inset-0 before:-z-10 before:bg-card/90 before:backdrop-blur-md",
+          "reader-toolbar absolute inset-x-0 top-0 z-10 flex h-14 items-center justify-between gap-2 px-2.5 sm:px-6",
           "motion-safe:transition-[translate,opacity] motion-safe:duration-200 motion-safe:ease-out",
           hidden && "pointer-events-none -translate-y-full opacity-0",
-        )}
-      >
+        )}>
         <IconTooltip label={`${t("editor.exitReaderMode")} (Esc)`}>
           <Button variant="ghost" size="sm" aria-label={t("editor.exitReaderMode")} onClick={onClose}>
-            <ArrowLeft className="size-4" />
+            <ArrowLeft className="size-[18px]" />
             <span className="hidden sm:inline">{t("editor.exitReaderMode")}</span>
           </Button>
         </IconTooltip>
-        <span className="min-w-0 flex-1 truncate px-2 text-center text-sm sm:absolute sm:left-1/2 sm:max-w-[40%] sm:-translate-x-1/2">
-          {pastTitle ? title : (
-            <span className="inline-flex items-center gap-2 align-middle">
-              <BookOpen className="size-4" />{t("editor.readerMode")}
-            </span>
-          )}
-        </span>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          {percent !== null && (
+        <span aria-hidden="true" className={cn(
+          "min-w-0 flex-1 truncate text-sm font-medium sm:absolute sm:left-1/2 sm:max-w-[40%] sm:-translate-x-1/2",
+          "motion-safe:transition-[translate,opacity] motion-safe:duration-200",
+          !pastTitle && "translate-y-1 opacity-0",
+        )}>{title}</span>
+        <div className="flex shrink-0 items-center gap-1">
+          {percent !== null && percent > 0 && (
             <IconTooltip label={t("editor.readerBackToTop")}>
-              <Button variant="ghost" size="sm" className="gap-1 tabular-nums"
-                aria-label={t("editor.readerBackToTop")} onClick={() => container?.scrollTo({
-                  top: 0,
-                  behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-                })}>
-                <ArrowUp className="hidden size-3.5 sm:block" />{percent}%
+              <Button variant="ghost" size="sm" className="group gap-1.5 tabular-nums"
+                aria-label={t("editor.readerBackToTop")} onClick={backToTop}>
+                <ArrowUp className="size-3.5 motion-safe:transition-transform group-hover:-translate-y-0.5" />
+                <span className="min-w-[4.5ch] text-start">{percent}%</span>
               </Button>
             </IconTooltip>
           )}
           {children}
         </div>
       </header>
-      {percent !== null && (
-        <div role="progressbar" aria-label={t("editor.readerProgress")} aria-valuenow={percent}
-          className={cn("pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 motion-safe:transition-transform motion-safe:duration-200",
-            !hidden && "translate-y-[54px] bg-border/40")}>
-          <div className="h-full origin-left bg-foreground/50" style={{ transform: `scaleX(${percent / 100})` }} />
-        </div>
-      )}
+      <div ref={progress} role="progressbar" aria-label={t("editor.readerProgress")} aria-valuenow={percent ?? undefined}
+        hidden={percent === null}
+        className="reader-progress pointer-events-none absolute inset-x-0 top-0 z-10 h-px origin-left" />
     </>
   );
 }

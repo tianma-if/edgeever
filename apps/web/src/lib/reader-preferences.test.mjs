@@ -48,4 +48,7 @@ test("reader progress ignores a short page and clamps overscroll", () => {
   expect(progress(100)).toBe(33);
   expect(progress(300)).toBe(100);
   expect(progress(320)).toBe(100);
+  expect(progress(12, 100600)).toBe(1);
+  expect(progress(99980, 100600)).toBe(99);
+  expect(progress(99999.5, 100600)).toBe(100);
 });

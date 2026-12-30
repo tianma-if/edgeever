@@ -196,12 +196,15 @@ export function useOutlineScrollTracking({
   scrollContainer,
   trackSelection = false,
   fallbackToFirstOnScroll = false,
+  endTarget,
 }: {
   editor: Editor | null;
   items: OutlineItem[];
   scrollContainer: HTMLDivElement | null;
   trackSelection?: boolean;
   fallbackToFirstOnScroll?: boolean;
+  /** Opt in to tracking short final sections and preserving an explicit jump on the last screen. */
+  endTarget?: RefObject<OutlineItem | null>;
 }) {
   const [activePos, setActivePos] = useState<number | null>(null);
   const scrollTrackingPausedUntilRef = useRef(0);
@@ -261,6 +264,7 @@ export function useOutlineScrollTracking({
       return element.getBoundingClientRect().top;
     };
 
+    let previousTop = scrollContainer.scrollTop;
     let frameId: number | null = null;
     const updateFromScroll = () => {
       frameId = null;
@@ -268,7 +272,23 @@ export function useOutlineScrollTracking({
         return;
       }
 
-      const threshold = scrollContainer.getBoundingClientRect().top + 96;
+      // A short final section cannot reach the normal heading threshold.
+      if (endTarget && scrollContainer.scrollTop < previousTop) endTarget.current = null;
+      previousTop = scrollContainer.scrollTop;
+      const atEnd = endTarget && scrollContainer.scrollTop > 0
+        && scrollContainer.scrollTop + scrollContainer.clientHeight >= scrollContainer.scrollHeight - 2;
+      const top = scrollContainer.getBoundingClientRect().top;
+      const threshold = top + (atEnd ? scrollContainer.clientHeight : 96);
+      if (atEnd && endTarget.current && editor && !editor.isDestroyed) {
+        const node = editor.view.nodeDOM(endTarget.current.pos);
+        if (node instanceof HTMLElement && node.getClientRects().length) {
+          const heading = node.getBoundingClientRect().top;
+          if (heading >= top && heading < threshold) {
+            setActivePos(endTarget.current.pos);
+            return;
+          }
+        }
+      }
       const activeItem = findActiveOutlineItem(items, getHeadingTop, threshold)
         ?? (fallbackToFirstOnScroll ? items[0] ?? null : null);
 
@@ -283,15 +303,18 @@ export function useOutlineScrollTracking({
       frameId = requestAnimationFrame(updateFromScroll);
     };
 
+    const resize = endTarget ? new ResizeObserver(scheduleUpdateFromScroll) : null;
+    if (scrollContainer.firstElementChild) resize?.observe(scrollContainer.firstElementChild);
     scrollContainer.addEventListener("scroll", scheduleUpdateFromScroll, { passive: true });
     updateFromScroll();
     return () => {
+      resize?.disconnect();
       scrollContainer.removeEventListener("scroll", scheduleUpdateFromScroll);
       if (frameId !== null) {
         cancelAnimationFrame(frameId);
       }
     };
-  }, [editor, items, scrollContainer, fallbackToFirstOnScroll]);
+  }, [editor, items, scrollContainer, fallbackToFirstOnScroll, endTarget]);
 
   const pauseScrollTracking = useCallback((durationMs = 800) => {
     scrollTrackingPausedUntilRef.current = Date.now() + durationMs;

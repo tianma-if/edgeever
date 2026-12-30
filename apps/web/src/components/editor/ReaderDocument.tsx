@@ -1,6 +1,6 @@
 import { Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import { Clock3, ListTree } from "lucide-react";
+import { EditorContent, useEditor } from "@tiptap/react";
+import { Bookmark } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   getMemoDisplayTitle,
@@ -13,7 +13,8 @@ import {
 } from "@edgeever/shared";
 import { estimateReadingStats } from "@edgeever/shared/note-image-card";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { readReaderMemory, type ReaderKey, type ReaderPosition } from "@/lib/reader-memory";
+import { useBrowserBackLayer } from "@/lib/app-hooks";
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
 import { activateHeadingAnchorClick } from "@/lib/editor-heading-anchor";
 import type { useMemoReadingStyle } from "@/lib/memo-reading-style";
@@ -31,18 +32,21 @@ import { PreviewPortalContext } from "@/lib/preview-portal";
 import { parseTagsText } from "@/lib/utils";
 import { DetailsRailTooltip } from "./DetailsRailTooltip";
 import { EditorMagazineHeader } from "./EditorMagazineHeader";
-import { IconTooltip } from "./EditorPaneChrome";
 import { createInlineFieldExtension } from "./InlineField";
 import "./reader.css";
-import { ReaderToolbar } from "./ReaderToolbar";
+import { ReaderNavigation } from "./ReaderNavigation";
 import { ReaderSettings } from "./ReaderSettings";
+import { ReaderSelection } from "./ReaderSelection";
+import { createReaderMarks } from "./reader-marks";
+import { captureReaderPosition, restoreReaderPosition, useReaderResume } from "./reader-position";
 import { createReadOnlyExtensions } from "./read-only-extensions";
-import { getOutlineItems, scrollToOutlineHeading, useOutlineScrollTracking } from "./useEditorOutlineState";
 
 const ImageViewer = lazyWithRetry(() => import("./ImageViewer").then((module) => ({ default: module.ImageViewer })));
 
 export type ReaderDocumentProps = {
   title: string;
+  resumeKey: ReaderKey | null;
+  companionAvailable: boolean;
   content: TiptapDoc;
   tagsText: string;
   updatedAt: string;
@@ -53,57 +57,8 @@ export type ReaderDocumentProps = {
   onClose: () => void;
 };
 
-function ReaderOutline({ editor, scrollContainer, open, setOpen }: {
-  editor: Editor;
-  scrollContainer: HTMLDivElement | null;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-}) {
-  const { t } = useTranslation();
-  const items = useMemo(() => getOutlineItems(editor).filter((item) => item.text), [editor]);
-  const { activePos, setActivePos, pauseScrollTracking } = useOutlineScrollTracking({
-    editor, items, scrollContainer, fallbackToFirstOnScroll: true,
-  });
-  if (!items.length) return null;
-  const firstLevel = Math.min(...items.map((item) => item.level));
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <IconTooltip label={t("editor.readerOutline")} contentClassName={open ? "hidden" : undefined}>
-        <PopoverTrigger asChild>
-          <Button size="icon" variant="ghost" aria-label={t("editor.readerOutline")}><ListTree className="size-4" /></Button>
-        </PopoverTrigger>
-      </IconTooltip>
-      <PopoverContent portalled={false} align="end" sideOffset={10} aria-label={t("editor.readerOutline")}
-        onOpenAutoFocus={(event) => {
-          const current = (event.target as HTMLElement).querySelector<HTMLElement>('[aria-current="location"]');
-          if (!current) return;
-          event.preventDefault();
-          current.focus({ preventScroll: true });
-          current.scrollIntoView({ block: "nearest" });
-        }}
-        className="max-h-[min(65dvh,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-1.5rem)] rounded-xl p-1.5">
-        <nav aria-label={t("editor.readerOutline")}>
-          {items.map((item) => (
-            <button type="button" key={item.pos} aria-current={item.pos === activePos ? "location" : undefined}
-              className="block w-full rounded-md py-2 pr-3 text-left text-sm text-muted-foreground wrap-anywhere hover:bg-muted aria-[current]:bg-muted aria-[current]:font-medium aria-[current]:text-foreground"
-              style={{ paddingLeft: 12 + (item.level - firstLevel) * 14 }}
-              onClick={() => {
-                setOpen(false);
-                pauseScrollTracking();
-                setActivePos(item.pos);
-                scrollToOutlineHeading(editor, item, { focus: false });
-              }}>
-              {item.text}
-            </button>
-          ))}
-        </nav>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 export default function ReaderDocument({
-  content, title, tagsText, updatedAt, noteProse, noteProseStyle, readingStyle, onOpenMemo, onClose,
+  content, title, resumeKey, companionAvailable, tagsText, updatedAt, noteProse, noteProseStyle, readingStyle, onOpenMemo, onClose,
 }: ReaderDocumentProps) {
   const { t, i18n } = useTranslation();
   const [preferences, setPreferences] = useState(readReaderPreferences);
@@ -113,29 +68,39 @@ export default function ReaderDocument({
   const previewRoot = useContext(PreviewPortalContext);
   const displayTitle = getMemoDisplayTitle(title, t("common.untitledMemo"));
   const tags = parseTagsText(tagsText);
+  // The reader is a read-only snapshot. A background save must not move its
+  // highlights or write coordinates into a different version of the note.
+  const [snapshot] = useState(() => ({ key: resumeKey, ...readReaderMemory(resumeKey) }));
+  const dismissSelection = useRef<(() => void) | null>(null);
   const extensions = useMemo(() => [
     ...createReadOnlyExtensions(),
+    createReaderMarks(snapshot.highlights),
     createInlineFieldExtension(i18n.getFixedT(i18n.language)),
-  ], [i18n, i18n.language]);
+  ], [i18n, i18n.language, snapshot]);
   const editor = useEditor({ extensions, content, editable: false, shouldRerenderOnTransaction: false });
 
   const minutes = useMemo(() => editor ? estimateReadingStats(editor.getText()).minutes : null, [editor]);
   const date = new Date(updatedAt);
   const coverTags = formatNoteCoverTags(tags);
-  const anchor = useRef<{ pos: number; top: number } | null>(null);
+  const anchor = useRef<ReaderPosition | null>(null);
+  const { offer, continueReading } = useReaderResume(editor, container, snapshot.key, snapshot.position);
+  const measure = Math.round(READER_WIDTHS[preferences.width] * Math.min(1, preferences.fontSize / 18));
+  const resumeButton = offer && (
+    <Button variant="ghost" size="sm" className="reader-continue" onClick={continueReading}>
+      <Bookmark className="size-3.5" />{t("editor.readerContinue")} · {Math.max(1, Math.min(99, Math.round(offer.progress * 100)))}%
+    </Button>
+  );
 
   useEffect(() => { container?.focus({ preventScroll: true }); }, [container]);
+
+  useBrowserBackLayer(Boolean(panel), () => setPanel(null));
+  useBrowserBackLayer(Boolean(preview), () => setPreview(null));
 
   // Follow the same text through reflow, even if a paragraph spans several
   // screens. A percentage would drift as tables, images and code wrap differently.
   const changePreferences = (next: ReaderPreferences) => {
     if (editor && container && container.scrollTop > 0) {
-      const rect = container.getBoundingClientRect();
-      const point = editor.view.posAtCoords({
-        left: rect.left + rect.width / 2,
-        top: rect.top + rect.height / 3,
-      });
-      if (point) anchor.current = { pos: point.pos, top: editor.view.coordsAtPos(point.pos).top };
+      anchor.current = captureReaderPosition(editor, container);
     }
     setPreferences(next);
     writeReaderPreferences(next);
@@ -145,7 +110,7 @@ export default function ReaderDocument({
     const previous = anchor.current;
     anchor.current = null;
     if (previous && editor && container) {
-      container.scrollTop += editor.view.coordsAtPos(previous.pos).top - previous.top;
+      restoreReaderPosition(editor, container, previous);
     }
   }, [preferences, editor, container]);
 
@@ -158,6 +123,7 @@ export default function ReaderDocument({
       event.stopPropagation();
       if (event.repeat) return;
       if (preview) setPreview(null);
+      else if (dismissSelection.current) dismissSelection.current();
       else if (panel) setPanel(null);
       else onClose();
     };
@@ -187,21 +153,20 @@ export default function ReaderDocument({
   };
 
   return (
-    <div className="flex h-full min-w-0 flex-col" data-paper={preferences.paper} data-typeface={preferences.font}>
-      <ReaderToolbar container={container} title={displayTitle} pinned={Boolean(panel)} onClose={onClose}>
-        {editor && (
-          <ReaderOutline editor={editor} scrollContainer={container}
-            open={panel === "outline"} setOpen={(open) => setPanel(open ? "outline" : null)} />
-        )}
+    <div className="flex h-full min-w-0 flex-col" data-paper={preferences.paper} data-typeface={preferences.font} data-measure={preferences.width}
+      style={{ "--reader-measure": `${measure}px` } as CSSProperties}>
+      <ReaderNavigation editor={editor} container={container} title={displayTitle} onClose={onClose}
+        open={panel === "outline"} pinned={Boolean(panel)} setOpen={(open) => setPanel(open ? "outline" : null)}>
         <ReaderSettings
+          container={container}
           open={panel === "settings"}
           setOpen={(open) => setPanel(open ? "settings" : null)}
           value={preferences}
           onChange={changePreferences}
         />
-      </ReaderToolbar>
+      </ReaderNavigation>
       <div ref={setContainer} data-reader-scroll="" tabIndex={0} aria-label={displayTitle} role="region"
-        className="edgeever-editor min-h-0 flex-1 scroll-pt-20 overflow-y-auto overscroll-contain px-5 outline-none sm:px-10 lg:[scrollbar-gutter:stable_both-edges]"
+        className="edgeever-editor min-h-0 flex-1 scroll-pt-20 overflow-y-auto overscroll-contain outline-none sm:[scrollbar-gutter:stable_both-edges]"
         data-editor-theme="default"
         data-note-palette={noteProse.palette}
         data-note-heading-style={noteProseStyle.headingStyle}
@@ -215,30 +180,30 @@ export default function ReaderDocument({
           "--editor-body-font-size": `${preferences.fontSize}px`,
           "--editor-code-font-size": `${noteProseCodeFontSize(preferences.fontSize)}px`,
           "--editor-body-line-height": READER_SPACING[preferences.spacing],
-          "--editor-paragraph-spacing": "0.85em",
+          "--editor-paragraph-spacing": "1em",
         } as CSSProperties}>
-        <article className="mx-auto min-w-0 pb-16 pt-24 sm:pt-32" style={{ maxWidth: READER_WIDTHS[preferences.width] }}>
+        <article className="mx-auto min-w-0 pb-[clamp(5rem,10vh,7rem)] pt-[clamp(5.25rem,11vh,8rem)]" style={{ maxWidth: "var(--reader-measure)" }}>
           {!readingStyle.showMagazineCover && (
-            <header className="mb-5 border-b border-border/70 pb-6 sm:mb-7 sm:pb-8">
-              <h1 className="text-balance text-3xl font-semibold leading-tight tracking-tight wrap-anywhere sm:text-[2.5rem]">
+            <header className="mb-7 sm:mb-9">
+              <h1 className="text-balance font-semibold leading-[1.28] tracking-tight wrap-anywhere">
                 {displayTitle}
               </h1>
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
+              <div className="reader-byline mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
                 {Number.isFinite(date.getTime()) && (
-                  <time dateTime={updatedAt}>{date.toLocaleDateString(i18n.language, { dateStyle: "long" })}</time>
+                  <time dateTime={updatedAt}>
+                    {date.toLocaleDateString(i18n.language, { dateStyle: "long" })}
+                  </time>
                 )}
-                {minutes && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock3 className="size-3.5" />{t("editor.readerMinutes", { minutes })}
-                  </span>
-                )}
+                {minutes && <span>{t("editor.readerMinutes", { minutes })}</span>}
                 {coverTags && <span className="min-w-0 truncate">{coverTags}</span>}
+                {resumeButton}
               </div>
             </header>
           )}
           {(readingStyle.showMagazineCover || readingStyle.showChapterNavigation) && (
             <EditorMagazineHeader editor={editor} {...readingStyle} title={displayTitle} updatedAt={updatedAt} tags={tags} palette={noteProse.palette} />
           )}
+          {readingStyle.showMagazineCover && resumeButton}
           <CodeCollapseMinLinesContext.Provider value={noteProse.codeCollapseMinLines}>
             <DetailsRailTooltip label={t("editor.collapseDetails")}>
               <EditorContent editor={editor} onClickCapture={handleClick} />
@@ -246,6 +211,10 @@ export default function ReaderDocument({
           </CodeCollapseMinLinesContext.Provider>
         </article>
       </div>
+      {editor && container && (
+        <ReaderSelection editor={editor} container={container} memoryKey={snapshot.key}
+          initialHighlights={snapshot.highlights} companionAvailable={companionAvailable} dismissRef={dismissSelection} />
+      )}
       {preview && (
         <Suspense fallback={null}>
           <ImageViewer {...preview} open

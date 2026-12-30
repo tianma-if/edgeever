@@ -693,6 +693,11 @@ const RichEditorPane = ({
           readerModeAction={editorIsHydratedForCurrentMemo && !prefs.useMobilePlainTextEditor && !isSelectionMode ? (
             <ReaderModeButton
               key={memo.id}
+              companionAvailable={companionAvailable}
+              resumeKey={!saveStatus.hasUnsavedChanges && (saveStatus.saveState === "idle" || saveStatus.saveState === "saved")
+                && memo.contentHash && !/^0+$/.test(memo.contentHash)
+                ? { scope: localDataScope, memoId: memo.id, contentHash: memo.contentHash }
+                : null}
               getContent={persistence.getCurrentContentJson}
               toggleToken={readerModeToggleToken}
               shortcut={shortcutSettings.toggleReaderMode}

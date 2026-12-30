@@ -31,6 +31,8 @@ test("navigates a rich note without changing its content, editor mode or reading
     "| Item | Count |\n| --- | --- |\n| Samples | 42 |",
     "```js\nconst count = 42;\n```",
     ...Array.from({ length: 40 }, (_, index) => `Observation ${index + 1}.`),
+    "## Results",
+    "Two observations.",
     "## Conclusions",
     "End of the report.",
   ].join("\n\n");
@@ -43,15 +45,30 @@ test("navigates a rich note without changing its content, editor mode or reading
     const body = reader.locator("[data-reader-scroll] .ProseMirror[contenteditable=false]");
     await expect(body.locator("table")).toContainText("Samples");
     await expect(body.locator(".edgeever-code-block")).toContainText("const count = 42;");
+    const margin = reader.locator(".reader-margin");
+    await expect(margin).toBeVisible();
+    const marker = margin.locator("i").first();
+    const x = await marker.evaluate((el) => el.getBoundingClientRect().x);
+    await margin.hover();
+    expect(await marker.evaluate((el) => el.getBoundingClientRect().x)).toBe(x);
+    await margin.getByRole("button", { name: "Overview" }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(margin.getByRole("button", { name: "Results" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(reader.locator("[data-reader-scroll]")).toBeFocused();
     const heading = body.getByRole("heading", { name: "Conclusions" });
     const scroll = reader.locator("[data-reader-scroll]");
     const progress = reader.getByRole("progressbar", { name: "阅读进度" });
     const toolbar = reader.locator("header[data-retracted]");
     await expect(heading).not.toBeInViewport();
     await expect(progress).toHaveAttribute("aria-valuenow", "0");
+    await expect(reader.getByRole("button", { name: "回到顶部" })).toHaveCount(0);
     await scroll.evaluate((el) => { el.scrollTop = 800; });
     await expect(toolbar).toHaveAttribute("data-retracted", "true");
     await expect(progress).not.toHaveAttribute("aria-valuenow", "0");
+    await expect(progress).toHaveCSS("height", "1px");
+    await expect(progress).toHaveCSS("opacity", "1");
+    await expect(progress).toHaveCSS("opacity", "0");
     await scroll.evaluate((el) => { el.scrollTop -= 100; });
     await expect(toolbar).toHaveAttribute("data-retracted", "false");
 
@@ -65,13 +82,54 @@ test("navigates a rich note without changing its content, editor mode or reading
     await reader.getByRole("button", { name: "宽松", exact: true }).click();
     expect(Math.abs(await position() - before)).toBeLessThan(30);
     await page.keyboard.press("Escape");
+    const resumed = await position();
+    await page.keyboard.press("Escape");
+    await expect(reader).toBeHidden();
+    await page.getByRole("button", { name: "阅读模式", exact: true }).click();
+    await expect(paragraph).toBeInViewport();
+    expect(Math.abs(await position() - resumed)).toBeLessThan(8);
+    await expect(toolbar).toHaveAttribute("data-retracted", "false");
+    const beforeJump = await position();
     await reader.getByRole("button", { name: "目录", exact: true }).click();
-    const jump = page.getByRole("button", { name: "Conclusions", exact: true });
+    const jump = reader.locator(".reader-chapters").getByRole("button", { name: "Conclusions", exact: true });
     await jump.click();
     await expect(jump).toBeHidden();
+    await expect(scroll).toBeFocused();
     await expect(heading).toBeInViewport();
     await expect(progress).toHaveAttribute("aria-valuenow", "100");
+    await expect(progress).toHaveCSS("opacity", "0");
+    const back = reader.getByRole("button", { name: "回到刚才的位置", exact: true });
+    await back.click();
+    await expect(back).toBeHidden();
+    await expect(scroll).toBeFocused();
+    await expect(paragraph).toBeInViewport();
+    await expect.poll(async () => Math.abs(await position() - beforeJump)).toBeLessThan(8);
+    await margin.getByRole("button", { name: "Conclusions", exact: true }).click();
+    await expect(progress).toHaveAttribute("aria-valuenow", "100");
+    await reader.getByRole("button", { name: "目录", exact: true }).click();
+    await expect(reader.locator(".reader-chapters [aria-current]")).toHaveText("Conclusions");
+    await page.goBack();
+    await expect(reader.locator(".reader-chapters")).toBeHidden();
+    await expect(scroll).toBeFocused();
+    await expect(reader).toBeVisible();
+    await margin.getByRole("button", { name: "Conclusions" }).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(margin.getByRole("button", { name: "Results" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(scroll).toBeFocused();
+    await margin.getByRole("button", { name: "Results" }).click();
+    await expect(margin.locator("[aria-current]")).toHaveText("Results");
+    await scroll.evaluate((node) => { node.scrollTop -= 160; });
+    await expect(margin.locator("[aria-current]")).toHaveText("Overview");
+    await scroll.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+    await expect(margin.locator("[aria-current]")).toHaveText("Conclusions");
+    await page.keyboard.press("Escape");
+    await expect(reader).toBeHidden();
+    await page.getByRole("button", { name: "阅读模式", exact: true }).click();
+    await expect(progress).toHaveAttribute("aria-valuenow", "0");
+    await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
     await reader.getByRole("button", { name: "回到顶部" }).click();
+    await expect(scroll).toBeFocused();
     await expect(progress).toHaveAttribute("aria-valuenow", "0");
 
     await page.keyboard.press("ControlOrMeta+/");
@@ -79,6 +137,76 @@ test("navigates a rich note without changing its content, editor mode or reading
     await expect(reader).toBeHidden();
     await expect(title).toHaveJSProperty("readOnly", true);
     await expect(page.locator(".cm-content")).toHaveCount(0);
+    const saved = await (await page.request.get(`/api/v1/memos/${id}`)).json();
+    expect(saved.memo.contentMarkdown).toBe(markdown);
+  });
+});
+
+test("resumes after a reload and keeps highlights and selection actions separate from the note", async ({ page }) => {
+  const passage = "A passage worth revisiting.";
+  const markdown = [
+    passage,
+    ...Array.from({ length: 40 }, (_, index) => `Reading point ${index + 1}.`),
+  ].join("\n\n");
+  await withNote(page, markdown, async (id) => {
+    const title = page.getByRole("textbox", { name: "无标题笔记" });
+    const noteTitle = await title.inputValue();
+    const open = page.getByRole("button", { name: "阅读模式", exact: true });
+    const reader = page.getByRole("dialog", { name: "阅读模式" });
+    const body = reader.locator("[data-reader-scroll] .ProseMirror[contenteditable=false]");
+    const first = body.getByText(passage, { exact: true });
+    const mark = body.locator("[data-reader-highlight]");
+    const assistant = reader.locator(".reader-assistant");
+    // The anonymous reader can inspect the selection without sending it to a model.
+    let requests = 0;
+    await page.route("**/api/v1/companion/turns/**", (route) => {
+      requests++;
+      return route.abort();
+    });
+    await open.click();
+    await expect(first).toBeInViewport();
+    const original = await body.textContent();
+    await first.selectText();
+    await reader.getByRole("button", { name: "划线", exact: true }).click();
+    await expect(mark).toHaveText(passage);
+    expect(await body.textContent()).toBe(original);
+    await expect(assistant).toHaveCount(0);
+
+    const middle = body.getByText("Reading point 20.", { exact: true });
+    const position = () => middle.evaluate((node) => node.getBoundingClientRect().top);
+    await middle.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(middle).toBeInViewport();
+    const beforeReload = await position();
+    await page.reload();
+    await expect(title).toHaveValue(noteTitle);
+    await expect(page.locator(".ProseMirror[contenteditable=true]")).toContainText(passage);
+    await open.click();
+    const resume = reader.getByRole("button", { name: /^继续上次阅读/ });
+    await expect(resume).toBeInViewport();
+    await expect(middle).not.toBeInViewport();
+    await expect(mark).toHaveText(passage);
+    await resume.click();
+    await expect(resume).toBeHidden();
+    await expect(middle).toBeInViewport();
+    await expect.poll(async () => Math.abs(await position() - beforeReload)).toBeLessThan(8);
+    await mark.click();
+    await reader.getByRole("button", { name: "取消划线", exact: true }).click();
+    await expect(mark).toHaveCount(0);
+    expect(await body.textContent()).toBe(original);
+
+    await first.selectText();
+    const explain = reader.getByRole("button", { name: "解释", exact: true });
+    await expect(explain).toBeVisible();
+    await expect(assistant).toHaveCount(0);
+    await explain.click();
+    await expect(assistant).toBeVisible();
+    await expect(assistant).toContainText(passage);
+    await page.keyboard.press("Escape");
+    await expect(assistant).toBeHidden();
+    await expect(reader).toBeVisible();
+    expect(requests).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(reader).toBeHidden();
     const saved = await (await page.request.get(`/api/v1/memos/${id}`)).json();
     expect(saved.memo.contentMarkdown).toBe(markdown);
   });
@@ -100,6 +228,11 @@ test("reads the current Markdown draft and keeps typography across visits withou
     const initialSize = await fontSize();
     const typography = reader.getByRole("button", { name: "阅读排版" });
     await typography.click();
+    const size = reader.getByRole("slider", { name: "字号" });
+    await size.press("ArrowRight");
+    await expect.poll(fontSize).toBe(initialSize + 1);
+    await size.press("ArrowLeft");
+    await expect.poll(fontSize).toBe(initialSize);
     const increase = page.getByRole("button", { name: "增大字号" });
     await increase.click();
     const wide = page.getByRole("button", { name: "宽", exact: true });
@@ -124,6 +257,19 @@ test("reads the current Markdown draft and keeps typography across visits withou
     await page.setViewportSize({ width: 390, height: 844 });
     const scroll = reader.locator("[data-reader-scroll]");
     expect(await scroll.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await typography.click();
+    await expect(size).toBeInViewport();
+    await expect(warm).toBeInViewport();
+    const measure = () => reader.locator("article").first().evaluate((el) => el.clientWidth);
+    const wideWidth = await measure();
+    await reader.getByRole("button", { name: "窄", exact: true }).click();
+    await expect.poll(measure).toBeLessThan(wideWidth);
+    await page.setViewportSize({ width: 640, height: 370 });
+    await expect(reader.getByRole("button", { name: "宽松", exact: true })).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goBack();
+    await expect(size).toBeHidden();
+    await expect(reader).toBeVisible();
     await page.goBack();
     await expect(reader).toBeHidden();
     await expect(source).toContainText("**Unsaved draft**");
