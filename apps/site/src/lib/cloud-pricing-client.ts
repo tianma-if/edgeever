@@ -10,8 +10,8 @@ import {
   normalizeCloudPlansApiPayload,
   type CloudPricingSnapshot,
   type PaidCloudPlanCode,
-} from "@/data/cloud-pricing";
-import type { SiteLocale } from "@/i18n";
+} from "../data/cloud-pricing";
+import type { SiteLocale } from "../i18n";
 
 const SESSION_CACHE_KEY = "edgeever.cloud.plans.v1";
 const SESSION_CACHE_TTL_MS = 5 * 60 * 1000;

@@ -1,4 +1,4 @@
-import type { SiteLocale } from "@/i18n";
+import type { SiteLocale } from "../i18n";
 
 export const CLOUD_PLANS_API_URL = "https://cloud.edgeever.org/api/v1/plans";
 
@@ -199,11 +199,11 @@ export function normalizeCloudPlansApiPayload(
       },
       quotas: {
         ...base.quotas,
-        ...(plan.quotas ?? {}),
+        ...plan.quotas,
       },
       rateLimits: {
         ...base.rateLimits,
-        ...(plan.rateLimits ?? {}),
+        ...plan.rateLimits,
       },
     });
   }
@@ -220,15 +220,16 @@ export function normalizeCloudPlansApiPayload(
       : (planMarkedRecommended ?? FALLBACK_CLOUD_PRICING_SNAPSHOT.recommendedPlan);
 
   const rawPromo = record.publicPromo as ActivePublicPromoSnapshot | null | undefined;
-  const publicPromo = isPromoActiveAt(rawPromo, nowMs)
+  const promoCampaign: PublicPromoCampaign =
+    rawPromo?.campaign === "early_bird" || rawPromo?.campaign === "seasonal"
+      ? rawPromo.campaign
+      : "new_year_early_bird";
+  const publicPromo: ActivePublicPromoSnapshot | null = isPromoActiveAt(rawPromo, nowMs)
     ? {
         code: String(rawPromo.code || ""),
         discountPercent: Math.round(rawPromo.discountPercent),
         endsAt: typeof rawPromo.endsAt === "string" && rawPromo.endsAt.trim() ? rawPromo.endsAt.trim() : null,
-        campaign:
-          rawPromo.campaign === "early_bird" || rawPromo.campaign === "seasonal"
-            ? rawPromo.campaign
-            : "new_year_early_bird",
+        campaign: promoCampaign,
       }
     : null;
 
