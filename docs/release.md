@@ -42,6 +42,11 @@ The coverage audit runs before any local or GitHub mutation; its mapping is
 stored in the tracking Issue. Use `--dry-run` to preview commit coverage, the
 native rebuild plan, and Release notes.
 
+The GitHub release notes recommend the matching Docker image. When a feature
+requires a newer server, include its minimum tested server tag and upgrade order
+in the corresponding English and Chinese bullets. A recommended image tag alone
+does not establish a minimum version.
+
 ### Automatic Follow-up for Resolved Issues
 
 Each change requires `--change-issue "123:en,456:zh"` to declare fully resolved

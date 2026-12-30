@@ -573,10 +573,12 @@ describe("release automation", () => {
 
   test("builds concise user-facing bilingual release notes", () => {
     const notes = buildReleaseNotes({
+      tag: "v2.80.1",
       changesEn: ["Improve the release flow."],
       changesZh: ["优化发布流程。"],
       issueNumber: 126,
     });
+    expect(notes.split("ghcr.io/tianma-if/edgeever:v2.80.1")).toHaveLength(3);
     expect(notes).toContain("## 主要更新");
     expect(notes).toContain("## Key Changes");
     expect(notes).toContain("Related Issue: #126");

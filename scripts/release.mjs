@@ -238,6 +238,7 @@ const releaseMain = async (options) => {
 
   if (options.dryRun) {
     console.log(buildReleaseNotes({
+      tag,
       changesEn: options.changesEn,
       changesZh: options.changesZh,
       localizedChanges: options.localizedChanges,
@@ -315,6 +316,7 @@ const releaseMain = async (options) => {
     releaseSha = run("git", ["rev-parse", "HEAD"], { capture: true });
 
     const notes = buildReleaseNotes({
+      tag,
       changesEn: options.changesEn,
       changesZh: options.changesZh,
       issueNumber,

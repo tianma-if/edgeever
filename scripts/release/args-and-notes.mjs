@@ -420,6 +420,7 @@ export const buildIssueBody = ({ changesEn, changesZh, commitCoverageAudit, chan
 ].join("\n");
 
 export const buildReleaseNotes = ({
+  tag,
   changesEn,
   changesZh,
   issueNumber,
@@ -430,12 +431,14 @@ export const buildReleaseNotes = ({
   "",
   ...changesZh.map((change) => `- ${change}`),
   "",
+  ...(tag ? [`Docker 部署建议使用同版本镜像 \`ghcr.io/tianma-if/edgeever:${tag}\`。各功能的最低服务端版本要求见对应更新说明。`, ""] : []),
   `关联 Issue：${[issueNumber, ...resolvedIssues.map((issue) => issue.number)].map((number) => `#${number}`).join(", ")}`,
   "",
   "## Key Changes",
   "",
   ...changesEn.map((change) => `- ${change}`),
   "",
+  ...(tag ? [`Recommended Docker image: \`ghcr.io/tianma-if/edgeever:${tag}\`. See individual changes for any minimum server version requirements.`, ""] : []),
   `Related Issue: ${[issueNumber, ...resolvedIssues.map((issue) => issue.number)].map((number) => `#${number}`).join(", ")}`,
   "",
   ...(contributors.length ? [
