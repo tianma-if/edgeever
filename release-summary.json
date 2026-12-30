@@ -1,5 +1,5 @@
 {
-  "version": "2.81.0",
+  "version": "2.82.0",
   "changes": {
     "en-US": [
       "Raise the structured table row limit to 20,000 with server-side paged queries and lightweight backups, and exclude skipped shared-table revisions from backup state counts.",
