@@ -1082,7 +1082,10 @@ describe("workspace shortcut preferences", () => {
     expect(noteWindowSource).toContain("titleFocusToken={tokens.title}");
     expect(noteWindowSource).toContain("bodyFocusToken={tokens.body}");
     expect(editorSource).toContain("ref={titleInputRef}");
-    expect(editorSource).toContain("markdownSourceEditorRef.current?.focus()");
+    expect(editorSource).toContain("markdownSourceEditorRef.current.focus()");
+    expect(editorSource).toContain("onFocusBody={shortcuts.focusBody}");
+    expect(editorSource).toContain('(event.key === "Tab" || event.key === "Enter") && onFocusBody()');
+    expect(editorSource).toContain("event.nativeEvent.isComposing");
   });
 });
 

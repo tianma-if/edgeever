@@ -18,7 +18,8 @@ import {
   Table2,
   Type,
 } from "lucide-react";
-import type { MemoDetail } from "@edgeever/shared";
+import { MobileReadingSize } from "./MobileReadingSize";
+import type { MemoDetail, ResolvedNoteProse } from "@edgeever/shared";
 import { MemoEditorMetadataRow } from "@/components/MemoEditorMetadataRow";
 import { MemoEditorFocusModeButton, MemoEditorFocusWidthMenu, MemoEditorTopRowLeading } from "@/components/MemoEditorTopRowLeading";
 import { MemoEditorToolbarDivider } from "@/components/MemoEditorToolbarChrome";
@@ -105,6 +106,9 @@ export type EditorPaneHeaderProps = {
   titleStatusClearancePx: number;
   setHeaderTitleSlot: (node: HTMLDivElement | null) => void;
   setHeaderStatusCluster: (node: HTMLDivElement | null) => void;
+  readingSize: ResolvedNoteProse["fontSize"];
+  onReadingSizeChange: (value: ResolvedNoteProse["fontSize"]) => void;
+  onFocusBody: () => boolean;
   titleInputRef: MutableRefObject<HTMLInputElement | null>;
   fileInputRef: MutableRefObject<HTMLInputElement | null>;
   editingMemoIdRef: MutableRefObject<string | null>;
@@ -252,6 +256,9 @@ export const EditorPaneHeader = ({
   titleStatusClearancePx,
   setHeaderTitleSlot,
   setHeaderStatusCluster,
+  readingSize,
+  onReadingSizeChange,
+  onFocusBody,
   titleInputRef,
   fileInputRef,
   editingMemoIdRef,
@@ -374,6 +381,7 @@ export const EditorPaneHeader = ({
   onRetrySave,
 }: EditorPaneHeaderProps) => {
   const { t } = useTranslation();
+  const showReadingSize = isMobileViewport && !mobileEditingActive;
 
   return (
     <header className="relative shrink-0 border-b border-[var(--workspace-divider)] bg-transparent">
@@ -420,6 +428,11 @@ export const EditorPaneHeader = ({
                     value={title}
                     readOnly={effectiveReadOnly}
                     onValueChange={onTitleChange}
+                    onKeyDown={(event) => {
+                      if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                          event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+                      if ((event.key === "Tab" || event.key === "Enter") && onFocusBody()) event.preventDefault();
+                    }}
                     placeholder={t("common.untitledMemo")}
                   />
                 )}
@@ -554,7 +567,7 @@ export const EditorPaneHeader = ({
                 scrollContainer={editorScrollContainer}
               />
             )}
-            {!readOnly && !useMarkdownSourceEditor && !useMobilePlainTextEditor && (
+            {(!readOnly || showReadingSize) && !useMarkdownSourceEditor && !useMobilePlainTextEditor && (
               <DropdownMenu>
                 <IconTooltip label={t("editor.readingStyle")}>
                   <DropdownMenuTrigger asChild>
@@ -611,26 +624,33 @@ export const EditorPaneHeader = ({
                   </DropdownMenuTrigger>
                 </IconTooltip>
                 <DropdownMenuContent align="end" className="min-w-36">
-                  <DropdownMenuCheckboxItem
-                    checked={showMagazineCover}
-                    onSelect={(event) => event.preventDefault()}
-                    onCheckedChange={(checked) => {
-                      const saved = updateMemoReadingStyle(localDataScope, memo.id, { showMagazineCover: checked });
-                      setReadingStyleSaveError(saved ? null : memo.id);
-                    }}
-                  >
-                    {t("editor.magazineCover")}
-                  </DropdownMenuCheckboxItem>
-                  <DropdownMenuCheckboxItem
-                    checked={showChapterNavigation}
-                    onSelect={(event) => event.preventDefault()}
-                    onCheckedChange={(checked) => {
-                      const saved = updateMemoReadingStyle(localDataScope, memo.id, { showChapterNavigation: checked });
-                      setReadingStyleSaveError(saved ? null : memo.id);
-                    }}
-                  >
-                    {t("editor.chapterNavigation")}
-                  </DropdownMenuCheckboxItem>
+                  {showReadingSize && (
+                    <MobileReadingSize size={readingSize} onChange={onReadingSizeChange} />
+                  )}
+                  {!readOnly && (
+                    <>
+                      <DropdownMenuCheckboxItem
+                        checked={showMagazineCover}
+                        onSelect={(event) => event.preventDefault()}
+                        onCheckedChange={(checked) => {
+                          const saved = updateMemoReadingStyle(localDataScope, memo.id, { showMagazineCover: checked });
+                          setReadingStyleSaveError(saved ? null : memo.id);
+                        }}
+                      >
+                        {t("editor.magazineCover")}
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuCheckboxItem
+                        checked={showChapterNavigation}
+                        onSelect={(event) => event.preventDefault()}
+                        onCheckedChange={(checked) => {
+                          const saved = updateMemoReadingStyle(localDataScope, memo.id, { showChapterNavigation: checked });
+                          setReadingStyleSaveError(saved ? null : memo.id);
+                        }}
+                      >
+                        {t("editor.chapterNavigation")}
+                      </DropdownMenuCheckboxItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

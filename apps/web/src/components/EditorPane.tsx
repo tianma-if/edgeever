@@ -35,6 +35,7 @@ import { useEditorExtensionSetup } from "./editor/useEditorExtensionSetup";
 import { useEditorTiptapInstance } from "./editor/useEditorTiptapInstance";
 import { useEditorPersistence } from "./editor/useEditorPersistence";
 import { useEditorHydration } from "./editor/useEditorHydration";
+import { useEditorReadingPosition } from "./editor/useEditorReadingPosition";
 import { useEditorLayoutAndFocusZoom } from "./editor/useEditorFocusZoomAndLayout";
 import { useEditorLinkInteractions } from "./editor/useEditorLinkInteractions";
 import { useEditorResourceHandlers } from "./editor/useEditorResourceHandlers";
@@ -165,6 +166,8 @@ const RichEditorPane = ({
   const [readingStyleSaveError, setReadingStyleSaveError] = useState<string | null>(null);
   const aiBubbleMenu = useAiBubbleMenu();
   const spellcheckEnabled = useEditorSpellcheckPreference();
+  // Mobile reading zoom is temporary and must not affect exports or synced preferences.
+  const [readingSize, setReadingSize] = useState<typeof noteProse.fontSize>();
   const noteProseStyle = useNoteProseStylePreference();
   const readingStyle = useMemoReadingStyle(localDataScope, memo?.id);
   const resourceActions = useEditorResourceActions();
@@ -524,6 +527,23 @@ const RichEditorPane = ({
     openNoteSearchWithQuery: noteSearch.openWithQuery,
   });
 
+  useEditorReadingPosition({
+    scope: localDataScope,
+    memoId: editorIsHydratedForCurrentMemo && memo ? memo.id : null,
+    instanceKey: editorInstanceMemoKey,
+    editor,
+    container: layout.editorScrollContainer,
+    markdown: useMarkdownSourceEditor,
+    markdownEditor: mdMode.readyMarkdownEditor,
+    mobileInput: prefs.useMobilePlainTextEditor ? mobileTextAreaRef : null,
+    allowCaret: !prefs.isMobileViewport && !prefs.effectiveReadOnly,
+    explicitNavigation: Boolean(
+      noteSearch.highlightQuery.trim()
+      || (pluginNavigationRequest && pluginNavigationRequest.noteId === memo?.id)
+      || (memo && memo.id === mobileDefaultEditMemoId),
+    ),
+  });
+
   const docActions = useEditorDocumentActions({
     canShareMemo: Boolean(memo && !prefs.readOnly),
     documentActionRequest,
@@ -713,6 +733,9 @@ const RichEditorPane = ({
           setHeaderTitleSlot={layout.setHeaderTitleSlot}
           setHeaderStatusCluster={layout.setHeaderStatusCluster}
           titleInputRef={titleInputRef}
+          onFocusBody={shortcuts.focusBody}
+          readingSize={readingSize ?? noteProse.fontSize}
+          onReadingSizeChange={setReadingSize}
           fileInputRef={fileInputRef}
           editingMemoIdRef={editingMemoIdRef}
           noteSearchInputRef={noteSearch.inputRef}
@@ -849,7 +872,7 @@ const RichEditorPane = ({
           editor={editor}
           title={title}
           tagsText={tagsText}
-          noteProse={noteProse}
+          noteProse={prefs.isMobileViewport && !prefs.mobileEditingActive && readingSize ? { ...noteProse, fontSize: readingSize } : noteProse}
           noteProseStyle={noteProseStyle}
           showMagazineCover={readingStyle.showMagazineCover}
           showChapterNavigation={readingStyle.showChapterNavigation}

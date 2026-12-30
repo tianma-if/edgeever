@@ -43,7 +43,7 @@ type PendingPaste = { from: number; to: number; originalText: string };
 export interface MarkdownSourceEditorRef {
   getScrollContainer: () => HTMLElement | null;
   getSelection: () => { from: number; to: number };
-  setSelection: (from: number, to: number) => void;
+  setSelection: (from: number, to: number, scrollIntoView?: boolean) => void;
   replaceDocument: (value: string) => void;
   replaceSearchMatches: (query: string, replacement: string, options?: { regex?: boolean }) => void;
   focus: () => void;
@@ -221,14 +221,14 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
           const main = view.state.selection.main;
           return { from: main.from, to: main.to };
         },
-        setSelection: (from: number, to: number) => {
+        setSelection: (from: number, to: number, scrollIntoView = true) => {
           const view = cmRef.current?.view;
           if (!view) return;
           const safeFrom = Math.max(0, Math.min(from, view.state.doc.length));
           const safeTo = Math.max(safeFrom, Math.min(to, view.state.doc.length));
           view.dispatch({
             selection: { anchor: safeFrom, head: safeTo },
-            scrollIntoView: true,
+            scrollIntoView,
           });
         },
         replaceSearchMatches: (query: string, replacement: string, options?: { regex?: boolean }) => {
