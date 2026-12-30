@@ -1,5 +1,6 @@
 import rootPkg from "../../../../package.json";
 import { getLocalizedPath, siteCopy, type SiteLocale } from "../i18n";
+import { BASE_CLOUD_PLANS, formatPriceAmount } from "./cloud-pricing";
 
 export const SITE_ORIGIN = "https://edgeever.org";
 export const APP_VERSION = rootPkg.version;
@@ -195,14 +196,18 @@ export function buildHomeJsonLd(locale: SiteLocale, siteOrigin = SITE_ORIGIN) {
         {
           "@type": "Offer",
           name: "EdgeEver Cloud Pro",
-          price: isZh ? "128" : "48",
+          price: formatPriceAmount(
+            isZh ? BASE_CLOUD_PLANS.pro.pricing.CNY.yearlyCents : BASE_CLOUD_PLANS.pro.pricing.USD.yearlyCents,
+          ),
           priceCurrency: isZh ? "CNY" : "USD",
           url: `${siteOrigin}${getCanonicalContentPath(locale, "/pricing")}`,
         },
         {
           "@type": "Offer",
           name: "EdgeEver Cloud Ultra",
-          price: isZh ? "258" : "96",
+          price: formatPriceAmount(
+            isZh ? BASE_CLOUD_PLANS.ultra.pricing.CNY.yearlyCents : BASE_CLOUD_PLANS.ultra.pricing.USD.yearlyCents,
+          ),
           priceCurrency: isZh ? "CNY" : "USD",
           url: `${siteOrigin}${getCanonicalContentPath(locale, "/pricing")}`,
         },

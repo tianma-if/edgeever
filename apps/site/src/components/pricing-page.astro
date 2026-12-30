@@ -1,6 +1,15 @@
 ---
 import { Icon } from "astro-icon/components";
 import Container from "@/components/container.astro";
+import {
+  computeEffectivePlanPrice,
+  formatPaidPlanCta,
+  formatPricingSubCopy,
+  formatPromoTag,
+  getCloudPricingSnapshot,
+  getPlanFromSnapshot,
+  isPromoActiveAt,
+} from "@/data/cloud-pricing";
 import { getCanonicalContentPath, OFFICIAL_LINKS } from "@/data/seo";
 import { getLocalizedPath, type SiteLocale } from "@/i18n";
 
@@ -11,6 +20,15 @@ interface Props {
 const { locale } = Astro.props;
 const isZh = locale === "zh-CN";
 const siteLocale: SiteLocale = locale;
+const currency = isZh ? "CNY" : "USD";
+
+const pricingSnapshot = await getCloudPricingSnapshot();
+const activePromo = isPromoActiveAt(pricingSnapshot.publicPromo) ? pricingSnapshot.publicPromo : null;
+const proPlan = getPlanFromSnapshot(pricingSnapshot, "pro");
+const ultraPlan = getPlanFromSnapshot(pricingSnapshot, "ultra");
+const proPrice = computeEffectivePlanPrice(proPlan, currency, activePromo);
+const ultraPrice = computeEffectivePlanPrice(ultraPlan, currency, activePromo);
+const promoTagText = formatPromoTag(activePromo, siteLocale);
 
 const termsHref = getCanonicalContentPath(siteLocale, "/terms");
 const privacyHref = getLocalizedPath(siteLocale, "/privacy");
@@ -89,51 +107,51 @@ const copy: {
         },
         {
           id: "pro",
-          name: "Pro",
+          name: proPlan.name,
           tagline: "免部署开箱即用，含 10\u00A0GB 存储、公开分享与 14 天恢复，适合个人主力知识库。",
-          price: "¥96",
+          price: proPrice.currentFormatted,
           unit: "/ 年",
-          originalPrice: "¥128",
-          promoTag: "新年早鸟 75 折",
-          sub: "折合 ¥8.0/月 · 结算自动 75 折（至 2027\u201101\u201115）· 海外 $36/年（原价 $48）",
-          cta: "早鸟价开通 Pro",
+          originalPrice: proPrice.hasDiscount ? proPrice.originalFormatted : "",
+          promoTag: proPrice.hasDiscount ? promoTagText : "",
+          sub: formatPricingSubCopy(proPlan, "zh-CN", activePromo),
+          cta: formatPaidPlanCta(proPlan.name, "zh-CN", activePromo),
           ctaHref: pricingCloudBillingProHref,
           ctaExternal: true,
           secondaryLabel: "或先用永久 Free 版免费体验",
           secondaryHref: pricingCloudProHref,
           secondaryExternal: true,
-          highlighted: true,
+          highlighted: pricingSnapshot.recommendedPlan === "pro",
           features: [
             "独立托管实例与全端不限设备同步（1\u00A0GiB 数据库上限）",
             "10\u00A0GB 云端存储空间（单文件上限 1\u00A0GiB）",
             "更高 API / MCP 日配额（50,000 次 API / 2,000 次 MCP 每日）",
             "独立公开分享域名（*.edgeever.link）与知识库站点 / 表单",
             "14 天时间点恢复兜底（PITR），历史付费用户到期永不自动删数据",
-            "支持微信支付 / Google Pay / 信用卡 · 14 天无理由全额退款",
+            "支持微信支付 / Apple Pay / Google Pay / PayPal / 信用卡 · 14 天无理由全额退款",
           ],
         },
         {
           id: "ultra",
-          name: "Ultra",
-          tagline: "5 倍存储、更高配额、自定义域名、外部 S3 与创作者工具，面向重度知识工作者。",
-          price: "¥193.5",
+          name: ultraPlan.name,
+          tagline: "5 倍存储、更高配额、外部 S3 与创作者工具，面向重度知识工作者。",
+          price: ultraPrice.currentFormatted,
           unit: "/ 年",
-          originalPrice: "¥258",
-          promoTag: "新年早鸟 75 折",
-          sub: "折合 ¥16.1/月 · 结算自动 75 折（至 2027\u201101\u201115）· 海外 $72/年（原价 $96）",
-          cta: "早鸟价开通 Ultra",
+          originalPrice: ultraPrice.hasDiscount ? ultraPrice.originalFormatted : "",
+          promoTag: ultraPrice.hasDiscount ? promoTagText : "",
+          sub: formatPricingSubCopy(ultraPlan, "zh-CN", activePromo),
+          cta: formatPaidPlanCta(ultraPlan.name, "zh-CN", activePromo),
           ctaHref: pricingCloudBillingUltraHref,
           ctaExternal: true,
           secondaryLabel: "或先用永久 Free 版免费体验",
           secondaryHref: pricingCloudUltraHref,
           secondaryExternal: true,
-          highlighted: false,
+          highlighted: pricingSnapshot.recommendedPlan === "ultra",
           features: [
             "包含 Pro 全部托管、全端同步、公开分享与到期永不删数权益",
             "50\u00A0GB 云端存储空间（单文件上限 1\u00A0GiB，数据库上限 2\u00A0GiB）",
             "更高 API / MCP 日配额（200,000 次 API / 10,000 次 MCP 每日）",
             "30 天时间点恢复兜底（PITR）",
-            "支持自定义域名与可选挂载外部 S3 / R2 / OSS 对象存储",
+            "支持可选挂载外部个人 S3 / R2 / OSS 对象存储",
             "包含 EdgeEver Pro Creator Suite · 14 天无理由全额退款",
           ],
         },
@@ -165,11 +183,11 @@ const copy: {
         },
         {
           q: "支持哪些支付方式？会不会自动续费？能开发票/收据吗？",
-          a: "在线收款由 Paddle 处理，支持微信支付、Google Pay 与国际信用卡。所有方案均为单次 1 年买断，绝不自动续费；下单后 Paddle 会自动发送合规账单收据，并支持 14 天无理由全额退款。",
+          a: "在线收款由 Paddle 处理，支持微信支付、Apple Pay、Google Pay、PayPal 与 Visa / Mastercard 等国际信用卡。所有方案均为单次 1 年买断，绝不自动续费；下单后 Paddle 会自动发送合规账单收据，并支持 14 天无理由全额退款。",
         },
         {
           q: "Pro 和 Ultra 的核心区别是什么？中途可以升级吗？",
-          a: "Pro（10 GB）满足绝大多数个人主力知识库需求；Ultra（50 GB）提供 5 倍存储、更高 API / MCP 日配额（10,000 次 MCP / 日）、自定义域名、可选挂载外部 S3 / R2 / OSS、30 天时间点恢复，并包含后续 EdgeEver Pro Creator Suite。随时可在云端控制台升级。",
+          a: "Pro（10 GB）满足绝大多数个人主力知识库需求；Ultra（50 GB）提供 5 倍存储、更高 API / MCP 日配额（10,000 次 MCP / 日）、可选挂载外部个人 S3 / R2 / OSS、30 天时间点恢复，并包含后续 EdgeEver Pro Creator Suite。随时可在云端控制台升级。",
         },
       ],
       legalPrefix:
@@ -210,51 +228,51 @@ const copy: {
         },
         {
           id: "pro",
-          name: "Pro",
+          name: proPlan.name,
           tagline: "10\u00A0GB storage, public sharing, and 14-day recovery for your daily workspace.",
-          price: "$36",
+          price: proPrice.currentFormatted,
           unit: "/ year",
-          originalPrice: "$48",
-          promoTag: "New Year · 25% off",
-          sub: "$3/mo equivalent · Auto-applied through Jan 15, 2027 (reg. $48/yr) · No auto-renewal",
-          cta: "Get Pro Early-Bird",
+          originalPrice: proPrice.hasDiscount ? proPrice.originalFormatted : "",
+          promoTag: proPrice.hasDiscount ? promoTagText : "",
+          sub: formatPricingSubCopy(proPlan, "en-US", activePromo),
+          cta: formatPaidPlanCta(proPlan.name, "en-US", activePromo),
           ctaHref: pricingCloudBillingProHref,
           ctaExternal: true,
           secondaryLabel: "or start on the Free plan first",
           secondaryHref: pricingCloudProHref,
           secondaryExternal: true,
-          highlighted: true,
+          highlighted: pricingSnapshot.recommendedPlan === "pro",
           features: [
             "Dedicated isolated workspace & unlimited device sync (1\u00A0GiB SQLite DB limit)",
             "10\u00A0GB cloud storage (1\u00A0GiB max per file)",
             "Higher daily limits: 50,000 API calls & 2,000 Remote MCP requests/day",
             "Isolated public share domain (*.edgeever.link) for notes, sites & forms",
             "14-day point-in-time recovery (PITR) — paid users’ data is never auto-deleted",
-            "Cards, Google Pay & WeChat Pay · 14-day no-questions-asked full refund",
+            "Cards, Apple Pay, Google Pay, PayPal & WeChat Pay · 14-day full refund",
           ],
         },
         {
           id: "ultra",
-          name: "Ultra",
-          tagline: "5x storage, higher limits, custom domains, external S3, and creator tools.",
-          price: "$72",
+          name: ultraPlan.name,
+          tagline: "5x storage, higher limits, external S3, and creator tools.",
+          price: ultraPrice.currentFormatted,
           unit: "/ year",
-          originalPrice: "$96",
-          promoTag: "New Year · 25% off",
-          sub: "$6/mo equivalent · Auto-applied through Jan 15, 2027 (reg. $96/yr) · No auto-renewal",
-          cta: "Get Ultra Early-Bird",
+          originalPrice: ultraPrice.hasDiscount ? ultraPrice.originalFormatted : "",
+          promoTag: ultraPrice.hasDiscount ? promoTagText : "",
+          sub: formatPricingSubCopy(ultraPlan, "en-US", activePromo),
+          cta: formatPaidPlanCta(ultraPlan.name, "en-US", activePromo),
           ctaHref: pricingCloudBillingUltraHref,
           ctaExternal: true,
           secondaryLabel: "or start on the Free plan first",
           secondaryHref: pricingCloudUltraHref,
           secondaryExternal: true,
-          highlighted: false,
+          highlighted: pricingSnapshot.recommendedPlan === "ultra",
           features: [
             "Everything in Pro, including never-deleted data after expiry",
             "50\u00A0GB cloud storage (1\u00A0GiB max per file, 2\u00A0GiB SQLite DB limit)",
             "Higher daily limits: 200,000 API calls & 10,000 Remote MCP requests/day",
             "30-day point-in-time recovery safeguard (PITR)",
-            "Custom domain support & optional external S3 / R2 / OSS storage mount",
+            "Optional external personal S3 / R2 / OSS object storage mount",
             "Includes EdgeEver Pro Creator Suite · 14-day full refund guarantee",
           ],
         },
@@ -286,11 +304,11 @@ const copy: {
         },
         {
           q: "What payment methods are accepted, and will I be auto-charged?",
-          a: "Payments are processed by Paddle (cards, Google Pay, and WeChat Pay) with automatic tax invoices/receipts. Every plan is a one-time 1-year pass with zero auto-renewal and a 14-day full refund guarantee.",
+          a: "Payments are processed by Paddle (Visa, Mastercard, Apple Pay, Google Pay, PayPal, and WeChat Pay) with automatic tax invoices/receipts. Every plan is a one-time 1-year pass with zero auto-renewal and a 14-day full refund guarantee.",
         },
         {
           q: "What’s the difference between Pro and Ultra, and can I upgrade later?",
-          a: "Pro (10 GB) fits most personal knowledge bases. Ultra (50 GB) adds 5x storage, higher API/MCP daily limits (10,000 MCP/day), custom domains, optional external S3/R2 storage, 30-day PITR, and the upcoming EdgeEver Pro Creator Suite. You can upgrade anytime from your cloud console.",
+          a: "Pro (10 GB) fits most personal knowledge bases. Ultra (50 GB) adds 5x storage, higher API/MCP daily limits (10,000 MCP/day), optional external S3/R2 storage, 30-day PITR, and the upcoming EdgeEver Pro Creator Suite. You can upgrade anytime from your cloud console.",
         },
       ],
       legalPrefix:
@@ -327,10 +345,17 @@ const copy: {
     </header>
 
     <!-- 3-Column Pricing Grid -->
-    <section class="mt-8 grid gap-6 lg:grid-cols-3 lg:items-stretch" aria-label={isZh ? "套餐定价" : "Pricing plans"}>
+    <section
+      class="mt-8 grid gap-6 lg:grid-cols-3 lg:items-stretch"
+      aria-label={isZh ? "套餐定价" : "Pricing plans"}
+      data-cloud-pricing-root="pricing-page"
+      data-cloud-locale={locale}
+      data-cloud-promo-ends-at={activePromo?.endsAt ?? ""}
+    >
       {
         copy.plans.map((plan) => (
           <div
+            data-cloud-plan={plan.id}
             class:list={[
               "relative flex flex-col rounded-[28px] p-7 sm:p-8 transition-all",
               plan.highlighted
@@ -338,8 +363,14 @@ const copy: {
                 : "bg-white shadow-[0_8px_28px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06]",
             ]}
           >
-            {plan.highlighted && (
-              <div class="absolute -top-3.5 left-7 inline-flex items-center rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white shadow-sm">
+            {plan.id !== "free" && (
+              <div
+                data-cloud-recommended-badge
+                class:list={[
+                  "absolute -top-3.5 left-7 items-center rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white shadow-sm",
+                  plan.highlighted ? "inline-flex" : "hidden",
+                ]}
+              >
                 {copy.popularBadge}
               </div>
             )}
@@ -347,8 +378,14 @@ const copy: {
             <div>
               <div class="flex items-center justify-between gap-2">
                 <h2 class="font-display text-xl font-bold text-ink">{plan.name}</h2>
-                {plan.promoTag && (
-                  <span class="inline-flex items-center rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-text ring-1 ring-brand-border/70">
+                {plan.id !== "free" && (
+                  <span
+                    data-cloud-promo-tag
+                    class:list={[
+                      "items-center rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-text ring-1 ring-brand-border/70",
+                      plan.promoTag ? "inline-flex" : "hidden",
+                    ]}
+                  >
                     {plan.promoTag}
                   </span>
                 )}
@@ -356,25 +393,32 @@ const copy: {
               <p class="mt-2 lg:min-h-[48px] text-sm leading-6 text-ink-muted">{plan.tagline}</p>
 
               <div class="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span class="font-display text-4xl font-bold tracking-tight text-ink">
+                <span data-cloud-price class="font-display text-4xl font-bold tracking-tight text-ink">
                   {plan.price}
                 </span>
                 <span class="text-sm font-medium text-ink-muted">
                   {plan.unit}
                 </span>
-                {plan.originalPrice && (
-                  <span class="text-base font-medium text-ink-muted/75 line-through decoration-ink-muted/60">
+                {plan.id !== "free" && (
+                  <span
+                    data-cloud-orig-price
+                    class:list={[
+                      "text-base font-medium text-ink-muted/75 line-through decoration-ink-muted/60",
+                      plan.originalPrice ? "" : "hidden",
+                    ]}
+                  >
                     {plan.originalPrice}
                   </span>
                 )}
               </div>
-              <p class="mt-2 lg:min-h-[40px] text-xs leading-5 font-medium text-brand-text">
+              <p data-cloud-sub class="mt-2 lg:min-h-[40px] text-xs leading-5 font-medium text-brand-text">
                 {plan.sub}
               </p>
             </div>
 
             <div class="mt-6 min-h-[68px]">
               <a
+                data-cloud-cta={plan.id !== "free" ? "" : undefined}
                 href={plan.ctaHref}
                 target={plan.ctaExternal ? "_blank" : undefined}
                 rel={plan.ctaExternal ? "noopener noreferrer" : undefined}
@@ -471,3 +515,10 @@ const copy: {
     </section>
   </main>
 </Container>
+
+<script>
+  import { initCloudPricingSync } from "@/lib/cloud-pricing-client";
+
+  initCloudPricingSync();
+  document.addEventListener("astro:page-load", initCloudPricingSync);
+</script>
