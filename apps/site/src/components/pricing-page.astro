@@ -20,7 +20,6 @@ const pricingCloudAppHref = `${OFFICIAL_LINKS.cloudApp}?ref=site-pricing`;
 const pricingCloudFreeHref = `${OFFICIAL_LINKS.cloudApp}?ref=site-pricing-free`;
 const pricingCloudProHref = `${OFFICIAL_LINKS.cloudApp}?ref=site-pricing-pro`;
 const pricingCloudUltraHref = `${OFFICIAL_LINKS.cloudApp}?ref=site-pricing-ultra`;
-const pricingCloudBillingHref = `${OFFICIAL_LINKS.cloudBilling}?ref=site-pricing`;
 const pricingCloudBillingProHref = `${OFFICIAL_LINKS.cloudBilling}?ref=site-pricing-pro`;
 const pricingCloudBillingUltraHref = `${OFFICIAL_LINKS.cloudBilling}?ref=site-pricing-ultra`;
 
@@ -54,12 +53,6 @@ const copy: {
   promises: { title: string; desc: string }[];
   faqTitle: string;
   faqs: { q: string; a: string }[];
-  startBadge: string;
-  startTitle: string;
-  startSubtitle: string;
-  startPrimaryCta: string;
-  startSecondaryCta: string;
-  startFootnotes: string[];
   legalPrefix: string;
   termsLink: string;
   privacyLink: string;
@@ -180,17 +173,6 @@ const copy: {
           q: "Pro 和 Ultra 的核心区别是什么？中途可以升级吗？",
           a: "Pro（10 GB）满足绝大多数个人主力知识库需求；Ultra（50 GB）提供 5 倍存储、更高 API / MCP 日配额（10,000 次 MCP / 日）、自定义域名、可选挂载外部 S3 / R2 / OSS、30 天时间点恢复，并包含后续 EdgeEver Pro Creator Suite。随时可在云端控制台升级。",
         },
-      ],
-      startBadge: "1 分钟开通独立云端空间",
-      startTitle: "准备好开启你的专属云端知识库了吗？",
-      startSubtitle:
-        "支持 Google、Apple ID 或 GitHub 一键登录，自动分配永久 Free 独立云端空间并同步到全平台客户端。2027 年 1 月 15 日前升级 Pro / Ultra 结算自动享 75 折新年早鸟价（优惠码 NEWYEAR2027）。",
-      startPrimaryCta: "进入 EdgeEver Cloud",
-      startSecondaryCta: "直接前往套餐结算",
-      startFootnotes: [
-        "永久 Free 免费起步，无需绑卡",
-        "付费方案一次性按年买断，绝不自动扣费",
-        "随时原生 ZIP 完整导出，无损迁回自托管",
       ],
       legalPrefix:
         "EdgeEver 官方托管服务由 Zhengzhou Binggui Network Technology Co., Ltd. 运营，国际在线收款由 Paddle.com 作为 Merchant of Record 处理。查看：",
@@ -313,17 +295,6 @@ const copy: {
           q: "What’s the difference between Pro and Ultra, and can I upgrade later?",
           a: "Pro (10 GB) fits most personal knowledge bases. Ultra (50 GB) adds 5x storage, higher API/MCP daily limits (10,000 MCP/day), custom domains, optional external S3/R2 storage, 30-day PITR, and the upcoming EdgeEver Pro Creator Suite. You can upgrade anytime from your cloud console.",
         },
-      ],
-      startBadge: "Ready in 1 Minute",
-      startTitle: "Ready for your private cloud workspace?",
-      startSubtitle:
-        "Sign in with Google, Apple ID, or GitHub to start on your permanent Free workspace and sync across every device. New Year Early-Bird 25% off (code NEWYEAR2027) is automatically applied at checkout through January 15, 2027.",
-      startPrimaryCta: "Open EdgeEver Cloud",
-      startSecondaryCta: "Go to Billing & Plans",
-      startFootnotes: [
-        "Permanent Free tier — no credit card required",
-        "One-time annual pass — zero auto-renewal",
-        "Export a lossless native ZIP anytime",
       ],
       legalPrefix:
         "EdgeEver managed hosting is operated by Zhengzhou Binggui Network Technology Co., Ltd. Online order processing, tax handling, and invoicing are handled by Paddle.com as Merchant of Record. Review our:",
@@ -484,55 +455,8 @@ const copy: {
       </div>
     </section>
 
-    <!-- Direct Cloud Launch CTA -->
-    <section
-      id="start-cloud"
-      class="mt-16 scroll-mt-24 rounded-[32px] bg-white p-7 sm:p-10 shadow-[0_14px_40px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.06]"
-    >
-      <div class="mx-auto max-w-2xl text-center">
-        <span class="inline-flex items-center rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-text">
-          {copy.startBadge}
-        </span>
-        <h2 class="mt-3 font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
-          {copy.startTitle}
-        </h2>
-        <p class="mt-3 text-sm sm:text-base leading-relaxed text-ink-muted">
-          {copy.startSubtitle}
-        </p>
-
-        <div class="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <a
-            href={pricingCloudAppHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-brand px-7 py-3 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
-          >
-            <span>{copy.startPrimaryCta}</span>
-            <Icon class="h-4 w-4" name="bx:bx-right-arrow-alt" aria-hidden="true" />
-          </a>
-          <a
-            href={pricingCloudBillingHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-surface px-6 py-3 text-sm font-semibold text-ink hover:bg-surface-strong transition-colors"
-          >
-            <span>{copy.startSecondaryCta}</span>
-          </a>
-        </div>
-
-        <div class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-ink-muted">
-          {copy.startFootnotes.map((note) => (
-            <span class="inline-flex items-center gap-1.5">
-              <Icon class="h-4 w-4 text-brand" name="bx:bx-check" aria-hidden="true" />
-              <span>{note}</span>
-            </span>
-          ))}
-        </div>
-      </div>
-    </section>
-
     <!-- Billing & Legal Transparency Footer Note -->
-    <section class="mt-10 text-center text-xs leading-6 text-ink-muted">
+    <section class="mt-12 text-center text-xs leading-6 text-ink-muted">
       <p>
         {copy.legalPrefix}
         {" "}
