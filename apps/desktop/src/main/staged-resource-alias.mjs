@@ -98,7 +98,12 @@ export const cacheStagedResourceBytes = async (stagedDirectory, cacheDirectory, 
     const hash = createHash("sha256");
     for await (const chunk of createReadStream(pendingPath)) hash.update(chunk);
     await rename(pendingPath, join(cacheDirectory, `${resourceId}.bin`));
-    await writeFile(join(cacheDirectory, `${resourceId}.json`), JSON.stringify({ contentType: metadata.type, byteSize: size, sha256: hash.digest("hex") }), { mode: 0o600 });
+    await writeFile(join(cacheDirectory, `${resourceId}.json`), JSON.stringify({
+      contentType: metadata.type,
+      byteSize: size,
+      sha256: hash.digest("hex"),
+      ...(metadata.sourceModifiedAt ? { sourceModifiedAt: metadata.sourceModifiedAt } : {}),
+    }), { mode: 0o600 });
   } catch (error) {
     await rm(pendingPath, { force: true }).catch(() => {});
     throw error;

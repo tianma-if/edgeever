@@ -26,6 +26,7 @@ import {
   shouldStartHidden,
 } from "./login-item.mjs";
 import { registerDesktopMainIpc } from "./main-ipc-handlers.mjs";
+import { registerResourceDownloadMtime } from "./resource-download-mtime.mjs";
 import {
   applyMacDockIcon,
   confirmMacInstallation as confirmMacInstallationHelper,
@@ -484,6 +485,22 @@ const startApplication = async () => {
   }));
   sidecarAndStorage.registerDesktopAppProtocol();
   sidecarAndStorage.registerResourceProtocol();
+  registerResourceDownloadMtime(session.defaultSession, {
+    getStagedResourceDirectory: sidecarAndStorage.stagedResourceDirectory,
+    getResourceCacheDirectory: sidecarAndStorage.resourceCacheDirectory,
+    getIntegrity: (resourceId) => sidecarAndStorage.getSidecar()?.request("resource.integrity", { resourceId }),
+    getApiBaseUrl: () => sidecarAndStorage.getConfiguredApiBaseUrl(),
+    getRequestHeaders: async (sourceUrl) => {
+      const sessionToken = credentialForUrl(
+        sidecarAndStorage.getDesktopSessionToken(),
+        sidecarAndStorage.getDesktopSessionTokenOrigin(),
+        sourceUrl,
+      );
+      const cookies = await session.defaultSession.cookies.get({ url: sourceUrl });
+      return resourceRequestHeaders({ cookies, sessionToken });
+    },
+    fetch: (url, init) => net.fetch(url, init),
+  });
   await sidecarAndStorage.preparePackagedRendererOrigin();
   const initialSidecar = await sidecarAndStorage.startSidecar();
   if (!initialSidecar) {

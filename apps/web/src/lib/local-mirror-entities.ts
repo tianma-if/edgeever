@@ -6,6 +6,7 @@ import {
   isWhiteboardInternalResourceFilename,
   listEmbeddedCanvasResourceIds,
   markdownToDoc,
+  readFileSourceModifiedAt,
   type MemoRevision,
   type MemoTemplate,
   type Notebook,
@@ -283,6 +284,7 @@ export const createLocalResource = async (scope: string, memoId: string, file: F
   const id = `local_resource_${createClientUuid()}`;
   const url = localResourceUrl(id);
   await cacheLocalResourceBytes(url, file);
+  const sourceModifiedAt = readFileSourceModifiedAt(file);
   const resource: ResourceListItem = {
     id,
     memoId,
@@ -296,6 +298,7 @@ export const createLocalResource = async (scope: string, memoId: string, file: F
     height: null,
     createdAt: now,
     updatedAt: now,
+    ...(sourceModifiedAt ? { sourceModifiedAt } : {}),
     url,
     memoTitle: null,
     memoExcerpt: null,

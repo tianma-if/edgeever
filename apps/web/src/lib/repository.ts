@@ -87,6 +87,7 @@ export type EdgeEverRepository = {
   /** With `locale`, an unedited default template is used in that UI language. */
   useTemplate(templateId: string, notebookId: string, locale?: string, timeZone?: string): Promise<{ memo: MemoDetail }>;
   uploadMemoResource(memoId: string, file: File, options?: ResourceUploadProgressOptions): Promise<{ resource: Resource }>;
+  getResourceMetadata?(resourceId: string): Promise<{ byteSize: number; updatedAt: string | null; createdAt?: string | null; sourceModifiedAt?: string | null }>;
   readResource(resourceId: string): Promise<Blob>;
   updateResource(resourceId: string, file: File, expectedContentHash: string): Promise<{ resource: Resource }>;
   listResources(): Promise<{ resources: ResourceListItem[]; summary: ResourceStorageSummary }>;
@@ -451,6 +452,31 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     const result = await api.uploadMemoResource(memoId, file, options);
     await putLocalResource(scope, { ...result.resource, memoTitle: null, memoExcerpt: null, memoDeleted: false });
     return result;
+  },
+  getResourceMetadata: async (resourceId) => {
+    const local = await getLocalResource(scope, resourceId);
+    if (isOffline() || resourceId.startsWith("local_resource_")) {
+      if (!local) throw new Error("The resource is not available offline.");
+      return {
+        byteSize: local.byteSize,
+        updatedAt: local.updatedAt,
+        createdAt: local.createdAt,
+        sourceModifiedAt: local.sourceModifiedAt ?? null,
+      };
+    }
+    try {
+      return await api.getResourceMetadata(resourceId);
+    } catch (error) {
+      if (local) {
+        return {
+          byteSize: local.byteSize,
+          updatedAt: local.updatedAt,
+          createdAt: local.createdAt,
+          sourceModifiedAt: local.sourceModifiedAt ?? null,
+        };
+      }
+      throw error;
+    }
   },
   async readResource(resourceId) {
     const local = await getLocalResource(scope, resourceId);

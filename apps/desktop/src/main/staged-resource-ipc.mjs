@@ -26,12 +26,12 @@ export const registerStagedResourceIpc = (
   },
 ) => {
   ipcMain.handle("desktop:stage-resource-begin", async (_event, input) => {
-    const { memoId, name, type, size } = normalizeStagedResourceMetadataInput(input);
+    const { memoId, name, type, size, sourceModifiedAt } = normalizeStagedResourceMetadataInput(input);
     const id = `stage_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     const directory = getStagedResourceDirectory();
     await mkdir(directory, { recursive: true });
     await restrictDirectory(directory);
-    const metadata = { id, memoId, name, type, size };
+    const metadata = { id, memoId, name, type, size, ...(sourceModifiedAt ? { sourceModifiedAt } : {}) };
     const pendingMetadataPath = join(directory, `${id}.pending.json`);
     const pendingBytesPath = join(directory, `${id}.pending.bin`);
     await writeFile(pendingMetadataPath, JSON.stringify(metadata), { mode: 0o600 });

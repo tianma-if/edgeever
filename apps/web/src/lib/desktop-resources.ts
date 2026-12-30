@@ -1,4 +1,4 @@
-import { resolveResourceUploadMimeType, type ResourceListItem, type TiptapDoc } from "@edgeever/shared";
+import { readFileSourceModifiedAt, resolveResourceUploadMimeType, type ResourceListItem, type TiptapDoc } from "@edgeever/shared";
 import { getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 
 export const isDesktopResourceRuntime = () => Boolean(typeof window !== "undefined" && window.edgeeverDesktop?.isAvailable);
@@ -77,11 +77,13 @@ export const mapMarkdownResourceUrls = (markdown: string | undefined, mapper: (u
 export const stageDesktopResource = async (memoId: string, file: File) => {
   if (!isDesktopResourceRuntime()) return null;
   const bridge = window.edgeeverDesktop!;
+  const sourceModifiedAt = readFileSourceModifiedAt(file);
   const staged = await bridge.beginStagedResource({
     memoId,
     name: file.name,
     type: resolveResourceUploadMimeType(file.name, file.type),
     size: file.size,
+    ...(sourceModifiedAt ? { sourceModifiedAt } : {}),
   });
   try {
     for (let start = 0; start < file.size; start += staged.partSize) {

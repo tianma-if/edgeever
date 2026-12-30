@@ -1,4 +1,4 @@
-import type { JsonBackupMemo, Resource } from "@edgeever/shared";
+import { normalizeSourceModifiedAt, readFileSourceModifiedAt, type JsonBackupMemo, type Resource } from "@edgeever/shared";
 import { ApiRequestError, isAbsoluteHttpUrl, type createRequestTransport } from "./request-transport";
 
 export const MAX_SINGLE_REQUEST_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -7,6 +7,7 @@ export type MultipartResourceUploadSource = {
   filename: string;
   mimeType: string;
   byteSize: number;
+  sourceModifiedAt?: string | number | null;
   readPart: (start: number, end: number) => Promise<Blob | Uint8Array<ArrayBuffer>>;
   /** Optional existing upload session id to resume without re-uploading completed parts. */
   uploadId?: string | null;
@@ -27,6 +28,7 @@ export type ResourceUploadProgressOptions = {
   onCompleting?: MultipartResourceUploadSource["onCompleting"];
   uploadId?: string | null;
   resourceId?: string | null;
+  sourceModifiedAt?: string | number | null;
 };
 
 export type ResourceResponse = {
@@ -36,6 +38,8 @@ export type ResourceResponse = {
 export type ResourceMetadataResponse = {
   byteSize: number;
   updatedAt: string | null;
+  createdAt?: string | null;
+  sourceModifiedAt?: string | null;
 };
 
 export type ResourceUploadResponse = {
@@ -173,11 +177,17 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
     }
 
     if (!upload) {
+      const sourceModifiedAt = normalizeSourceModifiedAt(source.sourceModifiedAt);
       const created = await request<ResourceUploadResponse>(
         `/api/v1/memos/${encodeURIComponent(memoId)}/resource-uploads`,
         {
           method: "POST",
-          body: JSON.stringify({ filename, mimeType, byteSize: source.byteSize }),
+          body: JSON.stringify({
+            filename,
+            mimeType,
+            byteSize: source.byteSize,
+            ...(sourceModifiedAt ? { sourceModifiedAt } : {}),
+          }),
         },
       );
       upload = created.upload;
@@ -263,6 +273,7 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
         : "attachment",
       mimeType: file.type || "application/octet-stream",
       byteSize: file.size,
+      sourceModifiedAt: normalizeSourceModifiedAt(options?.sourceModifiedAt) ?? readFileSourceModifiedAt(file),
       uploadId: options?.uploadId,
       resourceId: options?.resourceId,
       onUploadCreated: options?.onUploadCreated,
@@ -402,11 +413,16 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
         return uploadMemoResourceMultipart(memoId, file, options);
       }
       const form = file instanceof FormData ? file : new FormData();
+      const sourceModifiedAt = normalizeSourceModifiedAt(options?.sourceModifiedAt)
+        ?? (file instanceof FormData ? null : readFileSourceModifiedAt(file));
       if (!(file instanceof FormData)) {
         const filename = "name" in file && typeof file.name === "string" && file.name.trim()
           ? file.name
           : "attachment";
         form.append("file", file, filename);
+      }
+      if (sourceModifiedAt && !form.has("sourceModifiedAt")) {
+        form.append("sourceModifiedAt", sourceModifiedAt);
       }
       return request<ResourceResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}/resources`, {
         method: "POST",

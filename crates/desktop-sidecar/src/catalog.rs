@@ -482,7 +482,7 @@ pub(crate) fn list_resources(database: &Connection, params: &Value) -> Result<Va
         .unwrap_or(500)
         .clamp(1, 500);
     let mut statement = database.prepare(
-        "SELECT r.id, r.memo_id, r.original_memo_id, r.kind, r.mime_type, r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at, m.title, m.excerpt, m.is_deleted
+        "SELECT r.id, r.memo_id, r.original_memo_id, r.kind, r.mime_type, r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at, r.source_modified_at, m.title, m.excerpt, m.is_deleted
            FROM resources r INNER JOIN memos m ON m.id = r.memo_id
           WHERE r.is_deleted = 0 ORDER BY r.created_at DESC LIMIT ?1",
     ).map_err(|e| e.to_string())?;
@@ -490,7 +490,7 @@ pub(crate) fn list_resources(database: &Connection, params: &Value) -> Result<Va
         "id": row.get::<_, String>("id")?, "memoId": row.get::<_, String>("memo_id")?, "originalMemoId": row.get::<_, Option<String>>("original_memo_id")?,
         "kind": row.get::<_, String>("kind")?, "mimeType": row.get::<_, Option<String>>("mime_type")?, "filename": row.get::<_, Option<String>>("filename")?,
         "byteSize": row.get::<_, i64>("byte_size")?, "sha256": row.get::<_, Option<String>>("sha256")?, "width": row.get::<_, Option<i64>>("width")?, "height": row.get::<_, Option<i64>>("height")?,
-        "createdAt": row.get::<_, String>("created_at")?, "updatedAt": row.get::<_, String>("updated_at")?, "url": format!("/api/v1/resources/{}/blob", row.get::<_, String>("id")?),
+        "createdAt": row.get::<_, String>("created_at")?, "updatedAt": row.get::<_, String>("updated_at")?, "sourceModifiedAt": row.get::<_, Option<String>>("source_modified_at")?, "url": format!("/api/v1/resources/{}/blob", row.get::<_, String>("id")?),
         "memoTitle": row.get::<_, Option<String>>("title")?, "memoExcerpt": row.get::<_, Option<String>>("excerpt")?, "memoDeleted": row.get::<_, i64>("is_deleted")? != 0
     }))).map_err(|e| e.to_string())?;
     let resources: Result<Vec<_>, _> = rows.collect();
@@ -502,9 +502,9 @@ pub(crate) fn list_resources(database: &Connection, params: &Value) -> Result<Va
 pub(crate) fn resource_integrity(database: &Connection, params: &Value) -> Result<Value, String> {
     let id = string_param(params, "resourceId")?;
     database.query_row(
-        "SELECT byte_size, sha256 FROM resources WHERE id = ?1 AND is_deleted = 0",
+        "SELECT byte_size, sha256, source_modified_at FROM resources WHERE id = ?1 AND is_deleted = 0",
         [&id],
-        |row| Ok(json!({ "byteSize": row.get::<_, i64>(0)?, "sha256": row.get::<_, Option<String>>(1)? })),
+        |row| Ok(json!({ "byteSize": row.get::<_, i64>(0)?, "sha256": row.get::<_, Option<String>>(1)?, "sourceModifiedAt": row.get::<_, Option<String>>(2)? })),
     ).optional().map(|value| value.unwrap_or(Value::Null)).map_err(|e| e.to_string())
 }
 
@@ -514,7 +514,7 @@ pub(crate) fn cache_resource(database: &Connection, params: &Value) -> Result<Va
         .ok_or_else(|| "Missing resource payload".to_owned())?;
     let id = string_param(resource, "id")?;
     let memo_id = string_param(resource, "memoId")?;
-    database.execute("INSERT INTO resources (id, memo_id, original_memo_id, bucket_name, object_key, kind, mime_type, filename, byte_size, sha256, width, height, metadata_json) VALUES (?1, ?2, ?3, 'edgeever-resources', ?1, ?4, ?5, ?6, ?7, ?8, ?9, ?10, '{}') ON CONFLICT(id) DO UPDATE SET memo_id=excluded.memo_id, kind=excluded.kind, mime_type=excluded.mime_type, filename=excluded.filename, byte_size=excluded.byte_size, sha256=excluded.sha256, width=excluded.width, height=excluded.height, is_deleted=0, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')", rusqlite::params![id, memo_id, resource.get("originalMemoId").and_then(Value::as_str), string_param(resource, "kind")?, resource.get("mimeType").and_then(Value::as_str), resource.get("filename").and_then(Value::as_str), resource.get("byteSize").and_then(Value::as_i64).unwrap_or(0), resource.get("sha256").and_then(Value::as_str), resource.get("width").and_then(Value::as_i64), resource.get("height").and_then(Value::as_i64)]).map_err(|e| e.to_string())?;
+    database.execute("INSERT INTO resources (id, memo_id, original_memo_id, bucket_name, object_key, kind, mime_type, filename, byte_size, sha256, width, height, source_modified_at, metadata_json) VALUES (?1, ?2, ?3, 'edgeever-resources', ?1, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, '{}') ON CONFLICT(id) DO UPDATE SET memo_id=excluded.memo_id, kind=excluded.kind, mime_type=excluded.mime_type, filename=excluded.filename, byte_size=excluded.byte_size, sha256=excluded.sha256, width=excluded.width, height=excluded.height, source_modified_at=COALESCE(excluded.source_modified_at, resources.source_modified_at), is_deleted=0, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')", rusqlite::params![id, memo_id, resource.get("originalMemoId").and_then(Value::as_str), string_param(resource, "kind")?, resource.get("mimeType").and_then(Value::as_str), resource.get("filename").and_then(Value::as_str), resource.get("byteSize").and_then(Value::as_i64).unwrap_or(0), resource.get("sha256").and_then(Value::as_str), resource.get("width").and_then(Value::as_i64), resource.get("height").and_then(Value::as_i64), resource.get("sourceModifiedAt").and_then(Value::as_str)]).map_err(|e| e.to_string())?;
     Ok(json!({ "ok": true }))
 }
 

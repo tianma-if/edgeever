@@ -435,6 +435,33 @@ struct StructuredTableDocument: Sendable, Equatable {
         fields.first(where: { $0.type == .checkbox && !$0.isFormula })
     }
 
+    struct AttachmentDisplayItem: Identifiable, Sendable, Equatable {
+        let id: String
+        let filename: String
+        let sourceModifiedAt: String?
+    }
+
+    func attachmentItems(for fieldId: String, in record: StructuredTableRecord) -> [AttachmentDisplayItem] {
+        guard case .array(let items) = record.cells[fieldId] else { return [] }
+        return items.enumerated().compactMap { index, item in
+            if case .object(let obj) = item, case .string(let name) = obj["filename"], !name.isEmpty {
+                let rid: String = {
+                    if case .string(let id) = obj["resourceId"], !id.isEmpty { return id }
+                    return "att_\(index)"
+                }()
+                let modified: String? = {
+                    if case .string(let raw) = obj["sourceModifiedAt"], !raw.isEmpty { return raw }
+                    return nil
+                }()
+                return AttachmentDisplayItem(id: rid, filename: name, sourceModifiedAt: modified)
+            }
+            if case .string(let name) = item, !name.isEmpty {
+                return AttachmentDisplayItem(id: "att_\(index)", filename: name, sourceModifiedAt: nil)
+            }
+            return nil
+        }
+    }
+
     func displayString(for field: StructuredTableField, value: JSONValue?) -> String {
         guard let value else { return "" }
         switch value {

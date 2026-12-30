@@ -304,6 +304,7 @@ describe("EdgeEver client HTTP contract", () => {
             filename: "archive.bin",
             mimeType: "application/octet-stream",
             byteSize: file.size,
+            sourceModifiedAt: new Date(file.lastModified).toISOString(),
           });
           return jsonResponse({
             upload: {
@@ -1583,5 +1584,59 @@ describe("MCP OAuth 2.1 client endpoints (#1223)", () => {
       url: "https://notes.example/api/v1/oauth/grants/oauth%2Fgrant%201",
       method: "DELETE",
     });
+  });
+});
+
+describe("resource sourceModifiedAt upload and metadata (#1319)", () => {
+  test("forwards File.lastModified on single-request and multipart uploads and reads metadata sourceModifiedAt", async () => {
+    const calls = [];
+    const client = createEdgeEverClient({
+      baseUrl: "https://notes.example",
+      fetch: async (input, init) => {
+        const url = String(input);
+        calls.push({ url, method: init?.method ?? "GET", body: init?.body });
+        if (url.endsWith("/resources")) {
+          return jsonResponse({ resource: { id: "res_single", sourceModifiedAt: "2024-05-01T12:00:00.000Z" } }, { status: 201 });
+        }
+        if (url.endsWith("/resource-uploads")) {
+          return jsonResponse({ upload: { id: "up_1", resourceId: "res_multi", partSize: 1024, partCount: 1, byteSize: 4, expiresAt: "2026-12-31T00:00:00.000Z" } }, { status: 201 });
+        }
+        if (url.includes("/parts/")) {
+          return jsonResponse({ part: { partNumber: 1, byteSize: 4 } });
+        }
+        if (url.endsWith("/complete")) {
+          return jsonResponse({ resource: { id: "res_multi", sourceModifiedAt: "2024-05-01T12:00:00.000Z" } }, { status: 201 });
+        }
+        return jsonResponse({
+          byteSize: 4,
+          updatedAt: "2026-12-30T00:00:00.000Z",
+          createdAt: "2026-12-30T00:00:00.000Z",
+          sourceModifiedAt: "2024-05-01T12:00:00.000Z",
+        });
+      },
+    });
+
+    const lastModified = Date.parse("2024-05-01T12:00:00.000Z");
+    const file = new File(["test"], "contract.pdf", { type: "application/pdf", lastModified });
+    const single = await client.uploadMemoResource("memo_1", file);
+    expect(single.resource.sourceModifiedAt).toBe("2024-05-01T12:00:00.000Z");
+    expect(calls[0].body.get("sourceModifiedAt")).toBe("2024-05-01T12:00:00.000Z");
+
+    await client.uploadMemoResourceParts("memo_1", {
+      filename: "large.bin",
+      mimeType: "application/octet-stream",
+      byteSize: 4,
+      sourceModifiedAt: lastModified,
+      readPart: async () => new Uint8Array([1, 2, 3, 4]),
+    });
+    expect(JSON.parse(calls[1].body)).toEqual({
+      filename: "large.bin",
+      mimeType: "application/octet-stream",
+      byteSize: 4,
+      sourceModifiedAt: "2024-05-01T12:00:00.000Z",
+    });
+
+    const meta = await client.getResourceMetadata("res_single");
+    expect(meta.sourceModifiedAt).toBe("2024-05-01T12:00:00.000Z");
   });
 });

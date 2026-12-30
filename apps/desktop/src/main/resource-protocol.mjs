@@ -8,10 +8,13 @@ import { restrictDirectory, restrictFile } from "./file-permissions.mjs";
 import { downloadContentDispositionFromRequest, isSafeResourceId, parseByteRangeHeader, resourceIdFromRequest, resourceResponseHeaders } from "./resource-url.mjs";
 import { readStagedResourceMetadata } from "./staged-resource-alias.mjs";
 
-const fileResponse = async (path, contentType, request) => {
+const fileResponse = async (path, contentType, request, extraHeaders = null) => {
   const { size } = await stat(path);
   const range = parseByteRangeHeader(request.headers.get("range"), size);
   const headers = resourceResponseHeaders(contentType, downloadContentDispositionFromRequest(request.url));
+  if (extraHeaders?.sourceModifiedAt) {
+    headers.set("X-EdgeEver-Source-Modified-At", extraHeaders.sourceModifiedAt);
+  }
   headers.set("Accept-Ranges", "bytes");
   if (range.kind === "invalid") {
     headers.set("Content-Range", `bytes */${size}`);
@@ -43,7 +46,9 @@ export const createStagedResourceProtocolHandler = (options) => async (request, 
   try {
     const metadata = await readStagedResourceMetadata(directory, stagedId);
     try {
-      return await fileResponse(join(directory, `${stagedId}.bin`), metadata.type, request);
+      return await fileResponse(join(directory, `${stagedId}.bin`), metadata.type, request, {
+        sourceModifiedAt: metadata.sourceModifiedAt ?? null,
+      });
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
       // Sync records the alias before removing staged bytes. Refresh metadata
@@ -161,7 +166,9 @@ export const createResourceProtocolHandler = options => {
       }
       assertCurrent();
       reportSuccess?.(resourceId);
-      return fileResponse(bytesPath, metadata.contentType, request);
+      return fileResponse(bytesPath, metadata.contentType, request, {
+        sourceModifiedAt: metadata.sourceModifiedAt ?? integrity.sourceModifiedAt ?? null,
+      });
     };
     if (request.cache !== "reload") {
       try { return await cachedResponse(); } catch (error) {
@@ -201,7 +208,7 @@ export const createResourceProtocolHandler = options => {
       if (response.status === 206) {
         const responseHeaders = resourceResponseHeaders(response.headers.get("content-type"), downloadDisposition);
         responseHeaders.set("Accept-Ranges", response.headers.get("accept-ranges") || "bytes");
-        for (const name of ["content-length", "content-range", "etag", "last-modified"]) {
+        for (const name of ["content-length", "content-range", "etag", "last-modified", "x-edgeever-source-modified-at"]) {
           const value = response.headers.get(name);
           if (value) responseHeaders.set(name, value);
         }
@@ -245,11 +252,17 @@ export const createResourceProtocolHandler = options => {
                 }
                 await output.close();
                 if (cancelled) return;
+                const sourceModifiedAt = response.headers.get("x-edgeever-source-modified-at") || null;
                 const published = await cacheRead.publish(async () => {
                   if (cancelled) return;
                   assertCurrent();
                   await rename(temporaryPath, bytesPath);
-                  await writeFile(metadataPath, JSON.stringify({ contentType: response.headers.get("content-type") || "application/octet-stream", byteSize, sha256: hash.digest("hex") }), { mode: 0o600 });
+                  await writeFile(metadataPath, JSON.stringify({
+                    contentType: response.headers.get("content-type") || "application/octet-stream",
+                    byteSize,
+                    sha256: hash.digest("hex"),
+                    ...(sourceModifiedAt ? { sourceModifiedAt } : {}),
+                  }), { mode: 0o600 });
                   await restrictFile(bytesPath);
                   await restrictFile(metadataPath);
                   return true;

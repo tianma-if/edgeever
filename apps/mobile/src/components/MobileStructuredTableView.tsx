@@ -85,6 +85,7 @@ const resolveMobileTableCopy = (locale: string) => {
       clear: isZh ? "清空" : "Clear",
       formulaReadOnly: isZh ? "公式" : "Formula",
       attachmentReadOnly: isZh ? "请在 Web 或桌面端管理附件" : "Manage attachments on Web or Desktop",
+      attachmentOriginalTime: (time: string) => (isZh ? `原件时间：${time}` : `Original: ${time}`),
       untitled: isZh ? "未命名记录" : "Untitled",
     } satisfies MobileTableLabels,
   };

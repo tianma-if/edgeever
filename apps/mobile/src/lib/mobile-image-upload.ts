@@ -19,6 +19,7 @@ export type MobileImageUploadAsset = {
   width?: number | null;
   height?: number | null;
   fileSize?: number | null;
+  sourceModifiedAt?: string | null;
 };
 
 type ImageManipulationAction = { resize: { width?: number; height?: number } };
@@ -42,13 +43,14 @@ export const prepareUploadAsset = async (
   asset: MobileImageUploadAsset,
   imageCompressionEnabled: boolean,
   manipulateImageOrDeps?: ImageManipulator | MobileImageCompressionDeps
-): Promise<{ uri: string; name: string; type: string }> => {
+): Promise<{ uri: string; name: string; type: string; sourceModifiedAt?: string | null }> => {
   const mimeType = asset.mimeType || "application/octet-stream";
   const filename = asset.name || "upload";
   const unchanged = {
     uri: asset.uri,
     name: filename,
     type: mimeType,
+    ...(asset.sourceModifiedAt ? { sourceModifiedAt: asset.sourceModifiedAt } : {}),
   };
 
   if (!imageCompressionEnabled) {
@@ -114,6 +116,7 @@ export const prepareUploadAsset = async (
       uri: compressed.uri,
       name: toCompressedImageFilename(filename),
       type: COMPRESSED_IMAGE_MIME_TYPE,
+      ...(asset.sourceModifiedAt ? { sourceModifiedAt: asset.sourceModifiedAt } : {}),
     };
   } catch {
     return unchanged;

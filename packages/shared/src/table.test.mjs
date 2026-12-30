@@ -497,3 +497,39 @@ test("date and datetime fields support opt-in autoFillNow without touching exist
   const toText = updateTableField(doc, "fld_created_day", { type: "text" });
   expect(toText.fields.find((f) => f.id === "fld_created_day")?.autoFillNow).toBeUndefined();
 });
+
+test("table attachments preserve valid sourceModifiedAt timestamps and omit invalid ones (#1319)", () => {
+  let document = addTableField(createDefaultTableDocument(), { id: "fld_files", name: "附件", type: "attachment" });
+  document = updateTableCell(document, "rec_sample", "fld_files", [
+    {
+      resourceId: "res_timed",
+      filename: "spec.pdf",
+      mimeType: "application/pdf",
+      byteSize: 1024,
+      sourceModifiedAt: "2024-03-15T08:30:00.000Z",
+    },
+    {
+      resourceId: "res_invalid",
+      filename: "legacy.bin",
+      mimeType: "application/octet-stream",
+      byteSize: 16,
+      sourceModifiedAt: "not-a-date",
+    },
+  ]);
+  const decoded = parseTableDocument(serializeTableDocument(document));
+  expect(decoded.records[0]?.cells.fld_files).toEqual([
+    {
+      resourceId: "res_timed",
+      filename: "spec.pdf",
+      mimeType: "application/pdf",
+      byteSize: 1024,
+      sourceModifiedAt: "2024-03-15T08:30:00.000Z",
+    },
+    {
+      resourceId: "res_invalid",
+      filename: "legacy.bin",
+      mimeType: "application/octet-stream",
+      byteSize: 16,
+    },
+  ]);
+});

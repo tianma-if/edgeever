@@ -1,4 +1,5 @@
 import { Base64 } from "js-base64";
+import { normalizeSourceModifiedAt } from "./resource-timestamps";
 import type { Formula, TableFunction, TableRule } from "./table-formula";
 import type { TableHistory } from "./table-history";
 import type { TableSelectColor } from "./table-select-color";
@@ -27,6 +28,7 @@ export type TableAttachment = {
   filename: string;
   mimeType: string;
   byteSize: number;
+  sourceModifiedAt?: string | null;
 };
 export type TableCellValue = string | number | boolean | null | string[] | TableAttachment[];
 export const isSelectLikeFieldType = (type: TableFieldType): boolean => type === "select" || type === "multiSelect";
@@ -172,11 +174,13 @@ export const cleanAttachment = (value: unknown): TableAttachment | null => {
   const mimeType = typeof value.mimeType === "string" ? value.mimeType.replace(/\s+/g, " ").trim().slice(0, 120) : "";
   const byteSize = typeof value.byteSize === "number" ? value.byteSize : Number(value.byteSize);
   if (!Number.isFinite(byteSize) || byteSize < 0) return null;
+  const sourceModifiedAt = normalizeSourceModifiedAt(value.sourceModifiedAt);
   return {
     resourceId: value.resourceId,
     filename,
     mimeType,
     byteSize: Math.min(Math.floor(byteSize), ATTACHMENT_BYTE_LIMIT),
+    ...(sourceModifiedAt ? { sourceModifiedAt } : {}),
   };
 };
 

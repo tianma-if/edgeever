@@ -179,6 +179,7 @@ export const JsonBackupMemoSchema = z.object({
     height: z.number().int().positive().nullable(),
     createdAt: DateTimeSchema,
     updatedAt: DateTimeSchema,
+    sourceModifiedAt: DateTimeSchema.nullable().optional(),
     archivePath: z.string().trim().min(1),
   })),
 });

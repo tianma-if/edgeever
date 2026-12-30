@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, Paperclip, Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
+  readFileSourceModifiedAt,
   TABLE_ATTACHMENT_LIMIT,
   TABLE_MAX_FIELD_WIDTH,
   TABLE_MIN_FIELD_WIDTH,
@@ -16,8 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { copyImageUrlToClipboard } from "@/lib/clipboard";
-import { toDesktopResourceDownloadUrl, toDesktopResourceUrl } from "@/lib/desktop-resources";
+import { isDesktopResourceRuntime, toDesktopResourceDownloadUrl, toDesktopResourceUrl } from "@/lib/desktop-resources";
 import { formatBytes } from "@/lib/format-bytes";
+import {
+  formatAttachmentTimestamp,
+  loadMissingAttachmentTimestamps,
+  resolveAttachmentTimestamp,
+} from "@/lib/table-attachment-time";
 import type { EdgeEverRepository } from "@/lib/repository";
 
 export type AttachmentUploadState = "uploading" | { error: string };
@@ -177,7 +183,7 @@ export const AttachmentCell = ({
   uploadState: AttachmentUploadState | undefined;
   onUploadState: (state: AttachmentUploadState | undefined) => void;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const copyTimer = useRef<number | null>(null);
   const uploading = uploadState === "uploading";
@@ -186,6 +192,7 @@ export const AttachmentCell = ({
   const [copyError, setCopyError] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<TableImagePreviewTarget | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [, setTimestampVersion] = useState(0);
   const items = attachmentItems(record.cells[field.id] ?? null);
   const limitReached = items.length >= TABLE_ATTACHMENT_LIMIT;
 
@@ -198,6 +205,15 @@ export const AttachmentCell = ({
       setDialogOpen(false);
     }
   }, [dialogOpen, items.length, uploadError, uploading]);
+
+  useEffect(() => {
+    if (!dialogOpen || items.length === 0) return;
+    let active = true;
+    void loadMissingAttachmentTimestamps(items, repository).then((changed) => {
+      if (active && changed) setTimestampVersion((value) => value + 1);
+    });
+    return () => { active = false; };
+  }, [dialogOpen, items, repository]);
 
   const copyImage = async (href: string, resourceId: string) => {
     setCopyError(null);
@@ -224,11 +240,13 @@ export const AttachmentCell = ({
     try {
       for (const file of files) {
         const { resource } = await repository.uploadMemoResource(memoId, file);
+        const sourceModifiedAt = resource.sourceModifiedAt ?? readFileSourceModifiedAt(file);
         const added = onAdd({
           resourceId: resource.id,
           filename: resource.filename || file.name,
           mimeType: resource.mimeType || file.type,
           byteSize: resource.byteSize ?? file.size,
+          ...(sourceModifiedAt ? { sourceModifiedAt } : {}),
         });
         if (!added) {
           void repository.deleteResource(resource.id).catch(() => undefined);
@@ -440,6 +458,8 @@ export const AttachmentCell = ({
               const href = toDesktopResourceUrl(tableAttachmentUrl(item.resourceId));
               const image = isImageAttachment(item);
               const openLabel = t("structuredTable.openAttachment", { name: item.filename });
+              const timestamp = resolveAttachmentTimestamp(item);
+              const formattedTime = timestamp ? formatAttachmentTimestamp(timestamp.iso, i18n.language) : "";
               return (
                 <div
                   key={item.resourceId}
@@ -460,25 +480,39 @@ export const AttachmentCell = ({
                         </TooltipTrigger>
                         <TooltipContent>{openLabel}</TooltipContent>
                       </Tooltip>
-                      <button
-                        type="button"
-                        onClick={() => openImagePreview(item)}
-                        className="min-w-0 flex-1 cursor-zoom-in truncate text-left text-[13px] text-slate-800 hover:underline focus-visible:outline-none focus-visible:underline"
-                      >
-                        {item.filename}
-                      </button>
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => openImagePreview(item)}
+                          className="block w-full cursor-zoom-in truncate text-left text-[13px] text-slate-800 hover:underline focus-visible:outline-none focus-visible:underline"
+                        >
+                          {item.filename}
+                        </button>
+                        {formattedTime ? (
+                          <div className="truncate text-[11px] tabular-nums text-muted-foreground">
+                            {t(timestamp?.kind === "original" ? "structuredTable.attachmentOriginalTime" : "structuredTable.attachmentUploadedTime", { time: formattedTime })}
+                          </div>
+                        ) : null}
+                      </div>
                     </>
                   ) : (
                     <>
                       <Paperclip className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="min-w-0 flex-1 truncate text-[13px] text-slate-800 hover:underline"
-                      >
-                        {item.filename}
-                      </a>
+                      <div className="min-w-0 flex-1">
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block truncate text-[13px] text-slate-800 hover:underline"
+                        >
+                          {item.filename}
+                        </a>
+                        {formattedTime ? (
+                          <div className="truncate text-[11px] tabular-nums text-muted-foreground">
+                            {t(timestamp?.kind === "original" ? "structuredTable.attachmentOriginalTime" : "structuredTable.attachmentUploadedTime", { time: formattedTime })}
+                          </div>
+                        ) : null}
+                      </div>
                     </>
                   )}
                   {item.byteSize ? (
@@ -491,6 +525,11 @@ export const AttachmentCell = ({
               );
             })}
           </div>
+          {!isDesktopResourceRuntime() && items.length > 0 ? (
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              {t("structuredTable.attachmentWebTimeHint")}
+            </p>
+          ) : null}
           {uploadError ? <p className="text-xs text-rose-600">{uploadError}</p> : null}
           {copyError ? <p className="text-xs text-rose-600" role="alert">{copyError}</p> : null}
           {!readOnly && (

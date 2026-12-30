@@ -1,9 +1,10 @@
-import { resolveResourceUploadMimeType } from "@edgeever/shared/mobile-native";
+import { normalizeSourceModifiedAt, resolveResourceUploadMimeType } from "@edgeever/shared/mobile-native";
 
 export type MobileResourceUploadAsset = {
   uri: string;
   name: string;
   type: string;
+  sourceModifiedAt?: string | null;
 };
 
 export type MobileSingleUploadFileLike = {
@@ -16,19 +17,23 @@ export type MobileSingleUploadFileLike = {
 export type ResolvedMobileUploadMetadata = {
   filename: string;
   mimeType: string;
+  sourceModifiedAt?: string | null;
 };
 
 export const resolveMobileResourceUploadMetadata = (
-  asset: Pick<MobileResourceUploadAsset, "name" | "type">,
-  file: Pick<MobileSingleUploadFileLike, "name" | "type">,
+  asset: Pick<MobileResourceUploadAsset, "name" | "type" | "sourceModifiedAt">,
+  file: Pick<MobileSingleUploadFileLike, "name" | "type"> & { lastModified?: number | null },
 ): ResolvedMobileUploadMetadata => {
   const filename = asset.name.trim() || file.name?.trim() || "attachment";
   const rawMimeType = asset.type && asset.type !== "application/octet-stream"
     ? asset.type
     : file.type || asset.type;
+  const sourceModifiedAt = normalizeSourceModifiedAt(asset.sourceModifiedAt)
+    ?? (typeof file.lastModified === "number" ? normalizeSourceModifiedAt(file.lastModified) : null);
   return {
     filename,
     mimeType: resolveResourceUploadMimeType(filename, rawMimeType),
+    ...(sourceModifiedAt ? { sourceModifiedAt } : {}),
   };
 };
 
@@ -60,5 +65,8 @@ export const buildMobileResourceUploadFormData = (
   }
   form.append("filename", metadata.filename);
   form.append("mimeType", metadata.mimeType);
+  if (metadata.sourceModifiedAt) {
+    form.append("sourceModifiedAt", metadata.sourceModifiedAt);
+  }
   return form;
 };

@@ -27,6 +27,7 @@ import {
   CELL_TEXT_LIMIT,
   getTableViewColumns,
   MemoCreateSchema,
+  readFileSourceModifiedAt,
   TABLE_ATTACHMENT_LIMIT,
   tableAttachmentUrl,
   tableDisplayRecord,
@@ -52,7 +53,13 @@ import {
   type TableImagePreviewTarget,
 } from "./TableAttachmentCell";
 import { resolveSafeTableUrl } from "@/lib/table-url";
-import { toDesktopResourceDownloadUrl, toDesktopResourceUrl } from "@/lib/desktop-resources";
+import { isDesktopResourceRuntime, toDesktopResourceDownloadUrl, toDesktopResourceUrl } from "@/lib/desktop-resources";
+import { formatBytes } from "@/lib/format-bytes";
+import {
+  formatAttachmentTimestamp,
+  loadMissingAttachmentTimestamps,
+  resolveAttachmentTimestamp,
+} from "@/lib/table-attachment-time";
 import type { EdgeEverRepository } from "@/lib/repository";
 
 const FIELD_ICONS: Record<TableFieldType | "formula", typeof Type> = {
@@ -212,11 +219,21 @@ function DetailAttachmentField({
   onUploaded?: (resourceId: string) => void;
   onPreviewImage: (image: TableImagePreviewTarget) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [, setTimestampVersion] = useState(0);
   const limitReached = items.length >= TABLE_ATTACHMENT_LIMIT;
+
+  useEffect(() => {
+    if (items.length === 0) return;
+    let active = true;
+    void loadMissingAttachmentTimestamps(items, repository).then((changed) => {
+      if (active && changed) setTimestampVersion((value) => value + 1);
+    });
+    return () => { active = false; };
+  }, [items, repository]);
 
   const upload = async (files: FileList | null) => {
     if (!files?.length || readOnly || uploading) return;
@@ -227,11 +244,13 @@ function DetailAttachmentField({
       for (const file of files) {
         if (working.length >= TABLE_ATTACHMENT_LIMIT) break;
         const { resource } = await repository.uploadMemoResource(memoId, file);
+        const sourceModifiedAt = resource.sourceModifiedAt ?? readFileSourceModifiedAt(file);
         const attachment: TableAttachment = {
           resourceId: resource.id,
           filename: resource.filename || file.name,
           mimeType: resource.mimeType || file.type,
           byteSize: resource.byteSize ?? file.size,
+          ...(sourceModifiedAt ? { sourceModifiedAt } : {}),
         };
         if (!working.some((item) => item.resourceId === attachment.resourceId)) {
           working = [...working, attachment];
@@ -254,6 +273,8 @@ function DetailAttachmentField({
           {items.map((item) => {
             const href = toDesktopResourceUrl(tableAttachmentUrl(item.resourceId));
             const image = isImageAttachment(item);
+            const timestamp = resolveAttachmentTimestamp(item);
+            const formattedTime = timestamp ? formatAttachmentTimestamp(timestamp.iso, i18n.language) : "";
             return (
               <div key={item.resourceId} className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1.5 dark:bg-slate-200/30">
                 {image ? (
@@ -266,22 +287,41 @@ function DetailAttachmentField({
                     >
                       <img src={href} alt="" className="size-full object-cover" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onPreviewImage(buildTableImagePreviewTarget(items, item))}
-                      className="min-w-0 flex-1 cursor-zoom-in truncate text-left text-[13px] text-slate-800 hover:underline focus-visible:outline-none focus-visible:underline"
-                    >
-                      {item.filename}
-                    </button>
+                    <div className="min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => onPreviewImage(buildTableImagePreviewTarget(items, item))}
+                        className="block w-full cursor-zoom-in truncate text-left text-[13px] text-slate-800 hover:underline focus-visible:outline-none focus-visible:underline"
+                      >
+                        {item.filename}
+                      </button>
+                      {formattedTime ? (
+                        <div className="truncate text-[11px] tabular-nums text-muted-foreground">
+                          {t(timestamp?.kind === "original" ? "structuredTable.attachmentOriginalTime" : "structuredTable.attachmentUploadedTime", { time: formattedTime })}
+                        </div>
+                      ) : null}
+                    </div>
                   </>
                 ) : (
                   <>
                     <Paperclip className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-                    <a href={href} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-[13px] text-slate-800 hover:underline">
-                      {item.filename}
-                    </a>
+                    <div className="min-w-0 flex-1">
+                      <a href={href} target="_blank" rel="noreferrer" className="block truncate text-[13px] text-slate-800 hover:underline">
+                        {item.filename}
+                      </a>
+                      {formattedTime ? (
+                        <div className="truncate text-[11px] tabular-nums text-muted-foreground">
+                          {t(timestamp?.kind === "original" ? "structuredTable.attachmentOriginalTime" : "structuredTable.attachmentUploadedTime", { time: formattedTime })}
+                        </div>
+                      ) : null}
+                    </div>
                   </>
                 )}
+                {item.byteSize ? (
+                  <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                    {formatBytes(item.byteSize)}
+                  </span>
+                ) : null}
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
@@ -315,6 +355,11 @@ function DetailAttachmentField({
               </div>
             );
           })}
+          {!isDesktopResourceRuntime() ? (
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              {t("structuredTable.attachmentWebTimeHint")}
+            </p>
+          ) : null}
         </div>
       )}
       {!readOnly && (

@@ -156,6 +156,9 @@ export const structuredTableZhTW = {
   removeAttachment: "移除 {{name}}",
   viewAllAttachments: "檢視全部 {{count}} 個附件",
   attachmentLimit: "每格最多 10 個附件",
+  attachmentOriginalTime: "原件時間：{{time}}",
+  attachmentUploadedTime: "上傳時間：{{time}}",
+  attachmentWebTimeHint: "瀏覽器單檔下載落碟時間為目前下載時間；如需保留原件磁碟修改時間，請使用桌面端儲存。",
   uploading: "正在上傳",
   types: {
     text: "文字",

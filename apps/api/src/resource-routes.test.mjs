@@ -1033,4 +1033,64 @@ describe("self-hosted HTTP range and validator headers", () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  test("persists sourceModifiedAt across upload, metadata, and blob headers (#1319)", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "edgeever-resource-mtime-"));
+    const database = new Database(":memory:");
+    try {
+      database.exec("PRAGMA foreign_keys = ON");
+      const migrations = new URL("../../../migrations/", import.meta.url);
+      for (const name of (await readdir(migrations)).filter((item) => item.endsWith(".sql")).sort()) {
+        database.exec(await readFile(new URL(name, migrations), "utf8"));
+      }
+      database.run("INSERT OR IGNORE INTO workspaces (id, name, is_personal) VALUES ('ws_default', 'Personal', 1)");
+      const storage = createSelfHostedStorageAdapter(database, directory);
+      database.run("INSERT INTO notebooks (id, workspace_id, name, created_at, updated_at) VALUES ('nb_1', 'ws_default', 'Inbox', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')");
+      database.run("INSERT INTO memos (id, workspace_id, notebook_id, title, excerpt, created_at, updated_at) VALUES ('memo_1', 'ws_default', 'nb_1', 'Note', 'Body', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')");
+      database.run("INSERT INTO memo_contents (memo_id, content_json, content_markdown, content_text, content_hash, revision, created_at, updated_at) VALUES ('memo_1', '{}', '', '', 'h1', 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')");
+
+      const executionContext = { waitUntil: () => {}, passThroughOnException: () => {} };
+      const environment = {
+        storage,
+        EDGE_EVER_ALLOW_UNAUTHENTICATED: "true",
+        EDGE_EVER_RUNTIME: "self-hosted-bun",
+      };
+
+      const sourceModifiedAt = "2024-02-20T09:15:30.000Z";
+      const form = new FormData();
+      form.append("file", new File(["hello"], "report.txt", { type: "text/plain" }), "report.txt");
+      form.append("sourceModifiedAt", sourceModifiedAt);
+
+      const uploadResp = await fetchEdgeEverApp(
+        new Request("http://localhost/api/v1/memos/memo_1/resources", { method: "POST", body: form }),
+        environment,
+        executionContext,
+      );
+      expect(uploadResp.status).toBe(201);
+      const uploaded = await uploadResp.json();
+      expect(uploaded.resource.sourceModifiedAt).toBe(sourceModifiedAt);
+
+      const metaResp = await fetchEdgeEverApp(
+        new Request(`http://localhost/api/v1/resources/${uploaded.resource.id}/metadata`),
+        environment,
+        executionContext,
+      );
+      expect(metaResp.status).toBe(200);
+      expect(await metaResp.json()).toMatchObject({
+        byteSize: 5,
+        sourceModifiedAt,
+      });
+
+      const blobResp = await fetchEdgeEverApp(
+        new Request(`http://localhost/api/v1/resources/${uploaded.resource.id}/blob`),
+        environment,
+        executionContext,
+      );
+      expect(blobResp.status).toBe(200);
+      expect(blobResp.headers.get("X-EdgeEver-Source-Modified-At")).toBe(sourceModifiedAt);
+    } finally {
+      database.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });

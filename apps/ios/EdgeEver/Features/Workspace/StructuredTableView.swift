@@ -621,11 +621,28 @@ struct StructuredTableRecordEditorSheet: View {
         } else {
             switch field.type {
             case .attachment:
-                let names = record.map { document.displayString(for: field, value: $0.cells[field.id]) } ?? ""
-                Text(names.isEmpty
-                     ? env.preferences.t("请在 Web 或桌面端管理附件", en: "Manage attachments on Web or Desktop", pl: "Zarządzaj załącznikami w aplikacji Web lub Desktop")
-                     : names)
-                    .foregroundStyle(AppTheme.secondary)
+                let attachments = record.map { document.attachmentItems(for: field.id, in: $0) } ?? []
+                if attachments.isEmpty {
+                    Text(env.preferences.t("请在 Web 或桌面端管理附件", en: "Manage attachments on Web or Desktop", pl: "Zarządzaj załącznikami w aplikacji Web lub Desktop"))
+                        .foregroundStyle(AppTheme.secondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(attachments) { item in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.filename)
+                                    .foregroundStyle(.primary)
+                                if let raw = item.sourceModifiedAt,
+                                   let parsed = StructuredTableDocument.parseISO8601Date(raw)
+                                {
+                                    let formatted = parsed.formatted(date: .abbreviated, time: .shortened)
+                                    Text(env.preferences.t("原件时间：\(formatted)", en: "Original: \(formatted)", pl: "Oryginał: \(formatted)"))
+                                        .font(.caption)
+                                        .foregroundStyle(AppTheme.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
             case .checkbox:
                 Toggle(
                     field.name,

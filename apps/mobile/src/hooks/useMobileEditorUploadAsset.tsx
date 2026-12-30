@@ -68,6 +68,10 @@ const pickWithDocumentPicker = async (): Promise<MobileImageUploadAsset | null> 
     name: asset.name,
     mimeType: asset.mimeType,
     ...(typeof asset.size === "number" && asset.size > 0 ? { fileSize: asset.size } : {}),
+    ...(typeof (asset as { lastModified?: unknown }).lastModified === "number"
+      && Number.isFinite((asset as { lastModified?: number }).lastModified)
+      ? { sourceModifiedAt: new Date((asset as { lastModified: number }).lastModified).toISOString() }
+      : {}),
   };
 };
 

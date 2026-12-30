@@ -50,6 +50,7 @@ export type ResourceRow = {
   height: number | null;
   created_at: string;
   updated_at: string;
+  source_modified_at?: string | null;
   is_deleted?: number;
 };
 
@@ -89,6 +90,7 @@ export const mapResource = (row: ResourceRow): Resource => ({
   height: row.height,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  sourceModifiedAt: row.source_modified_at ?? null,
   url: `/api/v1/resources/${row.id}/blob`,
 });
 
@@ -213,7 +215,7 @@ export const getResourceRow = async (
   database
     .prepare(
       `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind, r.mime_type,
-              r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at, r.is_deleted
+              r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at, r.source_modified_at, r.is_deleted
        FROM resources r
        INNER JOIN memos m ON m.id = r.memo_id
        WHERE r.id = ? AND m.workspace_id = ?${includeDeleted ? "" : " AND r.is_deleted = 0"}`,
@@ -229,7 +231,7 @@ export const listResourcesForMemo = async (
   const rows = await database
     .prepare(
       `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind, r.mime_type,
-              r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at
+              r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at, r.source_modified_at
        FROM resources r
        INNER JOIN memos m ON m.id = r.memo_id
        WHERE r.memo_id = ? AND m.workspace_id = ? AND r.is_deleted = 0
@@ -271,7 +273,7 @@ export const listWorkspaceResources = async (
     database.prepare(
       `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind,
               r.mime_type, r.filename, r.byte_size, r.sha256, r.width, r.height,
-              r.created_at, r.updated_at, m.title AS memo_title, m.excerpt AS memo_excerpt,
+              r.created_at, r.updated_at, r.source_modified_at, m.title AS memo_title, m.excerpt AS memo_excerpt,
               m.is_deleted AS memo_is_deleted
        FROM resources r
        INNER JOIN memos m ON m.id = r.memo_id
@@ -312,6 +314,7 @@ type ResourceCreateInput = {
   mimeType: string;
   bytes: Uint8Array;
   actor: AuditActor;
+  sourceModifiedAt?: string | null;
   metadata?: Record<string, unknown>;
   /**
    * The note's workspace. Required on routes without a signed-in user, such
@@ -359,8 +362,8 @@ const storeResource = async (
       context.env.storage.db.prepare(
         `INSERT INTO resources (
           id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-          byte_size, sha256, width, height, metadata_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          byte_size, sha256, width, height, metadata_json, created_at, updated_at, source_modified_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         resourceId,
         input.memoId,
@@ -377,6 +380,7 @@ const storeResource = async (
         JSON.stringify(metadata),
         now,
         now,
+        input.sourceModifiedAt ?? null,
       ),
       auditStatement(
         context.env.storage.db,
@@ -588,7 +592,7 @@ export const setResourceContentHeaders = (
 
 /** Builds a 200 or 206 resource blob response with Content-Length, Range, and validator headers. */
 export const createResourceBlobResponse = (
-  resource: Pick<ResourceRow, "kind" | "mime_type" | "filename" | "byte_size">,
+  resource: Pick<ResourceRow, "kind" | "mime_type" | "filename" | "byte_size"> & { source_modified_at?: string | null },
   object: BlobObjectAdapter,
   byteRange: ByteRangeResult,
   options?: {
@@ -619,6 +623,9 @@ export const createResourceBlobResponse = (
     headers.set("Content-Length", String(resource.byte_size));
   }
   setResourceContentHeaders(headers, resource);
+  if (resource.source_modified_at) {
+    headers.set("X-EdgeEver-Source-Modified-At", resource.source_modified_at);
+  }
   if (options?.extraHeaders) {
     for (const [name, value] of Object.entries(options.extraHeaders)) {
       headers.set(name, value);

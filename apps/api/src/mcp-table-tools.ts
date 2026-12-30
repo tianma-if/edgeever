@@ -28,9 +28,15 @@ export const requiredTableRevision = (value: unknown) => {
 };
 
 const tableAttachmentResolver = (db: DatabaseAdapter, memoId: string) => async (resourceId: string) => {
-  const resource = await db.prepare(`SELECT id, filename, mime_type, byte_size FROM resources WHERE id = ? AND memo_id = ? AND kind = 'attachment' AND is_deleted = 0`)
-    .bind(resourceId, memoId).first<{ id: string; filename: string | null; mime_type: string | null; byte_size: number }>();
-  return resource ? { resourceId: resource.id, filename: resource.filename ?? "attachment", mimeType: resource.mime_type ?? "application/octet-stream", byteSize: resource.byte_size } : null;
+  const resource = await db.prepare(`SELECT id, filename, mime_type, byte_size, source_modified_at FROM resources WHERE id = ? AND memo_id = ? AND kind = 'attachment' AND is_deleted = 0`)
+    .bind(resourceId, memoId).first<{ id: string; filename: string | null; mime_type: string | null; byte_size: number; source_modified_at: string | null }>();
+  return resource ? {
+    resourceId: resource.id,
+    filename: resource.filename ?? "attachment",
+    mimeType: resource.mime_type ?? "application/octet-stream",
+    byteSize: resource.byte_size,
+    ...(resource.source_modified_at ? { sourceModifiedAt: resource.source_modified_at } : {}),
+  } : null;
 };
 
 export const tableFieldInput: typeof fieldInput = (...args) => { try { return fieldInput(...args); } catch (error) { return translate(error); } };

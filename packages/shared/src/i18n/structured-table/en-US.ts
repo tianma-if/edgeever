@@ -156,6 +156,9 @@ export const structuredTableEnUS = {
   removeAttachment: "Remove {{name}}",
   viewAllAttachments: "View all {{count}} attachments",
   attachmentLimit: "Up to 10 attachments per cell",
+  attachmentOriginalTime: "Original: {{time}}",
+  attachmentUploadedTime: "Uploaded: {{time}}",
+  attachmentWebTimeHint: "Browser downloads use the download time on disk; save in the desktop app to preserve the original file modified time.",
   uploading: "Uploading",
   types: {
     text: "Text",

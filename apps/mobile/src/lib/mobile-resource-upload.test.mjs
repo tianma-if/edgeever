@@ -76,4 +76,24 @@ describe("mobile resource upload form metadata", () => {
     expect(form.get("filename")).toBe("照片.png");
     expect(form.get("mimeType")).toBe("image/png");
   });
+
+  test("forwards sourceModifiedAt when provided on asset or ExpoFile (#1319)", () => {
+    const lastModified = Date.parse("2024-04-05T06:07:08.000Z");
+    const metadata = resolveMobileResourceUploadMetadata(
+      { name: "doc.pdf", type: "application/pdf" },
+      { name: "doc.pdf", type: "application/pdf", lastModified },
+    );
+    expect(metadata).toEqual({
+      filename: "doc.pdf",
+      mimeType: "application/pdf",
+      sourceModifiedAt: "2024-04-05T06:07:08.000Z",
+    });
+
+    const blob = new Blob([new Uint8Array([1, 2])], { type: "application/pdf" });
+    const fileLike = Object.assign(blob, {
+      bytes: async () => new Uint8Array(await blob.arrayBuffer()),
+    });
+    const form = buildMobileResourceUploadFormData(fileLike, metadata);
+    expect(form.get("sourceModifiedAt")).toBe("2024-04-05T06:07:08.000Z");
+  });
 });

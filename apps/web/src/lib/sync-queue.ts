@@ -798,11 +798,17 @@ const syncLocalResource = async (item: SyncQueueItem) => {
   const blob = placeholder ? await getCachedLocalResourceBytes(placeholder) : null;
   if (!blob) throw new Error("Offline resource bytes are unavailable");
 
-  const file = new File([blob], String(payload.filename ?? "attachment"), { type: String(payload.mimeType ?? blob.type ?? "application/octet-stream") });
-  const result = await api.uploadMemoResource(memoId, file);
-  const remoteUrl = result.resource.url;
-  const { getLocalMemo, putLocalMemo, replaceLocalResource } = await import("@/lib/local-mirror");
+  const { getLocalMemo, getLocalResource, putLocalMemo, replaceLocalResource } = await import("@/lib/local-mirror");
   const localResource = String(payload.resourceId ?? "");
+  const localRecord = item.scope && localResource ? await getLocalResource(item.scope, localResource).catch(() => null) : null;
+  const sourceModifiedAt = localRecord?.sourceModifiedAt ?? null;
+  const file = new File(
+    [blob],
+    String(payload.filename ?? "attachment"),
+    { type: String(payload.mimeType ?? blob.type ?? "application/octet-stream") },
+  );
+  const result = await api.uploadMemoResource(memoId, file, sourceModifiedAt ? { sourceModifiedAt } : undefined);
+  const remoteUrl = result.resource.url;
 
   const localMemo = await getLocalMemo(item.scope ?? "", memoId);
   if (localMemo) {

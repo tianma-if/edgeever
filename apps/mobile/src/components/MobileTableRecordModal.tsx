@@ -49,6 +49,7 @@ export type MobileTableLabels = {
   clear: string;
   formulaReadOnly: string;
   attachmentReadOnly: string;
+  attachmentOriginalTime: (time: string) => string;
   untitled: string;
 };
 
@@ -214,16 +215,39 @@ export function MobileTableRecordModal({
     }
 
     if (field.type === "attachment") {
-      const items = Array.isArray(draft[field.id]) ? (draft[field.id] as { filename?: string }[]) : [];
-      const names = items
-        .map((item) => (typeof item === "string" ? item : item.filename ?? ""))
-        .filter(Boolean)
-        .join(", ");
+      const items = Array.isArray(draft[field.id])
+        ? (draft[field.id] as Array<{ resourceId?: string; filename?: string; sourceModifiedAt?: string | null } | string>)
+        : [];
+      const entries = items
+        .map((item) => {
+          if (typeof item === "string") return { filename: item, sourceModifiedAt: null };
+          const filename = item.filename ?? "";
+          if (!filename) return null;
+          const time = item.sourceModifiedAt ? new Date(item.sourceModifiedAt) : null;
+          const formattedTime = time && Number.isFinite(time.getTime())
+            ? time.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+            : null;
+          return { filename, formattedTime };
+        })
+        .filter((entry): entry is { filename: string; formattedTime: string | null } => Boolean(entry));
       return (
         <View style={[styles.readonlyBox, { backgroundColor: theme.controlBg, borderColor: theme.borderColor }]}>
-          <Text style={[styles.readonlyText, { color: theme.mutedColor }]}>
-            {names || labels.attachmentReadOnly}
-          </Text>
+          {entries.length === 0 ? (
+            <Text style={[styles.readonlyText, { color: theme.mutedColor }]}>{labels.attachmentReadOnly}</Text>
+          ) : (
+            <View style={{ gap: 6 }}>
+              {entries.map((entry, idx) => (
+                <View key={`${entry.filename}-${idx}`}>
+                  <Text style={[styles.readonlyText, { color: theme.textColor }]}>{entry.filename}</Text>
+                  {entry.formattedTime ? (
+                    <Text style={{ fontSize: 11, color: theme.mutedColor }}>
+                      {labels.attachmentOriginalTime(entry.formattedTime)}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
         </View>
       );
     }

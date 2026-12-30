@@ -17,12 +17,13 @@ export const uploadMobileResource = (
   const file = new ExpoFile(asset.uri);
   const metadata = resolveMobileResourceUploadMetadata(asset, file);
   if (file.size <= MAX_SINGLE_REQUEST_UPLOAD_BYTES) {
-    return client.uploadMemoResource(memoId, buildMobileResourceUploadFormData(file, metadata));
+    return client.uploadMemoResource(memoId, buildMobileResourceUploadFormData(file, metadata), metadata.sourceModifiedAt ? { sourceModifiedAt: metadata.sourceModifiedAt } : undefined);
   }
   return client.uploadMemoResourceParts(memoId, {
     filename: metadata.filename,
     mimeType: metadata.mimeType,
     byteSize: file.size,
+    sourceModifiedAt: metadata.sourceModifiedAt ?? null,
     // Expo File.slice() constructs Blob([Uint8Array]), unsupported by React Native.
     readPart: async (start, end) => readMobileResourcePart(() => file.open(FileMode.ReadOnly), start, end),
   });

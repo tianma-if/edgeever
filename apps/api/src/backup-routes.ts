@@ -190,7 +190,7 @@ const readBackupRelations = async (database: DatabaseAdapter, workspaceId: strin
   const [resources, revisions] = await Promise.all([
     database.prepare(
       `SELECT id, memo_id, original_memo_id, bucket_name, object_key, storage_config_id, kind, mime_type,
-              filename, byte_size, sha256, width, height, created_at, updated_at
+              filename, byte_size, sha256, width, height, created_at, updated_at, source_modified_at
        FROM resources WHERE is_deleted = 0 AND memo_id IN (${placeholders})
        ORDER BY memo_id ASC, created_at ASC, id ASC`,
     ).bind(...memoIds).all<ResourceRow>(),
@@ -480,7 +480,7 @@ export const registerBackupRoutes = (
       const placeholders = memoIds.map(() => "?").join(", ");
       const resourceRows = await context.env.storage.db.prepare(
         `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind, r.mime_type,
-                r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at
+                r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at, r.source_modified_at
          FROM resources r
          WHERE r.is_deleted = 0 AND r.memo_id IN (${placeholders})
          ORDER BY r.memo_id ASC, r.created_at ASC, r.id ASC`,
@@ -676,8 +676,8 @@ export const registerBackupRoutes = (
       await context.env.storage.db.prepare(
         `INSERT INTO resources (
           id, memo_id, original_memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-          byte_size, sha256, width, height, metadata_json, is_deleted, created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)
+          byte_size, sha256, width, height, metadata_json, is_deleted, created_at, updated_at, source_modified_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, NULL)
         ON CONFLICT(id) DO UPDATE SET
           memo_id = excluded.memo_id,
           original_memo_id = excluded.original_memo_id,
@@ -694,6 +694,7 @@ export const registerBackupRoutes = (
           metadata_json = excluded.metadata_json,
           is_deleted = 0,
           updated_at = excluded.updated_at,
+          source_modified_at = excluded.source_modified_at,
           deleted_at = NULL`,
       ).bind(
         metadata.id,
@@ -712,6 +713,7 @@ export const registerBackupRoutes = (
         JSON.stringify({ source: "edgeever-zip-import" }),
         metadata.createdAt,
         now,
+        metadata.sourceModifiedAt ?? null,
       ).run();
     } catch (error) {
       await destination.store.delete(objectKey);
