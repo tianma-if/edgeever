@@ -1,3 +1,5 @@
+@import "./markdown-callout.css";
+
 @page {
   size: A4;
   margin: 18mm 17mm 20mm;

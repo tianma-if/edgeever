@@ -1,5 +1,31 @@
 import DOMPurify from "dompurify";
-import { marked } from "marked";
+import { Marked, Renderer } from "marked";
+import { CALLOUT_NODE_TYPE, calloutStart, readCallout } from "@edgeever/shared";
+
+// Keep the HTML tokenizer local so other marked consumers retain their own dialect.
+const preview = new Marked({
+  renderer: {
+    // The sanitizer removes input controls. Preserve task state for the
+    // publisher, which converts data-checked to a non-interactive marker.
+    listitem(item) {
+      if (!item.task) return false;
+      return Renderer.prototype.listitem.call(this, item).replace(/^<li>/, `<li data-checked="${Boolean(item.checked)}">`);
+    },
+  },
+  extensions: [{
+    name: CALLOUT_NODE_TYPE,
+    level: "block",
+    start: calloutStart,
+    tokenizer(source) {
+      const block = readCallout(source);
+      if (!block) return;
+      return { type: CALLOUT_NODE_TYPE, raw: block.raw, variant: block.variant, tokens: this.lexer.blockTokens(block.body) };
+    },
+    renderer(token) {
+      return `<div data-edgeever-callout="${token.variant}">${this.parser.parse(token.tokens ?? [])}</div>\n`;
+    },
+  }],
+});
 
 const PROTECTED_MARKDOWN_SEGMENT = /(```[\s\S]*?```|~~~[\s\S]*?~~~|\$\$[\s\S]*?\$\$)/g;
 
@@ -27,7 +53,7 @@ const getPurifier = () => {
 // Render stored content as HTML, never as an active document. In particular,
 // templates must not introduce SVG, CSS, frames, or privileged scheme links.
 export const safeMarkdownPreview = (markdown: string) => getPurifier().sanitize(
-  marked.parse(preserveExtraBlankLinesForPreview(markdown), { async: false, gfm: true }),
+  preview.parse(preserveExtraBlankLinesForPreview(markdown), { async: false, gfm: true }),
   {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select"],

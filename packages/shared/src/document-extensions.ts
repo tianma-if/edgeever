@@ -8,6 +8,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { createEdgeEverDetailsExtensions } from "./details";
 import { FileAttachment } from "./file-attachment";
 import { ImageGallery } from "./image-gallery";
+import { Callout } from "./markdown-callout";
 import { MergeDivider } from "./merge-divider";
 import { LeeefExcerptTimestamps } from "./leeef-excerpt-timestamps";
 import { PdfAttachment } from "./pdf-attachment";
@@ -71,6 +72,7 @@ export const createEdgeEverDocumentExtensions = (
   ...withOptional(options.pdf, PdfAttachment),
   ...withOptional(options.file, FileAttachment),
   MergeDivider,
+  Callout,
   LeeefExcerptTimestamps,
   ...createEdgeEverDetailsExtensions(),
   ...withOptional(options.pluginEmbed, PluginEmbed),

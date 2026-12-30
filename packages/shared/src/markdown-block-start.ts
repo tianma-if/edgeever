@@ -1,3 +1,5 @@
+import { CALLOUT_OPEN, readCallout } from "./callout-fence";
+
 /**
  * marked copies the entire remaining note after every paragraph when a block
  * tokenizer registers `start`. Searching only the open paragraph keeps an
@@ -123,6 +125,16 @@ const paragraphChunkBoundaries = (markdown: string): ChunkBoundary[] => {
       continue;
     }
     if (isBlankLine(line)) continue;
+
+    // A blank line in a callout body cannot split the opener from its closer.
+    if (CALLOUT_OPEN.test(line)) {
+      const start = lines[index]!.newline - line.length;
+      const block = readCallout(markdown.slice(start));
+      if (block) {
+        while (lines[index]!.newline < start + block.raw.length) index += 1;
+        continue;
+      }
+    }
 
     // Only an unindented line after a blank line ends the list.
     if (LIST_LINE.test(line)) inList = true;

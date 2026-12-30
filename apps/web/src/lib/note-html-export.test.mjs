@@ -171,6 +171,26 @@ describe("buildNoteHtmlContentMarkup", () => {
 });
 
 describe("buildStandaloneHtmlDocument", () => {
+  test("exports the editable callout through the print serializer and standalone HTML", async () => {
+    const { getSchema } = await import("@tiptap/core");
+    const { createEdgeEverDocumentExtensions, markdownToDoc } = await import("@edgeever/shared");
+    const { serializeNoteDocumentForPrint } = await import("./note-print");
+    const schema = getSchema(createEdgeEverDocumentExtensions({ mathematics: [] }));
+    const doc = markdownToDoc(":::success\n**done**\n:::");
+    const bodyHtml = serializeNoteDocumentForPrint({ schema }, doc);
+    expect(bodyHtml).toContain('data-edgeever-callout="success"');
+    const prepared = await mod.prepareNoteBodyHtmlForExport(bodyHtml);
+    const html = mod.buildStandaloneHtmlDocument({ title: "Callout", bodyHtml: prepared.bodyHtml, styles: "" });
+    expect(html).toContain('data-edgeever-callout="success"');
+    expect(html).toContain("<strong>done</strong>");
+    expect(html).not.toContain(":::success");
+
+    doc.content[0].attrs.variant = 'warning" onclick="bad()';
+    const untrusted = serializeNoteDocumentForPrint({ schema }, doc);
+    expect(untrusted).toContain('data-edgeever-callout="info"');
+    expect(untrusted).not.toContain("onclick");
+  });
+
   test("produces a complete document with defaults", () => {
     const html = mod.buildStandaloneHtmlDocument({ title: "Doc", bodyHtml: "<p>Hi</p>" });
     expect(html.startsWith("<!DOCTYPE html>\n<html lang=\"en\">")).toBe(true);

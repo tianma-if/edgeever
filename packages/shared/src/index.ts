@@ -1,6 +1,8 @@
 export * from "./content";
 export * from "./code-block";
 export * from "./document-extensions";
+export { CALLOUT_NODE_TYPE, calloutStart } from "./markdown-callout";
+export { CALLOUT_OPEN, readCallout } from "./callout-fence";
 export * from "./image-alignment";
 export * from "./companion";
 export * from "./companion-focus";
