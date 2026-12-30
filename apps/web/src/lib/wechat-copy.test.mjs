@@ -158,6 +158,20 @@ curl -fsSL https://edgeever.org/install.sh | bash
 `;
 
 describe("preparePublishArticle", () => {
+  test("keeps marker depth across mixed lists without adding bullets to nested tasks", () => {
+    const root = preparePublishArticle([
+      '<ul><li>A<ol><li>B<ul><li>C</li></ul></li></ol></li></ul>',
+      '<ol><li>D<ul><li>E<ol><li>F</li></ol></li></ul>',
+      '<ul data-type="taskList"><li data-checked="false"><p>G</p></li></ul></li></ol>',
+    ].join(""));
+    const lists = Array.from(root.querySelectorAll("ul, ol"));
+    expect(lists.slice(0, 6).map((list) => list.style.listStyleType)).toEqual([
+      "disc", "lower-alpha", "square", "decimal", "circle", "lower-roman",
+    ]);
+    expect(css(lists[6])).toContain("list-style:none");
+    expect(css(lists[6])).not.toContain("list-style-type");
+  });
+
   test("uses a section wrapper so Zhihu can import headings and paragraphs separately", () => {
     const html = "<p>Introduction</p><h2>Chapter</h2><p>Body</p><h3>Details</h3><p>End</p>";
     const markdown = "Introduction\n\n## Chapter\n\nBody\n\n### Details\n\nEnd";

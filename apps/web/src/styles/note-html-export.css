@@ -107,6 +107,11 @@ body {
   padding-left: 1.5rem;
 }
 
+.edgeever-html-content :where(ul, ol) ul { list-style-type: circle; }
+.edgeever-html-content :where(ul, ol) ol { list-style-type: lower-alpha; }
+.edgeever-html-content :where(ul, ol) :where(ul, ol) ul { list-style-type: square; }
+.edgeever-html-content :where(ul, ol) :where(ul, ol) ol { list-style-type: lower-roman; }
+
 .edgeever-html-content li {
   margin: 0.25rem 0;
 }

@@ -140,6 +140,14 @@
   margin: 0.75rem 0;
   padding-left: 1.5rem;
 }
+.markdown-content :where(ul, ol) ul { list-style-type: circle; }
+.markdown-content :where(ul, ol) ol { list-style-type: lower-alpha; }
+.markdown-content :where(ul, ol) :where(ul, ol) ul { list-style-type: square; }
+.markdown-content :where(ul, ol) :where(ul, ol) ol { list-style-type: lower-roman; }
+.markdown-content ul[data-type="taskList"],
+.markdown-content li:has(> input[type="checkbox"]:first-child, > p:first-child > input[type="checkbox"]:first-child) {
+  list-style: none;
+}
 .markdown-content li {
   margin: 0.35rem 0;
   font-size: 0.875rem;

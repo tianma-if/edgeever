@@ -143,6 +143,11 @@
   list-style-type: decimal;
 }
 
+.edgeever-print-content :where(ul, ol) ul { list-style-type: circle; }
+.edgeever-print-content :where(ul, ol) ol { list-style-type: lower-alpha; }
+.edgeever-print-content :where(ul, ol) :where(ul, ol) ul { list-style-type: square; }
+.edgeever-print-content :where(ul, ol) :where(ul, ol) ol { list-style-type: lower-roman; }
+
 .edgeever-print-content li {
   margin: 0.25rem 0;
 }

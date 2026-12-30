@@ -241,14 +241,6 @@ ol {
   margin-bottom: 1rem;
 }
 
-ul {
-  list-style-type: disc;
-}
-
-ol {
-  list-style-type: decimal;
-}
-
 li {
   margin-top: 0.25rem;
   margin-bottom: 0.25rem;
