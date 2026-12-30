@@ -105,7 +105,7 @@ const runExport = async () => {
   const state = await readState();
   const sourceState: SourceState = { identity: state.identity, workspaceId: state.workspaceId, backupRevision: state.backupRevision };
   if (input.previousState && Object.keys(sourceState).every((key) => sourceState[key as keyof SourceState] === input.previousState![key as keyof SourceState])) return { skipped: true, sourceState };
-  const page = <T>(kind: string, after: string, options: Record<string, string> = {}) => request<T>(input.context, `/api/v1/backups/data?${new URLSearchParams({ kind, after, ...options, identity: state.identity, revision: state.backupRevision })}`);
+  const page = <T>(kind: string, after = "", options: Record<string, string> = {}) => request<T>(input.context, `/api/v1/backups/data?${new URLSearchParams({ kind, after, ...options, identity: state.identity, revision: state.backupRevision })}`);
   const collect = async <T>(kind: "notebooks" | "prompts") => {
     const values: T[] = [];
     let after = "";
@@ -131,7 +131,7 @@ const runExport = async () => {
       return { ...result, tableChunks: state.tableChunks, totalCount: state.counts.memos, nextOffset: result.nextCursor === null ? null : offset + result.memos.length };
     },
     readRevisions: (memoId, after) => page<{ revisions: JsonBackupRevision[]; nextCursor: string | null }>("revisions", after, { memoId }),
-    ...createBackupTableReaders(({ kind, after, ...options }) => page(kind, after, options)),
+    ...createBackupTableReaders(({ kind, after = "", ...options }) => page(kind, after, options)),
     getResourceResponse: async (url) => {
       const resource = resourceByUrl.get(url) ?? fail("incompleteResources", "A backup resource is missing from its page.");
       const response = await fetchWithDiagnostics(`${input.context.baseUrl}/api/v1/resources/${encodeURIComponent(resource.id)}/blob`, { signal, headers: { Authorization: `Bearer ${input.context.token}` }, credentials: "omit" });
