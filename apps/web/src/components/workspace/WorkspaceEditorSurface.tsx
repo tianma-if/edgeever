@@ -294,6 +294,8 @@ export const WorkspaceEditorSurface = ({
       ) : selectedMemo && selectedWhiteboardNote ? (
         <WhiteboardEditorPane
           key={selectedMemo.id}
+          localDataScope={localDataScope}
+          onOpenMemo={demoMode || isReadOnlyStructuredNote ? undefined : onOpenLinkedMemo}
           memo={selectedMemo}
           notebooks={notebooks}
           repository={repository}

@@ -51,6 +51,8 @@ import {
   requiresLocalEditSession,
 } from "./editor/editor-pane-helpers";
 import { useWhiteboardImportExport } from "./whiteboard/useWhiteboardImportExport";
+import { WhiteboardNotePicker } from "./whiteboard/WhiteboardNotePicker";
+import { selectedWhiteboardReference } from "./whiteboard/whiteboard-note-reference";
 import { WhiteboardEditorHeader } from "./whiteboard/WhiteboardEditorHeader";
 import {
   computeSceneFingerprint,
@@ -67,6 +69,8 @@ import {
 type Props = {
   memo: MemoDetail;
   repository: EdgeEverRepository;
+  localDataScope: string;
+  onOpenMemo?: (id: string) => void | Promise<void>;
   readOnly: boolean;
   onSaved: (memo: MemoDetail) => Promise<void>;
   onBackToList: () => void;
@@ -80,6 +84,8 @@ type Props = {
 export default function WhiteboardEditorPane({
   memo,
   repository,
+  localDataScope,
+  onOpenMemo,
   readOnly,
   onSaved,
   onBackToList,
@@ -111,6 +117,9 @@ export default function WhiteboardEditorPane({
   const [error, setError] = useState<string | null>(null);
   const [conflictMemo, setConflictMemo] = useState<MemoDetail | null>(null);
   const [toast, setToast] = useState("");
+  const [notePickerOpen, setNotePickerOpen] = useState(false);
+  const [selectedReference, setSelectedReference] = useState<string | null>(null);
+  const allowReferences = editable && Boolean(onOpenMemo) && !sceneLoading && !sceneLoadError && !conflictMemo;
   const [mobileNotebookPickerOpen, setMobileNotebookPickerOpen] = useState(false);
   const [notebookUpdatePending, setNotebookUpdatePending] = useState(false);
 
@@ -202,6 +211,8 @@ export default function WhiteboardEditorPane({
       savedFingerprintRef.current = null;
       lastSavedSceneJsonRef.current = null;
       latestSceneRef.current = null;
+      setNotePickerOpen(false);
+      setSelectedReference(null);
       setSceneDirty(false);
       setSceneLoadError(null);
       const effectiveDoc = targetDocument ?? documentRef.current;
@@ -736,6 +747,7 @@ export default function WhiteboardEditorPane({
 
   const handleSceneChange: ExcalidrawChangeHandler = useCallback(
     (elements, appState, files) => {
+      setSelectedReference(selectedWhiteboardReference(elements, appState.selectedElementIds, currentMemoRef.current.id));
       const fingerprint = computeSceneFingerprint(elements, appState, files);
       latestSceneRef.current = { elements, appState, files, fingerprint };
       if (savedFingerprintRef.current === null) {
@@ -772,6 +784,17 @@ export default function WhiteboardEditorPane({
     setToast,
     t,
   });
+
+  const openReference = async () => {
+    const canvas = excalidrawApiRef.current;
+    if (!allowReferences || !canvas || !selectedReference || !onOpenMemo) return;
+    const requestId = loadRequestIdRef.current;
+    const stillSelected = () => mountedRef.current && editableRef.current && requestId === loadRequestIdRef.current
+      && canvas === excalidrawApiRef.current
+      && selectedWhiteboardReference(canvas.getSceneElements(), canvas.getAppState().selectedElementIds, currentMemoRef.current.id) === selectedReference;
+    if (!stillSelected() || !(await saveRef.current({ flushSync: true })) || !stillSelected()) return;
+    await onOpenMemo(selectedReference);
+  };
 
   const handleReloadFromConflict = () => {
     const nextMemo = conflictMemo ?? currentMemoRef.current;
@@ -857,11 +880,23 @@ export default function WhiteboardEditorPane({
         onExportSvg={() => void handleExportSvg()}
         onExportFile={handleExportExcalidrawFile}
         onRequestImportFile={() => fileInputRef.current?.click()}
+        onInsertReference={allowReferences ? () => setNotePickerOpen(true) : undefined}
+        onOpenReference={allowReferences && selectedReference ? () => void openReference() : undefined}
         onReloadFromConflict={handleReloadFromConflict}
         onToggleDesktopFocusMode={onToggleDesktopFocusMode}
         onOpenExecutionCenter={onOpenExecutionCenter}
       />
 
+      {notePickerOpen && allowReferences && excalidrawApiRef.current && (
+        <WhiteboardNotePicker
+          key={canvasKey}
+          sourceId={memo.id}
+          scope={localDataScope}
+          repository={repository}
+          canvas={excalidrawApiRef.current}
+          onClose={() => setNotePickerOpen(false)}
+        />
+      )}
       <input
         ref={fileInputRef}
         type="file"
