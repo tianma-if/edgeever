@@ -3866,6 +3866,7 @@ export const fr = {
     open: "Ouvrir la note partagée",
     openMarkdown: "Afficher le .md",
     markdownRawLabel: "Markdown brut",
+    copyTextLink: "Copier le lien du texte brut",
     copyMarkdownLink: "Copier le lien .md",
     markdownHint: "Idéal pour une référence IA ou pour l'importation dans d'autres applications",
     markdownPasswordProtectedHint: "Indisponible avec mot de passe",

@@ -3678,6 +3678,7 @@ export const zhTW = {
     open: "開啟分享頁",
     openMarkdown: "檢視 .md",
     markdownRawLabel: "原始 Markdown",
+    copyTextLink: "複製純文字連結",
     copyMarkdownLink: "複製 .md 連結",
     markdownHint: "適合 AI 對話引用或跨軟體匯入",
     markdownPasswordProtectedHint: "密碼保護下不可用",

@@ -3655,6 +3655,7 @@ export const enUS = {
     open: "Open shared note",
     openMarkdown: "View .md",
     markdownRawLabel: "Raw Markdown",
+    copyTextLink: "Copy plain text link",
     copyMarkdownLink: "Copy .md link",
     markdownHint: "Ideal for AI reference or importing into other apps",
     markdownPasswordProtectedHint: "Unavailable with password",

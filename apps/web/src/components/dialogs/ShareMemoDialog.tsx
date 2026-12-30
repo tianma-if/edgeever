@@ -1,3 +1,4 @@
+import { publicSharePlainText } from "@edgeever/shared/public-share-markdown";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, ExternalLink, Eye, FileCode2, Globe, LoaderCircle, Share2, Trash2, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -41,11 +42,13 @@ export const getPublicRawShareUrl = (segment: string, originOverride?: string | 
 export { memoShareQueryKey } from "@/lib/memo-share-query";
 
 export const ShareMemoDialog = ({
+  markdown,
   memoId,
   open,
   onOpenChange,
   initialTab = "public",
 }: {
+  markdown?: string;
   memoId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -67,7 +70,7 @@ export const ShareMemoDialog = ({
   const billingLink = isMobileAppShell() ? null : resolveBillingLink(session?.cloud?.billingUrl, desktopClient);
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
-  const [copyTarget, setCopyTarget] = useState<"link" | "password" | "both" | "markdown">("link");
+  const [copyTarget, setCopyTarget] = useState<"link" | "password" | "both" | "markdown" | "text">("link");
   const copyResetTimerRef = useRef<number | null>(null);
   const dialogContentRef = useRef<HTMLDivElement>(null);
   const autoCreateMemoRef = useRef<string | null>(null);
@@ -167,7 +170,7 @@ export const ShareMemoDialog = ({
   const formatViewedAt = (value: string) =>
     new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 
-  const markCopied = (target: "link" | "password" | "both" | "markdown", copied: boolean) => {
+  const markCopied = (target: "link" | "password" | "both" | "markdown" | "text", copied: boolean) => {
     setCopyTarget(target);
     setCopyState(copied ? "copied" : "error");
     if (copyResetTimerRef.current !== null) window.clearTimeout(copyResetTimerRef.current);
@@ -177,7 +180,7 @@ export const ShareMemoDialog = ({
     }, 3000);
   };
 
-  const copyValue = async (target: "link" | "password" | "both" | "markdown", value: string) => {
+  const copyValue = async (target: "link" | "password" | "both" | "markdown" | "text", value: string) => {
     markCopied(target, await copyTextToClipboard(value));
   };
 
@@ -322,6 +325,22 @@ export const ShareMemoDialog = ({
                 )}
               </Button>
             </div>
+
+            {!share.passwordProtected && markdown && publicSharePlainText(markdown) !== null && (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => void copyValue("text", rawUrl + "?format=text")}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  {t(copyTarget !== "text" || copyState === "idle" ? "sharing.copyTextLink"
+                    : copyState === "copied" ? "sharing.copied" : "sharing.copyFailed")}
+                </Button>
+              </div>
+            )}
 
             <ShareSlugControls
               slug={share.slug ?? null}

@@ -3679,6 +3679,7 @@ export const ru = {
     open: "Открыть общую заметку",
     openMarkdown: "Просмотр .md",
     markdownRawLabel: "Исходный Markdown",
+    copyTextLink: "Скопировать ссылку на простой текст",
     copyMarkdownLink: "Копировать ссылку .md",
     markdownHint: "Для ИИ-контекста и импорта в другие приложения",
     markdownPasswordProtectedHint: "Недоступно с паролем",

@@ -3668,6 +3668,7 @@ export const ja = {
     open: "共有ノートを開く",
     openMarkdown: ".md を表示",
     markdownRawLabel: "Raw Markdown",
+    copyTextLink: "プレーンテキストのリンクをコピー",
     copyMarkdownLink: ".md リンクをコピー",
     markdownHint: "AI での参照や他アプリへの取り込み向け",
     markdownPasswordProtectedHint: "パスワード設定時は利用不可",

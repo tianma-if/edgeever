@@ -3668,6 +3668,7 @@ export const pl = {
     open: "Otwórz udostępnioną notatkę",
     openMarkdown: "Zobacz .md",
     markdownRawLabel: "Surowy Markdown",
+    copyTextLink: "Kopiuj link do zwykłego tekstu",
     copyMarkdownLink: "Kopiuj link .md",
     markdownHint: "Do kontekstu AI lub importu do innych aplikacji",
     markdownPasswordProtectedHint: "Niedostępne z hasłem",

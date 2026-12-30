@@ -3678,6 +3678,7 @@ export const zhCN = {
     open: "打开分享页",
     openMarkdown: "查看 .md",
     markdownRawLabel: "原始 Markdown",
+    copyTextLink: "复制纯文本链接",
     copyMarkdownLink: "复制 .md 链接",
     markdownHint: "适合 AI 对话引用或跨软件导入",
     markdownPasswordProtectedHint: "密码保护下不可用",

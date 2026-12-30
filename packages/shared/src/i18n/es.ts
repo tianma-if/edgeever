@@ -3866,6 +3866,7 @@ export const es = {
     "open": "Abrir nota compartida",
     "openMarkdown": "Ver .md",
     "markdownRawLabel": "Markdown sin procesar",
+    "copyTextLink": "Copiar enlace de texto sin formato",
     "copyMarkdownLink": "Copiar enlace .md",
     "markdownHint": "Ideal para referencia de IA o importación en otras aplicaciones",
     "markdownPasswordProtectedHint": "No disponible con contraseña",
