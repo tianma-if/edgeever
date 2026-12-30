@@ -56,6 +56,7 @@ type MemoListCursor = {
   sort: MemoListSortMode;
   id: string;
   pinned?: number;
+  pinnedFirst?: false;
   updatedAt?: string;
   createdAt?: string;
   deletedAt?: string | null;
@@ -71,6 +72,7 @@ export type ListMemosInput = {
   scope?: string;
   userId?: string;
   hideRowPages?: boolean;
+  pinnedFirst?: boolean;
   includeTotal?: boolean;
   notebookId?: string;
   includeNotebookDescendants?: boolean;
@@ -159,10 +161,12 @@ const encodeMemoListCursor = (
   sort: MemoListSortMode,
   includeTrash: boolean,
   relaxed = false,
+  pinnedFirst = true,
 ) => {
   const cursor: MemoListCursor = { sort, id: memo.id };
   if (includeTrash) cursor.deletedAt = memo.deleted_at;
-  else cursor.pinned = memo.is_pinned;
+  else if (pinnedFirst) cursor.pinned = memo.is_pinned;
+  else cursor.pinnedFirst = false;
 
   if (sort === "created-desc" || sort === "created-asc") cursor.createdAt = memo.created_at;
   else if (isTitleSort(sort)) {
@@ -241,7 +245,9 @@ export const listMemos = async (
   const sort = normalizeMemoListSort(input.sort);
   const filter = normalizeMemoListFilter(input.filter);
   const limit = clampNumber(input.limit ?? DEFAULT_MEMO_LIST_LIMIT, 1, MAX_MEMO_LIST_LIMIT);
-  const cursor = decodeMemoListCursor(input.cursor, sort);
+  const pinnedFirst = input.pinnedFirst !== false || includeTrash || Boolean(query) || filter === "pinned";
+  const decoded = decodeMemoListCursor(input.cursor, sort);
+  const cursor = decoded && (decoded.pinnedFirst !== false) === pinnedFirst ? decoded : null;
   const deletedClause = includeTrash ? "m.is_deleted = 1" : "m.is_deleted = 0";
   // A pre-upgrade cursor finishes its original literal-order traversal.
   const indexed = !includeTrash && isTitleSort(sort) && (cursor
@@ -393,7 +399,7 @@ export const listMemos = async (
       memos,
       ...(input.includeTotal === false ? {} : { totalCount: totalCount ?? page.length }),
       nextCursor: rows.length > limit
-        ? encodeMemoListCursor(page[page.length - 1], sort, includeTrash, relaxed)
+        ? encodeMemoListCursor(page[page.length - 1], sort, includeTrash, relaxed, pinnedFirst)
         : null,
     };
   };
@@ -648,7 +654,26 @@ export const listMemos = async (
        LIMIT ?`,
     ).bind(...(ids ? [JSON.stringify(ids)] : []), ...binds, rowLimit).all<MemoSummaryRow>();
 
+  // Reuse the pin-prefixed indexes without a migration. SQLite merges the two
+  // sorted streams before LIMIT. Each resumes at the same (non-pin) cursor.
+  const plainRanges = (after: MemoListCursor | null): Range[] => {
+    if (!after) return [["1=1", []]];
+    const operator = sort.endsWith("-asc") ? ">" : "<";
+    if (isTitleSort(sort)) {
+      const key = after.titleKey ?? after.title ?? "";
+      return [
+        [`${titleSortExpression} = ? AND (${orderTable}.updated_at, ${orderTable}.id) < (?, ?)`,
+          [key, after.updatedAt ?? "", after.id]],
+        [`${titleSortExpression} ${operator} ?`, [key]],
+      ];
+    }
+    const created = sort.startsWith("created-");
+    return [[`(m.${created ? "created_at" : "updated_at"}, m.id) ${operator} (?, ?)`,
+      [(created ? after.createdAt : after.updatedAt) ?? "", after.id]]];
+  };
+
   const rangesFor = (cursor: MemoListCursor | null): Range[] => {
+    if (!pinnedFirst) return plainRanges(cursor);
     if ((allNotesUserId || hideRows) && !includeTrash && !isTitleSort(sort)) {
       // Fix the pin partition so either direction can seek into the same time index.
       const created = sort === "created-asc" || sort === "created-desc";
@@ -677,10 +702,10 @@ export const listMemos = async (
   };
 
   const readRows = async () => {
-    if (!hideRows && (!indexed || !cursor) && (!allNotesUserId || isTitleSort(sort))) {
+    if (pinnedFirst && !hideRows && (!indexed || !cursor) && (!allNotesUserId || isTitleSort(sort))) {
       return (await readPage(cursorConditions, cursorBinds, pageLimit)).results;
     }
-    if (!hideRows || visibleCount !== undefined) {
+    if (pinnedFirst && (!hideRows || visibleCount !== undefined)) {
       const result: MemoSummaryRow[] = [];
       const excluded = [...enabledEntries].filter(([, enabled]) => enabled).map(([id]) => id);
       for (const [condition, values] of rangesFor(cursor)) {
@@ -705,15 +730,22 @@ export const listMemos = async (
     while (ids.length < pageLimit) {
       let last: MemoListCursor | null = null;
       for (const [condition, values] of rangesFor(after)) {
-        const batch = await database.prepare(
-          `SELECT m.id, m.is_pinned AS pinned, m.created_at AS createdAt, m.updated_at AS updatedAt,
+        const keys = `SELECT ${orderTable}.id AS id, m.is_pinned AS pinned, m.created_at AS createdAt, ${orderTable}.updated_at AS updatedAt,
                   ${indexed ? "f.sort_key AS titleKey," : isTitleSort(sort) ? titleSortExpression + " AS title," : ""}
                   ${parentId} AS parent
            FROM memos m ${feedJoin}
-           WHERE ${baseConditions.join(" AND ")} AND ${condition}
-           ORDER BY ${getOrderBy()} LIMIT ?`,
-        ).bind(...baseBinds, ...values, batchSize).all<MemoListCursor & { parent: string | null }>();
-        await checkEntries(batch.results.map(row => row.parent));
+           WHERE ${baseConditions.join(" AND ")} AND ${condition}`;
+        const binds = [...baseBinds, ...values];
+        const sql = pinnedFirst ? keys
+          : [0, 1].map(pin => `${keys} AND ${orderTable}.is_pinned = ${pin}`).join(" UNION ALL ");
+        const direction = sort.endsWith("-asc") ? "ASC" : "DESC";
+        const plainOrder = isTitleSort(sort)
+          ? `${indexed ? "titleKey" : "title"} ${direction}, updatedAt DESC, id DESC`
+          : `${sort.startsWith("created-") ? "createdAt" : "updatedAt"} ${direction}, id ${direction}`;
+        const batch = await database.prepare(
+          `${sql} ORDER BY ${pinnedFirst ? getOrderBy() : plainOrder} LIMIT ?`,
+        ).bind(...(pinnedFirst ? binds : [...binds, ...binds]), batchSize).all<MemoListCursor & { parent: string | null }>();
+        if (hideRows) await checkEntries(batch.results.map(row => row.parent));
         for (const row of batch.results) {
           if (!row.parent || !enabledEntries.get(row.parent)) ids.push(row.id);
           if (ids.length === pageLimit) break;

@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { memoListOrder } from "./memo-list-order";
 import { expect, test } from "bun:test";
 import {
   buildClientSearchPlan,
@@ -8,6 +9,21 @@ import {
   isSyncMetadataInitialized,
   splitSyncBootstrapWriteBatches,
 } from "@edgeever/shared/mobile-native";
+
+test("applies pin priority before mobile SQLite pagination and preserves trash order", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec("CREATE TABLE notes(id, title, updated_at, created_at, is_pinned); INSERT INTO notes VALUES(1,'B',2,2,1),(2,'A',1,1,0),(3,'C',3,3,0)");
+    for (const sort of ["created-asc", "created-desc", "updated-asc", "updated-desc", "title-asc", "title-desc"] as const) {
+      const ids = (pinnedFirst?: boolean) => [0, 1, 2].map(offset =>
+        db.query<{ id: number }, [number]>(`SELECT id FROM notes ORDER BY ${memoListOrder({ sort, pinnedFirst })} LIMIT 1 OFFSET ?`).get(offset)?.id,
+      );
+      expect(ids()[0]).toBe(1);
+      expect(ids(false)).toEqual(sort.endsWith("asc") ? [2, 1, 3] : [3, 1, 2]);
+    }
+    expect(memoListOrder({ trash: true })).toBe("deleted_at DESC, id DESC");
+  } finally { db.close(); }
+});
 
 test("rebuilds the mobile mirror when the server change cursor rewinds", () => {
   expect(hasSyncCursorRewound(42, 7)).toBe(true);

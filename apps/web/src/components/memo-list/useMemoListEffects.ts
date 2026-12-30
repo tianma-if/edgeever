@@ -21,6 +21,7 @@ export type UseMemoListEffectsOptions = {
   filterOptionValues: MemoFilterMode[];
   sortMode: MemoSortMode;
   hideRowPages?: boolean;
+  pinnedFirst?: boolean;
   listDensity: MemoListDensity;
   isDesktopList: boolean;
   setIsDesktopList: (isDesktop: boolean) => void;
@@ -72,6 +73,7 @@ export function useMemoListEffects({
   filterOptionValues,
   sortMode,
   hideRowPages,
+  pinnedFirst,
   listDensity,
   isDesktopList,
   setIsDesktopList,
@@ -178,7 +180,7 @@ export function useMemoListEffects({
       skipSelectedMemoAutoScrollRef.current = false;
     }, 0);
     return () => window.clearTimeout(resetSkipTimer);
-  }, [filterMode, hideRowPages, listScrollRef, notebookId, search, sortMode, view]);
+  }, [filterMode, hideRowPages, pinnedFirst, listScrollRef, notebookId, search, sortMode, view]);
 
   useEffect(() => {
     if (!selectionMode || selectedMemoIds.size === 0) return;

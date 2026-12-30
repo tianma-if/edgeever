@@ -443,6 +443,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       scope?: MemoListScope;
       notebookId?: string | null;
       hideRowPages?: boolean;
+      pinnedFirst?: boolean;
       includeTotal?: boolean;
       includeDescendants?: boolean;
       q?: string;
@@ -493,6 +494,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         search.set("limit", String(params.limit));
       }
 
+      if (params.pinnedFirst === false) search.set("pinnedFirst", "0");
       if (params.hideRowPages !== undefined) search.set("hideRowPages", params.hideRowPages ? "1" : "0");
       if (params.includeTotal === false) search.set("includeTotal", "0");
       return request<ListMemosResponse>(`/api/v1/memos?${search.toString()}`);

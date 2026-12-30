@@ -125,6 +125,7 @@ export const WorkspaceScreen = ({
   const [memoView, setMemoView] = useState<MemoView>("notebook");
   const [memoFilterMode, setMemoFilterMode] = useState<MemoFilterMode>("all");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [pinnedFirst, setPinnedFirst] = useState(true);
   const [memoSortMode, setMemoSortMode] = useState<MemoSortMode>("updated-desc");
   const [selectedMemoId, setSelectedMemoId] = useState<string | null>(null);
   const [imageShareFromList, setImageShareFromList] = useState(false);
@@ -214,6 +215,7 @@ export const WorkspaceScreen = ({
     debouncedSearchText,
     memoFilterMode,
     memoSortMode,
+    pinnedFirst,
     memoView,
     queryClient,
     refreshSyncQueueItems,
@@ -572,7 +574,7 @@ export const WorkspaceScreen = ({
 
   useEffect(() => {
     clearSelection();
-  }, [activeNotebookId, clearSelection, memoFilterMode, memoSortMode, memoView, selectedTag]);
+  }, [activeNotebookId, clearSelection, memoFilterMode, memoSortMode, memoView, pinnedFirst, selectedTag]);
 
   const localUpdateMemoMutation = useMutation({
     mutationFn: async ({ localOnly = false, memo, payload }: { localOnly?: boolean; memo: MemoDetail; payload: MobileMemoUpdatePayload }) => {
@@ -962,6 +964,8 @@ export const WorkspaceScreen = ({
             setImageShareFromList(true);
             setSelectedMemoId(memo.id);
           }}
+          pinnedFirst={memoView === "notebook" && !searchActive ? pinnedFirst : undefined}
+          onPinnedFirstChange={setPinnedFirst}
           onSortModeChange={setMemoSortMode}
           revisionMemo={revisionMemo}
           safeAreaBottom={safeAreaInsets.bottom}

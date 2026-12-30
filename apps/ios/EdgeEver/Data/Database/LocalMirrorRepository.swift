@@ -9,6 +9,7 @@ struct LocalMemoListParams: Sendable {
     var tag: String? = nil
     var trash: Bool = false
     var sort: MemoSortMode = .updatedDesc
+    var pinnedFirst = true
     var filter: MemoFilterMode = .all
     var limit: Int = 50
     var offset: Int = 0
@@ -341,13 +342,14 @@ final class LocalMirrorRepository: @unchecked Sendable {
             if params.trash {
                 orderBy = "deleted_at DESC, id DESC"
             } else {
+                let prefix = params.pinnedFirst ? "is_pinned DESC, " : ""
                 switch params.sort {
-                case .updatedAsc: orderBy = "is_pinned DESC, updated_at ASC, id ASC"
-                case .createdDesc: orderBy = "is_pinned DESC, created_at DESC, id DESC"
-                case .createdAsc: orderBy = "is_pinned DESC, created_at ASC, id ASC"
-                case .titleAsc: orderBy = "is_pinned DESC, title COLLATE NOCASE ASC, updated_at DESC, id DESC"
-                case .titleDesc: orderBy = "is_pinned DESC, title COLLATE NOCASE DESC, updated_at DESC, id DESC"
-                case .updatedDesc: orderBy = "is_pinned DESC, updated_at DESC, id DESC"
+                case .updatedAsc: orderBy = prefix + "updated_at ASC, id ASC"
+                case .createdDesc: orderBy = prefix + "created_at DESC, id DESC"
+                case .createdAsc: orderBy = prefix + "created_at ASC, id ASC"
+                case .titleAsc: orderBy = prefix + "title COLLATE NOCASE ASC, updated_at DESC, id DESC"
+                case .titleDesc: orderBy = prefix + "title COLLATE NOCASE DESC, updated_at DESC, id DESC"
+                case .updatedDesc: orderBy = prefix + "updated_at DESC, id DESC"
                 }
             }
 

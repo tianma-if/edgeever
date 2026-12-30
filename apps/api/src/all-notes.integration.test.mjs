@@ -35,7 +35,14 @@ test("upgrades an existing workspace and applies the signed-in user's All notes 
     `);
     files.filter((file) => file >= "migrations/0117").forEach(apply);
     const db = createSelfHostedStorageAdapter(sqlite, "/tmp/unused-all-notes").db;
+    // Cursors issued before title indexing finishes must retain literal order.
+    const literal = { workspaceId: "ws", notebookId: "child", sort: "title-asc", pinnedFirst: false, limit: 7 };
+    const beforeIndex = await listMemos(db, literal);
     while (await backfillMemoTitleFeed(db)) {}
+    const afterIndex = await listMemos(db, { ...literal, cursor: beforeIndex.nextCursor });
+    expect([...beforeIndex.memos, ...afterIndex.memos].map(m => m.id)).toEqual(
+      sqlite.query("SELECT id FROM memos WHERE notebook_id='child' ORDER BY lower(title), updated_at DESC, id DESC LIMIT 14").all().map(m => m.id),
+    );
     const user = { actorType: "user", actorId: "alice" };
     const input = { workspaceId: "ws", userId: user.actorId, scope: "all-notes" };
     const books = (userId) => listNotebooks(db, "ws", undefined, userId);
@@ -75,6 +82,39 @@ test("upgrades an existing workspace and applies the signed-in user's All notes 
         expect(steps).not.toContain("TEMP B-TREE FOR ORDER BY");
       }
     }
+    expect(await count({ pinnedFirst: false, filter: "pinned" })).toBe(80);
+    const firstPinned = await listMemos(db, { ...input, limit: 1 });
+    const firstPlain = await listMemos(db, { ...input, pinnedFirst: false, limit: 1, cursor: firstPinned.nextCursor });
+    expect(firstPinned.memos[0].isPinned).toBe(true);
+    expect(firstPlain.memos[0].isPinned).toBe(false);
+    const reset = await listMemos(db, { ...input, limit: 1, cursor: firstPlain.nextCursor });
+    expect(reset.memos[0].id).toBe(firstPinned.memos[0].id);
+    for (const sort of ["updated-desc", "updated-asc", "created-desc", "created-asc", "title-asc", "title-desc"]) {
+      const direction = sort.endsWith("asc") ? "ASC" : "DESC";
+      const column = sort.startsWith("updated") ? "updated_at" : "created_at";
+      const expected = sqlite.query(sort.startsWith("title")
+        ? `SELECT id FROM memo_title_feed WHERE notebook_id='child' ORDER BY sort_key ${direction}, updated_at DESC, id DESC`
+        : `SELECT id FROM memos WHERE notebook_id='child' ORDER BY ${column} ${direction}, id ${direction}`).all();
+      sqlite.reads.length = 0;
+      const ids = [];
+      let cursor;
+      do {
+        const page = await listMemos(db, { ...input, sort, cursor, pinnedFirst: false, limit: 13, includeTotal: !cursor });
+        ids.push(...page.memos.map(memo => memo.id));
+        expect(ids.length).toBeLessThanOrEqual(expected.length);
+        cursor = page.nextCursor;
+      } while (cursor);
+      expect(ids).toEqual(expected.map(row => row.id));
+      const scans = sqlite.reads.filter(sql => sql.includes(" UNION ALL "));
+      expect(scans.length).toBeGreaterThan(1);
+      expect(sqlite.reads.filter(sql => sql.startsWith("SELECT COUNT(*)"))).toHaveLength(1);
+      for (const sql of new Set(scans)) {
+        const plan = sqlite.query("EXPLAIN QUERY PLAN " + sql);
+        const steps = plan.all(...Array(plan.paramsCount).fill(null)).map(step => step.detail).join("\n");
+        expect(steps).toContain("MERGE (UNION ALL)");
+        expect(steps).not.toContain("TEMP B-TREE FOR ORDER BY");
+      }
+    }
     await setHidden("child", true);
     expect(await count({})).toBe(0);
     await setHidden("parent", false);
@@ -95,6 +135,7 @@ test("upgrades an existing workspace and applies the signed-in user's All notes 
     const row = async (options) => (await parentList(options)).memos.find(memo => memo.id === "note-1");
     expect((await row({})).rowSource).toEqual({ id: "note-2", title: "Record 2" });
     expect((await parentList({ hideRowPages: true })).totalCount).toBe(159);
+    expect(await row({ hideRowPages: true, pinnedFirst: false })).toBeUndefined();
     sqlite.exec("INSERT INTO memo_tags(memo_id,workspace_id,name,normalized_name) VALUES ('note-1','ws','Row','row')");
     expect((await row({ tag: "Row", hideRowPages: true })).rowSource.id).toBe("note-2");
     sqlite.exec("UPDATE memos SET is_deleted=1 WHERE id='note-1'");

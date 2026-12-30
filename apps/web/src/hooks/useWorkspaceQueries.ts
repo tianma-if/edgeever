@@ -253,6 +253,14 @@ export function useWorkspaceQueries({
     scope: memoView === "notebook" ? "all-notes" : undefined,
     notebookId: selectedNotebookId, q: search, tag: selectedTag,
   });
+  const pinPreferenceKey = `edgeever.pinnedFirst.${preferenceScope}`;
+  const storedPinnedFirst = useMemo(() => {
+    try { return localStorage.getItem(pinPreferenceKey) !== "0"; } catch { return true; }
+  }, [pinPreferenceKey]);
+  const [pinPreference, setPinPreference] = useState({ key: pinPreferenceKey, enabled: storedPinnedFirst });
+  const canSortPins = memoView === "notebook" && !search.trim();
+  const pinnedFirst = !canSortPins || (pinPreference.key === pinPreferenceKey
+    ? pinPreference.enabled : storedPinnedFirst);
   const rowPreferenceKey = `edgeever.hideRowPages.${preferenceScope}`;
   const storedRowPreference = useMemo(() => {
     try { return localStorage.getItem(rowPreferenceKey) === "1"; } catch { return false; }
@@ -287,6 +295,7 @@ export function useWorkspaceQueries({
       listScope,
       listScope ? hiddenNotebookIds : undefined,
       hideRowPages,
+      pinnedFirst,
     ],
     enabled: !startupNotebookTarget && (memoView !== "shared" || (sharedWithMeAvailable && isOnline)),
     queryFn: async ({ pageParam }) => {
@@ -314,6 +323,7 @@ export function useWorkspaceQueries({
         trash: memoView === "trash",
         filter: memoFilterMode,
         sort: memoSortMode,
+        pinnedFirst,
         offset: pageParam ? Number(pageParam) : 0,
       });
     },
@@ -346,9 +356,9 @@ export function useWorkspaceQueries({
 
     const loadedMemos = Array.from(memoMap.values());
     return memoView === "notebook" && window.edgeeverDesktop?.isAvailable && (memoSortMode === "title-asc" || memoSortMode === "title-desc")
-      ? sortTitleMemoSummaries(loadedMemos, memoSortMode, true)
+      ? sortTitleMemoSummaries(loadedMemos, memoSortMode, pinnedFirst)
       : loadedMemos;
-  }, [memosQuery.data?.pages, mobileEditorReturnPreview, memoSortMode, memoView]);
+  }, [memosQuery.data?.pages, mobileEditorReturnPreview, memoSortMode, memoView, pinnedFirst]);
 
   const totalMemoCount = memosQuery.data?.pages[0]?.totalCount ?? memos.length;
   const handleLoadMoreMemos = useCallback(() => {
@@ -577,6 +587,10 @@ export function useWorkspaceQueries({
     showSharedWithMeEntry,
     sharedNotebooks,
     listScope,
+    pinPreferenceKey,
+    setPinPreference,
+    canSortPins,
+    pinnedFirst,
     rowPreferenceKey,
     setRowPreference,
     canHideRows,

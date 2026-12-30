@@ -47,17 +47,19 @@ const ActionSheetItem = ({
 
 const SheetOptionRow = ({
   active,
+  toggle = false,
   icon,
   label,
   onPress,
 }: {
   active: boolean;
+  toggle?: boolean;
   icon?: ReactNode;
   label: string;
   onPress: () => void;
 }) => (
   <Pressable
-    accessibilityRole="radio"
+    accessibilityRole={toggle ? "checkbox" : "radio"}
     accessibilityState={{ checked: active }}
     onPress={onPress}
     style={[styles.sheetOptionRow, active && styles.sheetOptionRowActive]}
@@ -83,6 +85,8 @@ export const NotesActionsModal = ({
   onEnterSelection,
   onMemoListDensityChange,
   onOpenTagFilter,
+  pinnedFirst,
+  onPinnedFirstChange,
   onSortModeChange,
   selectionMode,
   visible,
@@ -99,6 +103,8 @@ export const NotesActionsModal = ({
   onEnterSelection: () => void;
   onMemoListDensityChange: (density: MobileMemoListDensity) => void;
   onOpenTagFilter: () => void;
+  pinnedFirst?: boolean;
+  onPinnedFirstChange: (enabled: boolean) => void;
   onSortModeChange: (sortMode: MemoSortMode) => void;
   selectionMode: boolean;
   visible: boolean;
@@ -168,6 +174,9 @@ export const NotesActionsModal = ({
             />
             <View style={styles.listActionDivider} />
             <Text style={styles.actionSheetSectionTitle}>排序方式</Text>
+            {pinnedFirst !== undefined && (
+              <SheetOptionRow toggle active={pinnedFirst} label="置顶始终靠前" onPress={() => onPinnedFirstChange(!pinnedFirst)} />
+            )}
             <SheetOptionRow active={memoSortMode === "updated-desc"} label="最近更新" onPress={() => onSortModeChange("updated-desc")} />
             <SheetOptionRow active={memoSortMode === "updated-asc"} label="最早更新" onPress={() => onSortModeChange("updated-asc")} />
             <SheetOptionRow active={memoSortMode === "created-desc"} label="创建时间" onPress={() => onSortModeChange("created-desc")} />

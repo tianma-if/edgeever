@@ -308,6 +308,24 @@ describe("local mirror", () => {
     }
   });
 
+  test("changing pin priority rebuilds the All notes order before slicing pages", async () => {
+    const scope = createLocalDataScope("https://notes.example.org", "reader");
+    const order = { key: "", ids: [] };
+    for (const [index, title] of ["A", "B", "C"].entries()) {
+      const memo = await createLocalMemo(scope, { notebookId: "inbox", title });
+      const date = `2026-01-0${index + 1}T00:00:00.000Z`;
+      await putLocalMemo(scope, { ...memo, createdAt: date, updatedAt: date, isPinned: title === "B" });
+    }
+    for (const sort of ["updated-desc", "updated-asc", "created-desc", "created-asc", "title-asc", "title-desc"]) {
+      const page = async (options) => (await listLocalMemos(scope, { scope: "all-notes", sort, limit: 1, ...options }, order)).memos[0].title;
+      expect(await page({})).toBe("B");
+      expect(await page({ offset: 1, pinnedFirst: false })).toBe("B");
+      expect(await page({ pinnedFirst: false })).toBe(sort.endsWith("asc") ? "A" : "C");
+      expect(await page({ offset: 2, pinnedFirst: false })).toBe(sort.endsWith("asc") ? "C" : "A");
+      expect(await page({ pinnedFirst: false, filter: "pinned" })).toBe("B");
+    }
+  });
+
   test("a late update acknowledgement cannot resurrect a soft-deleted or permanently deleted memo", async () => {
     const scope = createLocalDataScope("https://notes.example.org", "user-1");
     const memo = await createLocalMemo(scope, { notebookId: "inbox", title: "Original" });

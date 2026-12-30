@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
+import { updateMemoSummaryInLists } from "./memo-list-cache.ts";
 import {
   applyMemoRemovalToCache,
   applySavedMemoToWorkspaceCache,
@@ -26,6 +27,25 @@ const memo = (id, notebookId, isDeleted = false) => ({
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   deletedAt: isDeleted ? "2026-01-02T00:00:00.000Z" : null,
+});
+
+test("cached updates honor each pin preference across loaded pages", () => {
+  const client = new QueryClient();
+  const pinned = { ...memo("B", "nb"), isPinned: true };
+  const newest = { ...memo("C", "nb"), updatedAt: "2026-01-03T00:00:00.000Z" };
+  const key = enabled => ["memos", "notebook", null, "", "all", "updated-desc", [], null, "all-notes", [], false, enabled];
+  for (const enabled of [true, false]) {
+    client.setQueryData(key(enabled), {
+      pages: [newest, pinned].map(item => ({ memos: [item], totalCount: 2, nextCursor: null })),
+      pageParams: [null, "1"],
+    });
+  }
+  updateMemoSummaryInLists(client, pinned);
+  const ids = enabled => client.getQueryData(key(enabled)).pages.flatMap(page => page.memos.map(m => m.id));
+  expect(ids(true)).toEqual(["B", "C"]);
+  expect(ids(false)).toEqual(["C", "B"]);
+  updateMemoSummaryInLists(client, { ...memo("A", "nb"), updatedAt: "2025-01-01T00:00:00.000Z" });
+  expect(ids(false)).toEqual(["C", "B", "A"]);
 });
 
 describe("optimistic memo removal cache", () => {

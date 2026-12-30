@@ -2847,6 +2847,7 @@ export const ja = {
     bulkActions: "一括操作",
     listOptions: "一覧オプション",
     filterTitle: "絞り込み：{{label}}",
+    pinnedFirst: "固定したノートを先頭に",
     sortTitle: "並び順：{{label}}",
     viewTitle: "表示：{{label}}",
     previewList: "プレビューカード",

@@ -9,6 +9,7 @@ final class WorkspaceStore {
     var selectedNotebookId: String?
     var searchText = ""
     var sort: MemoSortMode = .updatedDesc
+    var pinnedFirst = true
     var filter: MobileMemoFilterMode = .all
     var selectedTag: String?
     var totalCount = 0
@@ -90,6 +91,7 @@ final class WorkspaceStore {
                 q: searchText,
                 tag: selectedTag,
                 sort: sort,
+                pinnedFirst: pinnedFirst || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                 filter: filter.toMemoFilterMode(),
                 limit: 50,
                 offset: offset

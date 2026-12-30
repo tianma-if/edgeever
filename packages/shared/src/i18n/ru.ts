@@ -2858,6 +2858,7 @@ export const ru = {
     bulkActions: "Массовые действия",
     listOptions: "Параметры списка",
     filterTitle: "Фильтр: {{label}}",
+    pinnedFirst: "Сначала закреплённые",
     sortTitle: "Сортировка: {{label}}",
     viewTitle: "Вид: {{label}}",
     previewList: "Карточки с превью",

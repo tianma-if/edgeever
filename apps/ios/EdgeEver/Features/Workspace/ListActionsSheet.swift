@@ -94,6 +94,17 @@ struct ListActionsSheet: View {
 
                     divider
                     sectionTitle(env.preferences.t("排序方式", en: "Sort by", pl: "Sortuj według"))
+                    if store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Toggle(
+                            env.preferences.t("置顶始终靠前", en: "Pinned notes first", ja: "固定したノートを先頭に", pl: "Przypięte na początku"),
+                            isOn: Binding(get: { store.pinnedFirst }, set: { enabled in
+                                store.pinnedFirst = enabled
+                                store.reload(env: env)
+                            })
+                        )
+                        .tint(.primary)
+                        .padding(.horizontal, 12)
+                    }
                     optionRow(
                         active: store.sort == .updatedDesc,
                         icon: nil,

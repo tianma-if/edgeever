@@ -176,6 +176,8 @@ export const MobileListActionsSheet = ({
   onOpenTags,
   onOpenTrash,
   onListDensityChange,
+  pinnedFirst,
+  onPinnedFirstChange,
   onSortModeChange,
 }: {
   canSelectMemos: boolean;
@@ -194,6 +196,8 @@ export const MobileListActionsSheet = ({
   onOpenTags: () => void;
   onOpenTrash: () => void;
   onListDensityChange: (value: MemoListDensity) => void;
+  pinnedFirst?: boolean;
+  onPinnedFirstChange?: (enabled: boolean) => void;
   onSortModeChange: (value: MemoSortMode) => void;
 }) => {
   const { t } = useTranslation();
@@ -267,6 +271,12 @@ export const MobileListActionsSheet = ({
 
           <div className="my-2 h-px bg-slate-100" />
           <div className="px-3 py-2 text-xs font-semibold text-slate-400">{t("mobileSheets.sortMode")}</div>
+          {pinnedFirst !== undefined && (
+            <label className="flex h-11 cursor-pointer items-center justify-between gap-3 px-3 text-sm font-medium text-slate-800">
+              {t("memoList.pinnedFirst")}
+              <Switch checked={pinnedFirst} onCheckedChange={onPinnedFirstChange} />
+            </label>
+          )}
           {mobileSortOptions.map((option) => (
             <button
               key={option.value}

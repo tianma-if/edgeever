@@ -3046,6 +3046,7 @@ export const es = {
     "bulkActions": "Acciones por lote",
     "listOptions": "Opciones de lista",
     "filterTitle": "Filtro: {{label}}",
+    "pinnedFirst": "Notas fijadas primero",
     "sortTitle": "Orden: {{label}}",
     "viewTitle": "Vista: {{label}}",
     "previewList": "Tarjetas con vista previa",

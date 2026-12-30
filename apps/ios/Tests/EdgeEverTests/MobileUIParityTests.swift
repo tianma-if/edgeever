@@ -633,8 +633,14 @@ final class MobileUIParityTests: XCTestCase {
         )
         let pinnedOnly = try mirror.listMemos(
             scope: scope,
-            params: LocalMemoListParams(filter: .pinned)
+            params: LocalMemoListParams(pinnedFirst: false, filter: .pinned)
         )
+        let first = try mirror.listMemos(scope: scope, params: LocalMemoListParams(limit: 1))
+        XCTAssertEqual(first.memos.map(\.id), ["p1"])
+        let latest = try mirror.listMemos(scope: scope, params: LocalMemoListParams(pinnedFirst: false, limit: 1))
+        XCTAssertEqual(latest.memos.map(\.id), ["p2"])
+        let next = try mirror.listMemos(scope: scope, params: LocalMemoListParams(pinnedFirst: false, limit: 1, offset: 1))
+        XCTAssertEqual(next.memos.map(\.id), ["p1"])
         XCTAssertEqual(pinnedOnly.memos.map(\.id), ["p1"])
         let tagged = try mirror.listMemos(
             scope: scope,

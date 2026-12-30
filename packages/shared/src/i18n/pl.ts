@@ -2847,6 +2847,7 @@ export const pl = {
     bulkActions: "Działania zbiorcze",
     listOptions: "Opcje listy",
     filterTitle: "Filtr: {{label}}",
+    pinnedFirst: "Przypięte na początku",
     sortTitle: "Sortowanie: {{label}}",
     viewTitle: "Widok: {{label}}",
     previewList: "Karty z podglądem",

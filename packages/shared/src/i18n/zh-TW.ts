@@ -2858,6 +2858,7 @@ export const zhTW = {
     bulkActions: "批次操作",
     listOptions: "列表選項",
     filterTitle: "篩選：{{label}}",
+    pinnedFirst: "置頂一律優先",
     sortTitle: "排序：{{label}}",
     viewTitle: "檢視：{{label}}",
     previewList: "摘要卡片",
