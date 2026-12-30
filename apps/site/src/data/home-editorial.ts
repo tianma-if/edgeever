@@ -144,7 +144,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       headlineAccent: "开源云笔记",
       headlineSuffix: "",
       subtitle:
-        "支持多端瞬时同步，保留经典三栏效率，内置多维表格、白板、图表与原生 MCP / ACP。支持官方托管云开箱即用，也可免费自托管于 Cloudflare 或 Docker。",
+        "多端瞬时同步，经典三栏体验，内置多维表格、白板、图表与原生 MCP / ACP。开箱即用，亦可自托管于 Cloudflare 或 Docker。",
       platforms: [
         { id: "macos", label: "macOS", caption: "Electron + Rust + 本地 SQLite，支持多窗口与本机 ACP", cta: "下载 macOS 版" },
         { id: "windows", label: "Windows", caption: "x64 客户端，支持资源管理器右键发送与自动更新", cta: "下载 Windows 版" },
@@ -354,7 +354,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       headlineAccent: "開源雲端筆記",
       headlineSuffix: "",
       subtitle:
-        "支援多端瞬時同步，保留經典三欄效率，內建多維表格、白板、圖表與原生 MCP / ACP。支援官方託管雲開箱即用，也可免費自託管於 Cloudflare 或 Docker。",
+        "多端瞬時同步，經典三欄體驗，內建多維表格、白板、圖表與原生 MCP / ACP。開箱即用，亦可自託管於 Cloudflare 或 Docker。",
       platforms: [
         { id: "macos", label: "macOS", caption: "Electron + Rust + 本機 SQLite，支援多視窗與本機 ACP", cta: "下載 macOS 版" },
         { id: "windows", label: "Windows", caption: "x64 用戶端，支援檔案總管右鍵傳送與自動更新", cta: "下載 Windows 版" },
@@ -564,7 +564,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       headlineAccent: "cloud notes",
       headlineSuffix: "",
       subtitle:
-        "Instant all-platform sync in a classic three-pane workspace, with rich visual notes and native MCP & ACP. Ready to use on Official Cloud, or self-hosted free on Cloudflare or Docker.",
+        "Instant all-platform sync in a classic three-pane workspace, with rich visual notes and native MCP & ACP. Ready out of the box, or self-hosted on Cloudflare or Docker.",
       platforms: [
         { id: "macos", label: "macOS", caption: "Electron + Rust + local SQLite, multi-window & native ACP", cta: "Download for macOS" },
         { id: "windows", label: "Windows", caption: "Windows x64 desktop client with local SQLite & auto-updates", cta: "Download for Windows" },
@@ -774,7 +774,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       headlineAccent: "open source",
       headlineSuffix: " con IA",
       subtitle:
-        "Sincronización instantánea multiplataforma en un espacio clásico de tres paneles, con notas visuales y MCP / ACP nativos. Listo en Cloud oficial o autohospedado gratis en Cloudflare o Docker.",
+        "Sincronización instantánea multiplataforma en un espacio clásico de tres paneles, con notas visuales y MCP / ACP nativos. Listo para usar al instante, o autohospedado en Cloudflare o Docker.",
       platforms: [
         { id: "macos", label: "macOS", caption: "Electron + Rust + SQLite local, multiventana y ACP nativo", cta: "Descargar para macOS" },
         { id: "windows", label: "Windows", caption: "Cliente x64 con SQLite local y actualizaciones automáticas", cta: "Descargar para Windows" },
@@ -945,7 +945,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       headlineAccent: "Cloud-Notizen",
       headlineSuffix: "",
       subtitle:
-        "Sofortige Multi-Device-Synchronisation im klassischen Drei-Spalten-Layout, mit visuellen Notizen sowie nativem MCP & ACP. Sofort startklar in der Official Cloud oder kostenlos selbst gehostet.",
+        "Sofortige Multi-Device-Synchronisation im klassischen Drei-Spalten-Layout, mit visuellen Notizen sowie nativem MCP & ACP. Sofort einsatzbereit oder selbst gehostet auf Cloudflare oder Docker.",
       platforms: [
         { id: "macos", label: "macOS", caption: "Electron + Rust + lokales SQLite, Multi-Window & natives ACP", cta: "Für macOS laden" },
         { id: "windows", label: "Windows", caption: "Windows-x64-Client mit lokalem SQLite & Auto-Updates", cta: "Für Windows laden" },
@@ -1116,7 +1116,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       headlineAccent: "natives IA",
       headlineSuffix: "",
       subtitle:
-        "Synchronisation instantanée sur tous vos appareils dans un espace à trois volets, avec notes visuelles et MCP / ACP natifs. Prêt sur le Cloud officiel ou auto-hébergé gratuitement.",
+        "Synchronisation instantanée sur tous vos appareils dans un espace à trois volets, avec notes visuelles et MCP / ACP natifs. Prêt à l'emploi, ou auto-hébergé sur Cloudflare ou Docker.",
       platforms: [
         { id: "macos", label: "macOS", caption: "Electron + Rust + SQLite local, multi-fenêtres et ACP natif", cta: "Télécharger pour macOS" },
         { id: "windows", label: "Windows", caption: "Client Windows x64 avec SQLite local et mises à jour auto", cta: "Télécharger pour Windows" },
@@ -1287,7 +1287,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       headlineAccent: "オープンソースノート",
       headlineSuffix: "",
       subtitle:
-        "全端末の即時同期と定番の 3 ペイン構成。テーブル・ホワイトボード・図解、ネイティブ MCP / ACP を備え、公式クラウドですぐ使うことも Cloudflare / Docker で無料セルフホストすることも可能です。",
+        "全端末の即時同期と定番の 3 ペイン構成。テーブル・ホワイトボード・図解、ネイティブ MCP / ACP を備え、すぐ使い始めることも Cloudflare / Docker でセルフホストすることも可能です。",
       platforms: [
         { id: "macos", label: "macOS", caption: "Electron + Rust + ローカル SQLite、マルチウィンドウ・ACP 対応", cta: "macOS 版をダウンロード" },
         { id: "windows", label: "Windows", caption: "Windows x64 版、ローカル SQLite・自動アップデート対応", cta: "Windows 版をダウンロード" },
@@ -1458,7 +1458,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       headlineAccent: "z AI",
       headlineSuffix: "",
       subtitle:
-        "Błyskawiczna synchronizacja na wszystkich urządzeniach w klasycznym układzie trzech paneli, z notatkami wizualnymi oraz MCP i ACP. Gotowe w oficjalnym Cloud lub za darmo na Cloudflare i w Dockerze.",
+        "Błyskawiczna synchronizacja na wszystkich urządzeniach w klasycznym układzie trzech paneli, z notatkami wizualnymi oraz MCP i ACP. Gotowe od razu do użycia lub do samodzielnego hostingu na Cloudflare i w Dockerze.",
       platforms: [
         { id: "macos", label: "macOS", caption: "Electron + Rust + lokalny SQLite, wiele okien i natywne ACP", cta: "Pobierz na macOS" },
         { id: "windows", label: "Windows", caption: "Klient Windows x64 z lokalnym SQLite i autoaktualizacją", cta: "Pobierz na Windows" },
@@ -1629,7 +1629,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       headlineAccent: "с ИИ",
       headlineSuffix: "",
       subtitle:
-        "Мгновенная синхронизация на всех устройствах в классическом трёхпанельном интерфейсе, визуальные заметки и нативные MCP / ACP. Готово в официальном Cloud или бесплатно на Cloudflare и в Docker.",
+        "Мгновенная синхронизация на всех устройствах в классическом трёхпанельном интерфейсе, визуальные заметки и нативные MCP / ACP. Готово к работе сразу или для самостоятельного хостинга на Cloudflare и в Docker.",
       platforms: [
         { id: "macos", label: "macOS", caption: "Electron + Rust + локальный SQLite, многооконность и ACP", cta: "Скачать для macOS" },
         { id: "windows", label: "Windows", caption: "Клиент Windows x64 с локальным SQLite и автообновлением", cta: "Скачать для Windows" },
