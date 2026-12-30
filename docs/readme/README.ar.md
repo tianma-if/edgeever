@@ -3,7 +3,7 @@
     <img src="../../assets/brand/edgeever-icon.svg" alt="شعار EdgeEver" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>تطبيق ملاحظات مبني على الذكاء الاصطناعي من الأساس (AI-native) وبديل لـ Notion و Obsidian و Evernote. مزامنة فورية عبر جميع المنصات، وملاحظات غنية (جداول وسبورات بيضاء وخرائط ذهنية ومخططات وملصقات)، وموصّلات خارجية (connectors)، وأداة قص الويب، و MCP. جاهز للاستخدام عبر السحابة الرسمية أو بالاستضافة الذاتية مفتوحة المصدر على Cloudflare أو Docker.</b>
+    <b>تطبيق ملاحظات مبني على الذكاء الاصطناعي من الأساس (AI-native) وبديل لـ Notion و Obsidian و Evernote. مزامنة فورية عبر جميع المنصات، وملاحظات غنية (جداول وسبورات بيضاء وخرائط ذهنية ومخططات وملصقات)، وموصّلات خارجية (connectors)، وأداة قص الويب، و MCP. جاهز للاستخدام فورًا أو بالاستضافة الذاتية على Cloudflare أو Docker.</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -21,7 +21,7 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a> | <b>العربية</b>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ جرّب السحابة الرسمية</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 ابدأ مجانًا</a></strong> &nbsp;|&nbsp;
     <a href="#النشر">🛠️ الاستضافة الذاتية</a> &nbsp;|&nbsp;
     <a href="#تطبيقات-لجميع-المنصات-وإضافة-المتصفح">📱 التطبيقات والإضافة</a> &nbsp;|&nbsp;
     <a href="../../docs/note-migration-guide.en-US.md">📥 ترحيل الملاحظات</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="معاينة مساحة عمل EdgeEver — جرّب السحابة الرسمية" width="800" />
+      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="معاينة مساحة عمل EdgeEver — ابدأ التجربة المجانية" width="800" />
     </a>
   </p>
 </div>
@@ -37,11 +37,11 @@
 يُعدّ EdgeEver مساحة عمل حديثة ومفتوحة المصدر للملاحظات وقاعدة المعرفة. تحافظ على سير العمل الكلاسيكي عالي الكفاءة ذي الألواح الثلاثة (عرض الشجرة · قائمة الملاحظات · المحرر)، وتوفّر في الوقت نفسه بنية بيانات مفتوحة وتكاملًا سلسًا مع وكلاء الذكاء الاصطناعي (AI Agents)، لتمنحك ملكية كاملة لبياناتك وإنتاجية ذكية.
 
 > [!TIP]
-> **هل تريد استخدام EdgeEver دون إدارة الخوادم؟** جرّب **[EdgeEver Cloud الرسمي](https://app.edgeever.app/?ref=gh-readme-top)** — سجّل الدخول واحصل فورًا على مزامنة غير محدودة عبر الحاسوب والهاتف والويب، مع تحديثات تلقائية ونسخ احتياطية سحابية للاستعادة.
+> **هل تريد استخدام EdgeEver دون إدارة الخوادم؟** **[ابدأ استخدام EdgeEver فورًا](https://app.edgeever.app/?ref=gh-readme-top)** — سجّل الدخول واحصل فورًا على مزامنة غير محدودة عبر الحاسوب والهاتف والويب، مع تحديثات تلقائية ونسخ احتياطية سحابية للاستعادة.
 > - يشمل تجربة مجانية لمدة 30 يومًا · صدّر كل بياناتك دون فقدان أو انتقل إلى الاستضافة الذاتية في أي وقت. **بلا تقييد للبيانات، ولا تُستخدم ملاحظاتك أبدًا لتدريب الذكاء الاصطناعي.**
 > - 🎉 **خصم العام الجديد 25%** (حتى 2027-01-15): ~~&lrm;$48~~ **&lrm;$36/سنة** (&lrm;$3/شهر، باقة سنوية لمرة واحدة **دون تجديد تلقائي** واسترداد كامل خلال 14 يومًا) · **[ابدأ التجربة المجانية ←](https://app.edgeever.app/?ref=gh-readme-top)** · [عرض الباقات والأسعار](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
-> **تفضّل الاستضافة الذاتية؟** انشر قاعدة الكود مفتوحة المصدر نفسها بموجب AGPL-3.0 مجانًا على حسابك في Cloudflare أو عبر Docker على VPS / NAS ([دليل النشر](#النشر)). إذا أفادك EdgeEver، فادعمنا بنجمة ⭐ **Star**!
+> **تفضّل الاستضافة الذاتية؟** انشر قاعدة الكود مفتوحة المصدر نفسها بموجب AGPL-3.0 على حسابك في Cloudflare أو عبر Docker على VPS / NAS ([دليل النشر](#النشر)). إذا أفادك EdgeEver، فادعمنا بنجمة ⭐ **Star**!
 
 ## لماذا EdgeEver
 

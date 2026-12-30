@@ -3,7 +3,7 @@
     <img src="../../assets/brand/edgeever-icon.svg" alt="EdgeEver Logo" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>KI-native Notiz-App & Notion/Obsidian/Evernote-Alternative. Sofortige plattformübergreifende Synchronisierung, vielfältige Notizen (Tabellen, Whiteboards, Mindmaps, Diagramme, Poster), externe Konnektoren, Web Clipper & MCP. Sofort startklar in der offiziellen Cloud oder Open-Source-Self-Hosting über Cloudflare oder Docker.</b>
+    <b>KI-native Notiz-App & Notion/Obsidian/Evernote-Alternative. Sofortige plattformübergreifende Synchronisierung, vielfältige Notizen (Tabellen, Whiteboards, Mindmaps, Diagramme, Poster), externe Konnektoren, Web Clipper & MCP. Sofort einsatzbereit oder selbst gehostet über Cloudflare oder Docker.</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -21,7 +21,7 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <b>Deutsch</b> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ Offizielle Cloud testen</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Kostenlos testen</a></strong> &nbsp;|&nbsp;
     <a href="#bereitstellung">🛠️ Self-Hosting</a> &nbsp;|&nbsp;
     <a href="#clients-und-erweiterung">📱 Clients &amp; Erweiterung</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Notizen migrieren</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver Arbeitsbereich-Vorschau — Offizielle Cloud testen" width="800" />
+      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver Arbeitsbereich-Vorschau — Kostenlos testen" width="800" />
     </a>
   </p>
 </div>
@@ -37,11 +37,11 @@
 EdgeEver ist ein moderner, quelloffener Arbeitsbereich für Notizen und persönliches Wissensmanagement. Es bewahrt den klassischen, hocheffizienten Drei-Spalten-Produktivitäts-Workflow (Verzeichnisbaum · Notizliste · Editor) und bietet gleichzeitig eine offene Datenarchitektur sowie nahtlose KI-Agenten-Integration für vollständige Datenhoheit und intelligente Produktivität.
 
 > [!TIP]
-> **EdgeEver nutzen, ohne Server zu verwalten?** Teste **[EdgeEver Official Cloud](https://app.edgeever.app/?ref=gh-readme-top)** – einfach anmelden und sofort unbegrenzte Desktop-, Mobil- und Web-Geräte synchronisieren, inklusive automatischer Updates und Cloud-Wiederherstellungs-Backups.
+> **EdgeEver nutzen, ohne Server zu verwalten?** **[Jetzt direkt mit EdgeEver starten](https://app.edgeever.app/?ref=gh-readme-top)** – einfach anmelden und sofort unbegrenzte Desktop-, Mobil- und Web-Geräte synchronisieren, inklusive automatischer Updates und Cloud-Wiederherstellungs-Backups.
 > - Mit 30-tägiger kostenloser Testphase · Exportiere jederzeit alles verlustfrei oder wechsle zum Self-Hosting. **Kein Daten-Lock-in, und deine Notizen werden niemals für KI-Training verwendet.**
 > - 🎉 **Neujahrs-Frühbucherrabatt 25 %** (bis 15.01.2027): ~~$48~~ **$36/Jahr** ($3/Monat, Einmal-Jahrespass **ohne automatische Verlängerung** & 14 Tage Geld-zurück-Garantie) · **[Kostenlos testen →](https://app.edgeever.app/?ref=gh-readme-top)** · [Preise ansehen](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
-> **Lieber selbst hosten?** Stelle exakt dieselbe AGPL-3.0-Codebasis kostenlos im eigenen Cloudflare-Konto oder per Docker auf VPS / NAS bereit ([Bereitstellungsleitfaden](#bereitstellung)). Wenn dir EdgeEver hilft, freuen wir uns über einen ⭐ **Star**!
+> **Lieber selbst hosten?** Stelle exakt dieselbe AGPL-3.0-Codebasis im eigenen Cloudflare-Konto oder per Docker auf VPS / NAS bereit ([Bereitstellungsleitfaden](#bereitstellung)). Wenn dir EdgeEver hilft, freuen wir uns über einen ⭐ **Star**!
 
 ## Warum EdgeEver
 

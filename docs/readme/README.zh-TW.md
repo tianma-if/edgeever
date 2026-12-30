@@ -3,7 +3,7 @@
     <img src="../../assets/brand/edgeever-icon.svg" alt="EdgeEver Logo" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>AI 原生筆記應用與 Notion / Obsidian / Evernote 替代方案。支援全平台瞬時同步、多形態富筆記（多維表格、白板、心智圖、圖表、海報）、外部連接器、網頁擷取與原生 MCP。支援官方雲開箱即用，也可透過 Cloudflare 或 Docker 開源自託管。</b>
+    <b>AI 原生筆記應用與 Notion / Obsidian / Evernote 替代方案。支援全平台瞬時同步、多形態富筆記（多維表格、白板、心智圖、圖表、海報）、外部連接器、網頁擷取與原生 MCP。開箱即用，亦可自託管於 Cloudflare 或 Docker。</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -21,7 +21,7 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <b>繁體中文</b> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ 官方託管雲</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 免費試用</a></strong> &nbsp;|&nbsp;
     <a href="#部署">🛠️ 開源自託管</a> &nbsp;|&nbsp;
     <a href="#全平台用戶端與瀏覽器外掛">📱 用戶端與外掛</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.md">📥 筆記遷入</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="../../assets/readme/edgeever-hero-v8.png" alt="EdgeEver 產品工作區預覽 — 點擊免費試用官方雲" width="800" />
+      <img src="../../assets/readme/edgeever-hero-v8.png" alt="EdgeEver 產品工作區預覽 — 點擊免費試用" width="800" />
     </a>
   </p>
 </div>
@@ -37,11 +37,11 @@
 EdgeEver 是一款現代化的開源筆記與個人知識庫工作區。它延續經典高效的三欄工作區體驗（目錄樹 · 筆記列表 · 編輯寫作），同時具備完全開放的資料架構與原生 AI Agent 聯動能力，讓個人知識沉澱更輕量、更自由。
 
 > [!TIP]
-> **想直接用，不想折騰部署？** 試試 **[EdgeEver 官方託管雲](https://app.edgeever.app/?ref=gh-readme-top)** —— 無需伺服器與技術設定，登入後即享電腦、手機、網頁不限裝置即時同步、自動更新與雲端防誤刪備份。
+> **想直接用，不想折騰部署？** **[立即免費試用 EdgeEver](https://app.edgeever.app/?ref=gh-readme-top)** —— 無需伺服器與技術設定，登入後即享電腦、手機、網頁不限裝置即時同步、自動更新與雲端防誤刪備份。
 > - 提供 30 天免費試用 · 隨時一鍵無損匯出或遷回自託管，**絕不鎖定資料、絕不用你的筆記訓練 AI**。
 > - 🎉 **新年早鳥 75 折**（至 2027-01-15）：~~$48~~ **$36/年**（或 ~~¥128~~ **¥96/年**）起，單次年付**絕不自動扣費**，享 14 天全額退款 · **[立即免費試用 →](https://app.edgeever.app/?ref=gh-readme-top)** · [查看方案與定價](https://edgeever.org/pricing/?ref=gh-readme-top)
 >
-> **偏愛自己掌控基礎設施？** 同一套 AGPL-3.0 開源程式碼支援 **100% 免費自託管**於個人 Cloudflare 帳號或私有 VPS / NAS（[查看部署指南](#部署)）。如果 EdgeEver 對你有幫助，歡迎點個 ⭐ **Star**！
+> **偏愛自己掌控基礎設施？** 同一套 AGPL-3.0 開源程式碼也支援自託管於個人 Cloudflare 帳號或私有 VPS / NAS（[查看部署指南](#部署)）。如果 EdgeEver 對你有幫助，歡迎點個 ⭐ **Star**！
 
 ## 為什麼做 EdgeEver
 

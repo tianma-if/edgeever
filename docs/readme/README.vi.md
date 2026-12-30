@@ -3,7 +3,7 @@
     <img src="../../assets/brand/edgeever-icon.svg" alt="Logo EdgeEver" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>Ứng dụng ghi chú tích hợp AI nguyên bản & giải pháp thay thế Notion / Obsidian / Evernote. Đồng bộ tức thì đa nền tảng, ghi chú đa định dạng (bảng, bảng trắng, sơ đồ tư duy, biểu đồ, poster), trình kết nối ngoài, Web Clipper & MCP. Dùng ngay trên đám mây chính thức hoặc tự lưu trữ mã nguồn mở trên Cloudflare / Docker.</b>
+    <b>Ứng dụng ghi chú tích hợp AI nguyên bản & giải pháp thay thế Notion / Obsidian / Evernote. Đồng bộ tức thì đa nền tảng, ghi chú đa định dạng (bảng, bảng trắng, sơ đồ tư duy, biểu đồ, poster), trình kết nối ngoài, Web Clipper & MCP. Dùng ngay tức thì hoặc tự lưu trữ trên Cloudflare / Docker.</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -21,7 +21,7 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <b>Tiếng Việt</b> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ Dùng thử Cloud chính thức</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Dùng thử miễn phí</a></strong> &nbsp;|&nbsp;
     <a href="#triển-khai">🛠️ Tự lưu trữ</a> &nbsp;|&nbsp;
     <a href="#ứng-dụng-đa-nền-tảng-và-tiện-ích-trình-duyệt">📱 Ứng dụng &amp; Tiện ích</a> &nbsp;|&nbsp;
     <a href="../../docs/note-migration-guide.en-US.md">📥 Di chuyển ghi chú</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Xem trước không gian làm việc EdgeEver — Dùng thử Cloud chính thức" width="800" />
+      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Xem trước không gian làm việc EdgeEver — Dùng thử miễn phí" width="800" />
     </a>
   </p>
 </div>
@@ -37,11 +37,11 @@
 EdgeEver là không gian làm việc ghi chú và cơ sở tri thức mã nguồn mở hiện đại. Dự án giữ nguyên quy trình làm việc ba khung kinh điển, hiệu suất cao (Cây thư mục · Danh sách ghi chú · Trình soạn thảo), đồng thời mang đến kiến trúc dữ liệu mở và khả năng tích hợp AI Agent liền mạch để bạn toàn quyền làm chủ dữ liệu và nâng cao năng suất thông minh.
 
 > [!TIP]
-> **Muốn dùng EdgeEver mà không cần quản trị máy chủ?** Hãy thử **[EdgeEver Cloud chính thức](https://app.edgeever.app/?ref=gh-readme-top)** — chỉ cần đăng nhập để đồng bộ tức thì trên không giới hạn thiết bị máy tính, di động và web, sẵn tự động cập nhật và sao lưu khôi phục đám mây.
+> **Muốn dùng EdgeEver mà không cần quản trị máy chủ?** **[Bắt đầu dùng EdgeEver ngay](https://app.edgeever.app/?ref=gh-readme-top)** — chỉ cần đăng nhập để đồng bộ tức thì trên không giới hạn thiết bị máy tính, di động và web, sẵn tự động cập nhật và sao lưu khôi phục đám mây.
 > - Kèm dùng thử miễn phí 30 ngày · Xuất toàn bộ dữ liệu không mất mát hoặc chuyển sang tự lưu trữ bất cứ lúc nào. **Không khóa dữ liệu và ghi chú của bạn không bao giờ được dùng để huấn luyện AI.**
 > - 🎉 **Ưu đãi Năm Mới giảm 25%** (đến 15/01/2027): ~~$48~~ **$36/năm** ($3/tháng, thanh toán năm một lần **không tự động gia hạn** & hoàn tiền 100% trong 14 ngày) · **[Dùng thử miễn phí →](https://app.edgeever.app/?ref=gh-readme-top)** · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
-> **Thích tự lưu trữ?** Triển khai chính bộ mã nguồn mở AGPL-3.0 này hoàn toàn miễn phí trên tài khoản Cloudflare của bạn hoặc qua Docker trên VPS / NAS ([Hướng dẫn triển khai](#triển-khai)). Nếu EdgeEver hữu ích, hãy tặng dự án một ⭐ **Star**!
+> **Thích tự lưu trữ?** Triển khai chính bộ mã nguồn mở AGPL-3.0 này trên tài khoản Cloudflare của bạn hoặc qua Docker trên VPS / NAS ([Hướng dẫn triển khai](#triển-khai)). Nếu EdgeEver hữu ích, hãy tặng dự án một ⭐ **Star**!
 
 ## Tại sao chọn EdgeEver
 

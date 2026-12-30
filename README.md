@@ -3,7 +3,7 @@
     <img src="assets/brand/edgeever-icon.svg" alt="EdgeEver logo" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>AI-native note-taking app & Notion/Obsidian/Evernote alternative. Instant all-platform sync, rich notes (tables, whiteboards, mind maps, diagrams, posters), external connectors, web clipper & MCP. Ready to use on Official Cloud, or open-source self-hosted on Cloudflare or Docker.</b>
+    <b>AI-native note-taking app & Notion/Obsidian/Evernote alternative. Instant all-platform sync, rich notes (tables, whiteboards, mind maps, diagrams, posters), external connectors, web clipper & MCP. Ready out of the box, or self-hosted on Cloudflare or Docker.</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -21,7 +21,7 @@
     <a href="README.zh-CN.md">简体中文</a> | <a href="docs/readme/README.zh-TW.md">繁體中文</a> | <b>English</b> | <a href="docs/readme/README.es.md">Español</a> | <a href="docs/readme/README.de.md">Deutsch</a> | <a href="docs/readme/README.fr.md">Français</a> | <a href="docs/readme/README.ja.md">日本語</a> | <a href="docs/readme/README.pl-PL.md">Polski</a> | <a href="docs/readme/README.ru.md">Русский</a> | <a href="docs/readme/README.vi.md">Tiếng Việt</a> | <a href="docs/readme/README.ar.md">العربية</a>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ Try Official Cloud</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Start Free</a></strong> &nbsp;|&nbsp;
     <a href="#deployment">🛠️ Self-Host</a> &nbsp;|&nbsp;
     <a href="#all-platform-clients--browser-extension">📱 Clients &amp; Extension</a> &nbsp;|&nbsp;
     <a href="docs/note-migration-guide.en-US.md">📥 Migrate Notes</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver Workspace Preview — Try Official Cloud" width="800" />
+      <img src="assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver Workspace Preview — Start Free Trial" width="800" />
     </a>
   </p>
 </div>
@@ -37,11 +37,11 @@
 EdgeEver is a modern, open-source notes and knowledge base workspace. It preserves the classic, high-efficiency three-pane productivity workflow (Tree View · Note List · Editor) while offering an open data architecture and seamless AI Agent integration for complete ownership and smart productivity.
 
 > [!TIP]
-> **Want to use EdgeEver without managing servers?** Try **[EdgeEver Official Cloud](https://app.edgeever.app/?ref=gh-readme-top)** — sign in and get instant sync across unlimited desktop, mobile, and web devices, automatic updates, and cloud recovery backups out of the box.
+> **Want to use EdgeEver without managing servers?** **[Start using EdgeEver right away](https://app.edgeever.app/?ref=gh-readme-top)** — sign in and get instant sync across unlimited desktop, mobile, and web devices, automatic updates, and cloud recovery backups out of the box.
 > - Includes a 30-day free trial · Export everything losslessly or switch to self-hosting anytime. **Zero data lock-in, and your notes are never used to train AI.**
 > - 🎉 **New Year Early-Bird 25% Off** (through Jan 15, 2027): ~~$48~~ **$36/yr** ($3/mo, one-time annual pass with **zero auto-renewal** & 14-day full refund) · **[Start Free Trial →](https://app.edgeever.app/?ref=gh-readme-top)** · [View Pricing](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
-> **Prefer to self-host?** Deploy the exact same AGPL-3.0 codebase for free on your own Cloudflare account or VPS / NAS via Docker ([Deployment Guide](#deployment)). If EdgeEver is useful to you, consider giving it a ⭐ **Star**!
+> **Prefer to self-host?** Deploy the exact same AGPL-3.0 codebase on your own Cloudflare account or VPS / NAS via Docker ([Deployment Guide](#deployment)). If EdgeEver is useful to you, consider giving it a ⭐ **Star**!
 
 ## Why EdgeEver
 
