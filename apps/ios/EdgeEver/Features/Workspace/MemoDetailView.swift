@@ -32,6 +32,10 @@ struct MemoDetailView: View {
     @State var conflictItem: OutboxItem?
     @State var outboxStatus: OutboxStatus?
     @State private var isSavingStructuredTable = false
+    @State private var remoteTableRecords: [StructuredTableRecord] = []
+    @State private var remoteTableRevision: Int?
+    @State private var remoteTableNextCursor: String?
+    @State private var isLoadingMoreRemoteTable = false
     @State var lastOutboxError: String?
     @State private var pinPulse = false
     @State var searchOpen = false
@@ -723,10 +727,49 @@ struct MemoDetailView: View {
 
             Group {
                 if isStructuredTable(memo), let tableDoc = StructuredTableDocument.parse(memo.contentMarkdown) {
+                    let isPagedLargeTable = memo.tableTruncated == true || (memo.tableRecordCount ?? 0) > 2000
+                    let activeTableDoc: StructuredTableDocument = {
+                        guard isPagedLargeTable else { return tableDoc }
+                        var next = tableDoc
+                        if !remoteTableRecords.isEmpty {
+                            next.records = remoteTableRecords
+                        }
+                        return next
+                    }()
+                    let totalRemote = memo.tableRecordCount ?? activeTableDoc.records.count
+                    let hasMoreRemote = isPagedLargeTable && (remoteTableNextCursor != nil || (remoteTableRecords.isEmpty && totalRemote > 0))
                     StructuredTableView(
-                        document: tableDoc,
+                        document: activeTableDoc,
                         readOnly: memo.isDeleted,
                         isSaving: isSavingStructuredTable,
+                        totalServerRecordCount: memo.tableRecordCount,
+                        hasMoreRemoteRecords: hasMoreRemote,
+                        isLoadingMoreRemote: isLoadingMoreRemoteTable,
+                        onLoadMoreRemote: !isPagedLargeTable ? nil : {
+                            guard !isLoadingMoreRemoteTable else { return }
+                            isLoadingMoreRemoteTable = true
+                            defer { isLoadingMoreRemoteTable = false }
+                            do {
+                                let page = try await env.session.client.queryTableRecords(
+                                    memoId: memo.id,
+                                    revision: remoteTableRevision,
+                                    cursor: remoteTableNextCursor
+                                )
+                                let incoming = page.records.map { StructuredTableRecord(id: $0.id, cells: $0.cells) }
+                                if remoteTableNextCursor == nil {
+                                    remoteTableRecords = incoming
+                                } else {
+                                    var seen = Set(remoteTableRecords.map(\.id))
+                                    for rec in incoming where seen.insert(rec.id).inserted {
+                                        remoteTableRecords.append(rec)
+                                    }
+                                }
+                                remoteTableRevision = page.revision
+                                remoteTableNextCursor = page.next
+                            } catch {
+                                self.error = error.localizedDescription
+                            }
+                        },
                         onCommitLocal: { nextDoc in
                             isSavingStructuredTable = true
                             defer { isSavingStructuredTable = false }
@@ -739,7 +782,26 @@ struct MemoDetailView: View {
                             isSavingStructuredTable = true
                             defer { isSavingStructuredTable = false }
                             do {
-                                self.memo = try await StructuredTablePersistence.saveViaServer(env: env, memo: memo, operations: ops)
+                                let updated = try await StructuredTablePersistence.saveViaServer(
+                                    env: env,
+                                    memo: memo,
+                                    operations: ops,
+                                    compactTable: isPagedLargeTable
+                                )
+                                self.memo = updated
+                                if updated.tableTruncated == true || (updated.tableRecordCount ?? 0) > 2000 {
+                                    remoteTableRevision = updated.sharedTableRevision
+                                    remoteTableNextCursor = nil
+                                    remoteTableRecords = []
+                                    let page = try await env.session.client.queryTableRecords(
+                                        memoId: updated.id,
+                                        revision: updated.sharedTableRevision,
+                                        cursor: nil
+                                    )
+                                    remoteTableRecords = page.records.map { StructuredTableRecord(id: $0.id, cells: $0.cells) }
+                                    remoteTableRevision = page.revision
+                                    remoteTableNextCursor = page.next
+                                }
                                 refreshSyncStatus()
                             } catch { self.error = error.localizedDescription }
                         }

@@ -171,8 +171,11 @@ actor APIClient {
 
     // MARK: - Sync
 
-    func getMobileSyncBootstrapPage(afterId: String?, limit: Int = 200) async throws -> MobileSyncBootstrapPage {
+    func getMobileSyncBootstrapPage(afterId: String?, limit: Int = 200, tableRecords: Bool = false) async throws -> MobileSyncBootstrapPage {
         var items: [URLQueryItem] = [.init(name: "limit", value: String(limit))]
+        if tableRecords {
+            items.append(.init(name: "tableRecords", value: "1"))
+        }
         if let afterId, !afterId.isEmpty {
             items.append(.init(name: "afterId", value: afterId))
             items.append(.init(name: "includeMetadata", value: "0"))
@@ -180,13 +183,17 @@ actor APIClient {
         return try await request(path: "/api/v1/sync/bootstrap", query: items)
     }
 
-    func getMobileSyncChanges(cursor: Int, limit: Int = 200) async throws -> MobileSyncChangesPage {
-        try await request(
+    func getMobileSyncChanges(cursor: Int, limit: Int = 200, tableRecords: Bool = false) async throws -> MobileSyncChangesPage {
+        var query: [URLQueryItem] = [
+            .init(name: "cursor", value: String(cursor)),
+            .init(name: "limit", value: String(limit)),
+        ]
+        if tableRecords {
+            query.append(.init(name: "tableRecords", value: "1"))
+        }
+        return try await request(
             path: "/api/v1/sync/changes",
-            query: [
-                .init(name: "cursor", value: String(cursor)),
-                .init(name: "limit", value: String(limit)),
-            ]
+            query: query
         )
     }
 
@@ -285,23 +292,53 @@ actor APIClient {
     func applyTableOperations(
         memoId: String,
         expectedRevision: Int,
-        operations: [JSONValue]
+        operations: [JSONValue],
+        compactTable: Bool = false
     ) async throws -> MemoDetail {
         struct Body: Encodable {
             var expectedRevision: Int
             var operations: [JSONValue]
         }
+        var query: [URLQueryItem] = []
+        if compactTable { query.append(.init(name: "compactTable", value: "1")) }
         let response: MemoResponse = try await request(
             path: "/api/v1/memos/\(memoId)/table/operations",
             method: "POST",
+            query: query,
             body: Body(expectedRevision: expectedRevision, operations: operations)
         )
         return response.memo
     }
 
-    func getMemo(id: String, includeDeleted: Bool = false) async throws -> MemoDetail {
+    func queryTableRecords(
+        memoId: String,
+        revision: Int? = nil,
+        cursor: String? = nil,
+        limit: Int = 100
+    ) async throws -> TableQueryPageResponse {
+        struct ViewSpec: Encodable {
+            var match = "all"
+            var filters: [String] = []
+            var sorts: [String] = []
+        }
+        struct Body: Encodable {
+            var revision: Int?
+            var cursor: String?
+            var limit: Int
+            var view: ViewSpec
+            var includeTotal: Bool
+        }
+        return try await request(
+            path: "/api/v1/memos/\(memoId)/table/query",
+            method: "POST",
+            body: Body(revision: revision, cursor: cursor, limit: limit, view: ViewSpec(), includeTotal: false)
+        )
+    }
+
+    func getMemo(id: String, includeDeleted: Bool = false, compactTable: Bool = false) async throws -> MemoDetail {
         var query: [URLQueryItem] = []
         if includeDeleted { query.append(.init(name: "includeDeleted", value: "1")) }
+        if compactTable { query.append(.init(name: "compactTable", value: "1")) }
         let response: MemoResponse = try await request(path: "/api/v1/memos/\(id)", query: query)
         return response.memo
     }

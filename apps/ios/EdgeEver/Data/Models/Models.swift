@@ -154,6 +154,9 @@ struct MemoDetail: Codable, Equatable, Sendable, Identifiable {
     var diagramPreview: DiagramSummaryPreview? = nil
     var structuredTable: Bool? = nil
     var tablePreview: TableSummaryPreview? = nil
+    var sharedTableRevision: Int? = nil
+    var tableRecordCount: Int? = nil
+    var tableTruncated: Bool? = nil
     var infographic: Bool? = nil
     var poster: Bool? = nil
     var whiteboard: Bool? = nil
@@ -850,6 +853,19 @@ enum JSONValue: Codable, Equatable, Sendable {
     static func parse(_ string: String) throws -> JSONValue {
         try EdgeEverJSON.decoder.decode(JSONValue.self, from: Data(string.utf8))
     }
+}
+
+struct TableQueryRecord: Decodable, Sendable, Equatable {
+    var id: String
+    var cells: [String: JSONValue]
+}
+
+struct TableQueryPageResponse: Decodable, Sendable {
+    var revision: Int
+    var schemaRevision: Int
+    var sourceRowCount: Int
+    var records: [TableQueryRecord]
+    var next: String?
 }
 
 extension MemoDetail {

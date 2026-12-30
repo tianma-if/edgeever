@@ -230,7 +230,7 @@ describe("memo route contracts", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(received.slice(1)).toEqual(["ws_1", "memo_1", true]);
+    expect(received.slice(1)).toEqual(["ws_1", "memo_1", true, { compactTable: false, maxTableRows: 2000 }]);
     expect(await response.json()).toMatchObject({ memo: { id: "memo_1" } });
   });
 

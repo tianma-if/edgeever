@@ -75,6 +75,7 @@ export function TableGridView({
   renderGhostRow,
   pendingFocusCell,
   onClearPendingFocus,
+  onReachBottom,
 }: {
   memoId: string;
   document: TableDocument;
@@ -116,6 +117,7 @@ export function TableGridView({
   }) => ReactNode;
   pendingFocusCell?: { recordId: string; fieldId: string } | null;
   onClearPendingFocus?: () => void;
+  onReachBottom?: () => void;
 }) {
   const { t } = useTranslation();
   const drag = useColumnDrag(false);
@@ -257,6 +259,12 @@ export function TableGridView({
   }, [onClearPendingFocus, pendingFocusCell, rowItemIndices, rowVirtualizer]);
 
   const virtualRows = rowVirtualizer.getVirtualItems();
+  const lastVirtualIndex = virtualRows.at(-1)?.index ?? -1;
+  useEffect(() => {
+    if (onReachBottom && lastVirtualIndex >= 0 && lastVirtualIndex >= flatItems.length - 12) {
+      onReachBottom();
+    }
+  }, [flatItems.length, lastVirtualIndex, onReachBottom]);
   const fieldWidths = columns.map((column, index) =>
     previewWidth?.fieldId === column.fieldId
       ? previewWidth.width

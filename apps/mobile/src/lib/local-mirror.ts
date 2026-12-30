@@ -344,8 +344,28 @@ const performMobileLocalMirrorSync = async (
       await tx.runAsync(`DELETE FROM mobile_memos WHERE scope = ? AND id NOT LIKE 'local:%'`, scope);
     });
 
+    let compactBootstrap = false;
     while (true) {
-      const page = await client.getMobileSyncBootstrapPage(afterId, BOOTSTRAP_PAGE_SIZE);
+      let page;
+      try {
+        page = await client.getMobileSyncBootstrapPage(
+          afterId,
+          BOOTSTRAP_PAGE_SIZE,
+          compactBootstrap ? { tableRecords: true } : undefined,
+        );
+      } catch (error) {
+        if (
+          !compactBootstrap &&
+          error instanceof Error &&
+          "code" in error &&
+          (error as { code?: unknown }).code === "table_upgrade_required"
+        ) {
+          compactBootstrap = true;
+          page = await client.getMobileSyncBootstrapPage(afterId, BOOTSTRAP_PAGE_SIZE, { tableRecords: true });
+        } else {
+          throw error;
+        }
+      }
       if (afterId === null) {
         snapshotCursor = page.snapshotCursor;
         snapshotTotalCount = page.totalCount ?? 0;

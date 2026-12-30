@@ -27,7 +27,7 @@ import type { EdgeEverRepository } from "@/lib/repository";
 import { advanceStructuredMemoSyncBase, retainNewerStructuredMemoSyncBase } from "@/lib/structured-memo-sync";
 import { MEMO_SYNC_ACKNOWLEDGED_EVENT, SYNC_QUEUE_CHANGED_EVENT } from "@/lib/sync-events";
 import { GHOST_ROW_RECORD_ID } from "@/lib/table-ghost-row";
-import { tableSyncBase } from "@/lib/table-sync";
+import { fetchPagedSharedTableMemo, tableSyncBase } from "@/lib/table-sync";
 import { EMPTY_TABLE_UNDO_STATE, pushTableUndo, stepTableRedo, stepTableUndo, type TableUndoState } from "@/lib/table-undo";
 import { acknowledgeTableUploads } from "@/lib/table-upload-lifecycle";
 import { displayTableCell } from "./TableFieldEditor";
@@ -120,6 +120,32 @@ export function useTablePersistence({
   const refreshingRef = useRef(false);
   const [opening, setOpening] = useState<string | null>(null);
   const openingRef = useRef(false);
+  const [loadingMoreRecords, setLoadingMoreRecords] = useState(false);
+  const initialServerTotal =
+    memo.sharedTableRevision != null ? Math.max(memo.tableRecordCount ?? 0, parsed?.records.length ?? 0) : null;
+  const [totalServerCount, setTotalServerCount] = useState<number | null>(initialServerTotal);
+  const [hasMoreRemoteRecords, setHasMoreRemoteRecords] = useState<boolean>(
+    Boolean(
+      memo.sharedTableRevision != null &&
+        (memo.tableTruncated || (memo.tableRecordCount ?? 0) > (parsed?.records.length ?? 0)),
+    ),
+  );
+  const remotePagingRef = useRef<{
+    key: string;
+    cursor: string | null;
+    tableRevision?: number;
+    loading: boolean;
+    exhausted: boolean;
+  }>({
+    key: `${memo.id}:${memo.revision}:${memo.sharedTableRevision ?? ""}`,
+    cursor: null,
+    tableRevision: memo.sharedTableRevision ?? undefined,
+    loading: false,
+    exhausted: !(
+      memo.sharedTableRevision != null &&
+      (memo.tableTruncated || (memo.tableRecordCount ?? 0) > (parsed?.records.length ?? 0))
+    ),
+  });
 
   const desktopRemote = desktop && Boolean(getConfiguredDesktopApiBaseUrl());
   const capability = useQuery({
@@ -192,7 +218,69 @@ export function useTablePersistence({
     savedDraftRef.current = next;
     setSaveError(null);
     setSaveFailed(false);
+    const nextTotal = memo.sharedTableRevision != null ? Math.max(memo.tableRecordCount ?? 0, parsed.records.length) : null;
+    const more = Boolean(
+      memo.sharedTableRevision != null &&
+        (memo.tableTruncated || (memo.tableRecordCount ?? 0) > parsed.records.length),
+    );
+    setTotalServerCount(nextTotal);
+    setHasMoreRemoteRecords(more);
+    remotePagingRef.current = {
+      key: `${memo.id}:${memo.revision}:${memo.sharedTableRevision ?? ""}`,
+      cursor: null,
+      tableRevision: memo.sharedTableRevision ?? undefined,
+      loading: false,
+      exhausted: !more,
+    };
   }, [conflict, dirty, editing, memo, parsed, saving]);
+
+  const loadMoreRemoteRecords = useCallback(async () => {
+    const state = remotePagingRef.current;
+    if (state.loading || state.exhausted || memo.sharedTableRevision == null || isLocalMemoId(memo.id)) return;
+    state.loading = true;
+    setLoadingMoreRecords(true);
+    try {
+      const page = await api.queryTableRecords(memo.id, {
+        view: { match: "all", filters: [], sorts: [] },
+        ...(state.tableRevision !== undefined ? { revision: state.tableRevision } : {}),
+        ...(state.cursor ? { cursor: state.cursor } : {}),
+        includeTotal: false,
+      });
+      if (state.key !== `${memoRef.current.id}:${memoRef.current.revision}:${memoRef.current.sharedTableRevision ?? ""}`) {
+        return;
+      }
+      state.tableRevision = page.revision;
+      state.cursor = page.next;
+      state.exhausted = page.next === null;
+      setTotalServerCount(page.sourceRowCount);
+      setHasMoreRemoteRecords(page.next !== null);
+      const currentDoc = documentRef.current;
+      if (currentDoc && page.records.length > 0) {
+        const seen = new Set(currentDoc.records.map((r) => r.id));
+        const additions = page.records.filter((r) => !seen.has(r.id));
+        if (additions.length > 0) {
+          const mergedDoc = { ...page.header, ...currentDoc, records: [...currentDoc.records, ...additions] };
+          setDocument(mergedDoc);
+          documentRef.current = mergedDoc;
+          if (!dirty && savedDraftRef.current) {
+            savedDraftRef.current = { ...savedDraftRef.current, document: mergedDoc };
+          }
+        }
+      }
+    } catch {
+      state.exhausted = true;
+      setHasMoreRemoteRecords(false);
+    } finally {
+      state.loading = false;
+      setLoadingMoreRecords(false);
+    }
+  }, [dirty, memo.id, memo.sharedTableRevision]);
+
+  useEffect(() => {
+    if (hasMoreRemoteRecords && (document?.records.length ?? 0) === 0 && (totalServerCount ?? 0) > 0) {
+      void loadMoreRemoteRecords();
+    }
+  }, [document?.records.length, hasMoreRemoteRecords, loadMoreRemoteRecords, totalServerCount]);
 
   const changeTitle = (value: string) => {
     setTitle(value);
@@ -409,7 +497,16 @@ export function useTablePersistence({
     setRefreshing(true);
     setSaveError(null);
     try {
-      const latest = (await api.getMemo(memo.id)).memo;
+      let latest: MemoDetail;
+      try {
+        latest = (await api.getMemo(memo.id)).memo;
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.code === "table_upgrade_required") {
+          latest = await fetchPagedSharedTableMemo(memo.id);
+        } else {
+          throw error;
+        }
+      }
       if (latest.revision < memoRef.current.revision) return;
       const next = parseTableDocument(latest.contentMarkdown);
       if (!next) {
@@ -480,5 +577,9 @@ export function useTablePersistence({
     pendingUploadIdsRef,
     attachmentUploads,
     setAttachmentUploads,
+    totalServerCount,
+    hasMoreRemoteRecords,
+    loadingMoreRecords,
+    loadMoreRemoteRecords,
   };
 }

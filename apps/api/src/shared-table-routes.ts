@@ -1,7 +1,8 @@
 import { TablePropertyHistoryStore } from "./table-property-history";
 import { SharedTableMigration } from "./table-storage-migration";
-import { createTableId, isTableFunction, markdownToDoc, parseTableDocument, parseTableDocumentMetadata, parseTableHistory, serializeTableDocument, TABLE_ENGINE_SCHEMA_VERSION, TABLE_HISTORY_MUTATION_LIMIT, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_RECORD_LIMIT, tableFallbackMarkdown, type TableDocument, type TableHistory, type TableRecord, type TableRowReceipt } from "@edgeever/shared";
+import { createTableId, isTableFunction, LEGACY_TABLE_HYDRATION_LIMIT, markdownToDoc, parseTableDocument, parseTableDocumentMetadata, parseTableHistory, serializeTableDocument, TABLE_ENGINE_SCHEMA_VERSION, TABLE_HISTORY_MUTATION_LIMIT, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_RECORD_LIMIT, tableFallbackMarkdown, type TableDocument, type TableHistory, type TableRecord, type TableRowReceipt } from "@edgeever/shared";
 import { applyMcpTableOperations } from "./mcp-table-tools";
+import { executeSharedTableRecordOperations, isCurrentHead } from "./mcp-table-records";
 import { AppError } from "./app-error";
 import { isoNow } from "./entity-utils";
 import { sha256 } from "./hash-utils";
@@ -27,7 +28,7 @@ const changeSchema = z.object({
   through: revision.optional(),
   after: z.object({ revision, recordId: z.string().min(1).max(80) }).optional(),
 });
-const tableQuerySchema = z.object({
+export const tableQuerySchema = z.object({
   view: z.object({
     match: z.enum(["all", "any"]),
     filters: z.array(z.unknown()),
@@ -323,6 +324,42 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
     const workspaceId = getWorkspaceId(c);
     const memoId = c.req.param("id");
     const input = c.req.valid("json");
+    const normalizedOps = input.operations.map((op) =>
+      op.op === "add_record"
+        ? { op: "add_record" as const, recordId: op.recordId ?? createTableId("rec"), cells: op.cells }
+        : op.op === "remove_record"
+          ? { op: "remove_record" as const, recordId: op.recordId }
+          : { op: "update_record" as const, recordId: op.recordId, cells: op.cells },
+    );
+    const current = await getSharedMemoWriteState(db, workspaceId, memoId);
+    const header: TableDocument | null = current && JSON.parse(current.header_json);
+    if (current && isCurrentHead(current) && header) {
+      assertNotebookAccess(await resolveRequestNotebookAccess(c), "write", current.notebook_id, "edit this table");
+      if (current.revision !== input.expectedRevision) {
+        throw new AppError("revision_conflict", "The table changed before your edit could be saved", 409);
+      }
+      await executeSharedTableRecordOperations(
+        db,
+        workspaceId,
+        memoId,
+        current,
+        header,
+        normalizedOps,
+        getAuditActor(c),
+        getActorLabel(c),
+        { getSharedMemoWriteState },
+      );
+      const compactTable =
+        c.req.query("compactTable") === "1" ||
+        c.req.query("tableRecords") === "1" ||
+        current.row_count + normalizedOps.length > LEGACY_TABLE_HYDRATION_LIMIT;
+      const memo = await getMemoDetail(db, workspaceId, memoId, false, {
+        compactTable,
+        maxTableRows: LEGACY_TABLE_HYDRATION_LIMIT,
+      });
+      if (!memo) return notFound(c, "Table memo not found");
+      return c.json({ memo });
+    }
     const memo = await getTableMemoSource(db, workspaceId, memoId);
     if (!memo) return notFound(c, "Table memo not found");
     assertNotebookAccess(await resolveRequestNotebookAccess(c), "write", memo.notebookId, "edit this table");
@@ -331,13 +368,6 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
     if (memo.revision !== input.expectedRevision) {
       throw new AppError("revision_conflict", "The table changed before your edit could be saved", 409);
     }
-    const normalizedOps = input.operations.map((op) =>
-      op.op === "add_record"
-        ? { op: "add_record" as const, recordId: op.recordId ?? createTableId("rec"), cells: op.cells }
-        : op.op === "remove_record"
-          ? { op: "remove_record" as const, recordId: op.recordId }
-          : { op: "update_record" as const, recordId: op.recordId, cells: op.cells },
-    );
     const { document: next } = await applyMcpTableOperations(db, memoId, document, normalizedOps);
     const result = await updateMemoRecord(db, workspaceId, memoId, {
       expectedRevision: input.expectedRevision,

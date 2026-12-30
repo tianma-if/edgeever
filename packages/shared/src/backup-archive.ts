@@ -163,56 +163,6 @@ async function* readTableSnapshotPages(
   if (count !== rowCount) throw new EdgeEverZipImportError("incompleteData");
 }
 
-async function* readTableChanges(
-  read: NonNullable<JsonBackupSource["readTableChanges"]>, memoId: string, lastRevisionId: string,
-) {
-  let after: string | null = "";
-  while (after !== null) {
-    const page = await read(memoId, lastRevisionId, after);
-    if (after === page.nextCursor) throw new EdgeEverZipImportError("incompleteData");
-    yield* page.changes;
-    after = page.nextCursor;
-  }
-}
-
-function historicalTablePages(
-  read: NonNullable<JsonBackupSource["readTable"]>, readChanges: NonNullable<JsonBackupSource["readTableChanges"]>,
-  memoId: string, lastRevisionId: string,
-) {
-  const changes = readTableChanges(readChanges, memoId, lastRevisionId);
-  const live = new Map<string, [number, number]>();
-  let next: Awaited<ReturnType<typeof changes.next>> | undefined;
-  return async function* (revision: JsonBackupRevision) {
-    next ??= await changes.next();
-    while (!next.done && next.value.revision <= revision.sharedTableRevision!) {
-      const change = next.value;
-      if (change.deleted) live.delete(change.id);
-      else live.set(change.id, [change.revision, change.position]);
-      next = await changes.next();
-    }
-    // Cache only live references. Fetch the cells for one ZIP entry at a time.
-    const entries = live.entries();
-    let delivered = 0;
-    do {
-      const ids: string[] = [];
-      const versions: [number, number][] = [];
-      while (versions.length < BACKUP_TABLE_ROW_BATCH) {
-        const entry = entries.next();
-        if (entry.done) break;
-        ids.push(entry.value[0]);
-        versions.push(entry.value[1]);
-      }
-      const page = await read(memoId, revision.id, "", versions);
-      if (page.rowCount !== live.size || page.rows.length !== ids.length ||
-          page.rows.some((row, index) => row.id !== ids[index] || row.position !== versions[index][1])) {
-        throw new EdgeEverZipImportError("incompleteData");
-      }
-      delivered += page.rows.length;
-      yield page;
-    } while (delivered < live.size);
-  };
-}
-
 const writeTableSnapshot = async (
   pages: AsyncIterable<BackupTablePage>, add: (path: string, value: unknown) => Promise<unknown>,
   memoId: string, revisionId: string | null,
@@ -334,30 +284,19 @@ export const createEdgeEverZipStream = async (
           const assets = `${stem}.assets`;
           const resourceNames = new Set<string>();
           let markdown = memo.contentMarkdown;
-          const revisions = page.tableChunks && source.readRevisions && (page.memosWithHistory?.includes(memo.id) ?? true)
+          const rawRevisions = page.tableChunks && memo.sharedTableRevision == null && source.readRevisions && (page.memosWithHistory?.includes(memo.id) ?? true)
             ? await collectBackupRevisions(source.readRevisions, memo.id)
             : page.revisions.filter((item) => item.memoId === memo.id);
-          const chunked = page.tableChunks && (memo.sharedTableRevision != null || revisions.some((item) => item.sharedTableRevision != null));
+          const chunked = page.tableChunks && memo.sharedTableRevision != null;
+          // Lightweight ZIP v3 archives only the active structured-table snapshot (skipping historical table revisions),
+          // while still preserving full restore compatibility for legacy v1/v2 and multi-revision v3 archives.
+          const revisions = memo.sharedTableRevision != null ? [] : rawRevisions;
           if (chunked) {
             const readTable = source.readTable;
             if (!readTable) throw new EdgeEverZipImportError("incompleteData");
             hasTableChunks = true;
-            for (const revision of revisions) {
-              await addJson(revisionPath(memo.id, revision.id), revision);
-            }
-            const history = revisions.filter(revision => revision.sharedTableRevision != null)
-              .sort((a, b) => a.sharedTableRevision! - b.sharedTableRevision!);
-            const last = history.at(-1);
-            const historyPages = last && page.tableHistoryDeltas && source.readTableChanges
-              ? historicalTablePages(readTable, source.readTableChanges, memo.id, last.id) : undefined;
             const propertyHistory = { read: source.readPropertyHistory, since: 0 };
-            for (const revision of history) {
-              const pages = historyPages ? historyPages(revision) : readTableSnapshotPages(readTable, memo.id, revision.id);
-              await writeTableSnapshot(pages, addJson, memo.id, revision.id, propertyHistory);
-            }
-            if (memo.sharedTableRevision != null) {
-              await writeTableSnapshot(readTableSnapshotPages(readTable, memo.id, null), addJson, memo.id, null, propertyHistory);
-            }
+            await writeTableSnapshot(readTableSnapshotPages(readTable, memo.id, null), addJson, memo.id, null, propertyHistory);
           }
           const resources: JsonBackupResource[] = [];
           const attachmentPaths = new Map<string, string>();

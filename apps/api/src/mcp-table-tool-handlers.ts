@@ -21,7 +21,7 @@ import type { AppContext, AuthContext } from "./api-context";
 import { AppError } from "./app-error";
 import { parseJsonArray } from "./entity-utils";
 import { getOptionalString, getOptionalStringArray, getRequiredString } from "./mcp-json-rpc";
-import { assertSameHead, isCurrentHead, readMcpTablePage, readSharedRecordsById } from "./mcp-table-records";
+import { executeSharedTableRecordOperations, isCurrentHead, readMcpTablePage } from "./mcp-table-records";
 import {
   applyMcpTableOperations,
   applyTableSchemaOperations,
@@ -33,7 +33,6 @@ import {
   tableSchemaImpact,
 } from "./mcp-table-tools";
 import type { McpToolDependencies } from "./mcp-tool-service";
-import { applySharedMemoRecords } from "./memo-write-service";
 import { assertScope, getActorLabel, getAuditActor } from "./request-auth";
 import { listActiveRowPageMemoIds, openTableRowPage } from "./table-row-pages";
 import { assertNotebookAccess, type NotebookAccess } from "./token-notebook-access";
@@ -267,19 +266,20 @@ export const callTableMcpTool = async (
       const header: TableDocument | null = current && JSON.parse(current.header_json);
       let next: TableDocument;
       let revision: number;
-      // Updates are row-local. Inserts/deletes need full ordering and limit checks,
-      // and tracked edits need hydrated history, so keep their document path.
-      if (current && isCurrentHead(current) && header && header.historyRef === undefined && !header.fields.some(field => field.trackHistory)
-        && normalizedOps.every(operation => operation.op === "update_record")) {
-        const ids = [...new Set(normalizedOps.map(operation => operation.recordId))];
-        const records = await readSharedRecordsById(db, workspace, memoId, ids);
-        assertSameHead(current, await getSharedMemoWriteState(db, workspace, memoId));
-        const document: TableDocument = { ...header, cellEncoding: "nullable-v1", records };
-        next = (await applyMcpTableOperations(db, memoId, document, normalizedOps)).document;
-        const puts = next.records.filter((row, i) => JSON.stringify(row.cells) !== JSON.stringify(records[i]!.cells));
-        revision = puts.length
-          ? (await applySharedMemoRecords(db, workspace, current, header, { puts, deletes: [] }, getAuditActor(c), getActorLabel(c))).revision
-          : current.revision;
+      if (current && isCurrentHead(current) && header) {
+        const applied = await executeSharedTableRecordOperations(
+          db,
+          workspace,
+          memoId,
+          current,
+          header,
+          normalizedOps,
+          getAuditActor(c),
+          getActorLabel(c),
+          { getSharedMemoWriteState },
+        );
+        next = applied.document;
+        revision = applied.revision;
       } else {
         const memo = await getTableMemoSource(db, workspace, memoId);
         if (!memo) throw new AppError("not_found", "Memo not found", 404);

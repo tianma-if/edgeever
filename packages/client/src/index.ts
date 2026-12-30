@@ -28,6 +28,8 @@ import type {
   TotpSetupResponse,
   TotpSetupVerifyInput,
   TotpStatus,
+  TableQueryPage,
+  TableQueryRequest,
 } from "@edgeever/shared";
 import { createAiEndpoints } from "./ai-endpoints";
 import { createBackupRestoreEndpoints } from "./backup-restore-client";
@@ -314,13 +316,15 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
 
     listNotebooks: (signal?: AbortSignal) => request<ListNotebooksResponse>("/api/v1/notebooks", signal && { signal }),
 
-    syncBootstrap: (params?: { afterId?: string | null; limit?: number }) => {
+    syncBootstrap: (params?: { afterId?: string | null; limit?: number; tableRecords?: boolean; compactTable?: boolean }) => {
       const search = new URLSearchParams();
       if (params?.afterId) {
         search.set("afterId", params.afterId);
         search.set("includeMetadata", "0");
       }
       if (params?.limit) search.set("limit", String(params.limit));
+      if (params?.tableRecords) search.set("tableRecords", "1");
+      if (params?.compactTable) search.set("compactTable", "1");
       const suffix = search.toString() ? `?${search.toString()}` : "";
       return request<SyncBootstrapResponse>(`/api/v1/sync/bootstrap${suffix}`);
     },
@@ -567,16 +571,61 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         method: "DELETE",
       }),
 
-    getMemo: (memoId: string, options?: { includeDeleted?: boolean }) => {
+    getMemo: (memoId: string, options?: { includeDeleted?: boolean; compactTable?: boolean; tableRecords?: boolean }) => {
       const search = new URLSearchParams();
 
       if (options?.includeDeleted) {
         search.set("includeDeleted", "1");
       }
+      if (options?.compactTable) {
+        search.set("compactTable", "1");
+      }
+      if (options?.tableRecords) {
+        search.set("tableRecords", "1");
+      }
 
       const suffix = search.toString() ? `?${search.toString()}` : "";
       return request<MemoResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}${suffix}`);
     },
+
+    queryTableRecords: (memoId: string, payload: TableQueryRequest) =>
+      request<TableQueryPage>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/query`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    applyTableOperations: (
+      memoId: string,
+      payload: { expectedRevision: number; operations: unknown[] },
+      options?: { compactTable?: boolean },
+    ) => {
+      const suffix = options?.compactTable ? "?compactTable=1" : "";
+      return request<MemoResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/operations${suffix}`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+
+    queryPublicMemoShareTable: (token: string, payload: TableQueryRequest) =>
+      request<TableQueryPage>(`/api/public/shares/${encodeURIComponent(token)}/table/query`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    queryPublicNotebookShareTable: (token: string, memoId: string, payload: TableQueryRequest) =>
+      request<TableQueryPage>(
+        `/api/public/notebook-shares/${encodeURIComponent(token)}/memos/${encodeURIComponent(memoId)}/table/query`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      ),
+
+    querySharedWithMeMemoTable: (memoId: string, payload: TableQueryRequest) =>
+      request<TableQueryPage>(`/api/v1/shared-with-me/memos/${encodeURIComponent(memoId)}/table/query`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
 
     getTablePageNotebook: (memoId: string) =>
       request<{ notebookId: string | null }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/page-notebook`),

@@ -104,6 +104,10 @@ export type PublicMemoShare = {
   showBranding?: boolean;
   /** Optional abuse-report endpoint configured by the hosting operator (e.g. EdgeEver Cloud). */
   reportAbuseUrl?: string | null;
+  /** Total row count / truncation marker for large shared tables backed by paged query routes. */
+  sharedTableRevision?: number | null;
+  tableRecordCount?: number;
+  tableTruncated?: boolean;
 };
 
 /** Builds a safe HTTPS/HTTP abuse-report link pre-filled with the current public page URL. */

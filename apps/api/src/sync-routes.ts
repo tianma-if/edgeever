@@ -1,5 +1,5 @@
 import { hydrateSharedMemoRows } from "./table-memo-storage";
-import type { MemoDetail } from "@edgeever/shared";
+import { LEGACY_TABLE_HYDRATION_LIMIT, type MemoDetail } from "@edgeever/shared";
 import type { Hono } from "hono";
 import type { AppContext, AppEnv } from "./api-context";
 import { apiError } from "./http-errors";
@@ -229,7 +229,10 @@ export const registerSyncRoutes = (
     const ordered = budgeted
       .map((row) => detailsById.get(row.id))
       .filter((row): row is SyncMemoDetailRow => row !== undefined);
-    const page = await hydrateSharedMemoRows(context.env.storage.db, workspaceId, ordered);
+    const useTableRecords = context.req.query("tableRecords") === "1" || context.req.query("compactTable") === "1";
+    const page = useTableRecords
+      ? await hydrateSharedMemoRows(context.env.storage.db, workspaceId, ordered, { compact: true })
+      : await hydrateSharedMemoRows(context.env.storage.db, workspaceId, ordered, { maxRows: LEGACY_TABLE_HYDRATION_LIMIT });
     return context.json({
       notebooks: notebookRows.results.map(mapNotebook),
       memos: page.map(dependencies.mapMemoDetail),
@@ -347,8 +350,10 @@ export const registerSyncRoutes = (
       })),
     ]);
     const memoRows = memoRowBatches.flatMap((batch) => batch.results);
-    const useTableRecords = context.req.query("tableRecords") === "1";
-    const projected = useTableRecords ? memoRows : await hydrateSharedMemoRows(context.env.storage.db, workspaceId, memoRows);
+    const useTableRecords = context.req.query("tableRecords") === "1" || context.req.query("compactTable") === "1";
+    const projected = useTableRecords
+      ? await hydrateSharedMemoRows(context.env.storage.db, workspaceId, memoRows, { compact: true })
+      : await hydrateSharedMemoRows(context.env.storage.db, workspaceId, memoRows, { maxRows: LEGACY_TABLE_HYDRATION_LIMIT });
     const memosById = new Map(projected.map((row) => [row.id, dependencies.mapMemoDetail(row)]));
     const notebooksById = new Map(notebookRowBatches
       .flatMap((batch) => batch.results)

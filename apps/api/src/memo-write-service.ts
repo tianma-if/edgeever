@@ -102,11 +102,6 @@ export const applySharedMemoRecords = async (
   const receipt = { revision: nextRevision, contentHash, updatedAt: now, tableRevision: current.shared_table_revision + 1 };
   const nextHeader = changes.history ? { ...header, historyRef: current.shared_table_revision + 1, history: undefined } : header;
   const stored = compactSharedMemo(nextHeader);
-  const savedRevision = {
-    ...current,
-    content_json: stored.content_json, content_markdown: stored.content_markdown, content_text: stored.content_text,
-  };
-  const keepRevision = current.memo_shared_revision == null || await shouldSnapshotMemoRevisionService(db, savedRevision, current.title, current.tags_json, contentHash, now);
   const cas = db.prepare(
     `INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (
        SELECT 1 FROM memo_contents c JOIN memos m ON m.id = c.memo_id
@@ -119,7 +114,6 @@ export const applySharedMemoRecords = async (
       expectedRevision: current.shared_table_revision, ...changes, ...(changes.history ? { header: nextHeader } : {}),
     }, [
       cas,
-      ...(keepRevision ? [createMemoRevisionStatementService(db, savedRevision, actorLabel, now)] : []),
       db.prepare(`UPDATE memo_contents SET content_json = ?, content_markdown = ?, content_text = ?,
         content_hash = ?, revision = ?, shared_table_revision = ?, updated_at = ? WHERE memo_id = ?`)
         .bind(stored.content_json, stored.content_markdown, stored.content_text, contentHash,
@@ -654,12 +648,17 @@ export const updateMemoRecord = retryAtTableCutover(async (
     content_json: JSON.stringify(contentJson), content_markdown: contentMarkdown, content_text: contentText,
   };
   const nextRevision = current.revision + 1;
-  const migratedRevision = currentTable && current.stored_shared_table_revision == null ? activeTable?.revision : null;
-  const historySource = migratedRevision == null ? current : { ...current, shared_table_revision: migratedRevision };
-  const revisionStatements = (migratedRevision != null || commit?.restoreRevision ||
-    await shouldSnapshotMemoRevisionService(db, current, title, JSON.stringify(tags), contentHash, updatedAt))
-    ? [createMemoRevisionStatementService(db, historySource, actorLabel, updatedAt)]
-    : [];
+  const isStructuredTableMutation =
+    sharedRevision !== null ||
+    Boolean(activeTable) ||
+    Boolean(currentTable) ||
+    Boolean(nextTable) ||
+    current.shared_table_revision != null;
+  const revisionStatements =
+    !isStructuredTableMutation &&
+    (await shouldSnapshotMemoRevisionService(db, current, title, JSON.stringify(tags), contentHash, updatedAt))
+      ? [createMemoRevisionStatementService(db, current, actorLabel, updatedAt)]
+      : [];
 
   // Shared revisions can still reference a removed attachment after the current row changes.
   const removedAttachmentIds = !activeTable && current.shared_table_revision == null && currentTable && nextTable

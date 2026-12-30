@@ -6,6 +6,10 @@ struct StructuredTableView: View {
     let document: StructuredTableDocument
     let readOnly: Bool
     let isSaving: Bool
+    var totalServerRecordCount: Int? = nil
+    var hasMoreRemoteRecords: Bool = false
+    var isLoadingMoreRemote: Bool = false
+    var onLoadMoreRemote: (() async -> Void)? = nil
     let onCommitLocal: (StructuredTableDocument) async -> Void
     let onCommitServerOps: ([StructuredTableOperationPayload]) async -> Void
 
@@ -34,8 +38,16 @@ struct StructuredTableView: View {
         document.groupedSections(for: activeView, records: visibleRecords)
     }
 
+    private var effectiveRecordCount: Int {
+        max(document.records.count, totalServerRecordCount ?? 0)
+    }
+
     private var recordLimitReached: Bool {
-        document.records.count >= StructuredTableDocument.recordLimit
+        effectiveRecordCount >= StructuredTableDocument.recordLimit
+    }
+
+    private var usesServerOperations: Bool {
+        document.requiresServerExecution || effectiveRecordCount > 2000
     }
 
     private var fabFill: Color { AppTheme.charcoalAction }
@@ -50,7 +62,7 @@ struct StructuredTableView: View {
                     searchBar
                 }
 
-                if document.requiresServerExecution {
+                if usesServerOperations {
                     HStack(spacing: 6) {
                         Image(systemName: "bolt.horizontal.circle")
                             .font(.system(size: 11))
@@ -70,8 +82,41 @@ struct StructuredTableView: View {
                 }
 
                 dataViewport
+
+                if hasMoreRemoteRecords, let onLoadMoreRemote {
+                    Button {
+                        Task { await onLoadMoreRemote() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if isLoadingMoreRemote {
+                                ProgressView().controlSize(.small)
+                            }
+                            let remaining = max(0, effectiveRecordCount - document.records.count)
+                            Text(env.preferences.t(
+                                "加载更多记录（已加载 \(document.records.count)/\(effectiveRecordCount)，剩余 \(remaining) 条）",
+                                en: "Load more records (\(document.records.count)/\(effectiveRecordCount) loaded, \(remaining) remaining)",
+                                pl: "Załaduj więcej (\(document.records.count)/\(effectiveRecordCount), pozostało \(remaining))"
+                            ))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(AppTheme.title)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(AppTheme.card)
+                        .overlay(alignment: .top) {
+                            Rectangle().fill(AppTheme.border).frame(height: 0.5)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isLoadingMoreRemote)
+                }
             }
             .background(AppTheme.background)
+            .task(id: "\(document.records.isEmpty)-\(hasMoreRemoteRecords)") {
+                if document.records.isEmpty && hasMoreRemoteRecords && !isLoadingMoreRemote {
+                    await onLoadMoreRemote?()
+                }
+            }
 
             if !readOnly && !recordLimitReached {
                 Button {
@@ -208,9 +253,9 @@ struct StructuredTableView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(AppTheme.title)
                 .lineLimit(1)
-            Text(visibleRecords.count == document.records.count
-                 ? "\(document.records.count)"
-                 : "\(visibleRecords.count)/\(document.records.count)")
+            Text(visibleRecords.count == effectiveRecordCount
+                 ? "\(effectiveRecordCount)"
+                 : "\(visibleRecords.count)/\(effectiveRecordCount)")
                 .font(.system(size: 12).monospacedDigit())
                 .foregroundStyle(AppTheme.secondary)
             if showChevron {
@@ -391,7 +436,7 @@ struct StructuredTableView: View {
     }
 
     private func saveRecord(cells: [String: JSONValue], recordId: String?) async {
-        if document.requiresServerExecution {
+        if usesServerOperations {
             let op: StructuredTableOperationPayload = if let recordId {
                 .updateRecord(recordId: recordId, cells: cells)
             } else {
@@ -410,7 +455,7 @@ struct StructuredTableView: View {
 
     private func duplicateRecord(recordId: String) async {
         guard let source = document.records.first(where: { $0.id == recordId }) else { return }
-        if document.requiresServerExecution {
+        if usesServerOperations {
             var cells: [String: JSONValue] = [:]
             for field in document.fields where !field.isFormula && field.type != .attachment {
                 if let val = source.cells[field.id] { cells[field.id] = val }
@@ -422,7 +467,7 @@ struct StructuredTableView: View {
     }
 
     private func deleteRecord(recordId: String) async {
-        if document.requiresServerExecution {
+        if usesServerOperations {
             await onCommitServerOps([.removeRecord(recordId: recordId)])
         } else {
             await onCommitLocal(document.removingRecord(id: recordId))
@@ -878,13 +923,15 @@ enum StructuredTablePersistence {
     static func saveViaServer(
         env: AppEnvironment,
         memo: MemoDetail,
-        operations: [StructuredTableOperationPayload]
+        operations: [StructuredTableOperationPayload],
+        compactTable: Bool = false
     ) async throws -> MemoDetail {
         guard !memo.isDeleted, let scope = env.session.dataScope else { return memo }
         let updated = try await env.session.client.applyTableOperations(
             memoId: memo.id,
             expectedRevision: memo.revision,
-            operations: operations.map { $0.toJSON() }
+            operations: operations.map { $0.toJSON() },
+            compactTable: compactTable
         )
         try env.mirror.upsertMemo(scope: scope, memo: updated)
         return updated

@@ -50,6 +50,8 @@ export type MemoDetailRow = MemoSummaryRow & {
   content_hash: string;
   shared_table_revision?: number | null;
   stored_shared_table_revision?: number | null;
+  table_record_count?: number;
+  table_truncated?: boolean;
 };
 
 export type ReleasedTableResource = {
@@ -90,6 +92,8 @@ export const mapMemoDetail = (row: MemoDetailRow): MemoDetail => ({
   contentText: row.content_text,
   contentHash: row.content_hash,
   ...(row.shared_table_revision != null ? { sharedTableRevision: row.shared_table_revision } : {}),
+  ...(row.table_record_count !== undefined ? { tableRecordCount: row.table_record_count } : {}),
+  ...(row.table_truncated ? { tableTruncated: true } : {}),
   sourceMemoIds: parseJsonArray(row.source_memo_ids),
   mergeSourceCount: row.merge_source_count,
   mergedIntoMemoId: row.merged_into_memo_id,
@@ -407,7 +411,12 @@ export const listMemosForMcp = async (
       )
       .bind(options.workspaceId, ...accessBinds, notebookId, notebookId, pageSize, offset)
       .all<MemoDetailRow>();
-    const page = (await hydrateSharedMemoRows(db, options.workspaceId, rows.results.slice(0, limit))).map(mapMemoDetail);
+    const page = (await hydrateSharedMemoRows(
+      db,
+      options.workspaceId,
+      rows.results.slice(0, limit),
+      { compact: true },
+    )).map(mapMemoDetail);
 
     return {
       memos: page,
@@ -448,6 +457,7 @@ export const getMemoDetailRow = async (
   workspaceId: string,
   id: string,
   includeDeleted = false,
+  options?: { compactTable?: boolean; maxTableRows?: number },
 ): Promise<MemoDetailRow | null> => {
   const row = await db
     .prepare(
@@ -459,7 +469,13 @@ export const getMemoDetailRow = async (
     )
     .bind(id, workspaceId, includeDeleted ? 1 : 0)
     .first<MemoDetailRow>();
-  return row ? hydrateSharedMemo(db, workspaceId, id, row) : null;
+  if (!row) return null;
+  return options?.compactTable || options?.maxTableRows !== undefined
+    ? hydrateSharedMemo(db, workspaceId, id, row, {
+        compact: options?.compactTable,
+        maxRows: options?.maxTableRows,
+      })
+    : hydrateSharedMemo(db, workspaceId, id, row);
 };
 
 export const getMemoDetail = async (
@@ -467,8 +483,9 @@ export const getMemoDetail = async (
   workspaceId: string,
   id: string,
   includeDeleted = false,
+  options?: { compactTable?: boolean; maxTableRows?: number },
 ): Promise<MemoDetail | null> => {
-  const row = await getMemoDetailRow(db, workspaceId, id, includeDeleted);
+  const row = await getMemoDetailRow(db, workspaceId, id, includeDeleted, options);
   return row ? mapMemoDetail(row) : null;
 };
 

@@ -5,6 +5,7 @@ import { ChunkedTableRestore, tableRestoreActionSchema } from "./backup-table-re
 import {
   emptyDoc,
   JsonBackupResourceMetadataSchema,
+  LEGACY_TABLE_HYDRATION_LIMIT,
   RestoreJsonMemosSchema,
   RestoreJsonNotebooksSchema,
   type JsonBackupMemo,
@@ -150,7 +151,7 @@ const sharedBackupBody = (alias: string, compact: boolean) => ["content_json", "
 const memoExportSelectSql = (compact = false) => `SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
             m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
             ${sharedBackupBody("mc", compact)}, mc.content_hash, mc.shared_table_revision,
-            m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id, m.row_table_id, m.row_record_id, m.page_notebook_id${compact ? ", EXISTS(SELECT 1 FROM memo_revisions r WHERE r.memo_id = m.id) AS has_history" : ""}
+            m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id, m.row_table_id, m.row_record_id, m.page_notebook_id${compact ? ", (mc.shared_table_revision IS NULL AND EXISTS(SELECT 1 FROM memo_revisions r WHERE r.memo_id = m.id)) AS has_history" : ""}
      FROM memos m
      INNER JOIN memo_contents_for_read mc ON mc.memo_id = m.id`;
 const MEMO_EXPORT_SELECT_SQL = memoExportSelectSql();
@@ -409,7 +410,7 @@ export const registerBackupRoutes = (
       const selected = chunked ? page : await hydrateSharedMemoRows(database, workspaceId, page);
       ids = rows.results.map((row) => row.id);
       result = { memos: selected.map(backupMemo), ...await readBackupRelations(database, workspaceId, selected.map((row) => row.id), !chunked),
-        ...(chunked ? { tableHistoryDeltas: true, memosWithHistory: page.filter((row) => row.has_history).map((row) => row.id) } : {}) };
+        ...(chunked ? { tableHistoryDeltas: true, memosWithHistory: page.filter((row) => row.has_history && row.shared_table_revision == null).map((row) => row.id) } : {}) };
     } else if (kind === "revisions") {
       if (!memoId) return badRequest(context, "A backup memo ID is required.");
       const rows = await database.prepare(`SELECT r.id, r.memo_id, r.revision, r.title, r.tags_json,
@@ -472,7 +473,21 @@ export const registerBackupRoutes = (
       includeTotal,
       cursor,
     );
-    const page = await hydrateSharedMemoRows(context.env.storage.db, workspaceId, memoRows.results.slice(0, limit));
+    const page = (
+      await hydrateSharedMemoRows(
+        context.env.storage.db,
+        workspaceId,
+        memoRows.results.slice(0, limit),
+        { maxRows: LEGACY_TABLE_HYDRATION_LIMIT, truncate: true },
+      )
+    ).map((row) =>
+      row.table_truncated && row.table_record_count !== undefined
+        ? {
+            ...row,
+            content_markdown: `${row.content_markdown}\n\n> Note: Table export truncated to the first ${LEGACY_TABLE_HYDRATION_LIMIT} of ${row.table_record_count} records. Use EdgeEver ZIP backup for complete data.`,
+          }
+        : row,
+    );
     const memoIds = page.map((row) => row.id);
     let resources: Resource[] = [];
 
@@ -512,7 +527,19 @@ export const registerBackupRoutes = (
     const workspaceId = getWorkspaceId(context);
     const includeTotal = cursor ? context.req.query("includeTotal") === "1" : offset === 0 || context.req.query("includeTotal") !== "0";
     const [memoRows, totalRow] = await listBackupPage(context.env.storage.db, workspaceId, limit, offset, includeTotal, cursor);
-    const page = await hydrateSharedMemoRows(context.env.storage.db, workspaceId, memoRows.results.slice(0, limit));
+    const page = await hydrateSharedMemoRows(
+      context.env.storage.db,
+      workspaceId,
+      memoRows.results.slice(0, limit),
+      {
+        maxRows: LEGACY_TABLE_HYDRATION_LIMIT,
+        limitError: {
+          code: "backup_requires_table_chunks",
+          message: "Workspace contains a table with more than 2,000 records; use chunked backup (/api/v1/backups/data?tableChunks=1).",
+          status: 409,
+        },
+      },
+    );
     const memoIds = page.map((row) => row.id);
     const { resources, revisions } = await readBackupRelations(context.env.storage.db, workspaceId, memoIds);
 

@@ -30,6 +30,7 @@ import { deleteStoredObjects } from "./object-storage";
 import { dropSavedIndexesForMemos } from "./shared-table-index";
 import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
 import { hydrateSharedMemoRows } from "./table-memo-storage";
+import { LEGACY_TABLE_HYDRATION_LIMIT } from "@edgeever/shared";
 
 export const deleteMemosRecord = async (
   env: Bindings,
@@ -410,7 +411,18 @@ export const mergeMemosRecord = async (
     throw new AppError("not_found", "Target notebook not found", 404);
   }
 
-  const byId = new Map((await hydrateSharedMemoRows(db, workspaceId, activeRows)).map((row) => [row.id, row]));
+  const byId = new Map(
+    (
+      await hydrateSharedMemoRows(db, workspaceId, activeRows, {
+        maxRows: LEGACY_TABLE_HYDRATION_LIMIT,
+        limitError: {
+          code: "merge_table_limit",
+          message: "Structured tables with more than 2,000 records cannot be merged.",
+          status: 409,
+        },
+      })
+    ).map((row) => [row.id, row]),
+  );
   const ordered = uniqueMemoIds.map((memoId) => byId.get(memoId)!);
   const notebookId = input.notebookId ?? ordered[0].notebook_id;
   const title = resolveMergedMemoTitle(input.title, ordered);

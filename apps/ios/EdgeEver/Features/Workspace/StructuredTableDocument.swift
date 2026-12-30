@@ -151,7 +151,7 @@ enum StructuredTableOperationPayload: Sendable, Equatable {
 
 struct StructuredTableDocument: Sendable, Equatable {
     static let markerPrefix = "<!-- edgeever-table-v1:"
-    static let recordLimit = 2000
+    static let recordLimit = 20_000
 
     let schemaVersion: Int
     let fields: [StructuredTableField]

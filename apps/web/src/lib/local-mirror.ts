@@ -1,3 +1,4 @@
+import { ApiRequestError } from "@edgeever/client";
 import { compareMemoTitleOrder } from "@edgeever/shared/memo-title";
 import { materializeTableChanges } from "@/lib/table-sync";
 import { clearAiBodyDraftScope } from "./ai-body-draft-store";
@@ -188,8 +189,23 @@ const bootstrapScope = async (scope: string) => {
   const notebooks: Notebook[] = [];
   const memos: MemoDetail[] = [];
 
+  let compactBootstrap = false;
   do {
-    const page = await api.syncBootstrap({ afterId, limit: BOOTSTRAP_PAGE_SIZE });
+    let page;
+    try {
+      page = await api.syncBootstrap(
+        compactBootstrap
+          ? { afterId, limit: BOOTSTRAP_PAGE_SIZE, tableRecords: true }
+          : { afterId, limit: BOOTSTRAP_PAGE_SIZE },
+      );
+    } catch (error) {
+      if (!compactBootstrap && error instanceof ApiRequestError && error.code === "table_upgrade_required") {
+        compactBootstrap = true;
+        page = await api.syncBootstrap({ afterId, limit: BOOTSTRAP_PAGE_SIZE, tableRecords: true });
+      } else {
+        throw error;
+      }
+    }
     if (firstPage) {
       snapshotCursor = page.snapshotCursor;
       syncIdentity = page.syncIdentity;

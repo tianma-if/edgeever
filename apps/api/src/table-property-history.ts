@@ -105,6 +105,19 @@ export class TablePropertyHistoryStore {
     return parseTableHistory({ events: results.map(row => JSON.parse(row.event_json)), deleted: [] });
   }
 
+  async records(workspace: string, table: string, through: number, recordIds: string[], since = 0): Promise<TableHistory> {
+    if (!recordIds.length) return { events: [], deleted: [] };
+    const { results } = await this.sql`SELECT h.event_json FROM ee_table_property_history h
+      WHERE h.workspace_id=${workspace} AND h.table_id=${table} AND h.record_id IN (SELECT value FROM json_each(${JSON.stringify(recordIds)}))
+        AND h.created_revision<=${through}
+        AND (h.created_revision>${since} OR EXISTS (
+          SELECT 1 FROM ee_table_property_history_restorations r WHERE r.workspace_id=h.workspace_id
+            AND r.table_id=h.table_id AND r.event_id=h.event_id AND r.revision<=${through} AND r.revision>${since}))
+      AND NOT EXISTS (SELECT 1 FROM ee_table_property_history_deletions d WHERE d.workspace_id=h.workspace_id
+        AND d.table_id=h.table_id AND d.event_id=h.event_id AND d.revision<=${through} AND d.revision>${since})`.all<{ event_json: string }>();
+    return parseTableHistory({ events: results.map(row => JSON.parse(row.event_json)), deleted: [] });
+  }
+
   async hydrate(workspace: string, table: string, document: TableDocument): Promise<TableDocument> {
     if (document.historyRef === undefined) return document;
     return { ...document, history: await this.read(workspace, table, document.historyRef, document.historySince ?? 0) };

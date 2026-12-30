@@ -19,6 +19,8 @@ import type {
   TotpSetupResponse,
   TotpSetupVerifyInput,
   TotpStatus,
+  TableQueryPage,
+  TableQueryRequest,
 } from "@edgeever/shared";
 import { throwIfAborted } from "./abort-signal";
 import { parsePreparedAiGeneration, streamDirectAiGeneration } from "./ai-direct-stream";
@@ -272,17 +274,21 @@ export const createMobileEdgeEverClient = (options: EdgeEverClientOptions = {}) 
 
     listTags: () => request<ListTagsResponse>("/api/v1/tags"),
 
-    getMobileSyncBootstrapPage: (afterId: string | null = null, limit = 100) => {
+    getMobileSyncBootstrapPage: (afterId: string | null = null, limit = 100, options?: { tableRecords?: boolean }) => {
       const search = new URLSearchParams({ limit: String(limit) });
       if (afterId) {
         search.set("afterId", afterId);
         search.set("includeMetadata", "0");
       }
+      if (options?.tableRecords) search.set("tableRecords", "1");
       return request<MobileSyncBootstrapPage>(`/api/v1/sync/bootstrap?${search.toString()}`);
     },
 
-    getMobileSyncChanges: (cursor: number, limit = 100) =>
-      request<MobileSyncChangesPage>(`/api/v1/sync/changes?cursor=${cursor}&limit=${limit}`),
+    getMobileSyncChanges: (cursor: number, limit = 100, options?: { tableRecords?: boolean }) => {
+      const search = new URLSearchParams({ cursor: String(cursor), limit: String(limit) });
+      if (options?.tableRecords) search.set("tableRecords", "1");
+      return request<MobileSyncChangesPage>(`/api/v1/sync/changes?${search.toString()}`);
+    },
 
     listMemos: (params: {
       notebookId?: string | null;
@@ -324,9 +330,31 @@ export const createMobileEdgeEverClient = (options: EdgeEverClientOptions = {}) 
         body: JSON.stringify(payload),
       }),
 
-    getMemo: (memoId: string, requestOptions?: { includeDeleted?: boolean }) => {
-      const suffix = requestOptions?.includeDeleted ? "?includeDeleted=1" : "";
+    getMemo: (memoId: string, requestOptions?: { includeDeleted?: boolean; compactTable?: boolean; tableRecords?: boolean }) => {
+      const search = new URLSearchParams();
+      if (requestOptions?.includeDeleted) search.set("includeDeleted", "1");
+      if (requestOptions?.compactTable) search.set("compactTable", "1");
+      if (requestOptions?.tableRecords) search.set("tableRecords", "1");
+      const suffix = search.toString() ? `?${search.toString()}` : "";
       return request<MemoResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}${suffix}`);
+    },
+
+    queryTableRecords: (memoId: string, payload: TableQueryRequest) =>
+      request<TableQueryPage>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/query`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    applyTableOperations: (
+      memoId: string,
+      payload: { expectedRevision: number; operations: unknown[] },
+      requestOptions?: { compactTable?: boolean },
+    ) => {
+      const suffix = requestOptions?.compactTable ? "?compactTable=1" : "";
+      return request<MemoResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/operations${suffix}`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
     },
 
     updateMemo: (

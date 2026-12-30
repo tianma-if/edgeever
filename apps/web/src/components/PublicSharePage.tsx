@@ -25,9 +25,12 @@ import {
   createEdgeEverDocumentExtensions,
   noteProseCssVariables,
   parsePublishedNoteBodyFont,
+  parseTableDocument,
   resolveNoteProse,
+  serializeTableDocument,
   type PublicMemoShare,
   type ShareBodyAccess,
+  type TableRecord,
   getMemoDisplayTitle,
 } from "@edgeever/shared";
 import { publicShareMarkdown } from "@edgeever/shared/public-share-markdown";
@@ -360,11 +363,13 @@ export const PublicSharePage = ({ rawContent = false }: { rawContent?: boolean }
 export const PublicShareArticle = ({
   share,
   token,
+  memoId,
   access,
   layout = "standalone",
 }: {
   share: PublicMemoShare;
   token: string;
+  memoId?: string;
   access?: ShareBodyAccess;
   layout?: "standalone" | "site";
 }) => {
@@ -406,8 +411,70 @@ export const PublicShareArticle = ({
     };
   }, [publishedBodyFont]);
 
-  const prose = resolveNoteProse(share.prose);
-  const body = useMemo(() => resolvePublicShareBody(share, token, access), [share, token, access]);
+  const [extraTableRecords, setExtraTableRecords] = useState<TableRecord[]>([]);
+  const [tableQueryCursor, setTableQueryCursor] = useState<string | null>(null);
+  const [tableQueryRevision, setTableQueryRevision] = useState<number | undefined>(undefined);
+  const [tableQueryExhausted, setTableQueryExhausted] = useState(false);
+  const [loadingTableMore, setLoadingTableMore] = useState(false);
+
+  useEffect(() => {
+    setExtraTableRecords([]);
+    setTableQueryCursor(null);
+    setTableQueryRevision(share.sharedTableRevision ?? undefined);
+    setTableQueryExhausted(false);
+  }, [share.contentMarkdown, share.sharedTableRevision, token, memoId]);
+
+  const effectiveShare = useMemo(() => {
+    if (!extraTableRecords.length) return share;
+    const parsed = parseTableDocument(share.contentMarkdown);
+    if (!parsed) return share;
+    const seen = new Set(parsed.records.map((r) => r.id));
+    const additions = extraTableRecords.filter((r) => !seen.has(r.id));
+    if (!additions.length) return share;
+    return {
+      ...share,
+      contentMarkdown: serializeTableDocument({ ...parsed, records: [...parsed.records, ...additions] }),
+    };
+  }, [extraTableRecords, share]);
+
+  const baseTableDoc = useMemo(() => parseTableDocument(effectiveShare.contentMarkdown), [effectiveShare.contentMarkdown]);
+  const totalTableRecordCount = share.tableRecordCount ?? baseTableDoc?.records.length ?? 0;
+  const loadedTableRecordCount = baseTableDoc?.records.length ?? 0;
+  const hasMoreSharedTableRows =
+    Boolean(baseTableDoc) &&
+    share.sharedTableRevision != null &&
+    !tableQueryExhausted &&
+    (Boolean(share.tableTruncated) || loadedTableRecordCount < totalTableRecordCount);
+
+  const loadMoreSharedTableRows = async () => {
+    if (loadingTableMore || !hasMoreSharedTableRows) return;
+    setLoadingTableMore(true);
+    try {
+      const payload = {
+        view: { match: "all" as const, filters: [], sorts: [] },
+        ...(tableQueryRevision !== undefined ? { revision: tableQueryRevision } : {}),
+        ...(tableQueryCursor ? { cursor: tableQueryCursor } : {}),
+        includeTotal: false,
+      };
+      const page = memoId
+        ? await api.queryPublicNotebookShareTable(token, memoId, payload)
+        : await api.queryPublicMemoShareTable(token, payload);
+      setTableQueryRevision(page.revision);
+      setTableQueryCursor(page.next);
+      setTableQueryExhausted(page.next === null);
+      if (page.records.length > 0) {
+        setExtraTableRecords((prev) => {
+          const seen = new Set(prev.map((r) => r.id));
+          return [...prev, ...page.records.filter((r) => !seen.has(r.id))];
+        });
+      }
+    } finally {
+      setLoadingTableMore(false);
+    }
+  };
+
+  const prose = resolveNoteProse(effectiveShare.prose);
+  const body = useMemo(() => resolvePublicShareBody(effectiveShare, token, access), [effectiveShare, token, access]);
   const hasCollapsibleCode = useMemo(
     () => body.type === "rich-text" && hasCollapsibleCodeBlock(body.content, prose.codeCollapseMinLines),
     [body, prose.codeCollapseMinLines],
@@ -542,6 +609,20 @@ export const PublicShareArticle = ({
                 site={layout === "site"}
                 resourceBasePath={access?.resourceBasePath ?? `/api/public/shares/${encodeURIComponent(token)}/resources`}
               />
+              {hasMoreSharedTableRows ? (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 print:hidden">
+                  <span>{loadedTableRecordCount} / {totalTableRecordCount}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={loadingTableMore}
+                    onClick={() => void loadMoreSharedTableRows()}
+                  >
+                    {loadingTableMore ? t("sharing.publicLoading") : t("common.loadMore")}
+                  </Button>
+                </div>
+              ) : null}
             </CodeCollapseMinLinesContext.Provider>
           </AllCodeBlocksCollapseContext.Provider>
         </div>

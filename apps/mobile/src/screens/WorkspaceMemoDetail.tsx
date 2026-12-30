@@ -571,10 +571,23 @@ export const MemoDetailModal = ({
                 )}
                 {isStructuredTable && !isEditing && parseTableDocument(memo.contentMarkdown) ? (
                   <MobileStructuredTableView
+                    memoId={memo.id}
                     contentMarkdown={memo.contentMarkdown}
+                    totalRecordCount={memo.tableRecordCount ?? memo.tablePreview?.recordCount}
+                    sharedTableRevision={memo.sharedTableRevision}
                     readOnly={memo.isDeleted}
                     resolvedTheme={resolvedTheme}
                     resolvedLocale={resolvedLocale}
+                    onQueryTablePage={client ? (payload) => client.queryTableRecords(memo.id, payload) : undefined}
+                    onPersistOperations={client
+                      ? async (operations) => {
+                          await client.applyTableOperations(
+                            memo.id,
+                            { expectedRevision: memo.revision, operations },
+                            { compactTable: (memo.tableRecordCount ?? memo.tablePreview?.recordCount ?? 0) > 2000 },
+                          );
+                        }
+                      : undefined}
                     onPersist={async ({ contentMarkdown, contentJson }) => {
                       await updateMutation.mutateAsync({
                         memo,

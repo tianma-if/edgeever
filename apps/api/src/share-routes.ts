@@ -1,5 +1,7 @@
 import { hydrateSharedMemo } from "./table-memo-storage";
-import { accountNoteProseFromRow, collectMemoLinkIds, MemoShareUpdateSchema, NoteBodyFontUpdateSchema, NoteProseUpdateSchema, parsePublishedNoteBodyFont, publicNoteProseFromAccount, PublicShareUnlockSchema, resolveMemoContentDoc, sanitizeNoteProseCss, type AccountNoteProse, type ManagedMemoShare, type MemoShare, type NoteProseAccountRow, type PublicMemoShare, type TiptapDoc } from "@edgeever/shared";
+import { SharedTableStore } from "./shared-table-store";
+import { tableQuerySchema } from "./shared-table-routes";
+import { accountNoteProseFromRow, collectMemoLinkIds, LEGACY_TABLE_HYDRATION_LIMIT, MemoShareUpdateSchema, NoteBodyFontUpdateSchema, NoteProseUpdateSchema, parsePublishedNoteBodyFont, publicNoteProseFromAccount, PublicShareUnlockSchema, resolveMemoContentDoc, sanitizeNoteProseCss, type AccountNoteProse, type ManagedMemoShare, type MemoShare, type NoteProseAccountRow, type PublicMemoShare, type TiptapDoc } from "@edgeever/shared";
 import { publicNoteSharePath } from "@edgeever/shared/share-address";
 import { zValidator } from "@hono/zod-validator";
 import type { Hono } from "hono";
@@ -217,7 +219,16 @@ export const registerPublicShareRoutes = (
       return sharePasswordRequired(c);
     }
 
-    const projected = await hydrateSharedMemo(c.env.storage.db, row.workspace_id, row.memo_id, row);
+    const compactTable = c.req.query("compactTable") === "1" || c.req.query("tableRecords") === "1";
+    const projected = await hydrateSharedMemo(
+      c.env.storage.db,
+      row.workspace_id,
+      row.memo_id,
+      row,
+      compactTable
+        ? { compact: true }
+        : { maxRows: LEGACY_TABLE_HYDRATION_LIMIT, truncate: true },
+    );
     const contentJson = JSON.parse(projected.content_json) as TiptapDoc;
     const referencedMemoIds = collectMemoLinkIds(resolveMemoContentDoc(contentJson, projected.content_markdown));
     const memoShareTokens: Record<string, string> = {};
@@ -255,12 +266,47 @@ export const registerPublicShareRoutes = (
       showUpdatedAt: row.show_updated_at !== 0,
       showBranding: row.show_branding !== 0,
       ...(reportAbuseUrl ? { reportAbuseUrl } : {}),
+      ...(projected.shared_table_revision != null ? { sharedTableRevision: projected.shared_table_revision } : {}),
+      ...(projected.table_record_count !== undefined ? { tableRecordCount: projected.table_record_count } : {}),
+      ...(projected.table_truncated ? { tableTruncated: true } : {}),
     };
     // Hono answers HEAD through this GET handler; a probe is not a view.
     if (c.req.method === "GET") await recordMemoShareView(c.env.storage.db, token);
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
     return c.json({ share });
+  });
+
+  app.post("/api/public/shares/:token/table/query", zValidator("json", tableQuerySchema), async (c) => {
+    const token = await resolveShareToken(c, c.req.param("token"));
+    if (!token) return notFound(c, "Shared note not found");
+    const row = await c.env.storage.db.prepare(
+      `SELECT ms.workspace_id, m.id AS memo_id, mc.shared_table_revision, ms.password_hash, ms.expires_at
+       FROM memo_shares ms
+       INNER JOIN memos m ON m.id = ms.memo_id AND m.workspace_id = ms.workspace_id
+       INNER JOIN memo_contents_for_read mc ON mc.memo_id = m.id
+       WHERE ms.token = ? AND m.is_deleted = 0
+       LIMIT 1`,
+    ).bind(token).first<{
+      workspace_id: string;
+      memo_id: string;
+      shared_table_revision: number | null;
+      password_hash: string | null;
+      expires_at: string | null;
+    }>();
+    if (!row || row.shared_table_revision == null) return notFound(c, "Shared table not found");
+    if (isMemoShareExpired(row.expires_at, isoNow())) return shareExpired(c);
+    if (row.password_hash && !(await allowPasswordProtectedShare(c, token, row.password_hash))) {
+      return sharePasswordRequired(c);
+    }
+    const page = await new SharedTableStore(c.env.storage.db).query(
+      row.workspace_id,
+      row.memo_id,
+      c.req.valid("json"),
+    );
+    c.header("Cache-Control", "private, no-store");
+    c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return c.json(page);
   });
 
   app.post("/api/public/shares/:token/unlock", zValidator("json", PublicShareUnlockSchema), async (c) => {

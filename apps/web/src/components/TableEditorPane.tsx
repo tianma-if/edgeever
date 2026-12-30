@@ -153,6 +153,10 @@ export const TableEditorPane = ({
     pendingUploadIdsRef,
     attachmentUploads,
     setAttachmentUploads,
+    totalServerCount,
+    hasMoreRemoteRecords,
+    loadingMoreRecords,
+    loadMoreRemoteRecords,
   } = persistence;
 
   const [inspecting, setInspecting] = useState<EditingCell | null>(null);
@@ -340,13 +344,14 @@ export const TableEditorPane = ({
     );
   }
 
+  const effectiveTotalRecords = document ? Math.max(document.records.length, totalServerCount ?? 0) : 0;
   const filtered = activeView.filters.length > 0 || searchQuery.trim().length > 0;
   const countLabel = filtered
-    ? t("structuredTable.recordCountFiltered", { count: visibleRecords.length, total: document.records.length })
-    : t("structuredTable.recordCount", { count: document.records.length });
+    ? t("structuredTable.recordCountFiltered", { count: visibleRecords.length, total: effectiveTotalRecords })
+    : t("structuredTable.recordCount", { count: effectiveTotalRecords });
   const saveError = documentSaveError ?? pageNotebook.error;
   const saveLabel = saveError ? saveError : saving || pageNotebook.saving ? t("structuredTable.saving") : dirty ? t("structuredTable.unsaved") : !readOnly && document ? t("structuredTable.saved") : "";
-  const recordLimitReached = document.records.length >= TABLE_RECORD_LIMIT;
+  const recordLimitReached = effectiveTotalRecords >= TABLE_RECORD_LIMIT;
 
   const renderRecordCell = (field: TableField, record: TableRecord) => (
     <TableRecordCell
@@ -868,6 +873,7 @@ export const TableEditorPane = ({
               onActivity={setActivityRow}
               onDelete={deleteOneRecord}
               onCellKeyDown={handleTableCellTab}
+              onReachBottom={hasMoreRemoteRecords && !loadingMoreRecords ? loadMoreRemoteRecords : undefined}
               renderHeader={(field) => <TableFieldHeader pageNotebook={{ ...pageNotebook, options: notebookOptions }} document={document} field={field} readOnly={readOnly} commit={columnActions.commitField} />}
               renderAddFieldHeader={!readOnly ? () => <TableFieldHeader document={document} readOnly={readOnly} commit={columnActions.commitField} iconOnly /> : undefined}
               renderResizeHandle={(field, width, preview, commit) => (

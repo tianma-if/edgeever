@@ -5,6 +5,8 @@ import {
   validateTableCalculationWrite,
   tableFallbackMarkdown,
   TABLE_RECORD_LIMIT,
+  TABLE_VERSION_WINDOW_CHANGES,
+  TABLE_VERSION_WINDOW_DAYS,
   type TableDocument,
   type TableRecord,
 } from "../../../packages/shared/src/table";
@@ -25,6 +27,7 @@ export type SharedHead = {
   schema_revision: number;
   row_count: number;
   max_position: number;
+  delta_floor_revision?: number;
   header_json: string;
   indexes_json: string;
 };
@@ -212,10 +215,69 @@ export class SharedTableStore {
     position: number,
     revision: number,
     deleted = 0,
+    createdAt?: string,
   ) {
+    if (createdAt !== undefined) {
+      return this
+        .sql`INSERT INTO ee_table_versions(workspace_id,table_id,record_id,revision,position,deleted,cells_json,created_at)
+   VALUES(${workspace},${id},${record.id},${revision},${position},${deleted},${JSON.stringify(record.cells)},${createdAt})`;
+    }
     return this
       .sql`INSERT INTO ee_table_versions(workspace_id,table_id,record_id,revision,position,deleted,cells_json)
    VALUES(${workspace},${id},${record.id},${revision},${position},${deleted},${JSON.stringify(record.cells)})`;
+  }
+  private async planVersionWindowPrune(
+    h: SharedHead,
+    nextRevision: number,
+    pendingVersionRows: number,
+    now: string,
+    forceCountCheck = false,
+  ): Promise<PreparedStatementAdapter[]> {
+    const floor = h.delta_floor_revision ?? 0;
+    const maxKeepRevision = nextRevision - 1;
+    if (maxKeepRevision <= floor) return [];
+
+    const oldest = await this
+      .sql`SELECT revision, created_at FROM ee_table_versions
+   WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id} AND revision>${floor} AND revision<=${maxKeepRevision}
+   ORDER BY revision ASC, record_id ASC LIMIT 1`
+      .first<{ revision: number; created_at: string | null }>();
+    if (!oldest) return [];
+
+    let pruneBefore = floor;
+    const ageCutoffIso = new Date(Date.parse(now) - TABLE_VERSION_WINDOW_DAYS * 86_400_000).toISOString();
+    if (oldest.created_at && oldest.created_at < ageCutoffIso) {
+      const aged = await this
+        .sql`SELECT MAX(revision) AS rev FROM ee_table_versions
+   WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id} AND revision<=${maxKeepRevision} AND created_at IS NOT NULL AND created_at<${ageCutoffIso}`
+        .first<{ rev: number | null }>();
+      if (aged?.rev != null) pruneBefore = Math.max(pruneBefore, aged.rev);
+    }
+
+    if (forceCountCheck || pendingVersionRows >= 25 || nextRevision % 50 === 0) {
+      const keepPrior = Math.max(0, TABLE_VERSION_WINDOW_CHANGES - pendingVersionRows);
+      const countCutoff = await this
+        .sql`SELECT revision FROM ee_table_versions
+   WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id} AND revision<=${maxKeepRevision}
+   ORDER BY revision DESC, record_id DESC LIMIT 1 OFFSET ${keepPrior}`
+        .first<{ revision: number }>();
+      if (countCutoff?.revision != null) {
+        pruneBefore = Math.max(pruneBefore, countCutoff.revision);
+      }
+    }
+
+    pruneBefore = Math.min(pruneBefore, maxKeepRevision);
+    if (pruneBefore <= floor) return [];
+    return [
+      this.sql`DELETE FROM ee_table_versions WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id} AND revision<=${pruneBefore}`,
+      this.sql`UPDATE ee_table_heads SET delta_floor_revision=${pruneBefore} WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id}`,
+    ];
+  }
+  async pruneVersionWindow(workspace: string, id: string, now = new Date().toISOString()) {
+    const h = await this.head(workspace, id);
+    if (!Object.hasOwn(h, "delta_floor_revision")) return;
+    const statements = await this.planVersionWindowPrune(h, h.revision, 0, now, true);
+    if (statements.length) await this.batch(h, statements);
   }
   private initialPlan(
     workspace: string,
@@ -335,8 +397,9 @@ export class SharedTableStore {
       } else {
         const { row, position } = puts[i - deletes.length];
         const record = normalizeSharedRecord(header!, row);
+        const createdAt = Object.hasOwn(h, "delta_floor_revision") ? new Date().toISOString() : undefined;
         statements.push(this.rowStatement(workspace, id, record, position, 1, header!),
-          this.versionStatement(workspace, id, record, position, 1),
+          this.versionStatement(workspace, id, record, position, 1, 0, createdAt),
           sql`INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM ee_table_records WHERE workspace_id=${workspace} AND table_id=${id} AND position=${position} AND record_id=${row.id} AND cells_json=${JSON.stringify(record.cells)})`);
       }
     }
@@ -431,15 +494,20 @@ export class SharedTableStore {
     let count = h.row_count,
       max = h.max_position;
     const revision = h.revision + 1,
+      hasWindowSchema = Object.hasOwn(h, "delta_floor_revision"),
+      now = new Date().toISOString(),
+      createdAt = hasWindowSchema ? now : undefined,
       statements: PreparedStatementAdapter[] = [];
+    let versionWrites = 0;
     for (const record of puts) {
       const previous = byId.get(record.id),
         position = previous?.position ?? ++max;
       if (!previous) count++;
       statements.push(
         this.rowStatement(workspace, id, record, position, revision, header),
-        this.versionStatement(workspace, id, record, position, revision),
+        this.versionStatement(workspace, id, record, position, revision, 0, createdAt),
       );
+      versionWrites++;
     }
     for (const recordId of deletes) {
       const row = byId.get(recordId);
@@ -455,8 +523,10 @@ export class SharedTableStore {
           row.position,
           revision,
           1,
+          createdAt,
         ),
       );
+      versionWrites++;
     }
     if (count > Math.max(TABLE_RECORD_LIMIT, h.row_count))
       throw new AppError(
@@ -515,6 +585,8 @@ export class SharedTableStore {
                   updated,
                   row.position,
                   revision,
+                  0,
+                  createdAt,
                 ),
               );
               continue;
@@ -536,10 +608,14 @@ export class SharedTableStore {
       header,
       JSON.parse(h.indexes_json),
     );
+    const pruneStatements = hasWindowSchema
+      ? await this.planVersionWindowPrune(h, revision, versionWrites, now)
+      : [];
     await this.batch(h, [
       ...statements,
       ...(input.history || input.header?.history ? new TablePropertyHistoryStore(this.db).plan(workspace, id, revision, input.history ?? input.header!.history!) : []),
       ...plan.statements,
+      ...pruneStatements,
       ...this.commitStatements(h, header, count, max, plan.next, schema),
       ...related,
     ]);
@@ -637,6 +713,13 @@ export class SharedTableStore {
       revision > h.revision
     )
       throw tableConflict();
+    if (input.since < (h.delta_floor_revision ?? 0)) {
+      throw new AppError(
+        "table_sync_window_expired",
+        "Table incremental history exceeded retention window; reload from paged snapshot.",
+        409,
+      );
+    }
     const end =
       revision === h.revision
         ? h
@@ -881,6 +964,7 @@ export class SharedTableStore {
       SELECT workspace_id,table_id,event_id,${revision} FROM ee_table_property_history
       WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id} AND created_revision<${revision}
         AND event_id IN (SELECT value FROM json_each(${JSON.stringify(prepared.history.events.map(event => event.id))}))`);
+    const createdAt = Object.hasOwn(h, "delta_floor_revision") ? new Date().toISOString() : undefined;
     const ids = new Set(records.map((r) => r.id));
     for (const row of current)
       if (!ids.has(row.record_id))
@@ -892,6 +976,7 @@ export class SharedTableStore {
             row.position,
             revision,
             1,
+            createdAt,
           ),
         );
     records.forEach((r, i) =>
@@ -904,7 +989,7 @@ export class SharedTableStore {
           revision,
           header,
         ),
-        this.versionStatement(h.workspace_id, h.table_id, r, i + 1, revision),
+        this.versionStatement(h.workspace_id, h.table_id, r, i + 1, revision, 0, createdAt),
       ),
     );
     const plan = indexStatements(

@@ -1,4 +1,4 @@
-import { mergeTableHistory, buildTableDocumentMarkdown, createExcerpt, docToText, getTableSummary, markdownToDoc, parseTableDocument, TABLE_HISTORY_MUTATION_LIMIT, type MemoDetail, type SyncChange, type TableChangeCursor, type TableDocument, type TableRowChange, type TableRowMutation, type TableRowReceipt, type TableSyncBase, type TiptapDoc } from "@edgeever/shared";
+import { mergeTableHistory, buildTableDocumentMarkdown, createExcerpt, docToText, getTableSummary, markdownToDoc, parseTableDocument, TABLE_HISTORY_MUTATION_LIMIT, TABLE_RECORD_LIMIT, type MemoDetail, type SyncChange, type TableChangeCursor, type TableDocument, type TableRecord, type TableRowChange, type TableRowMutation, type TableRowReceipt, type TableSyncBase, type TiptapDoc } from "@edgeever/shared";
 import { ApiRequestError, api } from "@/lib/api";
 import { sha256Hex } from "./plugins/plugin-sha256";
 
@@ -93,6 +93,51 @@ export const applyTableRowChanges = (base: TableDocument, changes: TableRowChang
   return records;
 };
 
+/**
+ * Fetches a compact table header + paged records via `/table/query` so tables above
+ * `LEGACY_TABLE_HYDRATION_LIMIT` can be materialized without whole-snapshot OOM.
+ */
+export const fetchPagedSharedTableMemo = async (
+  memoId: string,
+  options?: { includeDeleted?: boolean },
+): Promise<MemoDetail> => {
+  const { memo } = await api.getMemo(memoId, { ...options, compactTable: true });
+  const header = parseTableDocument(memo.contentMarkdown);
+  if (memo.sharedTableRevision == null || !header) {
+    return memo;
+  }
+  const expectedCount = memo.tableRecordCount ?? header.records.length;
+  if (expectedCount === 0 && header.records.length === 0) {
+    return memo;
+  }
+  const records: TableRecord[] = [];
+  let cursor: string | undefined;
+  let latestHeader = header;
+  let tableRevision: number | undefined;
+  do {
+    const page = await api.queryTableRecords(memoId, {
+      view: { match: "all", filters: [], sorts: [] },
+      ...(tableRevision !== undefined ? { revision: tableRevision } : {}),
+      ...(cursor ? { cursor } : {}),
+      includeTotal: false,
+    });
+    tableRevision = page.revision;
+    latestHeader = page.header;
+    records.push(...page.records);
+    cursor = page.next ?? undefined;
+  } while (cursor && records.length < TABLE_RECORD_LIMIT);
+
+  const fullTable: TableDocument = { ...latestHeader, records };
+  const { markdown, fallback } = buildTableDocumentMarkdown(fullTable);
+  const contentJson = markdownToDoc(fallback);
+  return {
+    ...memo,
+    ...tableMemoContent(markdown, contentJson),
+    tableRecordCount: records.length,
+    tableTruncated: false,
+  };
+};
+
 export const materializeTableChanges = async (
   changes: SyncChange[],
   readLocal: (memoId: string) => Promise<MemoDetail | null | undefined>,
@@ -111,6 +156,9 @@ export const materializeTableChanges = async (
       } catch (error) {
         if (error instanceof ApiRequestError && error.status === 404) {
           return { ...change, operation: "delete" as const, memo: null, tableRecords: undefined };
+        }
+        if (error instanceof ApiRequestError && error.code === "table_upgrade_required") {
+          return { ...change, memo: await fetchPagedSharedTableMemo(memo.id, { includeDeleted: true }), tableRecords: undefined };
         }
         throw error;
       }
@@ -153,8 +201,13 @@ export const materializeTableChanges = async (
           table = { ...table, history: resetHistory ? added : mergeTableHistory(document.history!, added) };
         }
       } catch (error) {
-        // An instance reset or deletion can invalidate an already fetched change page.
-        if (!(error instanceof ApiRequestError) || (error.status !== 404 && error.code !== "revision_conflict")) throw error;
+        // An instance reset, deletion, or expired delta retention window falls back to paged snapshot reload.
+        if (
+          !(error instanceof ApiRequestError) ||
+          (error.status !== 404 && error.code !== "revision_conflict" && error.code !== "table_sync_window_expired")
+        ) {
+          throw error;
+        }
         results.push(await readSnapshot());
         continue;
       }

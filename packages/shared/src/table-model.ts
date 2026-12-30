@@ -15,7 +15,10 @@ import {
 
 export const TABLE_SCHEMA_VERSION = 1 as const;
 export const TABLE_FIELD_LIMIT = 40;
-export const TABLE_RECORD_LIMIT = 2000;
+export const LEGACY_TABLE_HYDRATION_LIMIT = 2000;
+export const TABLE_RECORD_LIMIT = 20000;
+export const TABLE_VERSION_WINDOW_CHANGES = 5000;
+export const TABLE_VERSION_WINDOW_DAYS = 30;
 export const TABLE_FIELD_TYPES = ["text", "number", "checkbox", "date", "datetime", "select", "multiSelect", "url", "attachment"] as const;
 export const TABLE_FILTER_OPERATORS = ["contains", "eq", "empty", "notEmpty"] as const;
 export const TABLE_ATTACHMENT_LIMIT = 10;
@@ -54,6 +57,30 @@ export type TableField = {
 export type TableRecord = {
   id: string;
   cells: Record<string, TableCellValue>;
+};
+
+export type TableQueryRequest = {
+  view: {
+    match: "all" | "any";
+    filters: unknown[];
+    sorts: unknown[];
+  };
+  revision?: number;
+  cursor?: string;
+  week?: [string, string];
+  includeTotal?: boolean;
+};
+
+export type TableQueryPage = {
+  revision: number;
+  schemaRevision: number;
+  generation: string | null;
+  positions: number[];
+  sourceRowCount: number;
+  matchedRowCount?: number;
+  header: TableDocument;
+  records: TableRecord[];
+  next: string | null;
 };
 
 export type TableFilter = {

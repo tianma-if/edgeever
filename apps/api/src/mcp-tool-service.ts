@@ -100,6 +100,7 @@ export type McpToolDependencies = {
     workspaceId: string,
     memoId: string,
     includeDeleted?: boolean,
+    options?: { compactTable?: boolean; maxTableRows?: number },
   ) => Promise<MemoDetail | null>;
   getMemoDetailRow: (
     database: DatabaseAdapter,
@@ -328,7 +329,7 @@ export const callMcpTool = async (
       assertScope(auth, "read:memos");
       const includeAllFormats = includeAllMemoFormats(args.format);
       const memoId = getRequiredString(args.memoId, "memoId");
-      const memo = await getMemoDetail(c.env.storage.db, auth.workspaceId, memoId, args.includeDeleted === true);
+      const memo = await getMemoDetail(c.env.storage.db, auth.workspaceId, memoId, args.includeDeleted === true, { compactTable: true });
 
       if (!memo) {
         throw new Error("Memo not found");
@@ -338,7 +339,7 @@ export const callMcpTool = async (
       const diagram = parseDiagramDocument(memo.contentMarkdown);
       if (diagram) return { memo: memoWithoutDiagramPayload(memo), diagram: diagramSemanticGraph(diagram) };
       const table = parseTableDocument(memo.contentMarkdown);
-      if (table) return { memo: memoWithoutTablePayload(memo), structuredTable: getTableSummary(memo.contentMarkdown).tablePreview };
+      if (table) return { memo: memoWithoutTablePayload(memo), structuredTable: memo.tablePreview ?? getTableSummary(memo.contentMarkdown).tablePreview };
       const infographic = parseInfographicDocument(memo.contentMarkdown);
       if (infographic) {
         return {

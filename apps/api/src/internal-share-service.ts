@@ -7,6 +7,7 @@ import {
   getPosterSummary,
   getTableSummary,
   getWhiteboardSummary,
+  LEGACY_TABLE_HYDRATION_LIMIT,
   markdownToDoc,
   type InternalMemoShare,
   type InternalNotebookShare,
@@ -26,6 +27,7 @@ import { escapeLike, type MemoSummaryRow } from "./memo-list-service";
 import { buildMemoSearchQuery } from "./memo-search-index";
 import type { ResourceRow } from "./resource-service";
 import type { DatabaseAdapter } from "./storage-contract";
+import { SharedTableStore } from "./shared-table-store";
 import { hydrateSharedMemo } from "./table-memo-storage";
 import { notebookIdsBind } from "./token-notebook-access";
 
@@ -742,6 +744,7 @@ export const getSharedWithMeMemoDetail = async (
   targetUserId: string,
   viewerWorkspaceId: string,
   memoId: string,
+  options?: { compactTable?: boolean },
 ): Promise<SharedWithMeMemoDetail | null> => {
   const row = await db.prepare(
     `SELECT m.id, m.workspace_id, m.notebook_id, n.name AS notebook_name, m.title, m.excerpt, m.tags_json,
@@ -793,7 +796,15 @@ export const getSharedWithMeMemoDetail = async (
   ).first<SharedMemoDetailRow>();
 
   if (!row) return null;
-  const hydrated = await hydrateSharedMemo(db, row.workspace_id, row.id, row);
+  const hydrated = await hydrateSharedMemo(
+    db,
+    row.workspace_id,
+    row.id,
+    row,
+    options?.compactTable
+      ? { compact: true }
+      : { maxRows: LEGACY_TABLE_HYDRATION_LIMIT, truncate: true },
+  );
   const summary = mapSharedMemoSummary(hydrated, new Map());
   return {
     ...summary,
@@ -804,8 +815,38 @@ export const getSharedWithMeMemoDetail = async (
     contentText: hydrated.content_text,
     contentHash: hydrated.content_hash,
     ...(hydrated.shared_table_revision != null ? { sharedTableRevision: hydrated.shared_table_revision } : {}),
+    ...(hydrated.table_record_count !== undefined ? { tableRecordCount: hydrated.table_record_count } : {}),
+    ...(hydrated.table_truncated ? { tableTruncated: true } : {}),
     sourceMemoIds: parseJsonArray(hydrated.source_memo_ids),
     mergeSourceCount: hydrated.merge_source_count ?? 0,
     mergedIntoMemoId: hydrated.merged_into_memo_id ?? null,
   };
+};
+
+export const querySharedWithMeMemoTable = async (
+  db: DatabaseAdapter,
+  targetUserId: string,
+  viewerWorkspaceId: string,
+  memoId: string,
+  input: unknown,
+) => {
+  const row = await db.prepare(
+    `SELECT m.workspace_id, c.shared_table_revision
+     FROM memos m
+     INNER JOIN memo_contents_for_read c ON c.memo_id = m.id
+     INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
+     INNER JOIN workspace_members wm ON wm.workspace_id = m.workspace_id
+     INNER JOIN users u ON u.id = wm.user_id
+     INNER JOIN users tu ON tu.id = ?
+     LEFT JOIN internal_memo_shares ims
+       ON ims.memo_id = m.id AND ims.workspace_id = m.workspace_id AND ims.target_user_id = ?
+     WHERE m.id = ? AND m.is_deleted = 0 AND n.is_deleted = 0
+       AND u.is_disabled = 0 AND tu.is_disabled = 0 AND m.workspace_id <> ?
+       AND (ims.memo_id IS NOT NULL OR ${sharedAncestorCheckSql})
+     LIMIT 1`,
+  ).bind(targetUserId, targetUserId, memoId, viewerWorkspaceId, targetUserId)
+    .first<{ workspace_id: string; shared_table_revision: number | null }>();
+
+  if (!row || row.shared_table_revision == null) return null;
+  return new SharedTableStore(db).query(row.workspace_id, memoId, input);
 };

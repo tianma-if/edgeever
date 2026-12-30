@@ -126,6 +126,7 @@ export const PublicNotebookSharePage = () => {
             key={memoId}
             share={note}
             token={token}
+            memoId={memoId}
             access={access}
             layout="site"
           />

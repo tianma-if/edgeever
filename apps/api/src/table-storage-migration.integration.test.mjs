@@ -1051,6 +1051,11 @@ test("backup reads current and historical shared rows in version-bound chunks", 
     const edit = parseTableDocument(before.contentMarkdown);
     edit.records[0].cells.name = "Current value";
     expect((await updateMemoRecord(db, workspace, id, { expectedRevision: before.revision, contentMarkdown: serializeTableDocument(edit) }, actor, "test")).memo).toBeTruthy();
+    const stateBeforeLegacy = await (await app.request("/api/v1/backups/state", {}, env)).json();
+    const emptyHistory = await (await app.request(`/api/v1/backups/data?${new URLSearchParams({ identity: stateBeforeLegacy.identity, revision: stateBeforeLegacy.backupRevision, kind: "revisions", memoId: id })}`, {}, env)).json();
+    expect(emptyHistory.revisions).toEqual([]);
+    await db.prepare(`INSERT INTO memo_revisions(id,memo_id,revision,title,content_json,content_markdown,content_hash,created_by,shared_table_revision)
+      VALUES('legacy-rev-1', ?, 1, 'Fixture', '{"type":"doc","content":[]}', '', 'legacy-hash', 'test', 1)`).bind(id).run();
     const state = await (await app.request("/api/v1/backups/state", {}, env)).json();
     const read = (input) => app.request(`/api/v1/backups/data?${new URLSearchParams({ identity: state.identity, revision: state.backupRevision, ...input })}`, {}, env);
     const catalog = await (await read({ kind: "memos", tableChunks: "1" })).json();
@@ -1281,32 +1286,14 @@ test("new tables and memo history use shared revisions after activation", async 
         "SELECT id, shared_table_revision FROM memo_revisions WHERE memo_id = ?",
       )
       .get(created.id);
-    expect(revision.shared_table_revision).toBe(1);
-    const histories = await listMemoRevisions(
-      db,
-      workspace,
-      created.id,
-      10,
-      getMemoDetail,
-      false,
-    );
-    expect(parseTableDocument(histories[0].contentMarkdown).records).toEqual(
+    expect(revision).toBeNull();
+    const store = new SharedTableStore(db);
+    expect((await store.snapshot(workspace, created.id, 1)).records).toEqual(
       tables[1].records,
     );
-    const restored = await restoreMemoRevision(
-      db,
-      workspace,
-      created.id,
-      revision.id,
-      actor,
-      "test",
-      {
-        getMemoDetail,
-        getMemoDetailRow,
-        updateMemoRecord,
-      },
-    );
-    expect(parseTableDocument(restored.contentMarkdown).records).toEqual(
+    await store.restore(workspace, created.id, 1, 2);
+    const restored = await store.snapshot(workspace, created.id);
+    expect(restored.records).toEqual(
       tables[1].records,
     );
     expect(
@@ -1314,7 +1301,7 @@ test("new tables and memo history use shared revisions after activation", async 
         await new SharedTableStore(db).changes(workspace, created.id, {
           since: 2,
         })
-      ).changes[0].cells.name,
+      ).changes.find(row => row.id === tables[1].records[0].id).cells.name,
     ).toBe(tables[1].records[0].cells.name);
   } finally {
     installation.sqlite.close();
@@ -1501,13 +1488,27 @@ test("legacy sync and the default backup entry read current shared records and r
       ).records,
     ).toEqual(changed.records);
     expect(
+      backup.revisions.filter((revision) => revision.memoId === created.id),
+    ).toEqual([]);
+    await db
+      .prepare(
+        `INSERT INTO memo_revisions(id,memo_id,revision,title,content_json,content_markdown,content_hash,created_by,shared_table_revision)
+         VALUES('legacy-rev-sync', ?, 1, 'Fixture', '{"type":"doc","content":[]}', '', 'legacy-hash', 'test', 1)`,
+      )
+      .bind(created.id)
+      .run();
+    const { identity: legacyIdentity, backupRevision: legacyBackupRevision } = await get("/api/v1/backups/state");
+    const legacyBackup = await get(
+      `/api/v1/backups/data?kind=memos&limit=25&identity=${encodeURIComponent(legacyIdentity)}&revision=${legacyBackupRevision}`,
+    );
+    expect(
       parseTableDocument(
-        backup.revisions.find((revision) => revision.memoId === created.id)
+        legacyBackup.revisions.find((revision) => revision.memoId === created.id)
           .contentMarkdown,
       ).records,
     ).toEqual(tables[1].records);
     const exportedMemo = backup.memos.find((memo) => memo.id === created.id);
-    const exportedRevisions = backup.revisions.filter(
+    const exportedRevisions = legacyBackup.revisions.filter(
       (revision) => revision.memoId === created.id,
     );
     const newRecords = { ...changed, records: changed.records.slice(0, 1) };
@@ -1531,11 +1532,13 @@ test("legacy sync and the default backup entry read current shared records and r
         (await getMemoDetail(db, workspace, created.id)).contentMarkdown,
       ).records,
     ).toEqual(changed.records);
+    const listed = await listMemoRevisions(db, workspace, created.id, 10, getMemoDetail);
+    expect(listed).toHaveLength(1);
     expect(
       parseTableDocument(
         (
-          await listMemoRevisions(db, workspace, created.id, 10, getMemoDetail)
-        )[0].contentMarkdown,
+          await getMemoRevisionRow(db, workspace, created.id, listed[0].id)
+        ).content_markdown,
       ).records,
     ).toEqual(tables[1].records);
   } finally {
@@ -1730,6 +1733,7 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
     const before = await getMemoDetail(source.db, workspace, id);
     source.sqlite.exec(readFileSync("migrations/0116_table_row_pages.sql", "utf8"));
     source.sqlite.exec(readFileSync("migrations/0124_table_page_notebook.sql", "utf8"));
+    source.sqlite.exec(readFileSync("migrations/0129_resource_source_modified_at.sql", "utf8"));
     source.sqlite.close();
     Object.assign(source, source.open());
     const { db, sqlite } = source;
@@ -1930,8 +1934,13 @@ test("bound row writes replay a lost response and reject stale drafts without ch
     const changes = await new SharedTableStore(db).changes(workspace, "layout_table", { since: 1 });
     expect(changes.changes.map(row => row.cells.status)).toEqual(["Done"]);
     const history = await listMemoRevisions(db, workspace, "layout_table", 10, getMemoDetail, false);
-    expect(parseTableDocument(history[0].contentMarkdown)).toEqual(original);
-    await restoreMemoRevision(db, workspace, "layout_table", history[0].id, actor, "test", { getMemoDetail, getMemoDetailRow, updateMemoRecord });
+    expect(history).toEqual([]);
+    const snapshotRev1 = await new SharedTableStore(db).snapshot(workspace, "layout_table", 1);
+    expect(snapshotRev1).toEqual(original);
+    const currentDetail = await getMemoDetail(db, workspace, "layout_table");
+    await updateMemoRecord(db, workspace, "layout_table", {
+      expectedRevision: currentDetail.revision, contentMarkdown: serializeTableDocument(snapshotRev1),
+    }, actor, "test");
     expect(await readBoard()).toEqual(original);
     expect(await send(move, boardSession, "layout_table")).toEqual(receipt);
     expect(await readBoard()).toEqual(original);
@@ -2226,9 +2235,13 @@ test("local D1 meters cumulative migration, saved-view pages, deltas and backups
       const response = await app.request(`/api/v1/backups/data?kind=memos&limit=1&identity=${encodeURIComponent(backupState.identity)}&revision=${backupState.backupRevision}`, {}, env);
       expect(response.status).toBe(200);
       const backup = await response.json();
-      expect(backup.revisions).toHaveLength(8);
+      expect(backup.revisions).toEqual([]);
       const backupReads = report().readRows;
-      const historical = backup.revisions.find(({ revision }) => revision === 4);
+      await db.prepare(`INSERT INTO memo_revisions(id,memo_id,revision,title,content_json,content_markdown,content_hash,created_by,shared_table_revision)
+        VALUES('legacy-rev-5', ?, 5, 'Fixture', '{"type":"doc","content":[]}', '', 'legacy-hash', 'test', 5)`).bind(id).run();
+      const legacyState = await (await app.request("/api/v1/backups/state", {}, env)).json();
+      const legacyBackup = await (await app.request(`/api/v1/backups/data?kind=memos&limit=1&identity=${encodeURIComponent(legacyState.identity)}&revision=${legacyState.backupRevision}`, {}, env)).json();
+      const historical = legacyBackup.revisions.find(({ revision }) => revision === 5);
       expect(historical).toBeDefined();
       reset();
       const historicalMemo = await getMemoRevisionRow(db, workspace, id, historical.id);
@@ -2305,7 +2318,7 @@ test("the default ZIP pipeline exports and atomically restores table histories l
             const size = Buffer.byteLength(init.body);
             transport.maxRequest = Math.max(transport.maxRequest, size);
             const payload = JSON.parse(init.body);
-            if (payload.action === "rows" && payload.ordinal === 6) {
+            if (payload.action === "rows" && payload.ordinal === 0) {
               transport.maxCurrentRequest = Math.max(transport.maxCurrentRequest, size);
             }
           }
@@ -2403,14 +2416,13 @@ test("the default ZIP pipeline exports and atomically restores table histories l
     const exported = source.report();
     const parsed = await parseEdgeEverZip(zipped);
     expect(parsed.manifest.formatVersion).toBe(3);
-    expect(parsed.manifest.counts.revisions).toBe(6);
-    expect(parsed.tableSnapshots.get(memo.id).map((snapshot) => [snapshot.rowCount, snapshot.rowPaths.length])).toEqual(Array.from({ length: 7 }, () => [500, 20]));
-    expect(source.transport.archiveCellBytes).toBeGreaterThan(60_000_000);
+    expect(parsed.manifest.counts.revisions).toBe(0);
+    expect(parsed.tableSnapshots.get(memo.id).map((snapshot) => [snapshot.rowCount, snapshot.rowPaths.length])).toEqual([[500, 20]]);
+    expect(source.transport.archiveCellBytes).toBeGreaterThan(7_000_000);
     expect(source.transport.maxResponse).toBeLessThan(1_000_000);
-    expect(source.transport.rowChunks).toBe(140);
-    expect(snapshotReads).toEqual({ current: 40, historical: 120 });
-    expect(changePageReads).toHaveLength(2);
-    expect(Math.max(...changePageReads)).toBeLessThan(280);
+    expect(source.transport.rowChunks).toBe(20);
+    expect(snapshotReads).toEqual({ current: 40, historical: 0 });
+    expect(changePageReads).toHaveLength(0);
     expect(exported.readRows).toBeLessThan(25_000);
     const markdown = [];
     await streamZipEntries(zipped, ({ name }) => name.endsWith("/Wide synthetic table.md") ? {
@@ -2453,10 +2465,9 @@ test("the default ZIP pipeline exports and atomically restores table histories l
     expect(document.records[24].id).toBe("\ud800");
     expect(document.records[255].id).toBe("\ud801");
     expect(document.records.at(-1)).toEqual(table.records.at(-1));
-    const recovered = await getMemoRevisionRow(target.db, workspace, memo.id, "history-5");
-    expect(parseTableDocument(recovered.content_markdown).records[0].cells.f0).toStartWith("Version 5");
+    expect(await getMemoRevisionRow(target.db, workspace, memo.id, "history-5")).toBeNull();
     const persisted = await target.db.prepare("SELECT count(*) AS count FROM ee_table_versions WHERE workspace_id = ? AND table_id = ?").bind(workspace, memo.id).first();
-    expect(persisted.count).toBe(506);
+    expect(persisted.count).toBe(500);
     expect(imported.readRows).toBeLessThan(50_000);
     expect(imported.maxBytes).toBeLessThan(100_000_000);
     console.timeEnd("Chunked backup data verification");
@@ -2506,23 +2517,20 @@ test("exporting retained single-row snapshots with a replacement ID at every rev
         verifyVersion: () => read({ kind: "check" }),
       }, { edgeeverVersion: "test", buildId: "churn" });
       costs.push({ count, historyPages, reads: report().readRows });
-      const restored = Array.from({ length: count + 1 }, () => []);
+      const restored = [];
       await restoreEdgeEverZip(await parseEdgeEverZip(archive), {
         restoreNotebooks: async () => {}, restorePrompts: async () => {}, restoreMemos: async () => {},
         tableRestore: {
           check: async () => {}, start: async () => {}, snapshot: async () => {}, publish: async () => {},
-          rows: async (_job, ordinal, rows) => restored[ordinal].push(...rows),
+          rows: async (_job, ordinal, rows) => { (restored[ordinal] ??= []).push(...rows); },
         },
       });
-      expect(restored).toEqual(Array.from({ length: count + 1 }, (_, index) => {
-        const revision = Math.min(index + 1, count);
-        return [{ ...row(revision), position: revision }];
-      }));
+      expect(restored).toEqual([[{ ...row(count), position: count }]]);
     }
     console.log("Replacement history ZIP costs", JSON.stringify(costs));
-    for (const [index, cost] of costs.entries()) {
-      expect(cost.historyPages).toBeLessThanOrEqual(cost.count + 3);
-      if (index) expect(cost.reads).toBeLessThan(costs[index - 1].reads * 2.3);
+    for (const cost of costs) {
+      expect(cost.historyPages).toBe(0);
+      expect(cost.reads).toBeLessThan(80 + cost.count * 2);
     }
   } finally {
     await fixture.dispose();

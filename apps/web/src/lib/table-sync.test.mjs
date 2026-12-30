@@ -250,3 +250,132 @@ test("oversized history deltas fall back from incremental PATCH to full save", a
   };
   expect(await queuedTableMutation(draft, "session")).toBeNull();
 });
+
+test("materializeTableChanges falls back to paged snapshot reload when delta window expires", async () => {
+  const original = {
+    tableRecordChanges: api.tableRecordChanges,
+    getMemo: api.getMemo,
+    queryTableRecords: api.queryTableRecords,
+  };
+  const baseDoc = {
+    schemaVersion: 2,
+    fields: [{ id: "name", name: "Name", type: "text" }],
+    views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+    records: [{ id: "r1", cells: { name: "old" } }],
+  };
+  const compactHeader = { ...baseDoc, records: [] };
+  const serverDoc = {
+    ...baseDoc,
+    records: [
+      { id: "r1", cells: { name: "updated" } },
+      { id: "r2", cells: { name: "added" } },
+    ],
+  };
+  try {
+    let queryCalls = 0;
+    api.tableRecordChanges = async () => {
+      throw new ApiRequestError("Window expired", 409, "table_sync_window_expired");
+    };
+    api.getMemo = async (_id, options) => {
+      if (!options?.compactTable) {
+        throw new ApiRequestError("Upgrade required", 409, "table_upgrade_required");
+      }
+      return {
+        memo: {
+          id: "memo_1",
+          notebookId: "nb_1",
+          title: "Table",
+          excerpt: "",
+          tags: [],
+          isPinned: false,
+          isArchived: false,
+          isDeleted: false,
+          revision: 3,
+          sharedTableRevision: 5500,
+          createdAt: "2026-12-01T00:00:00.000Z",
+          updatedAt: "2026-12-30T00:00:00.000Z",
+          deletedAt: null,
+          contentJson: { type: "doc", content: [] },
+          contentMarkdown: serializeTableDocument(compactHeader),
+          contentText: "",
+          contentHash: "h_new",
+          tableRecordCount: 2,
+          tableTruncated: true,
+          sourceMemoIds: [],
+          mergeSourceCount: 0,
+          mergedIntoMemoId: null,
+        },
+      };
+    };
+    api.queryTableRecords = async () => {
+      queryCalls += 1;
+      return {
+        revision: 5500,
+        schemaRevision: 1,
+        header: baseDoc,
+        sourceRowCount: 2,
+        records: queryCalls === 1 ? [serverDoc.records[0]] : [serverDoc.records[1]],
+        next: queryCalls === 1 ? "cur_2" : null,
+      };
+    };
+
+    const hydrated = await materializeTableChanges([
+      {
+        entityType: "memo",
+        entityId: "memo_1",
+        operation: "upsert",
+        cursor: 10,
+        changedAt: "2026-12-30T00:00:00.000Z",
+        tableRecords: true,
+        memo: {
+          id: "memo_1",
+          notebookId: "nb_1",
+          title: "Table",
+          excerpt: "",
+          tags: [],
+          isPinned: false,
+          isArchived: false,
+          isDeleted: false,
+          revision: 3,
+          sharedTableRevision: 5500,
+          createdAt: "2026-12-01T00:00:00.000Z",
+          updatedAt: "2026-12-30T00:00:00.000Z",
+          deletedAt: null,
+          contentJson: { type: "doc", content: [] },
+          contentMarkdown: serializeTableDocument(compactHeader),
+          contentText: "",
+          contentHash: "h_new",
+          sourceMemoIds: [],
+          mergeSourceCount: 0,
+          mergedIntoMemoId: null,
+        },
+      },
+    ], async () => ({
+      id: "memo_1",
+      notebookId: "nb_1",
+      title: "Table",
+      excerpt: "",
+      tags: [],
+      isPinned: false,
+      isArchived: false,
+      isDeleted: false,
+      revision: 1,
+      sharedTableRevision: 1,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+      deletedAt: null,
+      contentJson: { type: "doc", content: [] },
+      contentMarkdown: serializeTableDocument(baseDoc),
+      contentText: "",
+      contentHash: "h_old",
+      sourceMemoIds: [],
+      mergeSourceCount: 0,
+      mergedIntoMemoId: null,
+    }));
+
+    expect(queryCalls).toBe(2);
+    expect(parseTableDocument(hydrated[0].memo.contentMarkdown).records).toEqual(serverDoc.records);
+  } finally {
+    Object.assign(api, original);
+  }
+});

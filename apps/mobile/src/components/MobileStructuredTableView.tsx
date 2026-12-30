@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   addTableRecord,
@@ -18,6 +18,8 @@ import {
   type TableCellValue,
   type TableDocument,
   type TableField,
+  type TableQueryPage,
+  type TableQueryRequest,
   type TableRecord,
   type TiptapDoc,
 } from "@edgeever/shared/mobile-native";
@@ -92,22 +94,118 @@ const resolveMobileTableCopy = (locale: string) => {
 };
 
 export function MobileStructuredTableView({
+  memoId,
   contentMarkdown,
+  totalRecordCount,
+  sharedTableRevision,
   readOnly: locked,
   resolvedTheme,
   resolvedLocale,
   onPersist,
+  onQueryTablePage,
+  onPersistOperations,
 }: {
+  memoId?: string;
   contentMarkdown: string;
+  totalRecordCount?: number;
+  sharedTableRevision?: number | null;
   readOnly: boolean;
   resolvedTheme: "light" | "dark";
   resolvedLocale: string;
   onPersist: (payload: { contentMarkdown: string; contentJson: TiptapDoc }) => Promise<void>;
+  onQueryTablePage?: (payload: TableQueryRequest) => Promise<TableQueryPage>;
+  onPersistOperations?: (operations: Array<
+    | { op: "add_record"; recordId: string; cells: Record<string, unknown> }
+    | { op: "update_record"; recordId: string; cells: Record<string, unknown> }
+    | { op: "remove_record"; recordId: string }
+  >) => Promise<void>;
 }) {
   const isDark = resolvedTheme === "dark";
   const theme = useMemo(() => resolveMobileTableTheme(isDark), [isDark]);
   const copy = useMemo(() => resolveMobileTableCopy(resolvedLocale), [resolvedLocale]);
-  const document = useMemo(() => parseTableDocument(contentMarkdown), [contentMarkdown]);
+  const parsedDocument = useMemo(() => parseTableDocument(contentMarkdown), [contentMarkdown]);
+  const [remoteExtraRecords, setRemoteExtraRecords] = useState<TableRecord[]>([]);
+  const [remoteServerCount, setRemoteServerCount] = useState<number | null>(null);
+  const [loadingMoreRemote, setLoadingMoreRemote] = useState(false);
+  const remotePagingRef = useRef<{
+    cursor: string | null;
+    revision?: number;
+    exhausted: boolean;
+    loading: boolean;
+  }>({ cursor: null, revision: sharedTableRevision ?? undefined, exhausted: false, loading: false });
+
+  useEffect(() => {
+    setRemoteExtraRecords([]);
+    setRemoteServerCount(totalRecordCount ?? null);
+    remotePagingRef.current = {
+      cursor: null,
+      revision: sharedTableRevision ?? undefined,
+      exhausted: false,
+      loading: false,
+    };
+  }, [memoId, contentMarkdown, sharedTableRevision, totalRecordCount]);
+
+  const document = useMemo(() => {
+    if (!parsedDocument) return null;
+    if (!remoteExtraRecords.length) return parsedDocument;
+    const seen = new Set(parsedDocument.records.map((r) => r.id));
+    const additions = remoteExtraRecords.filter((r) => !seen.has(r.id));
+    return additions.length
+      ? { ...parsedDocument, records: [...parsedDocument.records, ...additions] }
+      : parsedDocument;
+  }, [parsedDocument, remoteExtraRecords]);
+
+  const effectiveTotalRecords = document
+    ? Math.max(document.records.length, remoteServerCount ?? totalRecordCount ?? 0)
+    : 0;
+  const hasMoreRemoteRecords = Boolean(
+    onQueryTablePage &&
+      sharedTableRevision != null &&
+      !remotePagingRef.current.exhausted &&
+      effectiveTotalRecords > (document?.records.length ?? 0),
+  );
+
+  const loadMoreRemoteRecords = useCallback(async () => {
+    if (!onQueryTablePage || sharedTableRevision == null) return;
+    const state = remotePagingRef.current;
+    if (state.loading || state.exhausted) return;
+    state.loading = true;
+    setLoadingMoreRemote(true);
+    try {
+      const page = await onQueryTablePage({
+        view: { match: "all", filters: [], sorts: [] },
+        ...(state.revision !== undefined ? { revision: state.revision } : {}),
+        ...(state.cursor ? { cursor: state.cursor } : {}),
+        includeTotal: false,
+      });
+      state.revision = page.revision;
+      state.cursor = page.next;
+      state.exhausted = page.next === null;
+      setRemoteServerCount(page.sourceRowCount);
+      if (page.records.length > 0) {
+        setRemoteExtraRecords((prev) => {
+          const seen = new Set(prev.map((r) => r.id));
+          return [...prev, ...page.records.filter((r) => !seen.has(r.id))];
+        });
+      }
+    } finally {
+      state.loading = false;
+      setLoadingMoreRemote(false);
+    }
+  }, [onQueryTablePage, sharedTableRevision]);
+
+  useEffect(() => {
+    if (
+      onQueryTablePage &&
+      sharedTableRevision != null &&
+      (parsedDocument?.records.length ?? 0) === 0 &&
+      (totalRecordCount ?? 0) > 0 &&
+      remoteExtraRecords.length === 0
+    ) {
+      void loadMoreRemoteRecords();
+    }
+  }, [loadMoreRemoteRecords, onQueryTablePage, parsedDocument?.records.length, remoteExtraRecords.length, sharedTableRevision, totalRecordCount]);
+
   const views = useMemo(() => (document ? getTableViews(document) : []), [document]);
 
   const [selectedViewId, setSelectedViewId] = useState<string | null>(null);
@@ -149,7 +247,7 @@ export function MobileStructuredTableView({
 
   const defaultMode = resolveDefaultMobileDisplayMode(activeView);
   const displayMode = displayModeOverrides[activeView.id] ?? defaultMode;
-  const recordLimitReached = document.records.length >= TABLE_RECORD_LIMIT;
+  const recordLimitReached = effectiveTotalRecords >= TABLE_RECORD_LIMIT;
 
   const modeCycle: MobileTableDisplayMode[] =
     defaultMode === "board" || defaultMode === "gallery"
@@ -173,15 +271,31 @@ export function MobileStructuredTableView({
     }
   };
 
+  const useServerOps = Boolean(onPersistOperations && sharedTableRevision != null && effectiveTotalRecords > 2000);
+
   const handleToggleCheckbox = async (record: TableRecord, field: TableField) => {
     if (readOnly) return;
     const raw = document.records.find((row) => row.id === record.id);
     if (!raw) return;
     const nextVal = raw.cells[field.id] !== true;
+    if (useServerOps && onPersistOperations) {
+      setError(null);
+      await onPersistOperations([{ op: "update_record", recordId: record.id, cells: { [field.id]: nextVal } }]);
+      return;
+    }
     await commitDocument(updateTableCell(document, record.id, field.id, nextVal));
   };
 
   const handleSaveRecord = async (values: Record<string, TableCellValue>, recordId: string | null) => {
+    if (useServerOps && onPersistOperations) {
+      setError(null);
+      if (recordId) {
+        await onPersistOperations([{ op: "update_record", recordId, cells: values }]);
+      } else {
+        await onPersistOperations([{ op: "add_record", recordId: createTableId("rec"), cells: values }]);
+      }
+      return;
+    }
     const next = recordId
       ? updateTableCells(document, recordId, values)
       : addTableRecord(document, createTableId("rec"), values);
@@ -189,10 +303,28 @@ export function MobileStructuredTableView({
   };
 
   const handleDuplicate = async (recordId: string) => {
+    if (useServerOps && onPersistOperations) {
+      const source = document.records.find((row) => row.id === recordId);
+      if (!source) return;
+      const cells: Record<string, unknown> = {};
+      for (const field of document.fields) {
+        if (document.computed && Object.hasOwn(document.computed, field.id)) continue;
+        if (field.type === "attachment") continue;
+        if (Object.hasOwn(source.cells, field.id)) cells[field.id] = source.cells[field.id];
+      }
+      setError(null);
+      await onPersistOperations([{ op: "add_record", recordId: createTableId("rec"), cells }]);
+      return;
+    }
     await commitDocument(duplicateTableRecord(document, recordId));
   };
 
   const handleDelete = async (recordId: string) => {
+    if (useServerOps && onPersistOperations) {
+      setError(null);
+      await onPersistOperations([{ op: "remove_record", recordId }]);
+      return;
+    }
     await commitDocument(removeTableRecord(document, recordId));
   };
 
@@ -242,7 +374,7 @@ export function MobileStructuredTableView({
             {activeView.name || copy.defaultView}
           </Text>
           <Text style={[styles.viewTriggerCount, { color: theme.mutedColor }]}>
-            {copy.recordCount(visibleRecords.length, document.records.length)}
+            {copy.recordCount(visibleRecords.length, effectiveTotalRecords)}
           </Text>
           {views.length > 1 ? <ChevronDown color={theme.mutedColor} size={14} /> : null}
         </Pressable>
@@ -387,6 +519,18 @@ export function MobileStructuredTableView({
         />
       )}
 
+      {hasMoreRemoteRecords ? (
+        <Pressable
+          disabled={loadingMoreRemote}
+          onPress={() => void loadMoreRemoteRecords()}
+          style={[styles.remoteLoadMoreBar, { backgroundColor: theme.surfaceBg, borderTopColor: theme.borderColor }]}
+        >
+          <Text style={[styles.remoteLoadMoreText, { color: theme.textColor }]}>
+            {copy.loadMore(Math.max(0, effectiveTotalRecords - document.records.length))}
+          </Text>
+        </Pressable>
+      ) : null}
+
       {/* Floating Add Record button in neutral charcoal (brand green reserved for New Memo only) */}
       {!readOnly && !recordLimitReached ? (
         <Pressable
@@ -524,5 +668,15 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
+  },
+  remoteLoadMoreBar: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+  },
+  remoteLoadMoreText: {
+    fontSize: 12,
+    fontWeight: "500",
   },
 });

@@ -3,11 +3,15 @@ import {
   tableDisplayRecord, type NamedTableView, type TableDocument, type TableRecord,
 } from "@edgeever/shared";
 import { AppError } from "./app-error";
+import type { AuditActor } from "./api-context";
 import type { McpToolDependencies } from "./mcp-tool-service";
+import { applyMcpTableOperations } from "./mcp-table-tools";
+import { applySharedMemoRecords } from "./memo-write-service";
 import { jsonCell } from "./shared-table-index";
 import { bindQueryValue, readStoredRecord, sqlLiteral, tableStatement } from "./table-query-sql";
 import { compileView } from "./table-record-query";
 import { tableConflict, type StoredSharedRecord } from "./shared-table-store";
+import { TablePropertyHistoryStore } from "./table-property-history";
 import type { DatabaseAdapter } from "./storage-contract";
 
 type Readers = Pick<McpToolDependencies, "getSharedMemoWriteState" | "getTableMemoSource" | "clampNumber">;
@@ -34,10 +38,78 @@ const toRecord = (row: StoredSharedRecord): TableRecord => ({
 });
 
 export async function readSharedRecordsById(db: DatabaseAdapter, workspace: string, id: string, ids: string[]) {
+  if (!ids.length) return [];
   const rows = await tableStatement(db)`SELECT hex(record_id) AS record_id, position, cells_json FROM ee_table_records
     WHERE workspace_id=${workspace} AND table_id=${id} AND record_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`
     .all<StoredSharedRecord>();
   return rows.results.map(toRecord);
+}
+
+export type NormalizedTableRecordOp =
+  | { op: "add_record"; recordId: string; cells: Record<string, unknown> }
+  | { op: "update_record"; recordId: string; cells: Record<string, unknown> }
+  | { op: "remove_record"; recordId: string };
+
+/**
+ * Executes 1..100 row mutations (`add_record` / `update_record` / `remove_record`)
+ * directly on `SharedTableStore` by reading only the touched record IDs instead of
+ * hydrating and re-serializing all 20,000 table rows.
+ */
+export async function executeSharedTableRecordOperations(
+  db: DatabaseAdapter,
+  workspace: string,
+  memoId: string,
+  current: Head,
+  header: TableDocument,
+  operations: readonly { op: string; recordId: string; cells?: unknown }[],
+  actor: AuditActor,
+  actorLabel: string,
+  readers: Pick<Readers, "getSharedMemoWriteState">,
+) {
+  const touchedIds = [...new Set(operations.map((op) => op.recordId))];
+  const records = await readSharedRecordsById(db, workspace, memoId, touchedIds);
+  const existingHistory = header.historyRef !== undefined
+    ? await new TablePropertyHistoryStore(db).records(workspace, memoId, header.historyRef, touchedIds, header.historySince ?? 0)
+    : undefined;
+  assertSameHead(current, await readers.getSharedMemoWriteState(db, workspace, memoId));
+
+  const document: TableDocument = { ...header, cellEncoding: "nullable-v1", records, ...(existingHistory ? { history: existingHistory } : {}) };
+  const next = (await applyMcpTableOperations(db, memoId, document, operations)).document;
+  const oldById = new Map(records.map((row) => [row.id, row]));
+  const nextById = new Map(next.records.map((row) => [row.id, row]));
+  const puts = next.records.filter((row) => {
+    const previous = oldById.get(row.id);
+    return !previous || JSON.stringify(row.cells) !== JSON.stringify(previous.cells);
+  });
+  const deletes = records.filter((row) => !nextById.has(row.id)).map((row) => row.id);
+  const netDelta = next.records.length - records.length;
+  if (current.row_count + netDelta > TABLE_RECORD_LIMIT) {
+    throw new AppError("table_record_limit", "Table record limit reached", 409);
+  }
+  const knownEvents = new Set(existingHistory?.events.map((event) => event.id));
+  const knownDeleted = new Set(existingHistory?.deleted);
+  const historyDelta = next.history ? {
+    events: next.history.events.filter((event) => !knownEvents.has(event.id)),
+    deleted: next.history.deleted.filter((eventId) => !knownDeleted.has(eventId)),
+  } : undefined;
+  const hasHistory = Boolean(historyDelta && (historyDelta.events.length > 0 || historyDelta.deleted.length > 0));
+  const receipt =
+    puts.length || deletes.length || hasHistory
+      ? await applySharedMemoRecords(
+          db,
+          workspace,
+          current,
+          header,
+          { puts, deletes, ...(hasHistory ? { history: historyDelta } : {}) },
+          actor,
+          actorLabel,
+        )
+      : null;
+  return {
+    document: next,
+    revision: receipt ? receipt.revision : current.revision,
+    receipt,
+  };
 }
 
 // Cache only positions, never cells, auth decisions or in-flight requests. A cold

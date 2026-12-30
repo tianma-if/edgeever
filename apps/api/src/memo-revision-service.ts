@@ -5,6 +5,7 @@ import {
   docToText,
   emptyDoc,
   getTablePageField,
+  LEGACY_TABLE_HYDRATION_LIMIT,
   parseTableDocument,
   type MemoDetail,
   type MemoRevision,
@@ -104,7 +105,9 @@ export const getMemoRevisionRow = async (
    INNER JOIN memos m ON m.id = mr.memo_id
    WHERE mr.id = ? AND mr.memo_id = ? AND m.workspace_id = ?`,
 ).bind(revisionId, memoId, workspaceId).first<MemoRevisionRow>();
-  return row ? hydrateSharedMemo(db, workspaceId, memoId, row, true) : null;
+  return row
+    ? hydrateSharedMemo(db, workspaceId, memoId, row, { history: true, maxRows: LEGACY_TABLE_HYDRATION_LIMIT, truncate: true })
+    : null;
 };
 
 export const listMemoRevisions = async (
@@ -127,7 +130,7 @@ export const listMemoRevisions = async (
      LIMIT ?`,
   ).bind(memoId, limit).all<MemoRevisionRow>();
 
-  return (await hydrateSharedMemoRows(db, workspaceId, rows.results, true)).map(mapMemoRevision);
+  return (await hydrateSharedMemoRows(db, workspaceId, rows.results, { history: true, compact: true })).map(mapMemoRevision);
 };
 
 export const createMemoRevisionStatement = (
