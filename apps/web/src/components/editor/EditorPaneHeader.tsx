@@ -217,6 +217,7 @@ export type EditorPaneHeaderProps = {
   onDeleteMemo: () => void;
   onSelectEditorView: (view: EditorViewMode) => void;
   onMarkdownModeChange: () => void;
+  markdownPreview?: ComponentProps<typeof EditorToolbar>["markdownPreview"];
   onPickExternalLink: () => void;
   onPickNoteLink: () => void;
   onPickMathFormula: () => void;
@@ -364,6 +365,7 @@ export const EditorPaneHeader = ({
   onDeleteMemo,
   onSelectEditorView,
   onMarkdownModeChange,
+  markdownPreview,
   onPickExternalLink,
   onPickNoteLink,
   onPickMathFormula,
@@ -851,6 +853,7 @@ export const EditorPaneHeader = ({
           editorView={editorView}
           onEditorViewChange={isMobileViewport ? undefined : onSelectEditorView}
           onMarkdownModeChange={onMarkdownModeChange}
+          markdownPreview={markdownPreview}
           markdownModeShortcut={shortcutSettings.toggleEditorMode}
           onPickAttachment={() => fileInputRef.current?.click()}
           onRecordAudio={canRecordVoice ? onToggleVoiceRecording : undefined}

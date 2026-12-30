@@ -3184,6 +3184,7 @@ export const enUS = {
     noteBodyAria: "Note body",
     collapseDetails: "Collapse fold",
     markdownSourceAria: "Markdown source",
+    markdownLivePreview: "Live preview",
     richTableSourceProtection: "This table cell has rich content that Markdown cannot fully represent. The last change was not applied. Edit this structure in rich text view; source outside the cell remains editable.",
     loading: "Loading",
     emptySelection: "Select or create a note",

@@ -31,6 +31,7 @@ import {
   Heading,
   Palette,
   PanelTopClose,
+  Columns2,
   PenTool,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -69,7 +70,7 @@ import {
 } from "@/components/ThemeProvider";
 
 const EditorToolbarButton = ({
-  active = false,
+  active,
   children,
   disabled = false,
   onClick,
@@ -94,7 +95,7 @@ const EditorToolbarButton = ({
         )}
         type="button"
         aria-label={title}
-        aria-pressed={active || undefined}
+        aria-pressed={active}
         disabled={disabled}
         onMouseDown={(event) => event.preventDefault()}
         onClick={onClick}
@@ -193,6 +194,7 @@ export const EditorToolbar = ({
   editor,
   readOnly,
   markdownMode = false,
+  markdownPreview,
   editorView = "rich",
   onEditorViewChange,
   viewSwitchDisabled = false,
@@ -212,6 +214,7 @@ export const EditorToolbar = ({
   editor: Editor | null;
   readOnly: boolean;
   markdownMode?: boolean;
+  markdownPreview?: { open: boolean; toggle: () => void };
   editorView?: EditorViewMode;
   onEditorViewChange?: (view: EditorViewMode) => void;
   /** Trash and other hard locks. Reading protection must not disable the view switch. */
@@ -395,6 +398,15 @@ export const EditorToolbar = ({
               <MemoEditorToolbarDivider className="hidden sm:block" />
             </>
           ) : null}
+          {markdownPreview && (
+            <EditorToolbarButton
+              title={t("editor.markdownLivePreview")}
+              active={markdownPreview.open}
+              onClick={markdownPreview.toggle}
+            >
+              <Columns2 className="h-4 w-4" />
+            </EditorToolbarButton>
+          )}
           {onPickAttachment && (
             <>
               <EditorToolbarButton

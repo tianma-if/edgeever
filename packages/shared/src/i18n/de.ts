@@ -3403,6 +3403,7 @@ export const de = {
     "noteBodyAria": "Notizinhalt",
     "collapseDetails": "Klapptext einklappen",
     "markdownSourceAria": "Markdown-Quelltext",
+    "markdownLivePreview": "Live-Vorschau",
     "richTableSourceProtection": "Diese Tabellenzelle enthält Rich-Text-Inhalte, die Markdown nicht vollständig darstellen kann. Die letzte Änderung wurde nicht angewendet. Bearbeiten Sie diese Struktur in der Rich-Text-Ansicht; der Quelltext außerhalb der Zelle bleibt bearbeitbar.",
     "loading": "Wird geladen",
     "emptySelection": "Wählen Sie eine Notiz aus oder erstellen Sie eine neue",

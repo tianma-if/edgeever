@@ -4,7 +4,7 @@ import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 import { parseHTML } from "linkedom";
 
 describe("safeMarkdownPreview", () => {
-  test("preserves heading hierarchy, thematic breaks, and extra blank lines", async () => {
+  test("preserves headings, breaks, spacing, tables, emphasis and fenced code", async () => {
     const previousWindow = globalThis.window;
     const previousDocument = globalThis.document;
     const win = parseHTML("<!DOCTYPE html><html><head></head><body></body></html>");
@@ -19,6 +19,13 @@ describe("safeMarkdownPreview", () => {
       expect(html).toContain("<h2>Heading 2</h2>");
       expect(html).toContain("<hr>");
       expect(html).toContain("<p>&nbsp;</p>");
+
+      const draft = safeMarkdownPreview([
+        "| Name |", "| --- |", "| **Bold** |", "",
+        "```js", "let x = 1;", "```",
+      ].join("\n"));
+      expect(draft).toContain("<td><strong>Bold</strong></td>");
+      expect(draft).toContain('<pre><code class="language-js">let x = 1;');
     } finally {
       globalThis.window = previousWindow;
       globalThis.document = previousDocument;

@@ -3403,6 +3403,7 @@ export const fr = {
     noteBodyAria: "Corps de la note",
     collapseDetails: "Replier le bloc",
     markdownSourceAria: "Source Markdown",
+    markdownLivePreview: "Aperçu en direct",
     richTableSourceProtection: "Cette cellule de tableau contient du contenu enrichi que Markdown ne peut pas représenter fidèlement. La dernière modification n'a pas été appliquée. Modifiez cette structure en vue texte enrichi ; le code source en dehors de la cellule reste modifiable.",
     loading: "Chargement",
     emptySelection: "Sélectionnez ou créez une note",
