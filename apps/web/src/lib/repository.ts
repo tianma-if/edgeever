@@ -216,9 +216,10 @@ const reconcileLocalTemplates = async (
 /**
  * Stores a fetched memo. Checks inside the write transaction, so an unsent save or
  * deletion is not overwritten, whenever it landed. `baseline` is the local copy
- * read before. Resolves to false when the remote is stale.
+ * read before. Resolves to false when the remote is stale, and to null when the
+ * write failed, so nobody knows which copy is newer.
  */
-const cacheRemoteMemo = (scope: string, remote: MemoDetail, baseline: MemoDetail | null | undefined) =>
+const cacheRemoteMemo = (scope: string, remote: MemoDetail, baseline: MemoDetail | null | undefined): Promise<boolean | null> =>
   localDb.transaction("rw", [localDb.memos, localDb.syncQueue], async () => {
     const [current, hasPendingLocalUpdate, hasPendingLocalDelete] = await Promise.all([
       getLocalMemo(scope, remote.id),
@@ -228,21 +229,16 @@ const cacheRemoteMemo = (scope: string, remote: MemoDetail, baseline: MemoDetail
     const deletedForGood = Boolean(baseline && !current);
     if (deletedForGood || (hasPendingLocalDelete && !remote.isDeleted)) return false;
     if (current && hasPendingLocalUpdate) return false;
-    const unchanged = current?.revision === baseline?.revision
-      && current?.updatedAt === baseline?.updatedAt
-      && current?.isDeleted === baseline?.isDeleted;
-    if (!unchanged && !shouldAcceptRemoteMemoDetail(current, remote)) return false;
+    // Queued moves, pins and merges have no update item: only the age check protects them.
+    if (!shouldAcceptRemoteMemoDetail(current, remote)) return false;
     await putLocalMemo(scope, remote);
     return true;
-  }).catch(() => {
-    // Cache persistence must never prevent a remote detail from rendering.
-    return true;
-  });
+  }).catch(() => null);
 
-/** Treats a write that a stuck IndexedDB holds up as stored, so the remote detail still renders. */
-const withoutBlocking = (stored: Promise<boolean>) =>
+/** Cache persistence must never prevent a remote detail from rendering, so a failed or stuck write counts as accepted. */
+const withoutBlocking = (stored: Promise<boolean | null>) =>
   Promise.race([
-    stored,
+    stored.then((result) => result !== false),
     new Promise<boolean>((resolve) => {
       globalThis.setTimeout(() => resolve(true), LOCAL_MEMO_READ_TIMEOUT_MS);
     }),

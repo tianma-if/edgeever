@@ -469,6 +469,43 @@ describe("web repository offline boundaries", () => {
     }
   });
 
+  const checkLinkAfter = async (change) => {
+    const restoreWindow = installTestWindow();
+    const scope = "https://demo.edgeever.org|user-1";
+    const base = { ...await createLocalMemo(scope, { notebookId: "nb-1", title: "Linked" }), revision: 3, updatedAt: "2026-01-01T00:00:00.000Z" };
+    const memo = { ...base, id: "memo-linked" };
+    await putLocalMemo(scope, memo);
+    await putLocalMemo(scope, { ...base, id: "memo-other" });
+    const repository = createWebRepository(scope);
+    const originalGetMemo = api.getMemo;
+    api.getMemo = async () => ({ memo });
+    try {
+      await change(repository, memo);
+      await repository.resolveMemoLinks([memo.id], { fresh: true });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return await getLocalMemo(scope, memo.id);
+    } finally {
+      api.getMemo = originalGetMemo;
+      restoreWindow();
+    }
+  };
+
+  test("keeps an unsent move when a link to the note is checked on the server", async () => {
+    const stored = await checkLinkAfter((repository, memo) => repository.moveMemos({ memoIds: [memo.id], notebookId: "nb-2" }));
+    expect(stored.notebookId).toBe("nb-2");
+  });
+
+  test("keeps an unsent pin when a link to the note is checked on the server", async () => {
+    const stored = await checkLinkAfter((repository, memo) => repository.pinMemos({ memoIds: [memo.id], isPinned: true }));
+    expect(stored.isPinned).toBe(true);
+  });
+
+  test("does not bring back a note merged into another when a link to it is checked", async () => {
+    const stored = await checkLinkAfter((repository, memo) => repository.mergeMemos({ memoIds: [memo.id, "memo-other"] }));
+    expect(stored.isDeleted).toBe(true);
+    expect(stored.mergedIntoMemoId).toBeTruthy();
+  });
+
   test("does not overwrite a trashed note when the queued deletion cannot be read", async () => {
     const restoreWindow = installTestWindow();
     const scope = "https://demo.edgeever.org|user-1";
