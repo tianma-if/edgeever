@@ -51,9 +51,9 @@ EdgeEver 是独立项目，与 Evernote Corporation 及其关联公司无隶属�
 
 ## App 审核信息
 
-- 演示实例网址：https://demo.edgeever.org
-- 用户名：ee-demo
-- 密码：demo#dZ6Q29Zjfor%
+- 审核实例网址：（仅在 App Store Connect 后台填写私有审核实例 HTTPS 地址，请勿提交到公开仓库）
+- 用户名：（仅在 App Store Connect 后台填写）
+- 密码：（仅在 App Store Connect 后台填写）
 - 联系人名字：Shihao
 - 联系人姓氏：Ma
 - 联系电话：+86 185 3927 0558
@@ -61,26 +61,16 @@ EdgeEver 是独立项目，与 Evernote Corporation 及其关联公司无隶属�
 
 ### 审核备注
 
-请先按下面的值登录，不要只输入 demo。
-
-演示实例网址（请完整填入「实例地址」，必须是 HTTPS）：
-https://demo.edgeever.org
-
-用户名：ee-demo
-密码：demo#dZ6Q29Zjfor%
+请在 App Store Connect 后台的「登录信息 / 审核备注」中填入当前私有审核实例的完整 HTTPS 地址、用户名与密码（切勿将真实密码提交到公开代码仓库）。
 
 登录步骤：
 1. 打开 EdgeEver。
-2. 在「实例地址」中输入 https://demo.edgeever.org
-3. 输入上方用户名和密码。
+2. 点击「连接自托管实例」，在「实例地址」中输入 App Store Connect 审核信息里提供的完整 HTTPS 审核实例地址。
+3. 输入审核信息里的用户名和密码。
 4. 点击登录，应进入带有示例内容的笔记工作区。
 
-请不要只输入 demo，也不要使用任何 example.com 占位符。
+EdgeEver 支持官方托管云（30 天免费试用，通过 Google / Apple ID / GitHub 登录）与开源自托管实例（用户将 App 连接到自己部署的 Cloudflare / Docker 实例）。私有审核实例仅供 App Review 使用。
 
-EdgeEver 是自托管个人知识库。用户将 App 连接到自己的实例地址，不存在共享 SaaS 后端。公开演示实例供 App 审核使用，每天北京时间约 03:00（19:00 UTC）重置，请勿在其中保存私人数据。
-
-公开演示必须使用 HTTPS。HTTP 仅用于本机/局域网自托管，并会显示明确警告。
-
-App 不负责创建账号。正式账号由用户所连接的自托管 EdgeEver 实例管理员创建和管理。笔记、附件、凭据与同步流量直接在设备和用户选择的实例之间传输，App 开发者不运营中转或集中存储服务。账号及服务端数据删除由实例管理员处理；用户可以退出登录以移除本地会话，并通过 iOS 设置删除本地 App 数据。
+公开生产环境均使用 HTTPS；HTTP 仅用于本机/局域网自托管，并会显示明确警告。
 
 App 仅使用操作系统和 HTTPS 库提供的标准加密，不实现专有或非标准加密算法。

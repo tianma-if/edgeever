@@ -213,4 +213,24 @@ describe("release timing report", () => {
     expect(markdown).toContain("across **2 workflow runs** and **2 release target(s)**");
     expect(markdown).toContain("1 run(s) failed or were cancelled");
   });
+
+  test("generates a complete report without a Cloudflare Demo Worker run", () => {
+    const start = "2026-08-25T00:00:00Z";
+    const report = createReleaseTimingReport({
+      release: { tag: "v1.42.0", sha: "xyz", publishedAt: start },
+      desktop: payload("Desktop", start, 40, [job("Reuse desktop release assets", start, 40)]),
+      desktopMode: "reuse",
+      mobile: payload("Mobile", start, 30, [job("Reuse Android release APK", start, 30)]),
+      mobileMode: "reuse",
+      docker: payload("Docker", start, 60, [job("Publish official multi-platform image", start, 60)]),
+    });
+
+    expect(report.allEndpointsReady).toBe(true);
+    expect(report.allEndpointsReadyDurationMs).toBe(0);
+    expect(report.rows.map((row) => row.target)).toEqual([
+      "Docker GHCR (amd64 + arm64)",
+      "macOS arm64 + x64 + Windows x64 + Linux x64",
+      "Android arm64",
+    ]);
+  });
 });

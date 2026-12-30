@@ -23,7 +23,6 @@
   <p>
     <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ Try Official Cloud</a></strong> &nbsp;|&nbsp;
     <a href="#deployment">🛠️ Self-Host</a> &nbsp;|&nbsp;
-    <a href="https://demo.edgeever.org">🌐 Live Demo</a> &nbsp;|&nbsp;
     <a href="#all-platform-clients--browser-extension">📱 Clients &amp; Extension</a> &nbsp;|&nbsp;
     <a href="docs/note-migration-guide.en-US.md">📥 Migrate Notes</a> &nbsp;|&nbsp;
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram</a>
@@ -57,13 +56,6 @@ Many users of **note-taking apps and personal knowledge bases** simply want a **
 * **AFFiNE**: Blending docs with infinite whiteboards, AFFiNE is the heavyweight aircraft carrier of the open-source world—yet for daily personal notes, most people want a nimble, zero-fuel electric scooter that is always ready. Like SiYuan above, it carries noticeable overhead for everyday writing, and its spatial canvas format further limits pure Markdown portability; for sync, the free cloud tier enforces storage, file-size, and history quotas (requiring a paid plan to expand), while self-hosting requires maintaining a multi-service stack such as PostgreSQL and Redis.
 
 **EdgeEver fills this gap**: The entire stack is open source, delivering truly **seamless, low-latency, instant multi-device cloud sync** with full self-hosting freedom. It keeps the three-pane layout you know, stays silky-smooth and lightweight even with 10,000+ notes, and ships native AI agents with zero-cost deployment.
-
-## Online Demo
-
-- Demo: [https://demo.edgeever.org](https://demo.edgeever.org)
-
-The public demo resets every day at 3:00 AM (CST) and restores sample notes. Do not store private content there.  
-Ready for a **persistent, private workspace** synced across all your devices? **[Try Official Cloud free](https://app.edgeever.app/?ref=gh-readme-demo)**, or **[self-host it for free below](#deployment)**.
 
 ## All-Platform Clients & Browser Extension
 

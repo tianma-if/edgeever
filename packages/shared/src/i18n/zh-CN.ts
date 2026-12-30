@@ -613,7 +613,7 @@ export const zhCN = {
     desktopInstanceContinue: "继续",
     desktopChangeInstance: "更换实例地址",
     desktopInstanceUrlInvalid: "请输入有效的实例地址。",
-    instanceUrlPlaceholder: "https://demo.edgeever.org",
+    instanceUrlPlaceholder: "https://notes.yourdomain.com",
     continueWithGoogle: "使用 Google 账号继续",
     continueWithApple: "使用 Apple ID 继续",
     continueWithGitHub: "使用 GitHub 账号继续",

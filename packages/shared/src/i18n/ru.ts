@@ -613,7 +613,7 @@ export const ru = {
     desktopInstanceContinue: "Продолжить",
     desktopChangeInstance: "Изменить URL инстанса",
     desktopInstanceUrlInvalid: "Введите корректный URL инстанса.",
-    instanceUrlPlaceholder: "https://demo.edgeever.org",
+    instanceUrlPlaceholder: "https://notes.yourdomain.com",
     continueWithGoogle: "Продолжить с Google",
     continueWithApple: "Продолжить с Apple",
     continueWithGitHub: "Продолжить с GitHub",

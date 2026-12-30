@@ -23,7 +23,6 @@
   <p>
     <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ Wypróbuj oficjalny Cloud</a></strong> &nbsp;|&nbsp;
     <a href="#wdrożenie">🛠️ Self-hosting</a> &nbsp;|&nbsp;
-    <a href="https://demo.edgeever.org">🌐 Demo na żywo</a> &nbsp;|&nbsp;
     <a href="#aplikacje-i-rozszerzenia">📱 Aplikacje i rozszerzenia</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Migracja notatek</a> &nbsp;|&nbsp;
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram</a>
@@ -57,13 +56,6 @@ Wielu użytkowników **aplikacji do notatek i osobistych baz wiedzy** szuka po p
 * **AFFiNE**: Łącząc dokumenty z nieskończoną tablicą, AFFiNE jest ciężkim lotniskowcem świata open source — podczas gdy na co dzień większość osób potrzebuje zwinnego skutera elektrycznego bez kosztów paliwa, zawsze gotowego do jazdy. Podobnie jak wspomniany wyżej SiYuan, wiąże się z większym obciążeniem w codziennym notowaniu, a format tablicy dodatkowo utrudnia przenoszenie w czystym Markdownie; w synchronizacji darmowa chmura nakłada limity przestrzeni, rozmiaru pliku i historii (zwiększenie wymaga płatnej subskrypcji), a własny hosting wymaga utrzymania stosu wielousługowego, takiego jak PostgreSQL i Redis.
 
 **EdgeEver wypełnia tę lukę**: cały stos ma otwarty kod, zapewniając w pełni **płynną, błyskawiczną synchronizację w chmurze o niskim opóźnieniu między wieloma urządzeniami** oraz pełną swobodę bezpłatnego hostingu. Zachowuje znany układ trzech paneli, działa sprawnie nawet przy ponad 10 000 notatek i oferuje natywną współpracę z agentami AI oraz możliwość bezpłatnego wdrożenia.
-
-## Demo online
-
-- Demo: [https://demo.edgeever.org](https://demo.edgeever.org)
-
-Publiczne demo resetuje się codziennie o 3:00 czasu chińskiego (UTC+8) i przywraca przykładowe notatki. Nie zapisuj w nim prywatnych danych.  
-Gotowy na **trwałą, prywatną przestrzeń** zsynchronizowaną na wszystkich urządzeniach? **[Wypróbuj oficjalny Cloud za darmo](https://app.edgeever.app/?ref=gh-readme-demo)** lub **[wdróż go samodzielnie za darmo poniżej](#wdrożenie)**.
 
 ## Aplikacje i rozszerzenia
 

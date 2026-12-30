@@ -1,29 +1,25 @@
 import { describe, expect, test } from "bun:test";
-import { PUBLIC_DEMO_INSTANCE_URL, normalizeInstanceUrl, resolveInstanceUrlInput } from "./public-demo.ts";
+import { SELF_HOSTED_INSTANCE_URL_PLACEHOLDER, normalizeInstanceUrl, resolveInstanceUrlInput } from "./public-demo.ts";
 
-describe("public demo instance URL", () => {
-  test("maps the App Review 'demo' alias to the public instance", () => {
-    expect(PUBLIC_DEMO_INSTANCE_URL).toBe("https://demo.edgeever.org");
-    expect(resolveInstanceUrlInput("demo")).toBe(PUBLIC_DEMO_INSTANCE_URL);
-    expect(resolveInstanceUrlInput("DEMO")).toBe(PUBLIC_DEMO_INSTANCE_URL);
-    expect(resolveInstanceUrlInput(" https://demo/ ")).toBe(PUBLIC_DEMO_INSTANCE_URL);
-    expect(resolveInstanceUrlInput("http://demo")).toBe(PUBLIC_DEMO_INSTANCE_URL);
+describe("self-hosted instance URL normalization", () => {
+  test("provides a non-example.com placeholder for self-hosted instances", () => {
+    expect(SELF_HOSTED_INSTANCE_URL_PLACEHOLDER).toBe("https://notes.yourdomain.com");
+    expect(SELF_HOSTED_INSTANCE_URL_PLACEHOLDER).not.toContain("example.com");
+    expect(SELF_HOSTED_INSTANCE_URL_PLACEHOLDER).not.toContain("demo.edgeever.org");
   });
 
-  test("leaves real hosts unchanged", () => {
-    expect(resolveInstanceUrlInput("https://demo.edgeever.org")).toBe("https://demo.edgeever.org");
-    expect(resolveInstanceUrlInput("https://notes.example.com")).toBe("https://notes.example.com");
-    expect(resolveInstanceUrlInput("demo.example.com")).toBe("demo.example.com");
+  test("trims user input without rewriting hosts", () => {
+    expect(resolveInstanceUrlInput(" https://notes.yourdomain.com ")).toBe("https://notes.yourdomain.com");
+    expect(resolveInstanceUrlInput("notes.yourdomain.com")).toBe("notes.yourdomain.com");
     expect(resolveInstanceUrlInput("")).toBe("");
   });
 
   test("prefixes https when a host has no protocol", () => {
     expect(normalizeInstanceUrl("example.workers.dev")).toBe("https://example.workers.dev");
     expect(normalizeInstanceUrl(" example.workers.dev/ ")).toBe("https://example.workers.dev");
-    expect(normalizeInstanceUrl("https://notes.example.com/")).toBe("https://notes.example.com");
+    expect(normalizeInstanceUrl("https://notes.yourdomain.com/")).toBe("https://notes.yourdomain.com");
     expect(normalizeInstanceUrl("http://127.0.0.1:8787")).toBe("http://127.0.0.1:8787");
     expect(normalizeInstanceUrl("ftp://example.com")).toBe("ftp://example.com");
-    expect(normalizeInstanceUrl("demo")).toBe(PUBLIC_DEMO_INSTANCE_URL);
     expect(normalizeInstanceUrl("")).toBe("");
   });
 });

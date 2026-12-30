@@ -3,7 +3,6 @@ import { backfillMemoTitleFeed } from "./memo-title-backfill";
 import { getHealthTelemetryDescriptor } from "./instance-telemetry";
 import { D1_MIGRATION_DAILY_ALLOWANCE, runOnlineTableMigration } from "./table-storage-migration";
 import { readSharedMemoMarkdown } from "./table-memo-storage";
-import { servePublicDemoRequest } from "./public-demo-page";
 import { isEdgeEverAppPath } from "./app-paths";
 import { isDatabaseDailyQuotaError, isTableMigrationPausedError } from "./database-errors";
 import {
@@ -609,45 +608,43 @@ export const fetchEdgeEverApp = async (
 
 const worker = {
   async fetch(request: Request, env: WorkerBindings, ctx: ExecutionContext) {
-    return servePublicDemoRequest(request, async () => {
-      const { pathname } = new URL(request.url);
-      const loadAppShell = () => env.ASSETS.fetch(new Request(new URL("/", request.url), { method: "GET" }));
-      const sharePageOptions = {
-        demoMode: isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE),
-        publicShareOrigin: getPublicShareOrigin(env),
-        publicSharingEnabled: isPublicSharingEnabled(env),
-        reportAbuseUrl: getPublicShareReportUrl(env),
-      };
-      if (isNotebookSitePagePath(pathname)) {
-        return (await renderNotebookSitePage(request, createCloudflareStorageAdapter(env).db, loadAppShell, sharePageOptions))!;
+    const { pathname } = new URL(request.url);
+    const loadAppShell = () => env.ASSETS.fetch(new Request(new URL("/", request.url), { method: "GET" }));
+    const sharePageOptions = {
+      demoMode: isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE),
+      publicShareOrigin: getPublicShareOrigin(env),
+      publicSharingEnabled: isPublicSharingEnabled(env),
+      reportAbuseUrl: getPublicShareReportUrl(env),
+    };
+    if (isNotebookSitePagePath(pathname)) {
+      return (await renderNotebookSitePage(request, createCloudflareStorageAdapter(env).db, loadAppShell, sharePageOptions))!;
+    }
+    // `/share/*` runs the worker first. Unknown share paths still fall through
+    // to the asset shell so a typo does not become a JSON 404.
+    if (pathname.startsWith("/share/")) {
+      if (isPublicMemoSharePagePath(pathname)) {
+        const page = await renderPublicMemoSharePage(
+          request,
+          createCloudflareStorageAdapter(env).db,
+          loadAppShell,
+          readSharedMemoMarkdown,
+          sharePageOptions,
+        );
+        if (page) return page;
       }
-      // `/share/*` runs the worker first. Unknown share paths still fall through
-      // to the asset shell so a typo does not become a JSON 404.
-      if (pathname.startsWith("/share/")) {
-        if (isPublicMemoSharePagePath(pathname)) {
-          const page = await renderPublicMemoSharePage(
-            request,
-            createCloudflareStorageAdapter(env).db,
-            loadAppShell,
-            readSharedMemoMarkdown,
-            sharePageOptions,
-          );
-          if (page) return page;
-        }
-        return env.ASSETS.fetch(request);
-      }
-      if (!isEdgeEverAppPath(pathname) && pathname !== "/__scheduled") {
-        return env.ASSETS.fetch(request);
-      }
-      return fetchEdgeEverApp(request, {
-        ...env,
-        ...(env.POSTER_RENDER_EVENTS && createCloudflarePosterRenderEvents(env.POSTER_RENDER_EVENTS)),
-        storage: createCloudflareStorageAdapter(env),
-        deploymentVersionCreatedAt: env.CF_VERSION_METADATA?.timestamp,
-        // workerd's default Internet egress checks resolved addresses against its public-only network policy.
-        publicNetworkFetch: (url, init) => fetch(url, init),
-      }, ctx);
-    });
+      return env.ASSETS.fetch(request);
+    }
+    if (!isEdgeEverAppPath(pathname) && pathname !== "/__scheduled") {
+      return env.ASSETS.fetch(request);
+    }
+    return fetchEdgeEverApp(request, {
+      ...env,
+      ...(env.POSTER_RENDER_EVENTS && createCloudflarePosterRenderEvents(env.POSTER_RENDER_EVENTS)),
+      storage: createCloudflareStorageAdapter(env),
+      deploymentVersionCreatedAt: env.CF_VERSION_METADATA?.timestamp,
+      // workerd's default Internet egress checks resolved addresses against its public-only network policy.
+      publicNetworkFetch: (url, init) => fetch(url, init),
+    }, ctx);
   },
   async scheduled(controller: ScheduledController, env: WorkerBindings, ctx: ExecutionContext) {
     const runtimeEnv = {

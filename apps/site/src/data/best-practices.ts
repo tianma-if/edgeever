@@ -189,7 +189,7 @@ export interface BestPracticesPageLocaleCopy {
   description: string;
   zoomHint: string;
   closePreview: string;
-  demoCta: string;
+  cloudCta: string;
   deployCta: string;
   githubDocCta: string;
   githubDocHref: string;
@@ -1140,7 +1140,7 @@ export const bestPracticesPageCopy: Record<SiteLocale, BestPracticesPageLocaleCo
       "涵盖三栏沉浸写作、微信与全渠道结构化剪藏、AI 对话生成导图/信息图/多维表格、本机 ACP Agent 协同、海报与长图分享、开放插件生态及第三方笔记一键导入的完整实机演示。",
     zoomHint: "点击任意截图可放大查看高清细节",
     closePreview: "关闭预览",
-    demoCta: "打开在线演示",
+    cloudCta: "免费试用官方云",
     deployCta: "一键 AI 部署",
     githubDocCta: "在 GitHub 查看原文档",
     githubDocHref: "https://github.com/tianma-if/edgeever/blob/main/docs/best-practices.zh-CN.md",
@@ -1153,7 +1153,7 @@ export const bestPracticesPageCopy: Record<SiteLocale, BestPracticesPageLocaleCo
       "A visual walkthrough of core EdgeEver workflows across desktop and mobile: three-pane writing, omnichannel clipping, AI diagrams & databases, local ACP agents, poster studio, open plugins, and third-party note import.",
     zoomHint: "Click any screenshot to inspect full-resolution details",
     closePreview: "Close preview",
-    demoCta: "Open Live Demo",
+    cloudCta: "Try Cloud Free",
     deployCta: "Deploy with AI",
     githubDocCta: "View Document on GitHub",
     githubDocHref: "https://github.com/tianma-if/edgeever/blob/main/docs/best-practices.md",
@@ -1166,7 +1166,7 @@ export const bestPracticesPageCopy: Record<SiteLocale, BestPracticesPageLocaleCo
       "クラシックな三ペイン執筆、マルチチャネル Web クリッピング、AI による図解・インフォグラフィック・多次元テーブル生成、ローカル ACP Agent 連携、ポスター作成、プラグイン拡張、他社ノート一括インポートまでの実機ワークフロー集です。",
     zoomHint: "スクリーンショットをクリックすると拡大表示できます",
     closePreview: "プレビューを閉じる",
-    demoCta: "ライブデモを開く",
+    cloudCta: "公式クラウドを無料で試す",
     deployCta: "AI で導入",
     githubDocCta: "GitHub でドキュメントを見る",
     githubDocHref: "https://github.com/tianma-if/edgeever/blob/main/docs/best-practices.md",
@@ -1179,7 +1179,7 @@ export const bestPracticesPageCopy: Record<SiteLocale, BestPracticesPageLocaleCo
       "Wizualny przewodnik po najważniejszych przepływach pracy w EdgeEver na komputerze i telefonie: pisanie w trzech panelach, wycinanie treści z sieci, diagramy i bazy danych AI, lokalni agenci ACP, studio plakatów, wtyczki i import z innych aplikacji.",
     zoomHint: "Kliknij dowolny zrzut ekranu, aby powiększyć",
     closePreview: "Zamknij podgląd",
-    demoCta: "Otwórz demo na żywo",
+    cloudCta: "Wypróbuj Cloud za darmo",
     deployCta: "Wdróż z AI",
     githubDocCta: "Zobacz dokument na GitHub",
     githubDocHref: "https://github.com/tianma-if/edgeever/blob/main/docs/best-practices.md",
@@ -1192,7 +1192,7 @@ export const bestPracticesPageCopy: Record<SiteLocale, BestPracticesPageLocaleCo
       "涵蓋三欄沉浸寫作、全通路結構化剪藏、AI 對話產生導圖/資訊圖/多維表格、本機 ACP Agent 協同、海報與長圖分享、開放外掛生態及第三方筆記一鍵匯入的完整實機展示。",
     zoomHint: "點擊任意截圖可放大查看高清細節",
     closePreview: "關閉預覽",
-    demoCta: "打開線上展示",
+    cloudCta: "免費試用官方雲",
     deployCta: "一鍵 AI 部署",
     githubDocCta: "在 GitHub 查看原文件",
     githubDocHref: "https://github.com/tianma-if/edgeever/blob/main/docs/best-practices.zh-CN.md",
@@ -1205,7 +1205,7 @@ export const bestPracticesPageCopy: Record<SiteLocale, BestPracticesPageLocaleCo
       "Recorrido visual por los flujos principales de EdgeEver en escritorio y móvil: edición en tres paneles, captura multicanal, diagramas y bases de datos con IA, agentes ACP locales, diseño de pósteres, plugins e importación desde otras apps.",
     zoomHint: "Haz clic en cualquier captura para ver detalles en alta resolución",
     closePreview: "Cerrar vista previa",
-    demoCta: "Abrir demo en vivo",
+    cloudCta: "Probar Cloud gratis",
     deployCta: "Desplegar con IA",
     githubDocCta: "Ver documento en GitHub",
     githubDocHref: "https://github.com/tianma-if/edgeever/blob/main/docs/best-practices.md",
@@ -1218,7 +1218,7 @@ export const bestPracticesPageCopy: Record<SiteLocale, BestPracticesPageLocaleCo
       "Visueller Rundgang durch zentrale EdgeEver-Workflows auf Desktop und Mobilgeräten: Drei-Spalten-Schreiben, Omnichannel-Clipping, KI-Diagramme & Datenbanken, lokale ACP-Agenten, Posterstudio, Plugins und Import aus anderen Notiz-Apps.",
     zoomHint: "Klicken Sie auf einen Screenshot, um Details in voller Auflösung anzuzeigen",
     closePreview: "Vorschau schließen",
-    demoCta: "Live-Demo öffnen",
+    cloudCta: "Cloud kostenlos testen",
     deployCta: "Mit KI bereitstellen",
     githubDocCta: "Dokument auf GitHub ansehen",
     githubDocHref: "https://github.com/tianma-if/edgeever/blob/main/docs/best-practices.md",
@@ -1231,7 +1231,7 @@ export const bestPracticesPageCopy: Record<SiteLocale, BestPracticesPageLocaleCo
       "Visite visuelle des workflows clés d'EdgeEver sur ordinateur et mobile : rédaction à trois volets, capture omnicanale, diagrammes et bases de données IA, agents ACP locaux, studio d'affiches, plugins et import depuis d'autres applications.",
     zoomHint: "Cliquez sur une capture d'écran pour l'afficher en haute résolution",
     closePreview: "Fermer l'aperçu",
-    demoCta: "Ouvrir la démo en direct",
+    cloudCta: "Essayer le Cloud gratuit",
     deployCta: "Déployer avec l'IA",
     githubDocCta: "Voir le document sur GitHub",
     githubDocHref: "https://github.com/tianma-if/edgeever/blob/main/docs/best-practices.md",
@@ -1244,7 +1244,7 @@ export const bestPracticesPageCopy: Record<SiteLocale, BestPracticesPageLocaleCo
       "Наглядный обзор ключевых рабочих процессов EdgeEver на десктопе и смартфонах: трехпанельный редактор, омниканальный клиппинг, диаграммы и базы данных ИИ, локальные агенты ACP, дизайн постеров, плагины и импорт из других приложений.",
     zoomHint: "Нажмите на любой скриншот для просмотра в высоком разрешении",
     closePreview: "Закрыть предпросмотр",
-    demoCta: "Открыть онлайн-демо",
+    cloudCta: "Попробовать Cloud бесплатно",
     deployCta: "Развернуть через ИИ",
     githubDocCta: "Посмотреть документ на GitHub",
     githubDocHref: "https://github.com/tianma-if/edgeever/blob/main/docs/best-practices.md",

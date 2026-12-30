@@ -17,7 +17,7 @@ This policy applies to all official EdgeEver brand identifiers, whether register
 
 - The name **"EdgeEver"** and confusingly similar variations, translations, or phonetic equivalents.
 - Official EdgeEver logos, wordmarks, app icons, and brand artwork (including files in `assets/brand/` and generated platform icons).
-- Official project domains (`edgeever.org`, `demo.edgeever.org`), app/package identifiers (`org.edgeever.*`), and official store listings (Apple App Store, Google Play, Chrome Web Store, Microsoft Edge Add-ons, Firefox Add-ons, and official GitHub Releases).
+- Official project domains (`edgeever.org`, `app.edgeever.app`, `edgeever.link`), app/package identifiers (`org.edgeever.*`), and official store listings (Apple App Store, Google Play, Chrome Web Store, Microsoft Edge Add-ons, Firefox Add-ons, and official GitHub Releases).
 
 ## 3. Permitted Uses (No Prior Permission Required)
 

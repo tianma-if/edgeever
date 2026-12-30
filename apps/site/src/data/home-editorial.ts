@@ -47,7 +47,6 @@ export interface HomeEditorialCopy {
     platforms: HomePlatformItem[];
     cloudCta: string;
     pricingLinkLabel: string;
-    demoCta: string;
     deployCta: string;
     migrationCta: string;
     migrationSub: string;
@@ -132,7 +131,7 @@ export interface HomeEditorialCopy {
     links: {
       github: string;
       telegram: string;
-      demo: string;
+      cloud: string;
     };
     techHeading: string;
   };
@@ -157,7 +156,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       ],
       cloudCta: "免费试用官方云",
       pricingLinkLabel: "查看方案与定价",
-      demoCta: "体验在线演示",
       deployCta: "一键 AI 部署",
       migrationCta: "第三方笔记一键迁入",
       migrationSub: "支持 Evernote、Obsidian、Notion、思源、flomo、Joplin、Word（.docx）、Markdown 与 CSV / XLSX",
@@ -344,7 +342,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       links: {
         github: "GitHub 仓库",
         telegram: "Telegram 交流群",
-        demo: "在线演示",
+        cloud: "官方托管云",
       },
       techHeading: "基于现代且高效的技术栈构建",
     },
@@ -368,7 +366,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       ],
       cloudCta: "免費試用官方雲",
       pricingLinkLabel: "查看方案與定價",
-      demoCta: "體驗線上演示",
       deployCta: "一鍵 AI 部署",
       migrationCta: "第三方筆記一鍵匯入",
       migrationSub: "支援 Evernote、Obsidian、Notion、思源、flomo、Joplin、Word（.docx）、Markdown 與 CSV / XLSX",
@@ -555,7 +552,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       links: {
         github: "GitHub 儲存庫",
         telegram: "Telegram 交流群",
-        demo: "線上演示",
+        cloud: "官方託管雲",
       },
       techHeading: "基於現代且高效的技術棧構建",
     },
@@ -579,7 +576,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       ],
       cloudCta: "Try Cloud Free",
       pricingLinkLabel: "View Pricing",
-      demoCta: "Live Demo",
       deployCta: "Deploy with AI",
       migrationCta: "Migrate from third-party apps",
       migrationSub: "One-click import from Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown & CSV / XLSX",
@@ -766,7 +762,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       links: {
         github: "GitHub",
         telegram: "Telegram",
-        demo: "Live Demo",
+        cloud: "Official Cloud",
       },
       techHeading: "Built with a modern, efficient technology stack",
     },
@@ -790,7 +786,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       ],
       cloudCta: "Probar Cloud gratis",
       pricingLinkLabel: "Ver precios",
-      demoCta: "Demo en vivo",
       deployCta: "Desplegar con IA",
       migrationCta: "Migrar desde otras apps",
       migrationSub: "Importación en un clic desde Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown y CSV / XLSX",
@@ -939,7 +934,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Explora 20 casos reales, guías de migración o únete a nuestra comunidad abierta.",
       showcaseCta: "Ver 20 casos reales con capturas",
       comparisonCta: "Comparativa de apps de notas open source",
-      links: { github: "GitHub", telegram: "Telegram", demo: "Demo en vivo" },
+      links: { github: "GitHub", telegram: "Telegram", cloud: "EdgeEver Cloud" },
       techHeading: "Construido con una pila tecnológica moderna y eficiente",
     },
   },
@@ -962,7 +957,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       ],
       cloudCta: "Cloud kostenlos testen",
       pricingLinkLabel: "Preise ansehen",
-      demoCta: "Live-Demo",
       deployCta: "Mit KI deployen",
       migrationCta: "Aus anderen Apps migrieren",
       migrationSub: "Ein-Klick-Import aus Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown & CSV / XLSX",
@@ -1111,7 +1105,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Entdecke 20 echte Praxisbeispiele, Migrationshilfen oder tausche dich auf GitHub und Telegram aus.",
       showcaseCta: "20 echte Praxisbeispiele ansehen",
       comparisonCta: "Vergleich von Open-Source-Notiz-Apps",
-      links: { github: "GitHub", telegram: "Telegram", demo: "Live-Demo" },
+      links: { github: "GitHub", telegram: "Telegram", cloud: "EdgeEver Cloud" },
       techHeading: "Entwickelt mit einem modernen und effizienten Technologie-Stack",
     },
   },
@@ -1134,7 +1128,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       ],
       cloudCta: "Essayer le Cloud gratuit",
       pricingLinkLabel: "Voir les tarifs",
-      demoCta: "Démo en direct",
       deployCta: "Déployer avec l’IA",
       migrationCta: "Migrer depuis d’autres outils",
       migrationSub: "Import en un clic depuis Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown et CSV / XLSX",
@@ -1283,7 +1276,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Découvrez 20 démonstrations réelles, guides de migration et rejoignez la communauté.",
       showcaseCta: "Voir les 20 démonstrations réelles",
       comparisonCta: "Comparatif des apps de notes open source",
-      links: { github: "GitHub", telegram: "Telegram", demo: "Démo en direct" },
+      links: { github: "GitHub", telegram: "Telegram", cloud: "EdgeEver Cloud" },
       techHeading: "Conçu avec une pile technologique moderne et performante",
     },
   },
@@ -1306,7 +1299,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       ],
       cloudCta: "公式クラウドを無料で試す",
       pricingLinkLabel: "料金プランを見る",
-      demoCta: "ライブデモ",
       deployCta: "AI で簡単デプロイ",
       migrationCta: "他サービスからの移行",
       migrationSub: "Evernote・Obsidian・Notion・SiYuan・flomo・Joplin・Word（.docx）・Markdown・CSV / XLSX を一括インポート",
@@ -1455,7 +1447,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "20 の実機ユースケースや移行ガイドを確認し、GitHub や Telegram で交流しましょう。",
       showcaseCta: "20 の実機ユースケースを見る",
       comparisonCta: "オープンソースノートアプリ比較",
-      links: { github: "GitHub", telegram: "Telegram", demo: "ライブデモ" },
+      links: { github: "GitHub", telegram: "Telegram", cloud: "公式クラウド" },
       techHeading: "モダンで効率的な技術スタックで構築",
     },
   },
@@ -1478,7 +1470,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       ],
       cloudCta: "Wypróbuj Cloud za darmo",
       pricingLinkLabel: "Zobacz cennik",
-      demoCta: "Demo na żywo",
       deployCta: "Wdróż z AI",
       migrationCta: "Migracja z innych aplikacji",
       migrationSub: "Import jednym kliknięciem z Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown i CSV / XLSX",
@@ -1627,7 +1618,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Zobacz 20 przykładów na żywo, instrukcje migracji lub dołącz do nas na GitHubie i Telegramie.",
       showcaseCta: "Zobacz 20 przykładów z ekranami",
       comparisonCta: "Porównanie aplikacji notatek open source",
-      links: { github: "GitHub", telegram: "Telegram", demo: "Demo na żywo" },
+      links: { github: "GitHub", telegram: "Telegram", cloud: "EdgeEver Cloud" },
       techHeading: "Zbudowany na nowoczesnym, wydajnym stosie technologicznym",
     },
   },
@@ -1650,7 +1641,6 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       ],
       cloudCta: "Попробовать Cloud бесплатно",
       pricingLinkLabel: "Тарифы",
-      demoCta: "Онлайн-демо",
       deployCta: "Развернуть с ИИ",
       migrationCta: "Перенос из других сервисов",
       migrationSub: "Импорт в один клик из Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown и CSV / XLSX",
@@ -1799,7 +1789,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
       subheading: "Посмотрите 20 реальных примеров, инструкции по миграции и присоединяйтесь к сообществу.",
       showcaseCta: "Смотреть 20 реальных примеров",
       comparisonCta: "Сравнение open-source заметочников",
-      links: { github: "GitHub", telegram: "Telegram", demo: "Онлайн-демо" },
+      links: { github: "GitHub", telegram: "Telegram", cloud: "EdgeEver Cloud" },
       techHeading: "Создан на основе современного и производительного технологического стека",
     },
   },

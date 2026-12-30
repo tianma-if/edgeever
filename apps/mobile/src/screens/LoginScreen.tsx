@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { getMfaChallenge } from "@edgeever/client/mobile";
-import { PUBLIC_DEMO_INSTANCE_URL, type MfaChallenge } from "@edgeever/shared/mobile-native";
+import { SELF_HOSTED_INSTANCE_URL_PLACEHOLDER, type MfaChallenge } from "@edgeever/shared/mobile-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { ActivityIndicator, ChevronLeft, GitHub, Server } from "../components/icons";
@@ -435,7 +435,7 @@ export const LoginScreen = () => {
                       baseUrlEditedRef.current = true;
                       setBaseUrl(value);
                     }}
-                    placeholder={PUBLIC_DEMO_INSTANCE_URL}
+                    placeholder={SELF_HOSTED_INSTANCE_URL_PLACEHOLDER}
                     placeholderTextColor={placeholderColor}
                     selectionColor={inputSelectionColor}
                     style={styles.input}

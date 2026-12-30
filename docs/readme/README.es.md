@@ -23,7 +23,6 @@
   <p>
     <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ Probar Cloud oficial</a></strong> &nbsp;|&nbsp;
     <a href="#despliegue">🛠️ Autoalojamiento</a> &nbsp;|&nbsp;
-    <a href="https://demo.edgeever.org">🌐 Demo en vivo</a> &nbsp;|&nbsp;
     <a href="#clientes-y-extensiones">📱 Clientes y extensión</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Migrar notas</a> &nbsp;|&nbsp;
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram</a>
@@ -57,13 +56,6 @@ Muchos usuarios de **aplicaciones de notas y bases de conocimiento personales** 
 * **AFFiNE**: Al fusionar documentos con pizarras infinitas, AFFiNE es el portaaviones pesado del mundo open source; sin embargo, para las notas diarias la mayoría busca un ágil escúter eléctrico, sin gasto de combustible y siempre listo. Como SiYuan mencionado arriba, añade peso al uso cotidiano y el formato de pizarra dificulta la portabilidad en Markdown puro; en cuanto a sincronización, su nube gratuita limita el almacenamiento, el tamaño por archivo y el historial (exigiendo suscripción para ampliarlos), mientras que el autoalojamiento requiere mantener una pila multiservicio como PostgreSQL y Redis.
 
 **EdgeEver llena este vacío**: Todo el stack es de código abierto, ofreciendo una **sincronización instantánea en la nube multidispositivo, de baja latencia y sin fricciones**, con total libertad para autoalojarlo de forma gratuita. Mantiene el diseño de tres paneles que ya conoces, permanece ágil y ligero incluso con más de 10 000 notas, e integra agentes de IA nativos con despliegue a coste cero.
-
-## Demostración en vivo
-
-- Demo: [https://demo.edgeever.org](https://demo.edgeever.org)
-
-La demostración pública se restablece todos los días a las 3:00 AM (hora estándar de China, UTC+8) y restaura las notas de ejemplo. No almacenes contenido privado en ella.  
-¿Listo para un **espacio privado y permanente** sincronizado en todos tus dispositivos? **[Prueba Cloud oficial gratis](https://app.edgeever.app/?ref=gh-readme-demo)** o **[autoalójalo gratis abajo](#despliegue)**.
 
 <a id="all-platform-clients--browser-extension"></a>
 <a id="clientes-y-extensiones"></a>

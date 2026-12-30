@@ -68,7 +68,7 @@ jobs:
       - name: Check out timing reporter
         uses: actions/checkout@v5
 
-      - name: Resolve Release and post-publication workflow runs
+      - name: Resolve Release metadata
         id: release
         env:
           RELEASE_SHA: ${{ inputs.release_sha }}
@@ -79,59 +79,13 @@ jobs:
           test "$(jq -r '.isPrerelease' <<<"$release_json")" = "false"
           test "$(jq -r '.targetCommitish' <<<"$release_json")" = "$RELEASE_SHA"
 
-          find_release_run() {
-            local workflow="$1"
-            local deadline=$((SECONDS + 120))
-            while ((SECONDS < deadline)); do
-              run_id="$(
-                gh run list \
-                  --repo "$GITHUB_REPOSITORY" \
-                  --workflow "$workflow" \
-                  --event release \
-                  --limit 20 \
-                  --json databaseId,displayTitle,headSha \
-                  --jq ".[] | select(.displayTitle == \"$RELEASE_TAG\" and .headSha == \"$RELEASE_SHA\") | .databaseId" |
-                  head -n 1
-              )"
-              if [[ -n "$run_id" ]]; then
-                printf '%s' "$run_id"
-                return 0
-              fi
-              sleep 5
-            done
-            return 1
-          }
-
-          demo_run_id="$(find_release_run deploy-demo.yml)"
           {
             echo "published_at=$(jq -r '.publishedAt' <<<"$release_json")"
             echo "release_url=$(jq -r '.url' <<<"$release_json")"
-            echo "demo_run_id=$demo_run_id"
           } >> "$GITHUB_OUTPUT"
-
-      - name: Wait for Cloudflare deployment
-        id: post_release
-        env:
-          DEMO_RUN_ID: ${{ steps.release.outputs.demo_run_id }}
-        run: |
-          wait_for_run() {
-            local run_id="$1"
-            while true; do
-              run_json="$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion,url)"
-              status="$(jq -r '.status' <<<"$run_json")"
-              if [[ "$status" = "completed" ]]; then
-                jq -r '.conclusion' <<<"$run_json"
-                return 0
-              fi
-              sleep 10
-            done
-          }
-
-          echo "demo_conclusion=$(wait_for_run "$DEMO_RUN_ID")" >> "$GITHUB_OUTPUT"
 
       - name: Download exact Actions timing data
         env:
-          DEMO_RUN_ID: ${{ steps.release.outputs.demo_run_id }}
           DESKTOP_RUN_ID: ${{ inputs.desktop_run_id }}
           DOCKER_RUN_ID: ${{ inputs.docker_run_id }}
           MOBILE_RUN_ID: ${{ inputs.mobile_run_id }}
@@ -155,7 +109,6 @@ jobs:
           if [[ -n "$STORE_RUN_ID" ]]; then
             collect_run store "$STORE_RUN_ID"
           fi
-          collect_run cloudflare "$DEMO_RUN_ID"
 
           mkdir -p "$RUNNER_TEMP/attempts"
           attempt_files=()
@@ -197,7 +150,6 @@ jobs:
             --docker "$RUNNER_TEMP/docker.json" \
             "${store_args[@]}" \
             --attempts "$RUNNER_TEMP/attempts.json" \
-            --cloudflare "$RUNNER_TEMP/cloudflare.json" \
             --json "$RUNNER_TEMP/release-build-timings.json" \
             --markdown "$RUNNER_TEMP/release-build-timings.md"
           cat "$RUNNER_TEMP/release-build-timings.md" >> "$GITHUB_STEP_SUMMARY"

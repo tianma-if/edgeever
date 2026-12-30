@@ -11,8 +11,8 @@ extension URL {
     }
 }
 
-enum EdgeEverPublicDemo {
-    static let instanceURLString = "https://demo.edgeever.org"
+enum EdgeEverSelfHostedDefaults {
+    static let instanceURLPlaceholder = "https://notes.yourdomain.com"
 }
 
 enum EdgeEverURLNormalizer {
@@ -26,10 +26,6 @@ enum EdgeEverURLNormalizer {
         }
         guard var components = URLComponents(string: trimmed), let host = components.host, !host.isEmpty else {
             throw EdgeEverURLError.invalid
-        }
-        if host.lowercased() == "demo" {
-            components.scheme = "https"
-            components.host = "demo.edgeever.org"
         }
         components.fragment = nil
         components.query = nil

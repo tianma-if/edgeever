@@ -179,9 +179,9 @@ export function createReleaseTimingReport({
   store = null,
   storeMode = "",
   attempts = [],
-  cloudflare,
+  cloudflare = null,
 }) {
-  const cloudflareJob = findJob(cloudflare, "Build and deploy Demo Worker");
+  const cloudflareJob = cloudflare ? findJob(cloudflare, "Build and deploy Demo Worker") : null;
   const cloudflareStep = findStep(cloudflareJob, "Deploy Demo Worker");
   const dockerJob = findJob(docker, "Publish official multi-platform image");
   const dockerStep = findStep(dockerJob, "Build and publish image");
@@ -202,14 +202,18 @@ export function createReleaseTimingReport({
   );
 
   const rows = [
-    componentRow({
-      target: "Cloudflare Demo Worker",
-      mode: "deploy",
-      candidate: cloudflareJob ?? cloudflare.run,
-      duration: jobDurationMs(cloudflareJob) ?? runDurationMs(cloudflare.run),
-      detail: `deploy step ${formatDuration(stepDurationMs(cloudflareStep))}`,
-      url: cloudflareJob?.html_url ?? cloudflare.run.html_url,
-    }),
+    ...(cloudflare
+      ? [
+          componentRow({
+            target: "Cloudflare Demo Worker",
+            mode: "deploy",
+            candidate: cloudflareJob ?? cloudflare.run,
+            duration: jobDurationMs(cloudflareJob) ?? runDurationMs(cloudflare.run),
+            detail: `deploy step ${formatDuration(stepDurationMs(cloudflareStep))}`,
+            url: cloudflareJob?.html_url ?? cloudflare.run.html_url,
+          }),
+        ]
+      : []),
     componentRow({
       target: "Docker GHCR (amd64 + arm64)",
       mode: "build + push",
@@ -237,15 +241,17 @@ export function createReleaseTimingReport({
   ];
 
   const publishedAt = timestamp(release.publishedAt);
-  const endpointReadyTimes = [cloudflare.run.updated_at]
-    .map(timestamp)
-    .filter((value) => value !== null);
-  const allEndpointsReady =
-    resultOf(cloudflareJob ?? cloudflare.run) === "success" &&
-    endpointReadyTimes.length === 1;
-  const allEndpointsReadyAt = allEndpointsReady
-    ? Math.max(...endpointReadyTimes)
-    : null;
+  const endpointReadyTimes = cloudflare
+    ? [cloudflare.run.updated_at].map(timestamp).filter((value) => value !== null)
+    : [];
+  const allEndpointsReady = cloudflare
+    ? resultOf(cloudflareJob ?? cloudflare.run) === "success" && endpointReadyTimes.length === 1
+    : rows.every((row) => row.result === "success");
+  const allEndpointsReadyAt = cloudflare
+    ? allEndpointsReady
+      ? Math.max(...endpointReadyTimes)
+      : null
+    : publishedAt;
 
   return {
     schemaVersion: 2,
@@ -315,7 +321,6 @@ function parseArguments(argv) {
     "mobile",
     "mobile-mode",
     "docker",
-    "cloudflare",
     "json",
     "markdown",
   ]) {
@@ -341,7 +346,7 @@ if (import.meta.main) {
     store: options.store ? readJson(options.store) : null,
     storeMode: options["store-mode"] ?? "",
     attempts: options.attempts ? readJson(options.attempts) : [],
-    cloudflare: readJson(options.cloudflare),
+    cloudflare: options.cloudflare ? readJson(options.cloudflare) : null,
   });
   writeFileSync(options.json, `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(options.markdown, renderReleaseTimingMarkdown(report));

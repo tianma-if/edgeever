@@ -6,7 +6,7 @@
 >
 > 核心项目仓库：[GitHub - tianma-if/edgeever](https://github.com/tianma-if/edgeever)
 > 
-> 官方网站地址：[https://edgeever.org](https://edgeever.org) (演示环境：[https://demo.edgeever.org](https://demo.edgeever.org))
+> 官方网站地址：[https://edgeever.org](https://edgeever.org)（官方托管云：[https://app.edgeever.app](https://app.edgeever.app)）
 
 ---
 

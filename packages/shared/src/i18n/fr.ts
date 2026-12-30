@@ -752,7 +752,7 @@ export const fr = {
     desktopInstanceContinue: "Continuer",
     desktopChangeInstance: "Modifier l'URL de l'instance",
     desktopInstanceUrlInvalid: "Saisissez une URL d'instance valide.",
-    instanceUrlPlaceholder: "https://demo.edgeever.org",
+    instanceUrlPlaceholder: "https://notes.yourdomain.com",
     continueWithGoogle: "Continuer avec Google",
     continueWithApple: "Continuer avec Apple",
     continueWithGitHub: "Continuer avec GitHub",

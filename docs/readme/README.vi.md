@@ -23,7 +23,6 @@
   <p>
     <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ Dùng thử Cloud chính thức</a></strong> &nbsp;|&nbsp;
     <a href="#triển-khai">🛠️ Tự lưu trữ</a> &nbsp;|&nbsp;
-    <a href="https://demo.edgeever.org">🌐 Bản Demo</a> &nbsp;|&nbsp;
     <a href="#ứng-dụng-đa-nền-tảng-và-tiện-ích-trình-duyệt">📱 Ứng dụng &amp; Tiện ích</a> &nbsp;|&nbsp;
     <a href="../../docs/note-migration-guide.en-US.md">📥 Di chuyển ghi chú</a> &nbsp;|&nbsp;
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram</a>
@@ -57,13 +56,6 @@ Nhiều người dùng **ứng dụng ghi chú và cơ sở tri thức cá nhân
 * **AFFiNE**: Kết hợp tài liệu với bảng trắng vô hạn, AFFiNE giống như "tàu sân bay" hạng nặng của thế giới mã nguồn mở — nhưng với ghi chú cá nhân hằng ngày, phần lớn mọi người chỉ cần một chiếc "xe máy điện" linh hoạt, không tốn nhiên liệu và luôn sẵn sàng lăn bánh. Tương tự SiYuan, nó khá nặng nề cho việc viết lách hằng ngày, và định dạng canvas không gian càng hạn chế khả năng di chuyển thuần Markdown; về đồng bộ, gói đám mây miễn phí giới hạn dung lượng, kích thước tệp và lịch sử phiên bản (muốn mở rộng phải trả phí), còn tự lưu trữ lại phải vận hành nhiều dịch vụ như PostgreSQL và Redis.
 
 **EdgeEver lấp đầy khoảng trống này**: Toàn bộ stack đều là mã nguồn mở, mang lại **đồng bộ đám mây đa thiết bị tức thì, độ trễ thấp và liền mạch thực sự** cùng quyền tự do tự lưu trữ hoàn toàn. Ứng dụng giữ nguyên bố cục ba khung quen thuộc, vận hành nhẹ nhàng mượt mà ngay cả với hơn 10.000 ghi chú, đồng thời tích hợp sẵn AI Agent nguyên bản và khả năng triển khai 0 đồng.
-
-## Bản Demo trực tuyến
-
-- Demo: [https://demo.edgeever.org](https://demo.edgeever.org)
-
-Bản demo công khai được đặt lại hằng ngày vào lúc 3:00 sáng (giờ chuẩn Trung Quốc, UTC+8) và khôi phục các ghi chú mẫu. Vui lòng không lưu nội dung riêng tư tại đây.  
-Sẵn sàng cho một **không gian riêng tư, lưu trữ lâu dài** đồng bộ trên mọi thiết bị? **[Dùng thử Cloud chính thức miễn phí](https://app.edgeever.app/?ref=gh-readme-demo)**, hoặc **[tự lưu trữ miễn phí bên dưới](#triển-khai)**.
 
 ## Ứng dụng đa nền tảng và Tiện ích trình duyệt
 

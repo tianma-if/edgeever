@@ -50,7 +50,6 @@ const copy: {
   subtitle: string;
   passBadge: string;
   launchCta: string;
-  demoCta: string;
   popularBadge: string;
   plans: PricingPlan[];
   promisesTitle: string;
@@ -77,7 +76,6 @@ const copy: {
         "不想折腾 Cloudflare / Docker 部署与个人域名？选择官方托管云——独立实例、全端不限设备同步、自动更新与云端恢复兜底。新用户登录即享 30 天免费试用，所有付费方案均为一次性按年买断、不自动续费，随时可导出原生 ZIP 无损迁回 100% 免费自托管。",
       passBadge: "提供 30 天免费试用 · 一次性按年买断不自动扣费",
       launchCta: "立即免费试用",
-      demoCta: "或先体验在线 Live Demo",
       popularBadge: "推荐主力",
       plans: [
         {
@@ -217,7 +215,6 @@ const copy: {
         "Skip Cloudflare setup, custom domains, and server maintenance with Official Cloud—isolated workspaces, unlimited device sync, automatic updates, and always-on Remote MCP. Includes a 30-day free trial; annual passes are one-time purchases with zero auto-renewal, and you can export a lossless native ZIP anytime.",
       passBadge: "30-day free trial · One-time 1-year pass, no auto-renewal",
       launchCta: "Start Free Trial",
-      demoCta: "or try Live Demo first",
       popularBadge: "Most Popular",
       plans: [
         {
@@ -367,7 +364,7 @@ const copy: {
         {copy.subtitle}
       </p>
 
-      <!-- Annual Pass Badge + Quick Launch / Demo Links -->
+      <!-- Annual Pass Badge + Quick Launch Link -->
       <div class="mt-8 flex flex-wrap items-center justify-center gap-3.5">
         <div class="inline-flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-semibold text-ink ring-1 ring-black/[0.06]">
           <Icon class="h-4 w-4 text-brand" name="bx:bx-check-shield" aria-hidden="true" />
@@ -382,16 +379,6 @@ const copy: {
         >
           <span>{copy.launchCta}</span>
           <Icon class="h-4 w-4" name="bx:bx-right-arrow-alt" aria-hidden="true" />
-        </a>
-
-        <a
-          href={OFFICIAL_LINKS.demo}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-text hover:text-brand transition-colors"
-        >
-          <Icon class="h-4 w-4" name="bx:bx-show" aria-hidden="true" />
-          <span>{copy.demoCta}</span>
         </a>
       </div>
     </header>

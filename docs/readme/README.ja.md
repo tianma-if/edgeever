@@ -23,7 +23,6 @@
   <p>
     <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ 公式クラウドを試す</a></strong> &nbsp;|&nbsp;
     <a href="#導入">🛠️ セルフホスト</a> &nbsp;|&nbsp;
-    <a href="https://demo.edgeever.org">🌐 オンラインデモ</a> &nbsp;|&nbsp;
     <a href="#全プラットフォームクライアントと拡張機能">📱 クライアントと拡張機能</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.md">📥 ノート移行</a> &nbsp;|&nbsp;
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram</a>
@@ -57,13 +56,6 @@ EdgeEver は、オープンソースのノートと知識ベースの作業領�
 * **AFFiNE**：ドキュメントと無限ホワイトボードを融合したオープンソース界の「大型空母」ですが、多くの個人ユーザーが日常的に求めるのは、すぐ乗れて燃料費ゼロ、軽快に操れる「電動スクーター」です。上記の思源ノートと同様に日常利用の負荷が大きく、ホワイトボード形式は純粋な Markdown 移行にも向きません。同期面でも、無料公式クラウドは容量・単一ファイルサイズ・履歴保持に制限があり、拡張には有料サブスクリプション、セルフホストには PostgreSQL や Redis などの複数サービス保守が必要です。
 
 **EdgeEver はその隙間を埋めます。** スタック全体がオープンソースで、**ストレスフリーかつ低遅延なマルチデバイス即時クラウド同期**を提供し、すべてのサービスを完全に無料でセルフホストできます。使い慣れた三ペインを残し、1万件のノートを抱えて常駐しても軽快でなめらか、ネイティブな AI Agent と手軽な導入も備えています。
-
-## オンラインデモ
-
-- Demo: [https://demo.edgeever.org](https://demo.edgeever.org)
-
-公開デモは毎日 3:00（中国標準時）にリセットされ、サンプルノートが戻ります。非公開の内容は置かないでください。  
-全端末で即時同期できる**自分専用の永続ワークスペース**が欲しくなったら、**[公式クラウドを無料で試す](https://app.edgeever.app/?ref=gh-readme-demo)** か、下記の **[無料セルフホスト](#導入)** をお試しください。
 
 ## 全プラットフォームクライアントと拡張機能
 

@@ -23,7 +23,6 @@
   <p>
     <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ 官方托管云</a></strong> &nbsp;|&nbsp;
     <a href="#部署">🛠️ 开源自托管</a> &nbsp;|&nbsp;
-    <a href="https://demo.edgeever.org">🌐 在线演示</a> &nbsp;|&nbsp;
     <a href="#全平台客户端与浏览器插件">📱 客户端与插件</a> &nbsp;|&nbsp;
     <a href="docs/note-migration-guide.md">📥 笔记迁入</a> &nbsp;|&nbsp;
     <a href="#wechat-group"><img src="assets/readme/community/wechat.svg" alt="WeChat" width="16" height="16" align="absmiddle" /> 微信群</a>
@@ -57,13 +56,6 @@ EdgeEver 是一款现代化的开源笔记与个人知识库工作区。它保�
 * **AFFiNE**：主打文档与无限白板融合，堪称开源界的“重型航空母舰”；但多数个人用户日常要的其实是一台随叫随到、零油费、极其顺手的“电摩”。它与上面提到的思源笔记存在类似的日常使用负担，且白板形态不利于纯 Markdown 迁移；同步上，官方免费云受容量、单文件大小与版本历史等配额限制，扩容需付费订阅，自建则需运维 PostgreSQL、Redis 等多服务栈。
 
 **EdgeEver 恰好填补了这一空白**：整栈开源，提供真正**零感知、低延迟的多端瞬时云同步**，且全部服务均可免费自托管；同时保留经典三栏布局与流畅排版，万条笔记常驻依然轻盈丝滑，原生支持接入 AI Agent，部署维护零门槛、零费用。
-
-## 在线演示
-
-- Demo 地址：[https://demo.edgeever.org](https://demo.edgeever.org)
-
-公开演示环境会在每天凌晨 3:00（北京时间）自动重置并恢复示例笔记，请勿保存私密内容。  
-体验后想要一个**永久保存、全端实时同步**的私人空间？可以直接 **[免费试用官方云](https://app.edgeever.app/?ref=gh-readme-demo)**，或按下方指南 **[免费自托管部署](#部署)**。
 
 ## 全平台客户端与浏览器插件
 

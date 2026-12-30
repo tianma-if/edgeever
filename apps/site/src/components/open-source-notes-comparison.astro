@@ -86,7 +86,7 @@ const jsonLd = [
           {copy.choices.map((choice) => <li>{choice}</li>)}
         </ul>
         <div class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <a href="https://demo.edgeever.org/" class={linkClass}>{copy.demo}</a>
+          <a href="https://app.edgeever.app/?ref=site-comparison" target="_blank" rel="noopener noreferrer" class={linkClass}>{copy.cloud}</a>
           <a href={getLocalizedPath(locale, "/blog/ai-agent-deploy-cloudflare/")} class={linkClass}>{copy.docs}</a>
           <a href={getLocalizedPath(locale, "/self-hosted-evernote-alternative/")} class={linkClass}>{copy.migration}</a>
         </div>

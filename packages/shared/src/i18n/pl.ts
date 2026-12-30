@@ -602,7 +602,7 @@ export const pl = {
     desktopInstanceContinue: "Kontynuuj",
     desktopChangeInstance: "Zmień adres URL instancji",
     desktopInstanceUrlInvalid: "Wpisz prawidłowy adres URL instancji.",
-    instanceUrlPlaceholder: "https://demo.edgeever.org",
+    instanceUrlPlaceholder: "https://notes.yourdomain.com",
     continueWithGoogle: "Kontynuuj z Google",
     continueWithApple: "Kontynuuj z Apple",
     continueWithGitHub: "Kontynuuj z GitHub",

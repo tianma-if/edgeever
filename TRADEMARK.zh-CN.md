@@ -17,7 +17,7 @@ EdgeEver 是基于 [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE) 
 
 - **“EdgeEver”** 名称及其易引起混淆的变体、译名或谐音名称。
 - 官方 EdgeEver Logo、文字标识、应用图标与品牌图形资源（包括 `assets/brand/` 目录中的源文件及生成的各平台图标）。
-- 官方域名（`edgeever.org`、`demo.edgeever.org`）、官方应用/包标识符（`org.edgeever.*`）以及官方分发商店页面（Apple App Store、Google Play、Chrome Web Store、Microsoft Edge Add-ons、Firefox Add-ons 与官方 GitHub Releases）。
+- 官方域名（`edgeever.org`、`app.edgeever.app`、`edgeever.link`）、官方应用/包标识符（`org.edgeever.*`）以及官方分发商店页面（Apple App Store、Google Play、Chrome Web Store、Microsoft Edge Add-ons、Firefox Add-ons 与官方 GitHub Releases）。
 
 ## 3. 允许的使用方式（无需事先书面许可）
 

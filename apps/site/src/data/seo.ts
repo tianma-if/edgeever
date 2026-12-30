@@ -8,7 +8,6 @@ export const CANONICAL_CONTENT_LOCALES = ["zh-CN", "en-US"] as const satisfies r
 export const OFFICIAL_LINKS = {
   github: "https://github.com/tianma-if/edgeever",
   releasesLatest: "https://github.com/tianma-if/edgeever/releases/latest",
-  demo: "https://demo.edgeever.org/",
   cloudApp: "https://app.edgeever.app/",
   cloudBilling: "https://app.edgeever.app/_cloud/billing",
   cloudStatus: "https://cloud.edgeever.org/status",

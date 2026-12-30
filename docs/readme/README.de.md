@@ -23,7 +23,6 @@
   <p>
     <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ Offizielle Cloud testen</a></strong> &nbsp;|&nbsp;
     <a href="#bereitstellung">🛠️ Self-Hosting</a> &nbsp;|&nbsp;
-    <a href="https://demo.edgeever.org">🌐 Live-Demo</a> &nbsp;|&nbsp;
     <a href="#clients-und-erweiterung">📱 Clients &amp; Erweiterung</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Notizen migrieren</a> &nbsp;|&nbsp;
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram</a>
@@ -57,13 +56,6 @@ Viele Nutzer von **Notiz-Apps und persönlichen Wissensdatenbanken** suchen schl
 * **AFFiNE**: Durch die Verbindung von Dokumenten und endlosen Whiteboards ist AFFiNE der schwere Flugzeugträger der Open-Source-Welt – im Alltag wünschen sich die meisten jedoch einen wendigen, spritkostenfreien Elektroroller, der sofort startklar ist. Ähnlich wie das oben genannte SiYuan bringt es im täglichen Einsatz spürbaren Ballast mit, und das Whiteboard-Format erschwert reine Markdown-Portabilität; bei der Synchronisierung begrenzt die kostenlose Cloud Speicherplatz, Dateigröße und Verlauf (Erweiterungen erfordern ein Abo), während Self-Hosting einen Multi-Service-Stack wie PostgreSQL und Redis voraussetzt.
 
 **EdgeEver schließt diese Lücke**: Der gesamte Stack ist quelloffen und bietet eine wahrhaft **nahtlose, latenzarme Sofort-Cloud-Synchronisierung über alle Geräte hinweg** bei voller Self-Hosting-Freiheit. Es behält das vertraute Drei-Spalten-Layout bei, läuft selbst bei über 10.000 Notizen butterweich und leichtgewichtig und bringt native KI-Agenten mit – bei null Serverkosten.
-
-## Online-Demo
-
-- Demo: [https://demo.edgeever.org](https://demo.edgeever.org)
-
-Die öffentliche Demo wird täglich um 03:00 Uhr morgens (Peking-Zeit, UTC+8) automatisch zurückgesetzt und stellt die Beispielnotizen wieder her. Bitte speichere dort keine vertraulichen Inhalte.  
-Bereit für einen **dauerhaften, privaten Arbeitsbereich**, der auf allen Geräten synchron bleibt? **[Offizielle Cloud kostenlos testen](https://app.edgeever.app/?ref=gh-readme-demo)** oder **[unten kostenlos selbst hosten](#bereitstellung)**.
 
 <a id="clients-und-erweiterung"></a>
 ## Plattformübergreifende Clients & Browser-Erweiterung

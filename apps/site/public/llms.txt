@@ -45,7 +45,6 @@
 - Pricing (简体中文): https://edgeever.org/pricing/
 - GitHub Repository: https://github.com/tianma-if/edgeever
 - Latest Desktop Releases (macOS, Windows, Linux): https://github.com/tianma-if/edgeever/releases/latest
-- Online Demo (resets daily): https://demo.edgeever.org/
 - Android (Google Play): https://play.google.com/store/apps/details?id=org.edgeever.mobile
 - iOS (App Store): https://apps.apple.com/us/app/edgeever/id6792625631
 - Browser Web Clipper (Chrome / Edge): https://chromewebstore.google.com/detail/edgeever-web-clipper/gjadpfmanienmlofajibkfkkpfdkclgo

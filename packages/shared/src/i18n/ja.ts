@@ -602,7 +602,7 @@ export const ja = {
     desktopInstanceContinue: "続ける",
     desktopChangeInstance: "インスタンス URL を変更",
     desktopInstanceUrlInvalid: "有効なインスタンス URL を入力してください。",
-    instanceUrlPlaceholder: "https://demo.edgeever.org",
+    instanceUrlPlaceholder: "https://notes.yourdomain.com",
     continueWithGoogle: "Google で続行",
     continueWithApple: "Apple で続行",
     continueWithGitHub: "GitHub で続行",

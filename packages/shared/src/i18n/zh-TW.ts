@@ -613,7 +613,7 @@ export const zhTW = {
     desktopInstanceContinue: "繼續",
     desktopChangeInstance: "更換例項地址",
     desktopInstanceUrlInvalid: "請輸入有效的例項地址。",
-    instanceUrlPlaceholder: "https://demo.edgeever.org",
+    instanceUrlPlaceholder: "https://notes.yourdomain.com",
     continueWithGoogle: "使用 Google 帳號繼續",
     continueWithApple: "使用 Apple ID 繼續",
     continueWithGitHub: "使用 GitHub 帳號繼續",

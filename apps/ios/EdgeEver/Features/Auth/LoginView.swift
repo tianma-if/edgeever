@@ -219,7 +219,7 @@ struct LoginView: View {
 
                     field(
                         env.preferences.t("实例地址", en: "Instance URL", ja: "インスタンス URL", pl: "Adres URL instancji"),
-                        placeholder: EdgeEverPublicDemo.instanceURLString,
+                        placeholder: EdgeEverSelfHostedDefaults.instanceURLPlaceholder,
                         text: $baseUrl,
                         keyboard: .URL,
                         secure: false

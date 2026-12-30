@@ -752,7 +752,7 @@ export const de = {
     "desktopInstanceContinue": "Fortfahren",
     "desktopChangeInstance": "Instanz-URL ändern",
     "desktopInstanceUrlInvalid": "Gib eine gültige Instanz-URL ein.",
-    "instanceUrlPlaceholder": "https://demo.edgeever.org",
+    "instanceUrlPlaceholder": "https://notes.yourdomain.com",
     "continueWithGoogle": "Mit Google fortfahren",
     "continueWithApple": "Mit Apple fortfahren",
     "continueWithGitHub": "Mit GitHub fortfahren",

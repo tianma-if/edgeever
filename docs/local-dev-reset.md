@@ -12,7 +12,7 @@ The command works with local DEV running or stopped. Start stopped Web/API servi
 
 The script uses Wrangler's local D1/R2 bindings without opening a server. The target is fixed to this checkout's `.wrangler/state`; arguments, remote bindings, symlinked state and external object-storage configurations are rejected. It checks the database identity before writing and verifies the restored note/notebook IDs against the seed afterwards. Existing Demo reset locking and cooldown apply; if asked to wait, rerun after the cooldown. After an interrupted reset, fix the reported problem and rerun. Remove `.wrangler/local-demo-reset.lock` only after confirming no reset process remains.
 
-`bun run dev:demo:reset` continues to target the separate local Demo profile. `bun run demo:sync` deploys and resets the **public** Demo and is not a substitute for this command.
+`bun run dev:demo:reset` continues to target the separate local Demo profile.
 
 Regression checks:
 

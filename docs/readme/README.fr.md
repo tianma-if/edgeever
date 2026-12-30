@@ -23,7 +23,6 @@
   <p>
     <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">☁️ Essayer le Cloud officiel</a></strong> &nbsp;|&nbsp;
     <a href="#déploiement">🛠️ Auto-hébergement</a> &nbsp;|&nbsp;
-    <a href="https://demo.edgeever.org">🌐 Démo en ligne</a> &nbsp;|&nbsp;
     <a href="#all-platform-clients--browser-extension">📱 Clients &amp; extension</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Migrer des notes</a> &nbsp;|&nbsp;
     <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Telegram</a>
@@ -57,13 +56,6 @@ De nombreux utilisateurs d'**applications de prise de notes et de bases de conna
 * **AFFiNE** : En fusionnant documents et tableaux blancs infinis, AFFiNE est le porte-avions lourd de l'open source — alors qu'au quotidien, la plupart recherchent un scooter électrique agile, sans frais de carburant et toujours prêt. Comme SiYuan ci-dessus, il alourdit la prise de notes quotidienne, et le format tableau blanc complique la portabilité en Markdown pur ; côté synchronisation, son cloud gratuit plafonne stockage, taille de fichier et historique (nécessitant un abonnement payant pour étendre les quotas), tandis que l'auto-hébergement exige de maintenir une pile multiservice comme PostgreSQL et Redis.
 
 **EdgeEver comble ce vide** : L'ensemble de la pile est open source, offrant une **synchronisation cloud multi-appareils instantanée, fluide et à faible latence**, avec une liberté totale d'auto-hébergement. Il conserve la disposition à trois volets que vous connaissez bien, reste ultra-fluide et réactif même avec plus de 10 000 notes, et intègre des agents IA natifs, le tout avec un coût de déploiement nul.
-
-## Démo en ligne
-
-- Démo : [https://demo.edgeever.org](https://demo.edgeever.org)
-
-La démo publique est réinitialisée automatiquement chaque jour à 3h00 (heure normale de Chine, UTC+8) et rétablit les notes d'exemple. N'y stockez aucun contenu confidentiel.  
-Prêt pour un **espace privé et permanent** synchronisé sur tous vos appareils ? **[Essayez le Cloud officiel gratuitement](https://app.edgeever.app/?ref=gh-readme-demo)** ou **[auto-hébergez-le gratuitement ci-dessous](#déploiement)**.
 
 <a id="all-platform-clients--browser-extension"></a>
 <a id="clients-et-extension"></a>
