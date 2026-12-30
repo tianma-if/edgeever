@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { tableDisplayRecord } from "@edgeever/shared";
 import {
   buildTableChartData,
@@ -16,6 +16,12 @@ const LABELS = {
   checked: "Checked",
   unchecked: "Unchecked",
 };
+
+const systemZone = process.env.TZ;
+
+afterEach(() => {
+  process.env.TZ = systemZone ?? "UTC";
+});
 
 describe("table chart field helpers and formatting", () => {
   test("selects eligible group fields, value fields, and default group priority", () => {
@@ -251,7 +257,8 @@ describe("buildTableChartData", () => {
     expect(data.buckets[4].isEmpty).toBe(true);
   });
 
-  test("buckets date and datetime across day, week (UTC ISO week), and month chronologically", () => {
+  test("buckets date and datetime across day, ISO week, and month chronologically", () => {
+    process.env.TZ = "Asia/Shanghai";
     const fields = [
       { id: "dayField", name: "Date", type: "date" },
       { id: "tsField", name: "Timestamp", type: "datetime" },
@@ -323,6 +330,35 @@ describe("buildTableChartData", () => {
       ["2026-02", 1],
       ["Empty", 1],
     ]);
+  });
+
+  test.each([
+    ["Asia/Shanghai", "2027-01-01", "2026-W53", "2027-01"],
+    ["UTC", "2026-12-31", "2026-W53", "2026-12"],
+    ["America/New_York", "2026-12-31", "2026-W53", "2026-12"],
+  ])("counts a timestamp on the local day that the table shows, in %s", (zone, day, week, month) => {
+    process.env.TZ = zone;
+    const labels = ["day", "week", "month"].map((dateGranularity) => buildTableChartData({
+      layout: { type: "chart", chartType: "bar", groupFieldId: "ts", aggregation: "count", dateGranularity },
+      fields: [{ id: "ts", name: "Started", type: "datetime" }],
+      records: [{ id: "r1", cells: { ts: "2026-12-31T23:30:00.000Z" } }],
+      labels: LABELS,
+    }).buckets[0].label);
+    expect(labels).toEqual([day, week, month]);
+  });
+
+  test("does not move a date without a time or without a time zone", () => {
+    process.env.TZ = "America/New_York";
+    const data = buildTableChartData({
+      layout: { type: "chart", chartType: "bar", groupFieldId: "ts", aggregation: "count", dateGranularity: "day" },
+      fields: [{ id: "ts", name: "Started", type: "datetime" }],
+      records: [
+        { id: "r1", cells: { ts: "2026-12-17" } },
+        { id: "r2", cells: { ts: "2026-12-18 00:30" } },
+      ],
+      labels: LABELS,
+    });
+    expect(data.buckets.map((bucket) => bucket.label)).toEqual(["2026-12-17", "2026-12-18"]);
   });
 
   test("keeps the 24 most recent chronological date buckets on bar and line charts", () => {
