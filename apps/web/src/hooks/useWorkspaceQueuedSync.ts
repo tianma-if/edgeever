@@ -36,6 +36,13 @@ export const useWorkspaceQueuedSync = ({
 }: UseWorkspaceQueuedSyncOptions) => {
   const [syncSummary, setSyncSummary] = useState<SyncQueueSummary>(emptySyncQueueSummary);
   const [isSyncingQueuedChanges, setIsSyncingQueuedChanges] = useState(false);
+  // A queued follow-up can outlive its account while waiting for another upload.
+  const currentScopeRef = useRef<string | null>(localDataScope);
+  useEffect(() => {
+    currentScopeRef.current = localDataScope;
+    return () => { currentScopeRef.current = null; };
+  }, [localDataScope]);
+
   const dispatchingMemoIdRemapRef = useRef(false);
 
   const applyWorkspaceMemoIdMappings = useCallback((memoIdMappings: ReadonlyMap<string, string>) => {
@@ -148,8 +155,10 @@ export const useWorkspaceQueuedSync = ({
       let linkedChanges = false;
       let noteDeletionSettled = false;
       let deletedElsewhere = false;
+      const isCurrentScope = () => currentScopeRef.current === localDataScope;
       const result = await syncQueuedChanges({
         scope: localDataScope,
+        isCurrentScope,
         onMemoAcknowledged: async (memo) => {
           // Advance the live editor's concurrency base before the acknowledged
           // server snapshot reaches React Query. This keeps a self-sync from
@@ -232,6 +241,7 @@ export const useWorkspaceQueuedSync = ({
           if (item.kind === "memo.merge") await queryClient.invalidateQueries({ queryKey: ["tags"] });
         },
       });
+      if (!isCurrentScope()) return;
       if (trashedNotebook || linkedChanges) {
         // Pull server-only notes after pushing the rest of the queue so an
         // earlier snapshot cannot overwrite outstanding local changes.

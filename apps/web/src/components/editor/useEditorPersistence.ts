@@ -1,3 +1,4 @@
+import { scheduleBeforeSuspend } from "@/lib/deferred-web-save";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { useMutation, type QueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
@@ -674,6 +675,9 @@ export function useEditorPersistence({
       return;
     }
 
+    if (!window.edgeeverDesktop?.isAvailable) {
+      return scheduleBeforeSuspend(mutateSave, EDITOR_LOCAL_SAVE_DELAY_MS);
+    }
     const timer = window.setTimeout(() => {
       mutateSave();
     }, EDITOR_LOCAL_SAVE_DELAY_MS);

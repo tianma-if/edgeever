@@ -1,12 +1,11 @@
+import { bindDeferredMemoSync } from "@/lib/deferred-web-save";
 import { useEffect, useRef } from "react";
 import { isBrowserOffline, verifyBrowserConnectivity } from "@/lib/network-status";
-import { SYNC_QUEUE_DEFERRED_EVENT } from "@/lib/sync-events";
 import { createClientUuid } from "@/lib/client-id";
 import {
   BACKGROUND_WORKSPACE_REFRESH_INTERVAL_MS,
   claimBackgroundRefreshLease,
   createRefreshSingleFlight,
-  DEFERRED_MEMO_SYNC_DELAY_MS,
   releaseBackgroundRefreshLease,
   type WorkspaceRefreshMode,
 } from "@/lib/workspace-refresh";
@@ -26,7 +25,6 @@ export const useWorkspaceSyncLifecycle = ({
   runQueuedSync: () => Promise<void>;
   setOnline: (online: boolean) => void;
 }) => {
-  const deferredSyncTimerRef = useRef<number | null>(null);
   const runQueuedSyncRef = useRef(runQueuedSync);
   const refreshWorkspaceRef = useRef(refreshWorkspace);
   const backgroundRefreshOwnerRef = useRef(createClientUuid());
@@ -40,10 +38,14 @@ export const useWorkspaceSyncLifecycle = ({
   }, [runQueuedSync]);
 
   useEffect(() => {
-    let active = true;
+    let pendingCheck: AbortController | undefined;
     const updateOnlineState = async () => {
-      const online = await verifyBrowserConnectivity();
-      if (!active) return;
+      // A slow offline probe must not undo a later reconnect or account change.
+      pendingCheck?.abort();
+      const check = new AbortController();
+      pendingCheck = check;
+      const online = await verifyBrowserConnectivity(check.signal);
+      if (check.signal.aborted) return;
       setOnline(online);
       if (online) {
         void refreshWorkspaceRef.current("manual").catch(() => {
@@ -56,45 +58,13 @@ export const useWorkspaceSyncLifecycle = ({
     window.addEventListener("offline", updateOnlineState);
     void updateOnlineState();
     return () => {
-      active = false;
+      pendingCheck?.abort();
       window.removeEventListener("online", updateOnlineState);
       window.removeEventListener("offline", updateOnlineState);
     };
   }, [backgroundRefreshKey, setOnline]);
 
-  useEffect(() => {
-    const handleQueueChanged = () => {
-      if (deferredSyncTimerRef.current !== null) {
-        window.clearTimeout(deferredSyncTimerRef.current);
-        deferredSyncTimerRef.current = null;
-      }
-      void runQueuedSync();
-    };
-    window.addEventListener("edgeever:sync-queue-changed", handleQueueChanged);
-    return () => window.removeEventListener("edgeever:sync-queue-changed", handleQueueChanged);
-  }, [runQueuedSync]);
-
-  useEffect(() => {
-    const scheduleDeferredSync = () => {
-      if (deferredSyncTimerRef.current !== null) {
-        window.clearTimeout(deferredSyncTimerRef.current);
-        deferredSyncTimerRef.current = null;
-      }
-      deferredSyncTimerRef.current = window.setTimeout(() => {
-        deferredSyncTimerRef.current = null;
-        void runQueuedSyncRef.current();
-      }, DEFERRED_MEMO_SYNC_DELAY_MS);
-    };
-
-    window.addEventListener(SYNC_QUEUE_DEFERRED_EVENT, scheduleDeferredSync);
-    return () => {
-      window.removeEventListener(SYNC_QUEUE_DEFERRED_EVENT, scheduleDeferredSync);
-      if (deferredSyncTimerRef.current !== null) {
-        window.clearTimeout(deferredSyncTimerRef.current);
-        deferredSyncTimerRef.current = null;
-      }
-    };
-  }, []);
+  useEffect(() => bindDeferredMemoSync(() => runQueuedSyncRef.current()), [backgroundRefreshKey]);
 
   useEffect(() => {
     const leaseKey = `edgeever.background-refresh:${backgroundRefreshKey}`;

@@ -37,7 +37,8 @@ const render = async (failedSyncCount, key = "instance-a|user-a") => {
   effects.splice(0).forEach(run => run());
   await new Promise(resolve => setImmediate(resolve));
 };
-const setOnline = () => {};
+const states = [];
+const setOnline = online => states.push(online);
 await render(0);
 assert.deepEqual(refreshes, ["manual"]);
 for (let i = 0; i < 100; i++) await render(i % 2);
@@ -53,5 +54,18 @@ assert.deepEqual(refreshes, ["manual", "background", "manual"], "new account/ins
 window.dispatchEvent(new Event("edgeever:sync-queue-changed"));
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(pushes, 1, "queue writes still trigger upload");
+
+window.location = { hostname: "example.test", origin: "https://example.test" };
+const probe = Promise.withResolvers();
+globalThis.fetch = () => probe.promise;
+navigator.onLine = false;
+window.dispatchEvent(new Event("offline"));
+navigator.onLine = true;
+window.dispatchEvent(new Event("online"));
+await new Promise(resolve => setImmediate(resolve));
+probe.reject(new TypeError("network disconnected"));
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(states.at(-1), true, "a stale offline probe cannot revert the reconnected workspace");
+assert.deepEqual(refreshes, ["manual", "background", "manual", "manual"], "reconnect must run one push-before-pull refresh");
 slots.forEach(slot => slot?.cleanup?.());
 console.log("workspace lifecycle request budget passed");

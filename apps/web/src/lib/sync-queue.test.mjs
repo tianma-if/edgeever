@@ -682,3 +682,81 @@ test("syncs template.create with null description through the server contract", 
     if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: previousOnline });
   }
 });
+
+test("a suspension flush during manual sync sends the successor against the acknowledged base", async () => {
+  const scope = "https://example.test|user-1";
+  const memo = { ...await createLocalMemo(scope, { notebookId: "inbox" }), id: "memo-suspended" };
+  const enqueue = title => queueMemoUpdate({
+    memoId: memo.id, expectedRevision: 1, expectedContentHash: "hash-1",
+    editSessionId: "session", title, contentJson: memo.contentJson, tags: [],
+  }, scope);
+  const original = { createMemoEditSession: api.createMemoEditSession, updateMemo: api.updateMemo };
+  let revision = 1;
+  const sent = [];
+  const started = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  api.createMemoEditSession = async () => ({
+    editSession: { id: "session", baseRevision: revision, baseContentHash: `hash-${revision}` },
+  });
+  api.updateMemo = async (_, payload) => {
+    sent.push([payload.title, payload.expectedRevision]);
+    started.resolve();
+    await resume.promise;
+    revision++;
+    return { memo: { ...memo, ...payload, revision, contentHash: `hash-${revision}` } };
+  };
+  try {
+    await enqueue("First");
+    const manual = syncQueuedChanges({ scope });
+    await started.promise;
+    await enqueue("Last");
+    let active = true;
+    const stale = syncQueuedChanges({ scope, isCurrentScope: () => active });
+    active = false;
+    const flush = syncQueuedChanges({ scope });
+    const duplicate = syncQueuedChanges({ scope });
+    resume.resolve();
+    const [skipped, , firstFlush, secondFlush] = await Promise.all([stale, manual, flush, duplicate]);
+    expect(skipped.attempted).toBe(0);
+    expect(firstFlush).toBe(secondFlush);
+    expect(sent).toEqual([["First", 1], ["Last", 2]]);
+    expect(await localDb.syncQueue.count()).toBe(0);
+  } finally {
+    resume.resolve();
+    Object.assign(api, original);
+  }
+});
+
+test("offline suspension keeps the edit queued for a single reconnect upload", async () => {
+  const scope = "https://example.test|offline";
+  const previousWindow = globalThis.window;
+  const previousOnline = Object.getOwnPropertyDescriptor(navigator, "onLine");
+  const original = { createMemoEditSession: api.createMemoEditSession, updateMemo: api.updateMemo };
+  const calls = [];
+  globalThis.window = Object.assign(new EventTarget(), { location: { hostname: "example.test" } });
+  Object.defineProperty(navigator, "onLine", { configurable: true, writable: true, value: false });
+  api.createMemoEditSession = async () => ({
+    editSession: { id: "session", baseRevision: 1, baseContentHash: "hash-1" },
+  });
+  api.updateMemo = async (id, payload) => {
+    calls.push(payload.title);
+    return { memo: { id, ...payload, revision: 2, contentHash: "hash-2" } };
+  };
+  try {
+    await queueMemoUpdate({
+      memoId: "offline", expectedRevision: 1, expectedContentHash: "hash-1",
+      editSessionId: "session", title: "Offline edit", contentJson: markdownToDoc("Offline"), tags: [],
+    }, scope);
+    expect((await syncQueuedChanges({ scope })).attempted).toBe(0);
+    expect(await localDb.syncQueue.get(getMemoUpdateQueueId("offline"))).toMatchObject({ status: "pending" });
+    navigator.onLine = true;
+    await Promise.all([syncQueuedChanges({ scope }), syncQueuedChanges({ scope })]);
+    expect(calls).toEqual(["Offline edit"]);
+    expect(await localDb.syncQueue.count()).toBe(0);
+  } finally {
+    Object.assign(api, original);
+    globalThis.window = previousWindow;
+    if (previousOnline) Object.defineProperty(navigator, "onLine", previousOnline);
+    else delete navigator.onLine;
+  }
+});
