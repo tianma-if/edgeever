@@ -229,6 +229,7 @@ export function createPluginAiAdapter(
         contextText: buildPluginLocalAgentContext(input),
         noteAccess: false,
         allowPermissions: false,
+        ephemeral: true,
       });
       requestId = started.requestId;
       if (signal?.aborted || settled) {
