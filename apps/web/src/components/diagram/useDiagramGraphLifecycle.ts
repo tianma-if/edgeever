@@ -28,6 +28,7 @@ import {
   applyOrthogonalEdgePorts,
   edgeMetadata,
   graphToDocument,
+  graphSummaries,
   nodeMetadata,
   refreshNodeLabel,
 } from "./diagram-graph-cells";
@@ -35,6 +36,7 @@ import {
   applyGraphPalette,
   applyMindMapHierarchy,
   removeGraphSelection,
+  repairGraphSummaries,
 } from "./diagram-graph-operations";
 import type {
   FlowPointerDragState,
@@ -276,9 +278,8 @@ export const useDiagramGraphLifecycle = ({
       rubberband: true,
       modifiers: "shift",
       movable: !readOnly,
-      // X6's selection overlay otherwise intercepts the second click on a thumbnail.
-      pointerEvents: (cells) => document.kind === "mind-map" && cells.length === 1
-        && cells[0].getData<NodeData>()?.imageResourceId ? "none" : "auto",
+      // Let X6 topics receive both clicks for editing and node move events for summary repair.
+      pointerEvents: document.kind === "mind-map" ? "none" : "auto",
       showNodeSelectionBox: true,
       showEdgeSelectionBox: true,
     }));
@@ -312,12 +313,14 @@ export const useDiagramGraphLifecycle = ({
     if (document.kind === "architecture") {
       graph.on("render:done", refreshRelationFocus);
     }
+    const summaries = new Map(document.summaries?.map(item => [item.summaryNodeId, item]));
     graph.addNodes(document.nodes.map((node) => {
       const inferredResourceIcon = document.kind === "architecture" && !node.resourceIcon
         ? inferArchitectureResourceIcon(node.label, t)
         : undefined;
       return nodeMetadata({
         ...node,
+        summary: summaries.get(node.id),
         ...(inferredResourceIcon ? { resourceIcon: inferredResourceIcon } : {}),
       }, documentTheme, document.kind, appearance, documentStructure);
     }));
@@ -608,6 +611,20 @@ export const useDiagramGraphLifecycle = ({
     graph.on("node:dblclick", ({ node, e }) => {
       if (!previewThumbnail(node, e.target)) beginNodeEdit(node);
     });
+    const mindMapView = () => ({
+      theme: themeRef.current, appearance: appearanceRef.current, structure: structureRef.current,
+    });
+    const beforeMove = () => !readOnly && document.kind === "mind-map" && graphSummaries(graph).length
+      ? graphToDocument(graph, "mind-map", themeRef.current, structureRef.current) : null;
+    let dragStart: DiagramDocument | null = null;
+    graph.on("node:move", () => { dragStart = beforeMove(); });
+    // X6 ends its mouse history batch after cell:mouseup, before node:moved.
+    graph.on("cell:mouseup", () => {
+      if (!dragStart) return;
+      repairGraphSummaries(graph, dragStart, mindMapView());
+      dragStart = null;
+      setNodeParentRevision(value => value + 1);
+    });
     graph.on("node:mouseup", () => {
       if (document.kind === "architecture") {
         refreshArchitecturePorts();
@@ -850,7 +867,7 @@ export const useDiagramGraphLifecycle = ({
     window.addEventListener("pointerup", handleFlowPointerUp, true);
     graph.bindKey(["backspace", "delete"], (event) => {
       event.preventDefault();
-      if (!removeGraphSelection(graph)) return;
+      if (!removeGraphSelection(graph, document.kind === "mind-map" ? mindMapView() : undefined)) return;
       setSelectedNodeId(null);
       setSelectedNodeIds([]);
       setSelectedNodeLabel("");
@@ -938,8 +955,10 @@ export const useDiagramGraphLifecycle = ({
         ArrowRight: { dx: distance, dy: 0 },
       }[event.key];
       if (!movement) return;
+      const before = beforeMove();
       graph.startBatch("nudge");
       selectedNodes.forEach((node) => node.translate(movement.dx, movement.dy));
+      if (before) repairGraphSummaries(graph, before, mindMapView());
       graph.stopBatch("nudge");
     };
     graph.bindKey(["up", "down", "left", "right", "shift+up", "shift+down", "shift+left", "shift+right"], nudgeSelection);

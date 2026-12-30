@@ -105,7 +105,8 @@ export const callVisualMcpTool = async (
         ? { ...ir, theme: DIAGRAM_DEFAULT_THEME }
         : ir);
       const contentMarkdown = serializeDiagramDocument(document);
-      if (!parseDiagramDocument(contentMarkdown)) {
+      const parsed = parseDiagramDocument(contentMarkdown);
+      if (!parsed || (parsed.summaries?.length ?? 0) !== (ir.summaries?.length ?? 0)) {
         throw new AppError("invalid_params", "The diagram graph could not be compiled", 400);
       }
       const memo = await createMemoRecord(c.env.storage.db, auth.workspaceId, {

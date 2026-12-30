@@ -6,6 +6,7 @@ import {
   architectureEdgeVisual,
   architectureNodeVisual,
   isValidDiagramNodeColor,
+  mindMapSummarySiblings,
   resolveDiagramTheme,
   resolveFlowchartTheme,
   type ArchitectureResourceIcon,
@@ -13,6 +14,7 @@ import {
   type DiagramEdgeKind,
   type DiagramNodeShape,
   type DiagramStructure,
+  type DiagramSummary,
   type DiagramTheme,
 } from "@edgeever/shared";
 import { diagramEditorSnapshot } from "@/lib/diagram-editor-snapshot";
@@ -55,6 +57,7 @@ import {
   applyGraphPalette,
   applyMindMapHierarchy,
   removeGraphSelection,
+  updateGraphSummary,
 } from "./diagram-graph-operations";
 import type {
   ArchitectureLibraryItem,
@@ -171,6 +174,7 @@ export const useDiagramGraphActions = ({
       relation?: MindMapInsertRelation;
       baseNodeId?: string;
       beginEditing?: boolean;
+      summary?: DiagramSummary;
       label?: string;
       position?: { x: number; y: number };
       resourceIcon?: ArchitectureResourceIcon;
@@ -257,7 +261,16 @@ export const useDiagramGraphActions = ({
               + selectedSize.height + (isMindMap ? MIND_MAP_VERTICAL_GAP : 16)
             : selectedPosition.y,
         });
-    const id = createId(isMindMap ? "topic" : "node");
+    if (requestedSibling && selected?.isNode() && siblings.some(node => node.getData<NodeData>()?.summary)) {
+      // Summary membership follows visual order, before the layout engine applies its
+      // insertion hint. Seed an interior sibling between its two neighbors.
+      const current = graphToDocument(graph, "mind-map", themeRef.current, structureRef.current);
+      const ids = mindMapSummarySiblings(current.nodes, current.summaries ?? [], selected.id, current.structure);
+      const index = ids.indexOf(selected.id);
+      const next = index >= 0 ? current.nodes.find(node => node.id === ids[index + 1]) : undefined;
+      if (next) nextPosition.y = (selectedPosition.y + next.y) / 2;
+    }
+    const id = options.summary?.summaryNodeId ?? createId(isMindMap ? "topic" : "node");
     const architectureParentId = isArchitecture && shape !== "boundary"
       ? dropBoundary?.id ?? (options.position ? undefined : selectedData?.shape === "boundary" ? selected?.id : selectedData?.parentId)
       : undefined;
@@ -270,6 +283,7 @@ export const useDiagramGraphActions = ({
       width: authoredSize.width,
       height: authoredSize.height,
       shape: isMindMap ? "topic" : shape,
+      summary: options.summary,
       ...(isMindMap && parent?.isNode() ? { parentId: parent.id } : {}),
       ...(architectureParentId ? { parentId: architectureParentId } : {}),
       ...(isArchitecture && options.resourceIcon ? { resourceIcon: options.resourceIcon } : {}),
@@ -339,6 +353,27 @@ export const useDiagramGraphActions = ({
     t,
     themeRef,
   ]);
+
+  const mindMapView = () => ({
+    theme: themeRef.current, appearance: appearanceRef.current, structure: structureRef.current,
+  });
+
+  const addSummary = (range: Pick<DiagramSummary, "parentId" | "startNodeId" | "endNodeId">) => {
+    addNode("topic", {
+      baseNodeId: range.parentId,
+      label: t("diagram.summaryTopic"),
+      beginEditing: true,
+      summary: { ...range, id: createId("summary"), summaryNodeId: createId("topic") },
+    });
+  };
+
+  const changeSummary = (nodeId: string, summary?: DiagramSummary) => {
+    const graph = graphRef.current;
+    if (!graph || document?.kind !== "mind-map" || readOnly) return;
+    updateGraphSummary(graph, mindMapView(), nodeId, summary);
+    setNodeParentRevision(value => value + 1);
+    ensureDiagramPaperContainsNodes(graph);
+  };
 
   const placeArchitectureItem = useCallback((
     item: ArchitectureLibraryItem,
@@ -778,7 +813,7 @@ export const useDiagramGraphActions = ({
   const removeSelected = () => {
     const graph = graphRef.current;
     if (!graph || readOnly) return;
-    if (!removeGraphSelection(graph)) return;
+    if (!removeGraphSelection(graph, document?.kind === "mind-map" ? mindMapView() : undefined)) return;
     setSelectedNodeId(null);
     setSelectedNodeIds([]);
     setSelectedNodeLabel("");
@@ -902,6 +937,8 @@ export const useDiagramGraphActions = ({
 
   return {
     addNode,
+    addSummary,
+    changeSummary,
     handleArchitectureDragOver,
     handleArchitectureDrop,
     handlePendingArchitecturePlacement,

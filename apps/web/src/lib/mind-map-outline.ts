@@ -1,6 +1,7 @@
 import type { DiagramDocument, DiagramNode } from "@edgeever/shared";
 
 export type MindMapOutlineDraft = {
+  hasSummaries?: boolean;
   text: string;
   lineIds: Array<string | null>;
   lastValidText: string;
@@ -9,7 +10,7 @@ export type MindMapOutlineDraft = {
 
 export type MindMapOutlineError = {
   line: number;
-  reason: "empty" | "indent" | "root" | "depth" | "label";
+  reason: "empty" | "indent" | "root" | "depth" | "label" | "summary";
 };
 
 type OutlineResult =
@@ -64,7 +65,7 @@ export const formatMindMapOutline = (document: DiagramDocument): MindMapOutlineD
   visit(roots[0], 0);
   if (visited.size !== document.nodes.length) return null;
   const text = lines.join("\n");
-  return { text, lineIds, lastValidText: text, lastValidLineIds: [...lineIds] };
+  return { hasSummaries: Boolean(document.summaries?.length), text, lineIds, lastValidText: text, lastValidLineIds: [...lineIds] };
 };
 
 /** Keep identities through typing, indentation, and moving unchanged lines. */
@@ -217,6 +218,24 @@ export const projectMindMapOutline = (
     stack.length = depth + 1;
   }
   if (nodes.length === 0) return { ok: false, error: { line: 1, reason: "empty" } };
+
+  // Visual order can differ from the stored sibling order. Only project labels
+  // until outlines can describe a summary range independently of indentation.
+  if (source.summaries?.length) {
+    const original = formatMindMapOutline(source);
+    const changed = nodes.findIndex((node, index) =>
+      node.id !== original?.lineIds[index] || node.parentId !== oldNodes.get(node.id)?.parentId);
+    if (changed >= 0 || nodes.length !== source.nodes.length) {
+      return { ok: false, error: { line: changed < 0 ? lines.length : changed + 1, reason: "summary" } };
+    }
+    const labels = new Map(nodes.map((node) => [node.id, node.label]));
+    return {
+      ok: true,
+      document: { ...source, nodes: source.nodes.map((node) => ({ ...node, label: labels.get(node.id) ?? node.label })) },
+      draft: { hasSummaries: true, text: draft.text, lineIds, lastValidText: draft.text, lastValidLineIds: [...lineIds] },
+      structureChanged: false,
+    };
+  }
 
   const nextIds = new Set(nodes.map((node) => node.id));
   const hierarchyEdgeIds = new Set(source.edges.filter((edge) => {

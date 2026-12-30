@@ -99,12 +99,23 @@ describe("MCP tool catalog", () => {
             type: "object",
             required: ["op"],
             properties: {
-              op: { enum: ["add_node", "update_node", "remove_node", "add_edge", "update_edge", "remove_edge"] },
+              op: { enum: ["add_node", "update_node", "remove_node", "add_edge", "update_edge", "remove_edge", "add_summary", "update_summary", "remove_summary"] },
             },
           },
         },
       },
     });
+    const summary = byName.get("create_diagram_memo").inputSchema.properties.summaries;
+    expect(summary).toMatchObject({
+      type: "array", maxItems: 200,
+      items: { required: ["id", "parentId", "startNodeId", "endNodeId", "summaryNodeId"], additionalProperties: false },
+    });
+    const operation = byName.get("update_diagram").inputSchema.properties.operations.items.properties;
+    expect(operation.summary).toEqual(summary.items);
+    expect(operation.summaryId).toEqual(summary.items.properties.id);
+    for (const field of ["startNodeId", "endNodeId", "summaryNodeId"]) {
+      expect(operation.changes.properties[field]).toEqual(summary.items.properties[field]);
+    }
     expect(byName.get("update_diagram")?.inputSchema.properties.operations.items.oneOf).toBeUndefined();
     expect(byName.get("update_diagram")?.inputSchema.properties.operations.items.properties.op.const).toBeUndefined();
     expect(byName.get("update_diagram")?.inputSchema.properties.operations.items.properties.edge.properties.id)

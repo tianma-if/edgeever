@@ -48,6 +48,7 @@ export * from "./desktop-rpc";
 export * from "./details";
 export * from "./deployment-metadata";
 export * from "./diagram";
+export * from "./diagram-summaries";
 export * from "./diagram-canvas";
 export * from "./infographic";
 export * from "./infographic-syntax";

@@ -9,7 +9,10 @@ import {
   stripDiagramDocumentMarker,
   type DiagramDocument,
   type DiagramNodeShape,
+  type DiagramNode,
+  type DiagramSummary,
 } from "./diagram";
+import { mindMapSummaryMembers, mindMapSummarySeedPosition, normalizeMindMapSummaries, supportsMindMapSummaries } from "./diagram-summaries";
 import type { DiagramIr, DiagramIrNodeType } from "./diagram-layout";
 import { createClientUuid } from "./client-id";
 import { StructuredNoteError, requiredStructuredString as getRequiredString } from "./structured-note-error";
@@ -20,7 +23,7 @@ const DIAGRAM_IR_NODE_TYPES = new Set<DiagramIrNodeType>([
   "queue", "security", "external", "boundary",
 ]);
 const DIAGRAM_EDGE_KINDS = new Set(["dependency", "request", "async", "data"]);
-const DIAGRAM_MEMO_KEYS = new Set(["notebookId", "title", "kind", "theme", "structure", "layout", "tags", "nodes", "edges"]);
+const DIAGRAM_MEMO_KEYS = new Set(["notebookId", "title", "kind", "theme", "structure", "layout", "tags", "nodes", "edges", "summaries"]);
 const DIAGRAM_NODE_KEYS = new Set(["id", "label", "type", "parentId", "resourceIcon"]);
 const DIAGRAM_EDGE_KEYS = new Set(["source", "target", "label", "type", "bidirectional"]);
 
@@ -79,7 +82,37 @@ const parseDiagramEdge = (value: unknown, index: number) => {
   return { ...value, source, target } as NonNullable<DiagramIr["edges"]>[number];
 };
 
-export const parseDiagramMemoIr = (args: Record<string, unknown>): DiagramIr => {
+const SUMMARY_CHANGES = new Set(["parentId", "startNodeId", "endNodeId", "summaryNodeId"]);
+const SUMMARY_KEYS = new Set(["id", ...SUMMARY_CHANGES]);
+
+function parseDiagramSummary(value: unknown, path: string): DiagramSummary {
+  if (!isPlainRecord(value)) throw new StructuredNoteError("invalid_params", `${path} must be an object`, 400);
+  assertAllowedKeys(value, SUMMARY_KEYS, path);
+  const readId = (key: keyof DiagramSummary) => {
+    const id = getRequiredString(value[key], `${path}.${key}`);
+    if (id.length > 100) throw new StructuredNoteError("invalid_params", `${path}.${key} must be at most 100 characters`, 400);
+    return id;
+  };
+  return {
+    id: readId("id"),
+    parentId: readId("parentId"),
+    startNodeId: readId("startNodeId"),
+    endNodeId: readId("endNodeId"),
+    summaryNodeId: readId("summaryNodeId"),
+  };
+}
+
+/** New graphs use input order. Existing graphs can have a different authored order on each side. */
+function summaryTopics(nodes: DiagramIr["nodes"], summaries: DiagramSummary[], existing?: ReadonlyMap<string, DiagramNode>): DiagramNode[] {
+  return nodes.map((node, index) => ({
+    ...node, shape: "topic", width: 0, height: 0,
+    ...mindMapSummarySeedPosition(node, index, existing, summaries),
+  }));
+}
+
+export const parseDiagramMemoIr = (args: Record<string, unknown>): DiagramIr => parseDiagramIr(args);
+
+function parseDiagramIr(args: Record<string, unknown>, existing?: ReadonlyMap<string, DiagramNode>): DiagramIr {
   assertAllowedKeys(args, DIAGRAM_MEMO_KEYS, "arguments");
   const kind = getRequiredString(args.kind, "kind");
   if (!(["mind-map", "flowchart", "architecture"] as const).includes(kind as DiagramIr["kind"])) {
@@ -165,8 +198,23 @@ export const parseDiagramMemoIr = (args: Record<string, unknown>): DiagramIr => 
       currentId = parentByNodeId.get(currentId);
     }
   }
+  if (args.summaries !== undefined) {
+    if (kind !== "mind-map" || !Array.isArray(args.summaries) || args.summaries.length > 200) {
+      throw new StructuredNoteError("invalid_params", "summaries must be a mind-map array of at most 200 items", 400);
+    }
+    if (args.summaries.length) {
+      if (!existing && !supportsMindMapSummaries(ir.structure)) {
+        throw new StructuredNoteError("invalid_params", "This mind-map structure does not support creating summaries", 400);
+      }
+      ir.summaries = args.summaries.map((value, index) => parseDiagramSummary(value, `summaries.${index}`));
+      const topics = summaryTopics(ir.nodes, ir.summaries, existing);
+      if (normalizeMindMapSummaries(topics, ir.summaries, ir.structure).length !== ir.summaries.length) {
+        throw new StructuredNoteError("invalid_params", "Summaries require unique IDs, distinct summary topics and disjoint sibling ranges on the same side under one parent", 400);
+      }
+    }
+  }
   return ir;
-};
+}
 
 const diagramNodeType = (shape: DiagramNodeShape): DiagramIrNodeType => shape;
 
@@ -174,6 +222,7 @@ export const diagramSemanticGraph = (document: DiagramDocument, includeLayout = 
   kind: document.kind,
   ...(document.theme ? { theme: document.theme } : {}),
   ...(document.structure ? { structure: document.structure } : {}),
+  ...(document.summaries?.length ? { summaries: document.summaries.map(summary => ({ ...summary })) } : {}),
   nodes: document.nodes.map((node) => ({
     id: node.id,
     label: node.label,
@@ -212,18 +261,38 @@ export const applyDiagramOperations = async (
     throw new StructuredNoteError("invalid_params", "reflow must be preserve or all", 400);
   }
 
-  let nodes: DiagramIr["nodes"] = current.nodes.map((node) => ({
-    id: node.id,
-    label: node.label,
-    type: diagramNodeType(node.shape),
-    ...(node.parentId ? { parentId: node.parentId } : {}),
-    ...(node.resourceIcon ? { resourceIcon: node.resourceIcon } : {}),
-  }));
-  let edges: MutableDiagramEdge[] = diagramSemanticGraph(current).edges;
+  const semantic = diagramSemanticGraph(current);
+  const currentById = new Map(current.nodes.map((node) => [node.id, node]));
+  let nodes: DiagramIr["nodes"] = semantic.nodes;
+  let edges: MutableDiagramEdge[] = semantic.edges;
+  let summaries = semantic.summaries ?? [];
   const resizedNodeIds = new Set<string>();
   const repositionedNodeIds = new Set<string>();
   const affectedBoundaryIds = new Set<string>();
   const counts = { addedNodes: 0, updatedNodes: 0, removedNodes: 0, addedEdges: 0, updatedEdges: 0, removedEdges: 0 };
+
+  const movedSummaryTopics = new Set<string>();
+  const summaryCounts = { addedSummaries: 0, updatedSummaries: 0, removedSummaries: 0 };
+
+  // Shrink against the old range before the boundary disappears. Removing a relation never
+  // authorizes deleting its topic or descendants; that requires an explicit remove_node.
+  const detachFromSummaries = (ids: Set<string>) => {
+    if (!summaries.length) return;
+    const topics = summaryTopics(nodes, summaries, currentById);
+    summaries = summaries.flatMap(summary => {
+      if (!ids.has(summary.summaryNodeId)) {
+        if (!ids.has(summary.startNodeId) && !ids.has(summary.endNodeId)) return [summary];
+        const remaining = mindMapSummaryMembers(topics, summaries, summary, current.structure).filter(id => !ids.has(id));
+        if (remaining.length) {
+          movedSummaryTopics.add(summary.summaryNodeId);
+          summaryCounts.updatedSummaries += 1;
+          return [{ ...summary, startNodeId: remaining[0], endNodeId: remaining[remaining.length - 1] }];
+        }
+      }
+      summaryCounts.removedSummaries += 1;
+      return [];
+    });
+  };
 
   const requireOperation = (value: unknown, index: number) => {
     if (!isPlainRecord(value) || typeof value.op !== "string") {
@@ -245,6 +314,40 @@ export const applyDiagramOperations = async (
   for (let operationIndex = 0; operationIndex < args.operations.length; operationIndex += 1) {
     const operation = requireOperation(args.operations[operationIndex], operationIndex);
     const path = `operations.${operationIndex}`;
+    if (operation.op === "add_summary") {
+      assertAllowedKeys(operation, new Set(["op", "summary"]), path);
+      if (current.kind !== "mind-map" || !supportsMindMapSummaries(current.structure)) {
+        throw new StructuredNoteError("invalid_params", "This diagram does not support creating summaries", 400);
+      }
+      const summary = parseDiagramSummary(operation.summary, `${path}.summary`);
+      if (summaries.some(candidate => candidate.id === summary.id)) {
+        throw new StructuredNoteError("invalid_params", `diagram summary ${summary.id} already exists`, 400);
+      }
+      summaries.push(summary);
+      movedSummaryTopics.add(summary.summaryNodeId);
+      summaryCounts.addedSummaries += 1;
+      continue;
+    }
+    if (operation.op === "update_summary" || operation.op === "remove_summary") {
+      const remove = operation.op === "remove_summary";
+      assertAllowedKeys(operation, new Set(remove ? ["op", "summaryId"] : ["op", "summaryId", "changes"]), path);
+      const summaryId = getRequiredString(operation.summaryId, `${path}.summaryId`);
+      const index = summaries.findIndex(summary => summary.id === summaryId);
+      if (index < 0) throw new StructuredNoteError("invalid_params", `diagram summary ${summaryId} does not exist`, 400);
+      if (remove) {
+        summaries.splice(index, 1);
+        summaryCounts.removedSummaries += 1;
+      } else {
+        if (!isPlainRecord(operation.changes) || !Object.keys(operation.changes).length) {
+          throw new StructuredNoteError("invalid_params", `${path}.changes must be a non-empty object`, 400);
+        }
+        assertAllowedKeys(operation.changes, SUMMARY_CHANGES, `${path}.changes`);
+        summaries[index] = parseDiagramSummary({ ...summaries[index], ...operation.changes }, `${path}.changes`);
+        movedSummaryTopics.add(summaries[index].summaryNodeId);
+        summaryCounts.updatedSummaries += 1;
+      }
+      continue;
+    }
     if (operation.op === "add_node") {
       assertAllowedKeys(operation, new Set(["op", "node"]), path);
       const node = parseDiagramNode(operation.node, operationIndex);
@@ -269,6 +372,7 @@ export const applyDiagramOperations = async (
       if (operation.changes.parentId === null || operation.changes.parentId === "") delete candidate.parentId;
       if (operation.changes.resourceIcon === null || operation.changes.resourceIcon === "") delete candidate.resourceIcon;
       const next = parseDiagramNode(candidate, operationIndex);
+      if (previous.parentId !== next.parentId) detachFromSummaries(new Set([nodeId]));
       nodes[index] = next;
       if (operation.changes.label !== undefined || operation.changes.type !== undefined) resizedNodeIds.add(nodeId);
       if (operation.changes.parentId !== undefined && previous.parentId !== next.parentId) {
@@ -299,6 +403,8 @@ export const applyDiagramOperations = async (
       }
       for (const node of nodes) if (removalIds.has(node.id) && node.parentId) affectedBoundaryIds.add(node.parentId);
       const priorEdgeCount = edges.length;
+      detachFromSummaries(removalIds);
+      for (const id of removalIds) currentById.delete(id);
       nodes = nodes.filter((node) => !removalIds.has(node.id));
       edges = edges.filter((edge) => !removalIds.has(edge.source) && !removalIds.has(edge.target));
       counts.removedNodes += removalIds.size;
@@ -358,15 +464,16 @@ export const applyDiagramOperations = async (
       counts.addedEdges += 1;
     }
   }
-  const validatedIr = parseDiagramMemoIr({
+  const validatedIr = parseDiagramIr({
+    ...(summaries.length ? { summaries } : {}),
     kind: current.kind,
     ...(current.theme ? { theme: current.theme } : {}),
     ...(current.structure ? { structure: current.structure } : {}),
     nodes,
     edges: edges.map(({ id: _id, ...edge }) => edge),
-  });
+  }, currentById);
   const { compileDiagramIr } = await import("./diagram-layout");
-  const next = compileDiagramIr(validatedIr);
+  const next = compileDiagramIr(validatedIr, currentById);
   // Editing content must preserve the persisted visual identity.
   next.theme = current.theme;
   next.structure = current.structure;
@@ -380,12 +487,16 @@ export const applyDiagramOperations = async (
   }));
 
   if (args.reflow !== "all") {
-    const currentById = new Map(current.nodes.map((node) => [node.id, node]));
+    // The new bracket anchors the entire summary subtree. Restoring its previous
+    // geometry would leave the topic attached to the old range.
+    for (const id of movedSummaryTopics) {
+      for (const node of next.nodes) if (node.parentId === id) movedSummaryTopics.add(node.id);
+    }
     for (const node of next.nodes) {
       const previous = currentById.get(node.id);
       if (!previous) continue;
       const boundaryNeedsLayout = node.shape === "boundary" && affectedBoundaryIds.has(node.id);
-      if (repositionedNodeIds.has(node.id) || boundaryNeedsLayout) continue;
+      if (repositionedNodeIds.has(node.id) || movedSummaryTopics.has(node.id) || boundaryNeedsLayout) continue;
       node.x = previous.x;
       node.y = previous.y;
       if (!resizedNodeIds.has(node.id)) {
@@ -428,8 +539,10 @@ export const applyDiagramOperations = async (
   }
 
   const contentMarkdown = serializeDiagramDocument(next);
-  if (!parseDiagramDocument(contentMarkdown)) {
+  const parsed = parseDiagramDocument(contentMarkdown);
+  if (!parsed || (parsed.summaries?.length ?? 0) !== summaries.length) {
     throw new StructuredNoteError("invalid_params", "The diagram operations produced an invalid document", 400);
   }
-  return { document: next, contentMarkdown, changes: counts };
+  const changes = semantic.summaries || Object.values(summaryCounts).some(Boolean) ? { ...counts, ...summaryCounts } : counts;
+  return { document: next, contentMarkdown, changes };
 };

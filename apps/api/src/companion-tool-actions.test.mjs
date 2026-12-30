@@ -270,6 +270,31 @@ describe("shared companion MCP adapter", () => {
     expect(f.sqlite.query("SELECT COUNT(*) AS n FROM companion_actions").get().n).toBe(0);
     await expect(tools.merge_memos.execute({ memoIds: f.notes.map(note => note.id) })).rejects.toMatchObject({ code: "companion_action_unread" });
   });
+  test("the agent can read and edit native mind-map summaries by ID", async () => {
+    const f = await setup();
+    const tools = createCompanionTools({ ...f, scope, signal: new AbortController().signal, assertActive: async () => {}, sources: [] });
+    const summary = { id: "range", parentId: "root", startNodeId: "a", endNodeId: "b", summaryNodeId: "s" };
+    const created = await tools.create_diagram_memo.execute({
+      notebookId: "ideas", kind: "mind-map", title: "Summary",
+      nodes: [{ id: "root", label: "Root" }, ...["a", "b", "s"].map(id => ({ id, label: id, parentId: "root" }))],
+      summaries: [summary],
+    });
+    expect(created).toMatchObject({ applied: true, nodeCount: 4, summaryCount: 1 });
+    const graph = await tools.get_diagram.execute({ memoId: created.id });
+    expect(graph.diagram.summaries).toEqual([summary]);
+    const updated = await tools.update_diagram.execute({
+      memoId: created.id, expectedRevision: graph.memo.revision,
+      operations: [
+        { op: "update_summary", summaryId: "range", changes: { endNodeId: "a" } },
+        { op: "update_node", nodeId: "s", changes: { label: "Key result" } },
+      ],
+    });
+    expect(updated).toMatchObject({ applied: true, summaryCount: 1, changes: { updatedSummaries: 1 } });
+    const persisted = parseDiagramDocument((await getMemoDetail(f.db, scope.workspaceId, created.id)).contentMarkdown);
+    expect(persisted.summaries).toEqual([{ ...summary, endNodeId: "a" }]);
+    expect(persisted.nodes.find(node => node.id === "s").label).toBe("Key result");
+  });
+
   test("create_diagram_memo immediately creates an editable mind map, not Markdown", async () => {
     const f = await setup();
     const sources = [];

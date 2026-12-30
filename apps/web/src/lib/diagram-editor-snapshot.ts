@@ -11,6 +11,11 @@ export const diagramEditorSnapshot = (title: string, document: DiagramDocument) 
     kind: document.kind,
     theme: document.theme ?? (document.kind === "architecture" ? "brand" : DIAGRAM_DEFAULT_THEME),
     structure: document.kind === "mind-map" ? document.structure ?? "map" : undefined,
+    // X6 returns relations in topic order, independent of the original JSON field and array order.
+    summaries: document.summaries?.length ? document.summaries.map(summary => ({
+      id: summary.id, parentId: summary.parentId, summaryNodeId: summary.summaryNodeId,
+      startNodeId: summary.startNodeId, endNodeId: summary.endNodeId,
+    })).sort((a, b) => a.id.localeCompare(b.id)) : undefined,
     nodes: document.nodes.map((node) => ({
       id: node.id, label: node.label, x: node.x, y: node.y, shape: node.shape,
       parentId: node.parentId, resourceIcon: node.resourceIcon,

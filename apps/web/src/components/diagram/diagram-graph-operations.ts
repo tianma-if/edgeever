@@ -11,12 +11,14 @@ import {
   mindMapNodePresentation,
   mindMapNodeRole,
   mindMapSiblingSpan,
+  mindMapSummaryBrackets,
   mindMapTopicMarkup,
   resolveArchitectureSurface,
   resolveFlowchartSurface,
   resolveMindMapNodeStyle,
   type DiagramDocument,
   type DiagramStructure,
+  type DiagramSummary,
   type DiagramTheme,
 } from "@edgeever/shared";
 import { computeDiagramLayoutResult } from "@/lib/diagram-layout";
@@ -26,6 +28,7 @@ import {
   diagramEdgeLabel,
   edgeMetadata,
   graphToDocument,
+  graphSummaries,
   nodeAttrs,
   nodeMetadata,
   refreshNodeLabel,
@@ -36,6 +39,7 @@ import {
   getDiagramScroller,
   resolveDiagramNodeImageHref,
 } from "./diagram-viewport";
+import { reconcileSummaries } from "./mind-map-summary";
 
 export const applyMindMapHierarchy = (
   graph: Graph,
@@ -44,12 +48,19 @@ export const applyMindMapHierarchy = (
   structure?: DiagramStructure,
 ) => {
   const palette = resolveDiagramPalette(theme, appearance);
-  const nodes = graph.getNodes().map((node) => ({
-    id: node.id,
-    parentId: node.getData<NodeData>()?.parentId,
-    ...node.getPosition(),
-    ...node.getSize(),
-  }));
+  const summaries: DiagramSummary[] = [];
+  const nodes = graph.getNodes().map(node => {
+    const data = node.getData<NodeData>();
+    if (data?.summary) summaries.push(data.summary);
+    return {
+      id: node.id,
+      parentId: data?.parentId,
+      shape: data?.shape ?? "topic",
+      label: data?.label ?? "",
+      ...node.getPosition(),
+      ...node.getSize(),
+    };
+  });
   for (const node of graph.getNodes()) {
     const data = node.getData<NodeData>();
     const size = node.getSize();
@@ -81,31 +92,54 @@ export const applyMindMapHierarchy = (
     node.attr("label/textAnchor", visual.label.textAnchor);
     node.attr("label/textVerticalAnchor", visual.label.textVerticalAnchor);
   }
+  const brackets = mindMapSummaryBrackets(nodes, summaries, structure);
+  const ordinaryNodes = brackets.size ? nodes.filter(node => !brackets.has(node.id)) : nodes;
+  // A document may encode the hierarchy through parentId alone. These display-only
+  // edges stay out of snapshots, clipboard data and saves, even after an outline edit.
+  if (brackets.size) {
+    const parents = new Map(summaries.map(item => [item.summaryNodeId, item.parentId]));
+    const linked = new Set(graph.getEdges()
+      .filter(edge => parents.get(edge.getTargetCellId()) === edge.getSourceCellId())
+      .map(edge => edge.getTargetCellId()));
+    for (const item of summaries) {
+      if (!brackets.has(item.summaryNodeId) || linked.has(item.summaryNodeId)) continue;
+      let id = "summary-" + item.id;
+      while (graph.getCellById(id)) id += "-";
+      const edge = { id, source: item.parentId, target: item.summaryNodeId };
+      graph.addEdge({ ...edgeMetadata(edge, "mind-map", theme, appearance, structure), data: { syntheticSummary: true } });
+    }
+  }
   for (const edge of graph.getEdges()) {
     const sourceId = edge.getSourceCellId();
     const targetId = edge.getTargetCellId();
     const source = nodes.find((node) => node.id === sourceId);
     const target = nodes.find((node) => node.id === targetId);
     if (!source || !target) continue;
+    if (edge.getData<EdgeData>()?.syntheticSummary && !summaries.some(item => item.summaryNodeId === target.id)) {
+      // Once detached the topic is ordinary and needs a persistent branch of its own.
+      edge.replaceData({});
+    }
     const sourceRole = mindMapNodeRole(nodes, source.id);
     const targetStyle = resolveMindMapNodeStyle(nodes, target.id, palette, theme, appearance, target, structure);
     const visual = mindMapEdgeVisual(sourceRole, palette, targetStyle.tint);
     const sides = mindMapBranchSides(source, target, structure);
     const sourceTerminal = mindMapEdgeTerminal(source, sourceRole, sides.source, structure);
     const targetTerminal = mindMapEdgeTerminal(target, targetStyle.role, sides.target, structure);
-    const braceSpan = structure === "brace" ? mindMapSiblingSpan(nodes, sourceId) : null;
+    const braceSpan = structure === "brace" ? mindMapSiblingSpan(ordinaryNodes, sourceId) : null;
     const line = mindMapEdgeLineAttrs(structure, visual.stroke);
     edge.setSource({ cell: sourceId, ...sourceTerminal });
     edge.setTarget({ cell: targetId, ...targetTerminal });
+    const summaryBracket = sourceId === target.parentId ? brackets.get(targetId) : undefined;
     edge.setConnector(MIND_MAP_CONNECTOR_NAME, {
+      ...(summaryBracket ? { summaryBracket } : {}),
       sourceWidth: visual.sourceWidth,
       targetWidth: visual.targetWidth,
       structure,
       ...(braceSpan ? { braceTop: braceSpan.top, braceBottom: braceSpan.bottom } : {}),
     });
     edge.attr("line/stroke", visual.stroke);
-    edge.attr("line/fill", line.fill);
-    edge.attr("line/strokeWidth", line.strokeWidth);
+    edge.attr("line/fill", summaryBracket ? "none" : line.fill);
+    edge.attr("line/strokeWidth", summaryBracket ? 1.5 : line.strokeWidth);
     edge.attr("line/strokeLinejoin", line.strokeLinejoin);
     edge.attr("line/strokeLinecap", line.strokeLinecap);
     edge.attr("line/targetMarker", null);
@@ -121,6 +155,7 @@ export const applyMindMapOutlineDocument = (
   appearance: DiagramAppearance,
   structure: DiagramStructure,
 ) => {
+  const summaries = new Map(nextDocument.summaries?.map(item => [item.summaryNodeId, item]));
   const nextNodeIds = new Set(nextDocument.nodes.map((node) => node.id));
   const nextEdgeIds = new Set(nextDocument.edges.map((edge) => edge.id));
   const changedNodeIds = new Set<string>();
@@ -135,14 +170,16 @@ export const applyMindMapOutlineDocument = (
     }
     for (const nextNode of nextDocument.nodes) {
       const current = graph.getCellById(nextNode.id);
+      const summary = summaries.get(nextNode.id);
       if (!current?.isNode()) {
-        graph.addNode(nodeMetadata(nextNode, theme, "mind-map", appearance, structure));
+        graph.addNode(nodeMetadata({ ...nextNode, summary }, theme, "mind-map", appearance, structure));
         changedNodeIds.add(nextNode.id);
         continue;
       }
       const data = current.getData<NodeData>();
-      if (data?.label !== nextNode.label || data?.parentId !== nextNode.parentId) {
-        current.setData({ ...data, label: nextNode.label, parentId: nextNode.parentId });
+      if (data?.label !== nextNode.label || data?.parentId !== nextNode.parentId
+        || JSON.stringify(data?.summary) !== JSON.stringify(summary)) {
+        current.replaceData({ ...data, label: nextNode.label, parentId: nextNode.parentId, summary });
         changedNodeIds.add(nextNode.id);
       }
     }
@@ -163,7 +200,7 @@ export const applyMindMapOutlineDocument = (
         refreshNodeLabel(current, nextNode.label, structure);
       }
     }
-    if (structureChanged) {
+    if (structureChanged || (changedNodeIds.size > 0 && summaries.size > 0)) {
       const layout = computeDiagramLayoutResult(graphToDocument(graph, "mind-map", theme, structure));
       for (const nodeId of layout.nodeOrder) {
         const node = graph.getCellById(nodeId);
@@ -173,13 +210,44 @@ export const applyMindMapOutlineDocument = (
         node.resize(geometry.width, geometry.height);
       }
     }
-    if (structureChanged || changedNodeIds.size > 0) applyMindMapHierarchy(graph, theme, appearance, structure);
+    if (structureChanged || changedNodeIds.size > 0 || summaries.size > 0) applyMindMapHierarchy(graph, theme, appearance, structure);
   } finally {
     graph.stopBatch("outline");
   }
 };
 
-export const removeGraphSelection = (graph: Graph) => {
+type MindMapView = { theme: DiagramTheme; appearance: DiagramAppearance; structure: DiagramStructure };
+
+export function updateGraphSummary(graph: Graph, view: MindMapView, nodeId: string, summary?: DiagramSummary) {
+  const node = graph.getCellById(nodeId);
+  if (!node?.isNode() || !node.getData<NodeData>()?.summary) return;
+  graph.startBatch("summary");
+  try {
+    node.replaceData({ ...node.getData<NodeData>(), summary });
+    relayoutMindMapNodes(graph, view.theme, view.structure, true);
+    applyMindMapHierarchy(graph, view.theme, view.appearance, view.structure);
+  } finally {
+    graph.stopBatch("summary");
+  }
+}
+
+/** Keep repairs inside the same X6 history batch as the drag, nudge or removal. */
+export function repairGraphSummaries(graph: Graph, before: DiagramDocument, view: MindMapView) {
+  const after = graphToDocument(graph, "mind-map", view.theme, view.structure);
+  const repaired = reconcileSummaries(before, after);
+  for (const old of before.summaries ?? []) {
+    const node = graph.getCellById(old.summaryNodeId);
+    if (!node?.isNode()) continue;
+    const summary = repaired.find(item => item.id === old.id);
+    if (!summary || old.startNodeId !== summary.startNodeId || old.endNodeId !== summary.endNodeId) {
+      node.replaceData({ ...node.getData<NodeData>(), summary });
+    }
+  }
+  relayoutMindMapNodes(graph, view.theme, view.structure, true);
+  applyMindMapHierarchy(graph, view.theme, view.appearance, view.structure);
+}
+
+export const removeGraphSelection = (graph: Graph, view?: MindMapView) => {
   const selected = graph.getSelectedCells();
   if (selected.length === 0) return false;
   const removalIds = new Set(selected.map((cell) => cell.id));
@@ -195,12 +263,29 @@ export const removeGraphSelection = (graph: Graph) => {
     }
   }
   const cells = [...removalIds].map((id) => graph.getCellById(id)).filter((cell) => Boolean(cell));
+  const before = view && graphSummaries(graph).length
+    ? graphToDocument(graph, "mind-map", view.theme, view.structure) : null;
   graph.startBatch("remove");
-  for (const cell of cells) {
-    if (cell.isNode()) graph.removeConnectedEdges(cell);
+  try {
+    for (const cell of cells) {
+      if (cell.isNode()) graph.removeConnectedEdges(cell);
+    }
+    // A bracket reuses the topic's parent edge. Deleting just the bracket detaches the
+    // summary without orphaning its text or children.
+    graph.removeCells(cells.filter(cell => {
+      if (!cell.isEdge() || !before) return true;
+      const target = graph.getCellById(cell.getTargetCellId());
+      if (!target?.isNode() || removalIds.has(target.id)) return true;
+      const summary = target.getData<NodeData>()?.summary;
+      if (!summary || summary.parentId !== cell.getSourceCellId()) return true;
+      target.replaceData({ ...target.getData<NodeData>(), summary: undefined });
+      before.summaries = before.summaries?.filter(item => item.summaryNodeId !== target.id);
+      return false;
+    }));
+    if (view && before) repairGraphSummaries(graph, before, view);
+  } finally {
+    graph.stopBatch("remove");
   }
-  graph.removeCells(cells);
-  graph.stopBatch("remove");
   return true;
 };
 

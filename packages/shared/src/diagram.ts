@@ -1,3 +1,4 @@
+import { normalizeMindMapSummaries } from "./diagram-summaries";
 import { Base64 } from "js-base64";
 import {
   architectureMermaidBoundaryStyle,
@@ -136,12 +137,21 @@ export type DiagramEdge = {
   bidirectional?: boolean;
 };
 
+export type DiagramSummary = {
+  id: string;
+  parentId: string;
+  startNodeId: string;
+  endNodeId: string;
+  summaryNodeId: string;
+};
+
 export type DiagramDocument = {
   schemaVersion: typeof DIAGRAM_SCHEMA_VERSION | typeof ARCHITECTURE_DIAGRAM_SCHEMA_VERSION;
   kind: DiagramKind;
   theme?: DiagramTheme;
   structure?: DiagramStructure;
   nodes: DiagramNode[];
+  summaries?: DiagramSummary[];
   edges: DiagramEdge[];
 };
 
@@ -279,7 +289,9 @@ export const parseDiagramDocument = (markdown: string | null | undefined): Diagr
     if (value.kind !== "mind-map" && (nodes as DiagramNode[]).some((node) => node.imageResourceId)) {
       return null;
     }
+    const summaries = value.kind === "mind-map" ? normalizeMindMapSummaries(nodes as DiagramNode[], value.summaries, structure) : [];
     return {
+      ...(summaries.length ? { summaries } : {}),
       schemaVersion: value.schemaVersion as DiagramDocument["schemaVersion"],
       kind: value.kind as DiagramKind,
       ...(theme ? { theme } : {}),
@@ -446,8 +458,14 @@ export const diagramDocumentToMermaid = (document: DiagramDocument) => {
   return lines.join("\n");
 };
 
-export const serializeDiagramDocument = (document: DiagramDocument) =>
-  `${diagramFallbackMarkdown(document)}\n\n<!-- ${DIAGRAM_MARKER}:${encodeBase64Url(JSON.stringify(document))} -->`;
+export const serializeDiagramDocument = (document: DiagramDocument) => {
+  if (document.summaries !== undefined) {
+    const summaries = document.kind === "mind-map"
+      ? normalizeMindMapSummaries(document.nodes, document.summaries, document.structure) : [];
+    document = { ...document, summaries: summaries.length ? summaries : undefined };
+  }
+  return `${diagramFallbackMarkdown(document)}\n\n<!-- ${DIAGRAM_MARKER}:${encodeBase64Url(JSON.stringify(document))} -->`;
+};
 
 export type DiagramSeedLabels = {
   mindMapRoot?: string;

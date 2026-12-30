@@ -602,6 +602,92 @@ describe("MCP template and AI instruction management", () => {
     })).rejects.toMatchObject({ code: "invalid_params" });
   });
 
+  test("MCP summaries survive storage, shrink at either boundary and never delete the summary subtree", async () => {
+    const { sqlite, auth, context } = createFixture();
+    sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_map', 'ws_mcp', 'Map')").run();
+    const summary = { id: "range", parentId: "root", startNodeId: "a", endNodeId: "b", summaryNodeId: "s" };
+    const created = await callMcpTool(context, auth, "create_diagram_memo", {
+      notebookId: "nb_map", kind: "mind-map", structure: "logic",
+      nodes: [
+        { id: "root", label: "Root" },
+        ...["a", "b", "c", "s"].map(id => ({ id, parentId: "root", label: id })),
+        { id: "detail", label: "Detail", parentId: "s" },
+      ],
+      summaries: [summary],
+    });
+    expect(created.diagram.summaries).toEqual([summary]);
+    const memoId = created.memo.id;
+    const read = (includeLayout = false) => callMcpTool(context, auth, "get_diagram", { memoId, includeLayout });
+    const update = async (operations, dryRun = false) => callMcpTool(context, auth, "update_diagram", {
+      memoId, expectedRevision: (await read()).memo.revision, operations, dryRun,
+    });
+    expect((await read()).diagram.summaries).toEqual([summary]);
+    const before = await read(true);
+    const extend = [{ op: "update_summary", summaryId: "range", changes: { endNodeId: "c" } }];
+    expect((await update(extend, true)).diagram.summaries).toEqual([{ ...summary, endNodeId: "c" }]);
+    expect((await read()).memo.revision).toBe(before.memo.revision);
+    expect((await update(extend)).changes.updatedSummaries).toBe(1);
+    const after = await read(true);
+    const layoutOf = (graph, id) => graph.diagram.nodes.find(node => node.id === id).layout;
+    expect(layoutOf(after, "root")).toEqual(layoutOf(before, "root"));
+    expect(layoutOf(after, "s").y).toBeGreaterThan(layoutOf(before, "s").y);
+    expect(layoutOf(after, "detail").y).toBeGreaterThan(layoutOf(before, "detail").y);
+    await update([{ op: "remove_node", nodeId: "a" }, { op: "remove_node", nodeId: "c" }]);
+    const single = { ...summary, startNodeId: "b" };
+    expect((await read()).diagram.summaries).toEqual([single]);
+    const detached = await update([{ op: "remove_summary", summaryId: "range" }]);
+    expect(detached.diagram.summaries).toBeUndefined();
+    expect(detached.diagram.nodes.map(node => node.id)).toEqual(["root", "b", "s", "detail"]);
+    expect((await update([{ op: "add_summary", summary: single }])).changes.addedSummaries).toBe(1);
+    expect((await read()).diagram.summaries).toEqual([single]);
+    expect((await update([{ op: "remove_node", nodeId: "b" }])).changes.removedSummaries).toBe(1);
+    const remaining = await read();
+    expect(remaining.diagram.summaries).toBeUndefined();
+    expect(remaining.diagram.nodes.map(node => node.id)).toEqual(["root", "s", "detail"]);
+  });
+
+  test("MCP rejects invalid or cyclic summary ranges atomically", async () => {
+    const { sqlite, auth, context } = createFixture();
+    sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_map', 'ws_mcp', 'Map')").run();
+    const summary = { id: "range", parentId: "root", startNodeId: "a", endNodeId: "b", summaryNodeId: "s" };
+    const other = { ...summary, id: "second", summaryNodeId: "t" };
+    const graph = {
+      notebookId: "nb_map", kind: "mind-map", structure: "logic",
+      nodes: [
+        { id: "root", label: "Root" },
+        ...["a", "b", "s", "t"].map(id => ({ id, parentId: "root", label: id })),
+        { id: "child", parentId: "a", label: "Child" },
+      ],
+    };
+    const create = (summaries, overrides) => callMcpTool(context, auth, "create_diagram_memo", { ...graph, summaries, ...overrides });
+    const invalid = { code: "invalid_params" };
+    for (const summaries of [
+      {}, [null], [{ ...summary, x: 0 }], [{ ...summary, id: "x".repeat(101) }], [{ ...summary, parentId: "missing" }],
+      [{ ...summary, startNodeId: "child" }], [{ ...summary, summaryNodeId: "missing" }], [{ ...summary, summaryNodeId: "a" }],
+      [summary, summary], [summary, other], [{ ...summary, startNodeId: "t" }, { ...other, startNodeId: "s" }],
+    ]) await expect(create(summaries)).rejects.toMatchObject(invalid);
+    await expect(create([summary], { structure: "org" })).rejects.toMatchObject(invalid);
+    await expect(create([summary], { kind: "architecture" })).rejects.toMatchObject(invalid);
+    const created = await create([summary]);
+    const memoId = created.memo.id;
+    for (const operation of [
+      { op: "update_summary", summaryId: "range", changes: { id: "bad" } },
+      { op: "update_summary", summaryId: "range", changes: { startNodeId: "child" } },
+      { op: "remove_summary", summaryId: "missing" },
+      { op: "add_summary", summary },
+      { op: "add_summary", summary: other },
+      { op: "remove_node", nodeId: "a" },
+    ]) {
+      await expect(callMcpTool(context, auth, "update_diagram", {
+        memoId, expectedRevision: created.memo.revision,
+        operations: [{ op: "update_node", nodeId: "root", changes: { label: "Changed" } }, operation],
+      })).rejects.toMatchObject(invalid);
+    }
+    const unchanged = await callMcpTool(context, auth, "get_diagram", { memoId });
+    expect(unchanged.memo.revision).toBe(created.memo.revision);
+    expect(unchanged.diagram).toEqual(created.diagram);
+  });
+
   test("reads semantic diagrams without layout by default and applies revision-safe operations", async () => {
     const { sqlite, auth, context } = createFixture();
     sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES (?, ?, ?)")
