@@ -237,36 +237,121 @@ describe("mobile attachments", () => {
     }
   });
 
-  test("caches downloads atomically, reuses validated cache, and handles cancel/errors/LRU/oversize", async () => {
-    const createMemoryCacheStorage = (downloadImpl) => {
-      const files = new Map();
-      let index = [];
-      return {
-        files,
-        getIndex: () => index,
-        storage: {
-          ensureDirectory: async () => undefined,
-          listFiles: async () => [
-            ...Array.from(files.entries()).map(([name, entry]) => ({ name, size: entry.size })),
-            { name: MOBILE_ATTACHMENT_CACHE_INDEX_FILENAME, size: 128 },
-          ],
-          fileExists: async (name) => files.has(name),
-          getFileSize: async (name) => files.get(name)?.size ?? null,
-          readIndex: async () => [...index],
-          writeIndex: async (next) => { index = [...next]; },
-          deleteFile: async (name) => { files.delete(name); },
-          renameFile: async (fromName, toName) => {
-            const existing = files.get(fromName);
-            if (!existing) throw new Error("missing part");
-            files.set(toName, existing);
-            files.delete(fromName);
-          },
-          getFileUri: (name) => `file:///cache/edgeever-attachments/${name}`,
-          downloadToFile: (input) => downloadImpl(files, input),
+  const createMemoryCacheStorage = (downloadImpl) => {
+    const files = new Map();
+    let index = [];
+    return {
+      files,
+      getIndex: () => index,
+      storage: {
+        ensureDirectory: async () => undefined,
+        listFiles: async () => [
+          ...Array.from(files.entries()).map(([name, entry]) => ({ name, size: entry.size })),
+          { name: MOBILE_ATTACHMENT_CACHE_INDEX_FILENAME, size: 128 },
+        ],
+        fileExists: async (name) => files.has(name),
+        getFileSize: async (name) => files.get(name)?.size ?? null,
+        readIndex: async () => [...index],
+        writeIndex: async (next) => { index = [...next]; },
+        deleteFile: async (name) => { files.delete(name); },
+        renameFile: async (fromName, toName) => {
+          const existing = files.get(fromName);
+          if (!existing) throw new Error("missing part");
+          files.set(toName, existing);
+          files.delete(fromName);
         },
-      };
+        getFileUri: (name) => `file:///cache/edgeever-attachments/${name}`,
+        downloadToFile: (input) => downloadImpl(files, input),
+      },
     };
+  };
 
+  test("never publishes a partial Range response as an offline attachment", async () => {
+    const mem = createMemoryCacheStorage(async (files, input) => {
+      files.set(input.fileName, { size: 10 });
+      return { status: 206, byteSize: 10, etag: null };
+    });
+    await expect(ensureCachedMobileResource(
+      {}, attachmentTarget, { baseUrl: "https://notes.example" }, undefined, { storage: mem.storage },
+    )).rejects.toMatchObject({ name: "MobileResourceDownloadError" });
+    expect(mem.getIndex()).toEqual([]);
+    expect(mem.files.size).toBe(0);
+  });
+
+  test("joins simultaneous transfers and lets one caller cancel without interrupting the other", async () => {
+    let downloads = 0;
+    let cancellations = 0;
+    const ready = Promise.withResolvers();
+    const finish = Promise.withResolvers();
+    const mem = createMemoryCacheStorage(async (files, input) => {
+      downloads++;
+      input.onRegisterCancel?.(async () => { cancellations++; });
+      input.onProgress?.({ bytesWritten: 5, totalBytes: 10, progress: 0.5 });
+      ready.resolve();
+      await finish.promise;
+      files.set(input.fileName, { size: 10 });
+      return { status: 200, byteSize: 10, etag: null };
+    });
+    const options = { baseUrl: "https://notes.example" };
+    const deps = { storage: mem.storage };
+    const events = [];
+    let cancel;
+    const first = ensureCachedMobileResource({}, attachmentTarget, options, {
+      onRegisterCancel: (fn) => { cancel = fn; },
+    }, deps);
+    await ready.promise;
+    const second = ensureCachedMobileResource({}, attachmentTarget, options, {
+      onProgress: (event) => events.push(event.progress),
+    }, deps);
+    const cancelled = first.catch((error) => error);
+    await cancel();
+    finish.resolve();
+    await second;
+    expect(downloads).toBe(1);
+    expect(cancellations).toBe(0);
+    expect(await cancelled).toBeInstanceOf(MobileResourceCancelledError);
+    expect(events).toEqual([0.5]);
+    expect(mem.getIndex()).toHaveLength(1);
+  });
+
+  test("shares failed transfers, discards truncated files, and retries on the next request", async () => {
+    let downloads = 0;
+    const mem = createMemoryCacheStorage(async (files, input) => {
+      downloads++;
+      files.set(input.fileName, { size: downloads === 1 ? 9 : 10 });
+      return { status: 200, byteSize: 10, etag: null };
+    });
+    const download = () => ensureCachedMobileResource(
+      {}, attachmentTarget, { baseUrl: "https://notes.example" }, undefined, { storage: mem.storage },
+    );
+    const failed = await Promise.allSettled([download(), download()]);
+    expect(failed.map((item) => item.status)).toEqual(["rejected", "rejected"]);
+    expect(downloads).toBe(1);
+    expect(mem.files.size).toBe(0);
+    expect((await download()).fromCache).toBe(false);
+    expect(downloads).toBe(2);
+  });
+
+  test("clearing the cache prevents an in-flight download from restoring it", async () => {
+    const ready = Promise.withResolvers();
+    const finish = Promise.withResolvers();
+    const mem = createMemoryCacheStorage(async (files, input) => {
+      ready.resolve();
+      await finish.promise;
+      files.set(input.fileName, { size: 10 });
+      return { status: 200, byteSize: 10, etag: null };
+    });
+    const deps = { storage: mem.storage };
+    const pending = ensureCachedMobileResource({}, attachmentTarget, { baseUrl: "https://notes.example" }, undefined, deps);
+    await ready.promise;
+    await clearMobileAttachmentCache(deps);
+    finish.resolve();
+    await expect(pending).rejects.toBeInstanceOf(MobileResourceCancelledError);
+    expect(mem.getIndex()).toEqual([]);
+    expect(mem.files.size).toBe(0);
+  });
+
+  test("caches downloads atomically, reuses validated cache, and handles cancel/errors/LRU/oversize", async () => {
     let clock = 1000;
     const now = () => {
       clock += 100;
@@ -321,6 +406,19 @@ describe("mobile attachments", () => {
     const refreshed = await ensureCachedMobileResource(updatedClient, target1, options, undefined, { storage: mem.storage, now, maxBytes: 250 });
     expect(refreshed.fromCache).toBe(false);
     expect(downloadCalls).toBe(2);
+
+    // Different downloads can finish together. Neither may overwrite the other's index entry.
+    const concurrent = createMemoryCacheStorage(async (files, input) => {
+      files.set(input.fileName, { size: 100 });
+      return { status: 200, byteSize: 100, etag: null };
+    });
+    const targets = [target1, attachmentTarget];
+    const cacheBoth = () => Promise.all(targets.map((target) => ensureCachedMobileResource(
+      updatedClient, target, options, undefined, { storage: concurrent.storage, now },
+    )));
+    await cacheBoth();
+    expect(concurrent.getIndex().map((entry) => entry.resourceId).sort()).toEqual(["res_1", "res_123"]);
+    expect((await cacheBoth()).every((result) => result.fromCache)).toBe(true);
 
     // 2. LRU eviction when total exceeds maxBytes (250).
     const target2 = { filename: "doc2.pdf", href: "/api/v1/resources/res_2/blob", kind: "attachment", resourceId: "res_2" };

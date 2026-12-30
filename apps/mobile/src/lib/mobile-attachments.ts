@@ -327,13 +327,15 @@ const createExpoAttachmentCacheStorage = async (): Promise<MobileAttachmentCache
         }
         const contentLengthHeader = readResponseHeaderCaseInsensitive(result.headers, "content-length");
         const parsedContentLength = contentLengthHeader ? Number(contentLengthHeader) : NaN;
-        const sizeFromDisk = await (async () => {
-          const file = fileAt(fileName);
-          return file.exists && Number.isFinite(file.size) ? file.size : null;
-        })();
+        const encoding = readResponseHeaderCaseInsensitive(result.headers, "content-encoding");
+        // Content-Length describes encoded bytes. Never compare those to decoded
+        // file bytes, or use the file's own size as its expected length.
+        const expectedSize = (!encoding || encoding.toLowerCase() === "identity")
+          && Number.isSafeInteger(parsedContentLength) && parsedContentLength >= 0
+          ? parsedContentLength : null;
         return {
           status: result.status,
-          byteSize: sizeFromDisk ?? (Number.isFinite(parsedContentLength) && parsedContentLength >= 0 ? parsedContentLength : null),
+          byteSize: expectedSize,
           etag: readResponseHeaderCaseInsensitive(result.headers, "etag"),
           contentType: readResponseHeaderCaseInsensitive(result.headers, "content-type"),
         };
@@ -419,15 +421,26 @@ const evictCacheEntries = async (
   return protectedEntry ? [...keptOthers, protectedEntry] : keptOthers;
 };
 
+/** Expo creates a new adapter per request but all adapters share one index.
+ * Serialize only disk mutations. Downloads and metadata checks stay concurrent. */
+let pendingCacheWrite = Promise.resolve();
+const updateAttachmentCache = <T>(update: () => Promise<T>): Promise<T> => {
+  const result = pendingCacheWrite.then(update);
+  pendingCacheWrite = result.then(() => undefined, () => undefined);
+  return result;
+};
+
+type CacheDeps = {
+  storage?: MobileAttachmentCacheStorage;
+  now?: () => number;
+  maxBytes?: number;
+  metadataTimeoutMs?: number;
+};
+
 export const findCachedMobileResource = async (
   client: AttachmentClient,
   target: MobileResourceTarget,
-  deps?: {
-    storage?: MobileAttachmentCacheStorage;
-    now?: () => number;
-    maxBytes?: number;
-    metadataTimeoutMs?: number;
-  },
+  deps?: CacheDeps,
 ): Promise<{
   kind: "hit";
   fileUri: string;
@@ -436,7 +449,6 @@ export const findCachedMobileResource = async (
   desiredFileName: string;
 } | {
   kind: "miss";
-  prunedIndex: MobileAttachmentCacheEntry[];
   storage: MobileAttachmentCacheStorage;
   desiredFileName: string;
 }> => {
@@ -447,73 +459,140 @@ export const findCachedMobileResource = async (
 
   await storage.ensureDirectory();
   const desiredFileName = `${target.resourceId}-${safeCacheFilename(target.filename)}`;
-  const index = await storage.readIndex();
-  const existingEntry = index.find((entry) => entry.resourceId === target.resourceId) ?? null;
-  if (!existingEntry) {
-    return { kind: "miss", prunedIndex: index, storage, desiredFileName };
-  }
+  const miss = { kind: "miss" as const, storage, desiredFileName };
+  const snapshot = (await storage.readIndex()).find((entry) => entry.resourceId === target.resourceId);
+  if (!snapshot) return miss;
+  const metadata = await fetchResourceMetadataWithTimeout(client, target.resourceId, metadataTimeoutMs);
 
-  const diskSize = await storage.getFileSize(existingEntry.fileName);
-  const hasCompleteLocalFile = diskSize !== null
-    && diskSize === existingEntry.byteSize
-    && (diskSize > 0 || existingEntry.byteSize === 0);
-
-  if (hasCompleteLocalFile) {
-    const metadata = await fetchResourceMetadataWithTimeout(client, target.resourceId, metadataTimeoutMs);
+  return updateAttachmentCache(async () => {
+    // Other previews/downloads may have changed the index while metadata was in flight.
+    const index = await storage.readIndex();
+    const entry = index.find((item) => item.resourceId === target.resourceId);
+    if (!entry) return miss;
+    const diskSize = await storage.getFileSize(entry.fileName);
     const metadataMatches = metadata === null
-      || (
-        metadata.byteSize === existingEntry.byteSize
-        && (metadata.updatedAt ?? null) === (existingEntry.updatedAt ?? null)
-      );
-
-    if (metadataMatches) {
-      let activeFileName = existingEntry.fileName;
-      if (activeFileName !== desiredFileName) {
-        await storage.renameFile(activeFileName, desiredFileName);
-        activeFileName = desiredFileName;
+      || (metadata.byteSize === entry.byteSize && metadata.updatedAt === entry.updatedAt);
+    if (diskSize !== entry.byteSize || !metadataMatches) {
+      if (entry.updatedAt === snapshot.updatedAt && entry.byteSize === snapshot.byteSize) {
+        await storage.deleteFile(entry.fileName).catch(() => undefined);
+        await storage.writeIndex(index.filter((item) => item !== entry));
       }
-      const refreshed = index.map((entry) =>
-        entry.resourceId === target.resourceId
-          ? { ...entry, fileName: activeFileName, lastAccessedAt: now() }
-          : entry
-      );
-      const trimmed = await evictCacheEntries(storage, refreshed, target.resourceId, maxBytes);
-      await storage.writeIndex(trimmed);
-      return {
-        kind: "hit",
-        fileUri: storage.getFileUri(activeFileName),
-        contentType: existingEntry.contentType ?? null,
-        storage,
-        desiredFileName,
-      };
+      return miss;
     }
-  }
 
-  await storage.deleteFile(existingEntry.fileName).catch(() => undefined);
-  return {
-    kind: "miss",
-    prunedIndex: index.filter((entry) => entry.resourceId !== target.resourceId),
-    storage,
-    desiredFileName,
-  };
+    if (entry.fileName !== desiredFileName) {
+      await storage.renameFile(entry.fileName, desiredFileName);
+    }
+    const refreshed = index.map((item) => item === entry
+      ? { ...entry, fileName: desiredFileName, lastAccessedAt: now() }
+      : item
+    );
+    const trimmed = await evictCacheEntries(storage, refreshed, target.resourceId, maxBytes);
+    await storage.writeIndex(trimmed);
+    return {
+      kind: "hit" as const,
+      fileUri: storage.getFileUri(desiredFileName),
+      contentType: entry.contentType ?? null,
+      storage,
+      desiredFileName,
+    };
+  });
 };
+
+type CachedResource = { fileUri: string; fromCache: boolean; contentType?: string };
+
+type Transfer = {
+  storage?: MobileAttachmentCacheStorage;
+  url: string;
+  token?: string | null;
+  filename: string;
+  listeners: Set<MobileResourceTransferHooks>;
+  cancel?: (() => Promise<void>) | null;
+  progress?: MobileResourceDownloadProgress;
+  result: Promise<CachedResource>;
+};
+
+/** Production adapters share the Expo cache. Injected stores are independent. */
+const transfers = new Set<Transfer>();
 
 export const ensureCachedMobileResource = async (
   client: AttachmentClient,
   target: MobileResourceTarget,
   options: MobileResourceDownloadOptions,
   hooks?: MobileResourceTransferHooks,
-  deps?: {
-    storage?: MobileAttachmentCacheStorage;
-    now?: () => number;
-    maxBytes?: number;
-    metadataTimeoutMs?: number;
-  },
-) => {
+  deps?: CacheDeps,
+): Promise<CachedResource> => {
+  const { url } = buildMobileResourceDownloadRequest(target.resourceId, options);
+  let transfer = Array.from(transfers).find((item) =>
+    item.storage === deps?.storage && item.url === url
+    && item.token === options.token && item.filename === target.filename
+  );
+  if (!transfer) {
+    const listeners = new Set<MobileResourceTransferHooks>();
+    const current: Transfer = {
+      storage: deps?.storage,
+      url,
+      token: options.token,
+      filename: target.filename,
+      listeners,
+      result: cacheMobileResource(client, target, options, {
+        onProgress: (event) => {
+          current.progress = event;
+          for (const listener of listeners) listener.onProgress?.(event);
+        },
+        onRegisterCancel: (cancel) => {
+          current.cancel = cancel;
+          if (cancel && !transfers.has(current)) {
+            void cancel();
+            return;
+          }
+          for (const listener of listeners) listener.onRegisterCancel?.(cancel);
+        },
+      }, deps, () => transfers.has(current)).finally(() => {
+        transfers.delete(current);
+      }),
+    };
+    transfers.add(current);
+    transfer = current;
+  }
+
+  const shared = transfer;
+  return new Promise((resolve, reject) => {
+    // Each action owns its cancellation. Only the last one stops the native task.
+    const cancel = async () => {
+      if (!shared.listeners.delete(listener)) return;
+      hooks?.onRegisterCancel?.(null);
+      if (shared.listeners.size === 0) {
+        transfers.delete(shared);
+        await shared.cancel?.();
+      } else {
+        reject(new MobileResourceCancelledError());
+      }
+    };
+    const listener: MobileResourceTransferHooks = {
+      onProgress: hooks?.onProgress,
+      onRegisterCancel: (handler) => hooks?.onRegisterCancel?.(handler ? cancel : null),
+    };
+    shared.listeners.add(listener);
+    if (shared.cancel) listener.onRegisterCancel?.(shared.cancel);
+    if (shared.progress) listener.onProgress?.(shared.progress);
+    shared.result.then(resolve, reject);
+  });
+};
+
+const cacheMobileResource = async (
+  client: AttachmentClient,
+  target: MobileResourceTarget,
+  options: MobileResourceDownloadOptions,
+  hooks: MobileResourceTransferHooks,
+  deps: CacheDeps | undefined,
+  isActive: () => boolean,
+): Promise<CachedResource> => {
   const now = deps?.now ?? (() => Date.now());
   const maxBytes = deps?.maxBytes ?? MOBILE_ATTACHMENT_CACHE_MAX_BYTES;
   const metadataTimeoutMs = deps?.metadataTimeoutMs ?? MOBILE_ATTACHMENT_METADATA_TIMEOUT_MS;
   const existing = await findCachedMobileResource(client, target, deps);
+  if (!isActive()) throw new MobileResourceCancelledError();
   if (existing.kind === "hit") {
     return {
       fileUri: existing.fileUri,
@@ -521,60 +600,38 @@ export const ensureCachedMobileResource = async (
       ...(existing.contentType ? { contentType: existing.contentType } : {}),
     };
   }
-  const { storage, desiredFileName, prunedIndex: index } = existing;
+  const { storage, desiredFileName } = existing;
 
   const partFileName = `${desiredFileName}.${now()}-${Math.random().toString(36).slice(2, 8)}.part`;
   const request = buildMobileResourceDownloadRequest(target.resourceId, options);
   const metadataPromise = fetchResourceMetadataWithTimeout(client, target.resourceId, metadataTimeoutMs);
 
-  let downloadResult: MobileAttachmentCacheDownloadResult | null = null;
   try {
-    downloadResult = await storage.downloadToFile({
+    const downloadResult = await storage.downloadToFile({
       url: request.url,
       headers: request.headers,
       fileName: partFileName,
-      onProgress: hooks?.onProgress,
-      onRegisterCancel: hooks?.onRegisterCancel,
+      onProgress: hooks.onProgress,
+      onRegisterCancel: hooks.onRegisterCancel,
     });
-  } catch (error) {
-    await storage.deleteFile(partFileName).catch(() => undefined);
-    if (error instanceof MobileResourceCancelledError) {
-      throw error;
+    if (!downloadResult || !isActive()) throw new MobileResourceCancelledError();
+
+    // Full downloads never request a range. A 206 fragment must not become
+    // a reusable offline copy when metadata is unavailable.
+    if (downloadResult.status !== 200) throw new MobileResourceDownloadError();
+
+    const diskPartSize = await storage.getFileSize(partFileName);
+    const expectedSize = downloadResult.byteSize;
+    if (diskPartSize === null || (expectedSize !== null && diskPartSize !== expectedSize)) {
+      throw new MobileResourceDownloadError();
     }
-    throw new MobileResourceDownloadError("下载失败，请重试");
-  }
 
-  if (!downloadResult) {
-    await storage.deleteFile(partFileName).catch(() => undefined);
-    throw new MobileResourceCancelledError("已取消下载");
-  }
+    const metadata = await Promise.race([
+      metadataPromise,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 500)),
+    ]);
+    if (metadata && diskPartSize !== metadata.byteSize) throw new MobileResourceDownloadError();
 
-  if (downloadResult.status < 200 || downloadResult.status >= 300) {
-    await storage.deleteFile(partFileName).catch(() => undefined);
-    throw new MobileResourceDownloadError("下载失败，请重试");
-  }
-
-  const diskPartSize = await storage.getFileSize(partFileName);
-  const expectedSize = downloadResult.byteSize;
-  if (
-    diskPartSize === null
-    || (expectedSize !== null && diskPartSize !== expectedSize)
-  ) {
-    await storage.deleteFile(partFileName).catch(() => undefined);
-    throw new MobileResourceDownloadError("下载失败，请重试");
-  }
-
-  const metadata = await Promise.race([
-    metadataPromise,
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), 500)),
-  ]);
-  if (metadata && diskPartSize !== metadata.byteSize) {
-    await storage.deleteFile(partFileName).catch(() => undefined);
-    throw new MobileResourceDownloadError("下载失败，请重试");
-  }
-
-  try {
-    await storage.renameFile(partFileName, desiredFileName);
     const resolvedContentType = typeof downloadResult.contentType === "string" && downloadResult.contentType.trim()
       ? downloadResult.contentType.trim()
       : null;
@@ -587,12 +644,18 @@ export const ensureCachedMobileResource = async (
       ...(resolvedContentType ? { contentType: resolvedContentType } : {}),
       lastAccessedAt: now(),
     };
-    const nextEntries = [
-      ...index.filter((entry) => entry.resourceId !== target.resourceId),
-      nextEntry,
-    ];
-    const trimmed = await evictCacheEntries(storage, nextEntries, target.resourceId, maxBytes);
-    await storage.writeIndex(trimmed);
+    await updateAttachmentCache(async () => {
+      const index = await storage.readIndex();
+      if (!isActive()) throw new MobileResourceCancelledError();
+      await storage.renameFile(partFileName, desiredFileName);
+      const nextEntries = [
+        ...index.filter((entry) => entry.resourceId !== target.resourceId),
+        nextEntry,
+      ];
+      const trimmed = await evictCacheEntries(storage, nextEntries, target.resourceId, maxBytes);
+      await storage.writeIndex(trimmed);
+    });
+    if (!isActive()) throw new MobileResourceCancelledError();
     return {
       fileUri: storage.getFileUri(desiredFileName),
       fromCache: false as const,
@@ -600,6 +663,7 @@ export const ensureCachedMobileResource = async (
     };
   } catch (error) {
     await storage.deleteFile(partFileName).catch(() => undefined);
+    if (!isActive()) throw new MobileResourceCancelledError();
     if (error instanceof MobileResourceCancelledError || error instanceof MobileResourceDownloadError) {
       throw error;
     }
@@ -620,12 +684,20 @@ export const getMobileAttachmentCacheBytes = async (
 export const clearMobileAttachmentCache = async (
   deps?: { storage?: MobileAttachmentCacheStorage },
 ): Promise<void> => {
-  const storage = deps?.storage ?? await createExpoAttachmentCacheStorage();
-  const files = await storage.listFiles();
-  for (const file of files) {
-    await storage.deleteFile(file.name).catch(() => undefined);
+  // Logout and manual clearing invalidate late native completions as well.
+  for (const transfer of transfers) {
+    if (transfer.storage !== deps?.storage) continue;
+    transfers.delete(transfer);
+    void transfer.cancel?.();
   }
-  await storage.writeIndex([]).catch(() => undefined);
+  const storage = deps?.storage ?? await createExpoAttachmentCacheStorage();
+  await updateAttachmentCache(async () => {
+    const files = await storage.listFiles();
+    for (const file of files) {
+      await storage.deleteFile(file.name).catch(() => undefined);
+    }
+    await storage.writeIndex([]).catch(() => undefined);
+  });
 };
 
 const shareCachedResource = async (
