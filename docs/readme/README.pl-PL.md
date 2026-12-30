@@ -37,7 +37,7 @@
 EdgeEver to nowoczesna, otwartoźródłowa przestrzeń do notatek i zarządzania wiedzą. Zachowuje wygodę klasycznego, wysoce efektywnego układu trzech paneli (drzewo katalogów · lista notatek · edytor), a jednocześnie daje kontrolę nad danymi i bezpośrednią współpracę z agentami AI.
 
 > [!TIP]
-> **Chcesz korzystać z EdgeEver bez zarządzania serwerami?** **[Wypróbuj za darmo](https://app.edgeever.app/?ref=gh-readme-top)** — zaloguj się i korzystaj od razu z natychmiastowej synchronizacji na nieograniczonej liczbie komputerów, telefonów i w przeglądarce, wraz z automatycznymi aktualizacjami i kopiami odzyskiwania w chmurze.  
+> **[Wypróbuj za darmo](https://app.edgeever.app/?ref=gh-readme-top)** — zaloguj się i korzystaj od razu z natychmiastowej synchronizacji na nieograniczonej liczbie komputerów, telefonów i w przeglądarce, wraz z automatycznymi aktualizacjami i kopiami odzyskiwania w chmurze.  
 > 🎉 **Promocja noworoczna -25%** (do 15.01.2027): ~~$48~~ **$36/rok** ($3/mies., jednorazowy pakiet roczny **bez automatycznego odnawiania** i 14 dni pełnego zwrotu) · [Zobacz cennik](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Wolisz własny hosting?** W pełni open source — wdróż na własnym koncie Cloudflare albo przez Dockera na VPS / NAS ([Instrukcja wdrożenia](#wdrożenie)). Jeśli EdgeEver Ci pomaga, zostaw ⭐ **Star**!

@@ -37,7 +37,7 @@
 EdgeEver ist ein moderner, quelloffener Arbeitsbereich für Notizen und persönliches Wissensmanagement. Es bewahrt den klassischen, hocheffizienten Drei-Spalten-Produktivitäts-Workflow (Verzeichnisbaum · Notizliste · Editor) und bietet gleichzeitig eine offene Datenarchitektur sowie nahtlose KI-Agenten-Integration für vollständige Datenhoheit und intelligente Produktivität.
 
 > [!TIP]
-> **EdgeEver nutzen, ohne Server zu verwalten?** **[Kostenlos testen](https://app.edgeever.app/?ref=gh-readme-top)** – einfach anmelden und sofort unbegrenzte Desktop-, Mobil- und Web-Geräte synchronisieren, inklusive automatischer Updates und Cloud-Wiederherstellungs-Backups.  
+> **[Kostenlos testen](https://app.edgeever.app/?ref=gh-readme-top)** – einfach anmelden und sofort unbegrenzte Desktop-, Mobil- und Web-Geräte synchronisieren, inklusive automatischer Updates und Cloud-Wiederherstellungs-Backups.  
 > 🎉 **Neujahrs-Frühbucherrabatt 25 %** (bis 15.01.2027): ~~$48~~ **$36/Jahr** ($3/Monat, Einmal-Jahrespass **ohne automatische Verlängerung** & 14 Tage Geld-zurück-Garantie) · [Preise ansehen](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Lieber selbst hosten?** Vollständig Open Source – im eigenen Cloudflare-Konto oder per Docker auf VPS / NAS bereitstellen ([Bereitstellungsleitfaden](#bereitstellung)). Wenn dir EdgeEver hilft, freuen wir uns über einen ⭐ **Star**!
