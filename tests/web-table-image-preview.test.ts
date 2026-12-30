@@ -46,3 +46,11 @@ describe("table image attachment actions", () => {
     }
   });
 });
+
+test("shared dialogs fade and scale around a fixed center", () => {
+  const source = readSource("../apps/web/src/components/ui/dialog.tsx");
+  for (const effect of ["fade-in-0", "fade-out-0", "zoom-in-95", "zoom-out-95"]) {
+    expect(source).toContain(effect);
+  }
+  expect(source).not.toMatch(/slide-(in-from|out-to)-(left|top)-1\/2/);
+});
