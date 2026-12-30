@@ -851,6 +851,21 @@
   "clipNotebook": {
     "message": "Notatnik"
   },
+  "newClipNotebook": {
+    "message": "Nowy notatnik"
+  },
+  "createClipNotebook": {
+    "message": "Utwórz"
+  },
+  "cancelClipNotebook": {
+    "message": "Anuluj"
+  },
+  "clipNotebookCreated": {
+    "message": "Utworzono notatnik. Zapisz zmiany, aby przenieść wycinek."
+  },
+  "clipNotebookNameTooLong": {
+    "message": "Nazwa może mieć maksymalnie 80 znaków."
+  },
   "clipTags": {
     "message": "Tagi"
   },
