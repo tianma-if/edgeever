@@ -43,7 +43,6 @@ interface PricingPlan {
 }
 
 const copy: {
-  badge: string;
   title: string;
   passBadge: string;
   launchCta: string;
@@ -61,7 +60,6 @@ const copy: {
   contactLink: string;
 } = isZh
   ? {
-      badge: "EdgeEver Cloud 正式上线 · 新年早鸟 75 折（至 2027-01-15）",
       title: "方案与定价",
       passBadge: "永久 Free 免费起步 · 付费方案一次性按年买断不自动扣费",
       launchCta: "免费开始使用",
@@ -183,7 +181,6 @@ const copy: {
       contactLink: "联系我们",
     }
   : {
-      badge: "EdgeEver Cloud Now Live · New Year Early-Bird 25% Off (Through Jan 15, 2027)",
       title: "Pricing",
       passBadge: "Permanent Free tier · One-time 1-year passes, no auto-renewal",
       launchCta: "Start Free",
@@ -308,16 +305,10 @@ const copy: {
 
 <Container>
   <main class="mx-auto max-w-[1120px] py-8 md:py-12 text-ink-body">
-    <!-- Compact Promo & Guarantee Bar -->
+    <!-- Compact Guarantee Bar -->
     <header class="mx-auto max-w-3xl text-center">
       <h1 class="sr-only">{copy.title}</h1>
-      <div class="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1.5 text-xs font-semibold text-brand-text ring-1 ring-brand-border/70">
-        <span class="h-2 w-2 rounded-full bg-brand"></span>
-        <span>{copy.badge}</span>
-      </div>
-
-      <!-- Annual Pass Badge + Quick Launch Link -->
-      <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
+      <div class="flex flex-wrap items-center justify-center gap-3">
         <div class="inline-flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-semibold text-ink ring-1 ring-black/[0.06]">
           <Icon class="h-4 w-4 text-brand" name="bx:bx-check-shield" aria-hidden="true" />
           <span>{copy.passBadge}</span>
