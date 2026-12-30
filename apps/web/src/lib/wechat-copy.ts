@@ -67,6 +67,13 @@ const headingStyle = (tag: keyof typeof HEADING_LAYOUT, metrics: WeChatMetrics) 
   return `margin: ${layout.margin}; padding: 0; font-family: ${PUBLISH_FONT}; font-size: ${size}px; line-height: ${layout.lineHeight}; font-weight: ${layout.weight}; letter-spacing: ${layout.tracking}; color: ${layout.color};`;
 };
 
+const listMarker = (list: HTMLElement, tag: "ul" | "ol") => {
+  const parent = list.parentElement?.closest("ul, ol");
+  if (!parent) return tag === "ul" ? "disc" : "decimal";
+  if (parent.parentElement?.closest("ul, ol")) return tag === "ul" ? "square" : "lower-roman";
+  return tag === "ul" ? "circle" : "lower-alpha";
+};
+
 const applyLegacyWeChatStyles = (
   root: HTMLElement,
   metrics: WeChatMetrics,
@@ -130,8 +137,6 @@ const applyLegacyWeChatStyles = (
     h5: headingStyle("h5", metrics),
     h6: headingStyle("h6", metrics),
     blockquote: blockquoteStyle,
-    ul: `margin: 0 0 16px; padding-left: 24px; line-height: ${lineHeight}; list-style-type: disc;`,
-    ol: `margin: 0 0 16px; padding-left: 24px; line-height: ${lineHeight}; list-style-type: decimal;`,
     li: `margin: 4px 0; line-height: ${lineHeight}; ${textStyle}`,
     a: `color: ${link}; font-weight: 500; text-decoration: underline; text-underline-offset: 2px;`,
     strong: bold,
@@ -161,6 +166,10 @@ const applyLegacyWeChatStyles = (
   root.querySelectorAll<HTMLElement>("*").forEach((element) => {
     if (element.closest("[data-ee-math]")) return;
     const tagName = element.tagName.toLowerCase();
+    if (tagName === "ul" || tagName === "ol") {
+      element.style.cssText = `margin: 0 0 16px; padding-left: 24px; line-height: ${lineHeight}; list-style-type: ${listMarker(element, tagName)};${element.style.cssText}`;
+      return;
+    }
     const isMergeDivider =
       tagName === "hr" && element.matches("[data-edgeever-merge-divider], .edgeever-merge-divider");
     const quoted = (tagName === "p" || tagName === "li") && element.closest("blockquote");

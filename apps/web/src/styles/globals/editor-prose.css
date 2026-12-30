@@ -884,6 +884,11 @@
   list-style-type: decimal;
 }
 
+.ProseMirror :where(ul, ol) ul { list-style-type: circle; }
+.ProseMirror :where(ul, ol) ol { list-style-type: lower-alpha; }
+.ProseMirror :where(ul, ol) :where(ul, ol) ul { list-style-type: square; }
+.ProseMirror :where(ul, ol) :where(ul, ol) ol { list-style-type: lower-roman; }
+
 .ProseMirror li {
   margin: 0.25rem 0;
 }

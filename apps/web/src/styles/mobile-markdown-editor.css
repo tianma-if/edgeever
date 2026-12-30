@@ -593,6 +593,11 @@ html.dark .edgeever-mobile-tiptap-content a:hover {
   list-style-type: decimal;
 }
 
+.edgeever-mobile-tiptap-content :where(ul, ol) ul { list-style-type: circle; }
+.edgeever-mobile-tiptap-content :where(ul, ol) ol { list-style-type: lower-alpha; }
+.edgeever-mobile-tiptap-content :where(ul, ol) :where(ul, ol) ul { list-style-type: square; }
+.edgeever-mobile-tiptap-content :where(ul, ol) :where(ul, ol) ol { list-style-type: lower-roman; }
+
 .edgeever-mobile-tiptap-content ul[data-type="taskList"] {
   padding-left: 0;
   list-style: none;

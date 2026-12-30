@@ -25,4 +25,12 @@ describe("note prose css sandbox", () => {
     expect(preview).toContain(".edgeever-editor .ProseMirror p { color: #212121; text-indent: 0; margin-top: 0; margin-bottom: 8px; }");
     expect(preview).not.toContain(":root.dark");
   });
+
+  test("the starter stylesheet leaves list markers to each level unless explicitly customized", () => {
+    const defaults = parseCustomCssToStyles(DEFAULT_NOTE_PROSE_CSS);
+    expect(defaults.ul ?? "").not.toContain("list-style");
+    expect(defaults.ol ?? "").not.toContain("list-style");
+    const custom = parseCustomCssToStyles("ol { list-style-type: upper-alpha; }");
+    expect(custom.ol).toContain("list-style-type: upper-alpha");
+  });
 });

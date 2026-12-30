@@ -427,12 +427,15 @@ export const generateCardCss = ({ theme = "glass", fontStyle = "auto", fontSize 
 .edgeever-card-body ul, .edgeever-card-body ol { margin: 0 0 0.75em; padding-left: 1.35em; }
 .edgeever-card-body ul { list-style: disc; }
 .edgeever-card-body ol { list-style: decimal; }
-.edgeever-card-body ul ul { list-style: circle; }
+.edgeever-card-body :where(ul, ol) ul { list-style-type: circle; }
+.edgeever-card-body :where(ul, ol) ol { list-style-type: lower-alpha; }
+.edgeever-card-body :where(ul, ol) :where(ul, ol) ul { list-style-type: square; }
+.edgeever-card-body :where(ul, ol) :where(ul, ol) ol { list-style-type: lower-roman; }
 .edgeever-card-body li { margin: 0.2em 0; }
 .edgeever-card-body li > ul, .edgeever-card-body li > ol { margin: 0.35em 0 0; padding-left: 1.2em; }
 .edgeever-card-body li > p { margin-bottom: 0; }
 .edgeever-card-body ul[data-type="taskList"] { list-style: none; padding: 0; }
-.edgeever-card-body ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 0.5em; }
+.edgeever-card-body ul[data-type="taskList"] > li { display: flex; align-items: flex-start; gap: 0.5em; }
 .edgeever-card-body ul[data-type="taskList"] label { display: inline-flex; flex-shrink: 0; padding-top: 0.4em; }
 .edgeever-card-body ul[data-type="taskList"] input { width: 0.85em; height: 0.85em; margin: 0; accent-color: var(--ee-accent); }
 .edgeever-card-body ul[data-type="taskList"] li > div { min-width: 0; }
