@@ -7,6 +7,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { AuthUser, CloudInstanceInfo, Notebook } from "@edgeever/shared";
 import { toggleMobileMemoSelection } from "@edgeever/shared/mobile-ui";
+import { CreateMemoButton } from "@/components/CreateMemoButton";
 import { MemoListPane } from "@/components/MemoListPane";
 import type { useWorkspaceMutations } from "@/hooks/useWorkspaceMutations";
 import type { useWorkspaceNavigation } from "@/hooks/useWorkspaceNavigation";
@@ -177,6 +178,18 @@ export const WorkspaceSidebarAndList = ({
   onImportMarkdownFiles,
 }: WorkspaceSidebarAndListProps) => {
   const { t } = useTranslation();
+  // The collapsed rail already exposes both actions, unless a plugin replaces it.
+  const railVisible = desktopNotebookSidebarCollapsed && !hideSidebarPane && !plugin.activeSidebarView;
+  const openImport = () => runtime.noteImport.open(undefined, queries.createMemoNotebookId ?? queries.defaultMemoNotebookId ?? "");
+  const createButton = (
+    <CreateMemoButton
+      canCreateMemo={queries.canCreateMemo}
+      isCreatingMemo={mutations.createMemoMutation.isPending}
+      onCreateMemo={mutations.handleCreateMemo}
+      onOpenTemplates={nav.handleOpenTemplates}
+      onOpenImport={openImport}
+    />
+  );
 
   return (
     <>
@@ -264,7 +277,8 @@ export const WorkspaceSidebarAndList = ({
                     onTogglePinnedTag={tagPins.onTogglePinnedTag}
                     onMovePinnedTag={tagPins.onMovePinnedTag}
                     onOpenTemplates={nav.handleOpenTemplates}
-                    onOpenImport={() => runtime.noteImport.open(undefined, queries.createMemoNotebookId ?? queries.defaultMemoNotebookId ?? "")}
+                    onOpenImport={openImport}
+                    desktopCreateButton={hideMemoListPane && !railVisible ? createButton : null}
                     pluginHost={plugin.pluginHost}
                     onOpenPluginManager={nav.handleOpenPluginManager}
                     onOpenSettings={nav.handleOpenSettings}
@@ -310,6 +324,7 @@ export const WorkspaceSidebarAndList = ({
         )}
       >
         <MemoListPane
+          desktopCreateButton={!hideMemoListPane && !railVisible ? createButton : null}
           notebook={selectedTag ? null : queries.selectedNotebook}
           selectedTag={selectedTag}
           notebooks={queries.notebooks}

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 
 const source = [
+  readFileSync(new URL("./CreateMemoButton.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./notebook-pane/SidebarPrimitives.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./notebook-pane/SyncStatusBar.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./NotebookPane.tsx", import.meta.url), "utf8"),
@@ -103,7 +104,8 @@ test("groups create-menu entries consistently across desktop and mobile without 
 
   expect(createTypeMenu).toContain('t("noteImport.importNotes")');
   expect(createTypeMenu).toContain("onSelect={onOpenImport}");
-  expect(workspace).toContain("onOpenImport={() => runtime.noteImport.open(");
+  expect(workspace).toContain("const openImport = () => runtime.noteImport.open(");
+  expect(workspace.match(/onOpenImport=\{openImport\}/g)).toHaveLength(2);
   expect(createTypeMenu).not.toContain("DiagramBetaBadge");
   expect(createTypeMenu).not.toContain("Beta");
 });

@@ -6,6 +6,7 @@ import { I18nextProvider } from "react-i18next";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { zhCN } from "../../../../packages/shared/src/i18n/zh-CN.ts";
+import { CreateMemoButton } from "./CreateMemoButton.tsx";
 import { MemoListPane } from "./MemoListPane.tsx";
 
 // React DOM probes input-event support at module load; expose a DOM with `oninput`
@@ -37,6 +38,7 @@ await i18n.init({ lng: "zh-CN", resources: { "zh-CN": { translation: zhCN } } })
 const queryClient = new QueryClient();
 
 const committedSearches = [];
+const created = [];
 let currentSearch = "";
 const renderPane = () => createElement(
   QueryClientProvider,
@@ -48,6 +50,13 @@ const renderPane = () => createElement(
       TooltipProvider,
       null,
       createElement(MemoListPane, {
+        desktopCreateButton: createElement(CreateMemoButton, {
+          canCreateMemo: true,
+          isCreatingMemo: false,
+          onCreateMemo: (...args) => created.push(args),
+          onOpenTemplates: () => {},
+          onOpenImport: () => {},
+        }),
         notebooks: [],
         notebook: null,
         selectedTag: null,
@@ -135,6 +144,14 @@ try {
   await act(async () => {
     root.render(renderPane());
   });
+
+  const create = window.document.querySelector(".edgeever-create-memo-split button");
+  assert.ok(create, "desktop creation stays available in the empty list");
+  await act(async () => create.click());
+  assert.deepEqual(created, [[]], "create one plain memo without passing the click event");
+  const emptyAction = [...window.document.querySelectorAll("button")].find(button =>
+    button !== create && button.textContent.trim() === i18n.t("memoList.newMemo"));
+  assert.ok(emptyAction?.classList.contains("lg:hidden"), "the secondary empty-list action is mobile-only");
 
   const input = window.document.querySelectorAll('input[role="searchbox"]')[0];
   assert.ok(input, "expected desktop searchbox input");
