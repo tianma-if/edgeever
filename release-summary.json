@@ -1,5 +1,5 @@
 {
-  "version": "2.83.0",
+  "version": "2.84.0",
   "changes": {
     "en-US": [
       "Raise the structured table row limit to 20,000 with server-side paged queries and lightweight backups, and exclude skipped shared-table revisions from backup state counts.",
@@ -15,6 +15,7 @@
       "Refine Markdown table styling in the editor by removing row hover highlights and aligning zebra stripe shading.",
       "Improve multi-attachment handling in structured tables and center the share dialog transition animation. Thanks to @sivdead (#1348).",
       "Support rotating API tokens in place while preserving name, permissions, and notebook scopes and immediately revoking the previous secret. Thanks to @AdoShan (#1355).",
+      "Mark one-shot desktop ACP plugin tasks as ephemeral sessions for Codex so background tasks no longer clutter the recent threads list.",
       "Support creating new notebooks inline directly from the Web Clipper editor. Thanks to @hexwander (#1345).",
       "Show Pro upgrade prompts for public sharing and custom handle settings on the Free cloud tier.",
       "Retire the legacy public demo entry across clients and API in favor of cloud account or self-hosted sign-in.",
@@ -39,6 +40,7 @@
       "优化编辑器内 Markdown 表格样式，移除行悬停背景色并统一斑马纹配色。",
       "优化多维表格多附件查看与操作体验，并统一共享弹窗的居中过渡动画。感谢 @sivdead（#1348）。",
       "设置页支持原地轮换 API Token，保留原有名称、权限与笔记本范围的同时立即使旧密钥失效。感谢 @AdoShan（#1355）。",
+      "桌面端一次性 ACP 插件后台任务为 Codex 标记临时会话，避免占用「最近」会话列表。",
       "网页剪藏扩展支持在剪藏编辑器中直接创建新笔记本并自动选中。感谢 @hexwander（#1345）。",
       "云端免费版在公开分享和个性域名句柄设置处新增 Pro 升级引导提示。",
       "移除全端登录页及服务端的旧公开演示入口，统一通过云端账号或自建服务登录。",
@@ -63,6 +65,7 @@
       "エディタ内の Markdown テーブル表示を調整し、行ホバー背景を削除して縞模様の配色を統一しました。",
       "構造化テーブルでの複数添付ファイル操作と共有ダイアログの中央表示アニメーションを改善しました。",
       "名前・権限・対象ノートブックを保持したまま API トークンをその場でローテーションし、旧トークンを即時無効化できるようになりました。",
+      "デスクトップ版の一回限り ACP プラグインバックグラウンドタスクを Codex で一時セッションとして扱い、最近の履歴一覧を圧迫しないようにしました。",
       "Web Clipper の編集画面から新しいノートブックを直接作成できるようになりました。",
       "クラウドの無料プランにおいて、公開共有およびカスタムハンドル設定に Pro アップグレード案内を表示するようにしました。",
       "各クライアントおよび API から旧公開デモ導線を終了し、クラウドアカウントまたはセルフホストでのサインインに統一しました。",
