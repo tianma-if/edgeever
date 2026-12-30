@@ -559,6 +559,7 @@ describe("Structured Table 20k scale, pagination, retention & benchmarks (#1337)
     registerBackupRoutes(app, deps);
     const client = createEdgeEverClient({ baseUrl: "https://backup.local", fetch: (input, init) => app.fetch(new Request(input, init), { storage: { db } }) });
     const state = await client.getJsonBackupState();
+    expect(state.counts.revisions).toBe(0);
     const read = (q) => client.getJsonBackupData(state, q);
 
     const zipBlob = await createEdgeEverZip({

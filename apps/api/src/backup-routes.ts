@@ -178,7 +178,11 @@ const readBackupState = (database: DatabaseAdapter, workspaceId: string) => data
   `SELECT w.created_at AS identity, CAST(w.backup_revision AS TEXT) AS backup_revision,
      (SELECT COUNT(*) FROM notebooks WHERE workspace_id = w.id AND is_deleted = 0) AS notebooks,
      (SELECT COUNT(*) FROM memos WHERE workspace_id = w.id AND is_deleted = 0) AS memos,
-     (SELECT COUNT(*) FROM memo_revisions r JOIN memos m ON m.id = r.memo_id WHERE m.workspace_id = w.id AND m.is_deleted = 0) AS revisions,
+     (SELECT COUNT(*) FROM memo_revisions r
+      JOIN memos m ON m.id = r.memo_id
+      JOIN memo_contents_for_read mc ON mc.memo_id = m.id
+      WHERE m.workspace_id = w.id AND m.is_deleted = 0
+        AND (NOT EXISTS(SELECT 1 FROM ee_table_activation WHERE id = 1) OR mc.shared_table_revision IS NULL)) AS revisions,
      (SELECT COUNT(*) FROM resources r JOIN memos m ON m.id = r.memo_id WHERE m.workspace_id = w.id AND m.is_deleted = 0 AND r.is_deleted = 0) AS resources,
      (SELECT COUNT(*) FROM ai_prompt_templates WHERE workspace_id = w.id) AS prompts,
      EXISTS(SELECT 1 FROM ee_table_activation WHERE id = 1) AS table_active
