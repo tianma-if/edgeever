@@ -51,3 +51,11 @@ body:
         - System: Android
     validations:
       required: true
+  - type: checkboxes
+    id: pr-willingness
+    attributes:
+      label: Pull Request
+      description: Optional. Check this if you would like to submit a PR for this feature.
+      options:
+        - label: I am willing to submit a PR to implement this feature
+          required: false

@@ -77,3 +77,11 @@ body:
     validations:
       required: false
       accept: ".png,.jpg,.jpeg,.gif,.webp,.mp4,.mov,.webm"
+  - type: checkboxes
+    id: pr-willingness
+    attributes:
+      label: Pull Request
+      description: Optional. Check this if you would like to submit a PR for this issue so our automation leaves it to you.
+      options:
+        - label: I am willing to submit a PR to fix this issue
+          required: false
