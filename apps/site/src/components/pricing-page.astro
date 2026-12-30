@@ -19,7 +19,11 @@ const privacyHref = getLocalizedPath(siteLocale, "/privacy");
 const refundHref = getCanonicalContentPath(siteLocale, "/refund");
 const contactHref = getLocalizedPath(siteLocale, "/contact");
 const pricingCloudAppHref = `${OFFICIAL_LINKS.cloudApp}?ref=site-pricing`;
+const pricingCloudProHref = `${OFFICIAL_LINKS.cloudApp}?ref=site-pricing-pro`;
+const pricingCloudUltraHref = `${OFFICIAL_LINKS.cloudApp}?ref=site-pricing-ultra`;
 const pricingCloudBillingHref = `${OFFICIAL_LINKS.cloudBilling}?ref=site-pricing`;
+const pricingCloudBillingProHref = `${OFFICIAL_LINKS.cloudBilling}?ref=site-pricing-pro`;
+const pricingCloudBillingUltraHref = `${OFFICIAL_LINKS.cloudBilling}?ref=site-pricing-ultra`;
 
 interface PricingPlan {
   id: string;
@@ -51,6 +55,8 @@ const copy: {
   plans: PricingPlan[];
   promisesTitle: string;
   promises: { title: string; desc: string }[];
+  faqTitle: string;
+  faqs: { q: string; a: string }[];
   startBadge: string;
   startTitle: string;
   startSubtitle: string;
@@ -68,8 +74,8 @@ const copy: {
       badge: "EdgeEver Cloud 正式上线 · 新年早鸟 75 折（至 2027-01-15）",
       title: "简单透明的定价，开源永不阉割",
       subtitle:
-        "不想折腾 Cloudflare / Docker 部署与运维？选择官方托管云——独立实例、全端不限设备同步、自动更新与云端恢复兜底。新用户一键登录即享 30 天免费试用，所有付费方案均为一次性按年买断、不自动续费，随时可导出原生 ZIP 无损迁回 100% 免费自托管。",
-      passBadge: "30 天免费试用 · 一次性按年买断不自动扣费",
+        "不想折腾 Cloudflare / Docker 部署与个人域名？选择官方托管云——独立实例、全端不限设备同步、自动更新与云端恢复兜底。新用户登录即享 30 天免费试用，所有付费方案均为一次性按年买断、不自动续费，随时可导出原生 ZIP 无损迁回 100% 免费自托管。",
+      passBadge: "提供 30 天免费试用 · 一次性按年买断不自动扣费",
       launchCta: "立即免费试用",
       demoCta: "或先体验在线 Live Demo",
       popularBadge: "推荐主力",
@@ -96,7 +102,7 @@ const copy: {
             "不限笔记数、不限设备同步数量",
             "内置 Remote MCP、桌面 ACP 与 AI BYOK",
             "随时原生 ZIP 完整导出与双向迁移",
-            "自行管理服务器、存储配额与数据备份",
+            "使用个人 Cloudflare 账号与域名，或自有 VPS / NAS 托管",
           ],
         },
         {
@@ -108,20 +114,20 @@ const copy: {
           originalPrice: "¥128",
           promoTag: "新年早鸟 75 折",
           sub: "折合 ¥8.0/月 · 结算自动应用 75 折（至 2027-01-15）· 海外 $36/年（原价 $48）",
-          cta: "免费试用 30 天 · 开通 Pro",
-          ctaHref: pricingCloudBillingHref,
+          cta: "免费试用 Pro",
+          ctaHref: pricingCloudProHref,
           ctaExternal: true,
-          secondaryLabel: "或直接进入云端工作区",
-          secondaryHref: pricingCloudAppHref,
+          secondaryLabel: "或直接以早鸟价开通",
+          secondaryHref: pricingCloudBillingProHref,
           secondaryExternal: true,
           highlighted: true,
           features: [
-            "新用户享 30 天完整免费试用，一键登录即刻开通",
+            "新用户登录即开免费试用空间，体验后再决定升级",
             "独立托管实例与物理隔离 SQLite 分库",
             "不限设备同步数量、不限笔记数与稳定 Remote MCP",
             "10 GB 云端存储空间（单文件上限 1 GiB）",
             "独立公开分享域名（*.edgeever.link）与知识库站点 / 表单",
-            "云端防误删恢复兜底 + 桌面端自动本地加密备份",
+            "云端防误删恢复兜底，历史付费用户到期永不自动删数据",
             "支持微信支付 / Google Pay / 信用卡 · 14 天无理由全额退款",
           ],
         },
@@ -134,18 +140,17 @@ const copy: {
           originalPrice: "¥258",
           promoTag: "新年早鸟 75 折",
           sub: "折合 ¥16.1/月 · 结算自动应用 75 折（至 2027-01-15）· 海外 $72/年（原价 $96）",
-          cta: "免费试用 30 天 · 开通 Ultra",
-          ctaHref: pricingCloudBillingHref,
+          cta: "免费试用 Ultra",
+          ctaHref: pricingCloudUltraHref,
           ctaExternal: true,
-          secondaryLabel: "或直接进入云端工作区",
-          secondaryHref: pricingCloudAppHref,
+          secondaryLabel: "或直接以早鸟价开通",
+          secondaryHref: pricingCloudBillingUltraHref,
           secondaryExternal: true,
           highlighted: false,
           features: [
-            "包含 Pro 全部托管、全端同步与公开分享权益",
+            "包含 Pro 全部托管、全端同步、公开分享与到期永不删数权益",
             "50 GB 云端存储空间（单文件上限 1 GiB）",
             "更高 API / MCP 速率配额与每日调用上限（10,000 次/日）",
-            "支持绑定自定义同步域名与自定义公开分享域名",
             "30 天时间点恢复兜底（PITR）",
             "可选挂载外部 S3 / R2 / OSS 对象存储",
             "包含 EdgeEver Pro Creator Suite · 14 天无理由全额退款",
@@ -159,19 +164,38 @@ const copy: {
           desc: "官方云与社区版运行同一套 AGPL-3.0 核心，绝不通过阉割自托管功能来逼迫付费。",
         },
         {
-          title: "数据零锁定 · 绝不训练 AI",
-          desc: "随时一键导出原生 ZIP（Markdown + 附件 + 结构化元数据）；绝不使用用户笔记训练任何 AI 模型。",
+          title: "数据零锁定 · 到期永不删数",
+          desc: "随时一键导出原生 ZIP（Markdown + 附件 + 结构化元数据）；历史付费用户到期后永不自动删数据，且绝不用你的笔记训练 AI。",
         },
         {
           title: "14 天无理由全额退款",
           desc: "购买或续费后 14 天内不满意可申请全额退款；到期前邮件提醒手动续费，绝无静默扣款。",
         },
       ],
-      startBadge: "30 秒开通独立云端空间",
-      startTitle: "现在就开始 30 天免费试用",
+      faqTitle: "常见问题",
+      faqs: [
+        {
+          q: "试用期包含哪些内容？到期不续费会删掉我的笔记吗？",
+          a: "新用户注册即享 30 天免费试用（含 512 MiB 存储空间，单文件上限 100 MiB；为防滥用暂不开放公开分享）。历史付费用户到期后会进入宽限期与只读导出期，笔记与附件永不自动删除，随时可导出完整 ZIP 或续费秒恢复。",
+        },
+        {
+          q: "以后不想用官方云了，能迁回 Cloudflare 或 Docker 自托管吗？",
+          a: "可以。官方云与开源自托管运行同一套 AGPL-3.0 核心代码，随时可在应用内一键导出原生 ZIP 档案（完整保留目录层级、Markdown、多维表格与附件），无损导入个人自建实例。",
+        },
+        {
+          q: "支持哪些支付方式？会不会自动续费？能开发票/收据吗？",
+          a: "在线收款由 Paddle 处理，支持微信支付、Google Pay 与国际信用卡。所有方案均为单次 1 年买断，绝不自动续费；下单后 Paddle 会自动发送合规账单收据，并支持 14 天无理由全额退款。",
+        },
+        {
+          q: "Pro 和 Ultra 的核心区别是什么？中途可以升级吗？",
+          a: "Pro（10 GB）满足绝大多数个人主力知识库需求；Ultra（50 GB）提供 5 倍存储、更高 API / MCP 日配额（10,000 次/日）、可选挂载外部 S3 / R2 / OSS、30 天时间点恢复，并包含后续 EdgeEver Pro Creator Suite。随时可在云端控制台升级。",
+        },
+      ],
+      startBadge: "1 分钟开通独立云端空间",
+      startTitle: "准备好开启你的专属云端知识库了吗？",
       startSubtitle:
         "支持 Google、Apple ID 或 GitHub 一键登录，自动分配独立托管实例并同步到全平台客户端。2027 年 1 月 15 日前升级 Pro / Ultra 结算自动享 75 折新年早鸟价（优惠码 NEWYEAR2027）。",
-      startPrimaryCta: "进入 EdgeEver Cloud（免费试用 30 天）",
+      startPrimaryCta: "进入 EdgeEver Cloud",
       startSecondaryCta: "直接前往套餐结算",
       startFootnotes: [
         "支持微信支付、Google Pay 与国际信用卡",
@@ -190,9 +214,9 @@ const copy: {
       badge: "EdgeEver Cloud Now Live · New Year Early-Bird 25% Off (Through Jan 15, 2027)",
       title: "Simple, transparent pricing. Open source stays 100% free.",
       subtitle:
-        "Skip server setup, SSL, and backup maintenance with our official managed cloud—isolated workspaces, unlimited device sync, automatic updates, and always-on Remote MCP. Start with a 30-day free trial; annual passes are one-time purchases with zero auto-renewal, and you can export a lossless native ZIP anytime.",
+        "Skip Cloudflare setup, custom domains, and server maintenance with Official Cloud—isolated workspaces, unlimited device sync, automatic updates, and always-on Remote MCP. Includes a 30-day free trial; annual passes are one-time purchases with zero auto-renewal, and you can export a lossless native ZIP anytime.",
       passBadge: "30-day free trial · One-time 1-year pass, no auto-renewal",
-      launchCta: "Start 30-Day Free Trial",
+      launchCta: "Start Free Trial",
       demoCta: "or try Live Demo first",
       popularBadge: "Most Popular",
       plans: [
@@ -218,7 +242,7 @@ const copy: {
             "Unlimited notes and unlimited synced devices",
             "Built-in Remote MCP, desktop ACP, and AI BYOK",
             "Lossless native ZIP export and import anytime",
-            "Self-managed hosting, quotas, and backups",
+            "Runs on your own Cloudflare account & domain, or private VPS / NAS",
           ],
         },
         {
@@ -230,44 +254,43 @@ const copy: {
           originalPrice: "$48",
           promoTag: "New Year · 25% off",
           sub: "$3/mo equivalent · Auto-applied through Jan 15, 2027 (reg. $48/yr) · No auto-renewal",
-          cta: "Start 30-Day Free Trial · Get Pro",
-          ctaHref: pricingCloudBillingHref,
+          cta: "Try Pro Free",
+          ctaHref: pricingCloudProHref,
           ctaExternal: true,
-          secondaryLabel: "or open cloud workspace directly",
-          secondaryHref: pricingCloudAppHref,
+          secondaryLabel: "or buy Early-Bird pass directly",
+          secondaryHref: pricingCloudBillingProHref,
           secondaryExternal: true,
           highlighted: true,
           features: [
-            "30-day free trial with instant workspace setup",
+            "Instant private trial workspace on sign-in — upgrade only when ready",
             "Dedicated isolated tenant workspace",
             "Unlimited synced devices, unlimited notes, and 24/7 Remote MCP",
             "10 GB cloud storage (1 GiB max per file)",
             "Isolated public share domain (*.edgeever.link) for notes, sites & forms",
-            "Cloud recovery safeguard + automatic local encrypted desktop backups",
+            "Cloud recovery safeguard — paid users’ data is never auto-deleted after expiry",
             "Cards, Google Pay & WeChat Pay · 14-day no-questions-asked full refund",
           ],
         },
         {
           id: "ultra",
           name: "Ultra",
-          tagline: "5x storage, higher API/MCP limits, custom domains, and external S3 for power users.",
+          tagline: "5x storage, higher API/MCP limits, external S3, and creator tools for power users.",
           price: "$72",
           unit: "/ year",
           originalPrice: "$96",
           promoTag: "New Year · 25% off",
           sub: "$6/mo equivalent · Auto-applied through Jan 15, 2027 (reg. $96/yr) · No auto-renewal",
-          cta: "Start 30-Day Free Trial · Get Ultra",
-          ctaHref: pricingCloudBillingHref,
+          cta: "Try Ultra Free",
+          ctaHref: pricingCloudUltraHref,
           ctaExternal: true,
-          secondaryLabel: "or open cloud workspace directly",
-          secondaryHref: pricingCloudAppHref,
+          secondaryLabel: "or buy Early-Bird pass directly",
+          secondaryHref: pricingCloudBillingUltraHref,
           secondaryExternal: true,
           highlighted: false,
           features: [
-            "Everything in Pro with unlimited devices & MCP",
+            "Everything in Pro, including never-deleted data after expiry",
             "50 GB cloud storage (1 GiB max per file)",
             "Higher API / MCP rate limits & daily request quota (10,000/day)",
-            "Custom domain support for private sync and public sharing",
             "30-day point-in-time recovery safeguard (PITR)",
             "Optional external S3 / Cloudflare R2 storage mount",
             "Includes EdgeEver Pro Creator Suite · 14-day full refund guarantee",
@@ -281,19 +304,38 @@ const copy: {
           desc: "EdgeEver managed hosting runs the exact same AGPL-3.0 core as the self-hosted edition—we never cripple self-hosting to push upgrades.",
         },
         {
-          title: "Zero Lock-In · Never Trained on Your Notes",
-          desc: "Export a full lossless ZIP (Markdown, attachments, structured tables) anytime. Your notes are never used to train AI models.",
+          title: "Zero Lock-In · Data Never Auto-Deleted",
+          desc: "Export a full lossless ZIP (Markdown, attachments, structured tables) anytime. Paid users’ data is never auto-deleted after expiry, and your notes never train AI.",
         },
         {
           title: "14-Day Full Refund Guarantee",
           desc: "Request a full refund within 14 calendar days of purchase. We email you before expiry to renew manually—never any surprise auto-charges.",
         },
       ],
-      startBadge: "Ready in 30 Seconds",
-      startTitle: "Start your 30-day free trial today",
+      faqTitle: "Frequently asked questions",
+      faqs: [
+        {
+          q: "What’s included in the free trial, and what happens if I don’t renew?",
+          a: "New accounts include a 30-day free trial (512 MiB storage, 100 MiB max file size; public sharing is disabled during trial to prevent abuse). For paid users, expired accounts move to a grace and read-only export state—your notes and attachments are never auto-deleted, and you can export a full ZIP or renew anytime.",
+        },
+        {
+          q: "Can I migrate from Official Cloud back to self-hosting later?",
+          a: "Yes. Official Cloud and self-hosted deployments run the exact same AGPL-3.0 core. Export a lossless native ZIP (folders, Markdown, tables, and attachments) in one click and import it straight into your own Cloudflare or Docker instance.",
+        },
+        {
+          q: "What payment methods are accepted, and will I be auto-charged?",
+          a: "Payments are processed by Paddle (cards, Google Pay, and WeChat Pay) with automatic tax invoices/receipts. Every plan is a one-time 1-year pass with zero auto-renewal and a 14-day full refund guarantee.",
+        },
+        {
+          q: "What’s the difference between Pro and Ultra, and can I upgrade later?",
+          a: "Pro (10 GB) fits most personal knowledge bases. Ultra (50 GB) adds 5x storage, higher API/MCP daily limits (10,000/day), optional external S3/R2 storage, 30-day PITR, and the upcoming EdgeEver Pro Creator Suite. You can upgrade anytime from your cloud console.",
+        },
+      ],
+      startBadge: "Ready in 1 Minute",
+      startTitle: "Ready for your private cloud workspace?",
       startSubtitle:
         "Sign in with Google, Apple ID, or GitHub to provision your private workspace and sync across every device. New Year Early-Bird 25% off (code NEWYEAR2027) is automatically applied at checkout through January 15, 2027.",
-      startPrimaryCta: "Open EdgeEver Cloud (30-Day Free Trial)",
+      startPrimaryCta: "Open EdgeEver Cloud",
       startSecondaryCta: "Go to Billing & Plans",
       startFootnotes: [
         "Cards, Google Pay & WeChat Pay via Paddle",
@@ -451,6 +493,21 @@ const copy: {
             <div class="rounded-2xl bg-white p-6 ring-1 ring-black/[0.04]">
               <h3 class="font-display text-base font-bold text-ink">{item.title}</h3>
               <p class="mt-2 text-sm leading-6 text-ink-muted">{item.desc}</p>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="mt-14" aria-label={copy.faqTitle}>
+      <h2 class="font-display text-xl sm:text-2xl font-bold text-ink text-center">{copy.faqTitle}</h2>
+      <div class="mt-7 grid gap-5 md:grid-cols-2">
+        {
+          copy.faqs.map((item) => (
+            <div class="rounded-2xl bg-white p-6 ring-1 ring-black/[0.06] shadow-[0_6px_20px_rgba(15,23,42,0.03)]">
+              <h3 class="font-display text-base font-bold text-ink">{item.q}</h3>
+              <p class="mt-2.5 text-sm leading-6 text-ink-muted">{item.a}</p>
             </div>
           ))
         }

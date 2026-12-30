@@ -101,7 +101,7 @@ const FEATURE_LIST_ZH = [
   "多模态富笔记：6 视图 AI 多维表格（表格/看板/日历/画廊/列表/图表，含公式、自动化、行笔记与公开表单）、Excalidraw 白板、节点插图思维导图、Mermaid 架构图、信息图与海报画布",
   "20+ 平台浏览器剪藏扩展，支持开放外部连接器协议与印象笔记 / Obsidian / Notion / 思源 / flomo / Joplin / Word（.docx） / CSV & XLSX 一键迁移",
   "内置原生 Remote MCP 与桌面端 ACP 协议（支持 Codex、Claude Code、Antigravity、OpenCode 等 11 款本机 Agent），以及内置录音自动转写、官方插件市场与跨端自动同步",
-  "全平台（Web / macOS / Windows / Linux / iOS / Android）离线优先瞬时同步，支持 Cloudflare 免费托管或 Docker 自托管",
+  "全平台（Web / macOS / Windows / Linux / iOS / Android）离线优先瞬时同步，支持官方托管云开箱即用，或免费自托管于 Cloudflare / Docker",
 ];
 
 const FEATURE_LIST_EN = [
@@ -109,7 +109,7 @@ const FEATURE_LIST_EN = [
   "Multi-modal rich notes: 6-view AI multi-dimensional tables (Grid, Board, Calendar, Gallery, List, Chart) with formulas, automations, row notes & public forms, Excalidraw whiteboards, node-image mind maps, Mermaid diagrams, infographics, and canvas posters",
   "Browser Web Clipper for 20+ platforms, an open external connector protocol, and one-click import from Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown, and CSV / XLSX",
   "Built-in native Remote MCP and desktop ACP protocols (11 local agents including Codex, Claude Code, Antigravity, and OpenCode), plus built-in voice recording with auto-transcription, an official plugin marketplace, and cross-device plugin auto-sync",
-  "Offline-first instant sync across Web, macOS, Windows, Linux, iOS, and Android; free to host on Cloudflare or self-host via Docker",
+  "Offline-first instant sync across Web, macOS, Windows, Linux, iOS, and Android; ready on Official Cloud or free to self-host on Cloudflare / Docker",
 ];
 
 export interface BreadcrumbInput {
@@ -185,11 +185,29 @@ export function buildHomeJsonLd(locale: SiteLocale, siteOrigin = SITE_ORIGIN) {
       installUrl: OFFICIAL_LINKS.releasesLatest,
       image: `${siteOrigin}/icon-512.png`,
       author: { "@id": `${siteOrigin}/#organization` },
-      offers: {
-        "@type": "Offer",
-        price: "0",
-        priceCurrency: "USD",
-      },
+      offers: [
+        {
+          "@type": "Offer",
+          name: isZh ? "开源自托管（AGPL-3.0）" : "Open-Source Self-Hosted (AGPL-3.0)",
+          price: "0",
+          priceCurrency: "USD",
+          url: pageUrl,
+        },
+        {
+          "@type": "Offer",
+          name: "EdgeEver Cloud Pro",
+          price: isZh ? "128" : "48",
+          priceCurrency: isZh ? "CNY" : "USD",
+          url: `${siteOrigin}${getCanonicalContentPath(locale, "/pricing")}`,
+        },
+        {
+          "@type": "Offer",
+          name: "EdgeEver Cloud Ultra",
+          price: isZh ? "258" : "96",
+          priceCurrency: isZh ? "CNY" : "USD",
+          url: `${siteOrigin}${getCanonicalContentPath(locale, "/pricing")}`,
+        },
+      ],
       sameAs: [
         OFFICIAL_LINKS.github,
         OFFICIAL_LINKS.googlePlay,

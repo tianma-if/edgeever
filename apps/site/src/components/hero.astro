@@ -2,11 +2,13 @@
 import { getHeroImage } from "@/assets/hero";
 import { Icon } from "astro-icon/components";
 import { homeEditorialCopy, type PlatformId } from "@/data/home-editorial";
+import { getCanonicalContentPath } from "@/data/seo";
 import { getLocalizedPath, getSiteLocale } from "@/i18n";
 
 const locale = getSiteLocale(Astro.url.pathname);
 const copy = homeEditorialCopy[locale].hero;
 const heroProductImage = getHeroImage(locale);
+const pricingHref = `${getCanonicalContentPath(locale, "/pricing")}?ref=site-hero`;
 
 const iosHref =
   locale === "ja"
@@ -55,7 +57,7 @@ const platformMeta: Record<PlatformId, { icon: string; href: string; extraHref?:
   linux: { icon: "simple-icons:linux", href: "https://github.com/tianma-if/edgeever/releases/latest" },
   ios: { icon: "bx:bx-mobile", href: iosHref },
   android: { icon: "bx:bxl-android", href: androidHref },
-  web: { icon: "bx:bx-globe", href: "https://demo.edgeever.org" },
+  web: { icon: "bx:bx-globe", href: "https://app.edgeever.app/?ref=site-hero-web" },
   clipper: {
     icon: "bx:bx-extension",
     href: "https://chromewebstore.google.com/detail/edgeever-web-clipper/gjadpfmanienmlofajibkfkkpfdkclgo",
@@ -186,6 +188,16 @@ const focusRingClass =
       <!-- Primary CTA Row -->
       <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
         <a
+          href="https://app.edgeever.app/?ref=site-hero"
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`inline-flex h-11 items-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-brand-hover ${focusRingClass}`}
+        >
+          <Icon name="bx:bx-cloud" class="h-4 w-4" aria-hidden="true" />
+          <span>{copy.cloudCta}</span>
+        </a>
+
+        <a
           id="hero-platform-primary-btn"
           href={defaultPlatform.href}
           target="_blank"
@@ -207,16 +219,6 @@ const focusRingClass =
         </a>
 
         <a
-          href="https://demo.edgeever.org"
-          target="_blank"
-          rel="noopener noreferrer"
-          class={`inline-flex h-11 items-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-brand-hover ${focusRingClass}`}
-        >
-          <Icon name="bx:bx-show" class="h-4 w-4" aria-hidden="true" />
-          <span>{copy.demoCta}</span>
-        </a>
-
-        <a
           href="https://github.com/tianma-if/edgeever"
           target="_blank"
           rel="noopener noreferrer"
@@ -229,6 +231,27 @@ const focusRingClass =
             <Icon name="bx:bxs-star" class="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
             <span data-github-stars>--</span>
           </span>
+        </a>
+      </div>
+
+      <!-- Quiet Secondary Links: Pricing & Live Demo -->
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs sm:text-[13.5px] text-ink-muted">
+        <a
+          href={pricingHref}
+          class={`inline-flex items-center gap-1 font-medium text-brand-text hover:text-ink transition-colors rounded-md ${focusRingClass}`}
+        >
+          <span>{copy.pricingLinkLabel}</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <span class="text-black/15" aria-hidden="true">·</span>
+        <a
+          href="https://demo.edgeever.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`inline-flex items-center gap-1 font-medium text-ink-muted hover:text-ink transition-colors rounded-md ${focusRingClass}`}
+        >
+          <Icon name="bx:bx-show" class="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{copy.demoCta}</span>
         </a>
       </div>
 

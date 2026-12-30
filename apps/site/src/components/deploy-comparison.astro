@@ -1,10 +1,12 @@
 ---
 import { Icon } from "astro-icon/components";
 import { homeEditorialCopy } from "@/data/home-editorial";
+import { getCanonicalContentPath } from "@/data/seo";
 import { getLocalizedPath, getSiteLocale } from "@/i18n";
 
 const locale = getSiteLocale(Astro.url.pathname);
 const copy = homeEditorialCopy[locale].deploy;
+const pricingHref = `${getCanonicalContentPath(locale, "/pricing")}?ref=site-home-deploy`;
 const installCommand = "curl -fsSL https://edgeever.org/install.sh | bash";
 const focusRingClass =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2";
@@ -22,8 +24,81 @@ const focusRingClass =
       </p>
     </div>
 
-    <!-- Bear-Style Dual-Column Comparison (Flat White Left + Elevated Floating Card Right) -->
-    <div class="mt-14 sm:mt-20 grid grid-cols-1 gap-10 md:grid-cols-2 md:items-stretch">
+    <!-- Featured Official Cloud Card -->
+    <div class="mt-12 sm:mt-16 rounded-[32px] sm:rounded-[38px] bg-white p-7 sm:p-10 shadow-[0_20px_55px_rgba(35,122,115,0.10)] ring-2 ring-brand/25">
+      <div class="grid grid-cols-1 gap-8 md:grid-cols-12 md:items-center">
+        <div class="md:col-span-7">
+          <div class="flex flex-wrap items-center gap-3">
+            <h3 class="font-display text-3xl sm:text-[34px] font-bold tracking-tight text-ink">
+              {copy.cloud.title}
+            </h3>
+            <span class="rounded-md bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand-text ring-1 ring-brand-border/70">
+              {copy.cloud.badge}
+            </span>
+          </div>
+          <p class="mt-3 text-sm sm:text-[15px] leading-relaxed text-ink-muted">
+            {copy.cloud.tagline}
+          </p>
+
+          <ul class="mt-6 space-y-2.5">
+            {
+              copy.cloud.points.map((point) => (
+                <li class="flex items-start gap-2.5 text-[14.5px] leading-relaxed text-ink-body">
+                  <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-brand/50 text-brand">
+                    <Icon name="bx:bx-check" class="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span>{point}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        <div class="md:col-span-5 md:border-l md:border-black/[0.06] md:pl-8 flex flex-col justify-between">
+          <div>
+            <span class="inline-flex items-center rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-text ring-1 ring-brand-border/70">
+              {copy.cloud.promoTag}
+            </span>
+            <div class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span class="font-display text-4xl font-bold tracking-tight text-ink">
+                {copy.cloud.price}
+              </span>
+              <span class="text-sm font-medium text-ink-muted">
+                {copy.cloud.unit}
+              </span>
+              <span class="text-base font-medium text-ink-muted/75 line-through decoration-ink-muted/60">
+                {copy.cloud.originalPrice}
+              </span>
+            </div>
+            <p class="mt-2.5 text-xs leading-relaxed text-ink-muted">
+              {copy.cloud.priceNote}
+            </p>
+          </div>
+
+          <div class="mt-6 flex flex-col gap-2.5">
+            <a
+              href="https://app.edgeever.app/?ref=site-home-deploy"
+              target="_blank"
+              rel="noopener noreferrer"
+              class={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-white transition-colors hover:bg-brand-hover ${focusRingClass}`}
+            >
+              <Icon name="bx:bx-cloud" class="h-4 w-4" aria-hidden="true" />
+              <span>{copy.cloud.cta}</span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <a
+              href={pricingHref}
+              class={`inline-flex h-10 w-full items-center justify-center text-sm font-medium text-brand-text hover:text-ink transition-colors rounded-full hover:bg-surface ${focusRingClass}`}
+            >
+              {copy.cloud.secondaryCta} →
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bear-Style Dual-Column Self-Hosting Comparison (Flat White Left + Elevated Floating Card Right) -->
+    <div class="mt-10 sm:mt-12 grid grid-cols-1 gap-10 md:grid-cols-2 md:items-stretch">
       <!-- Left: Cloudflare Free Tier (Flat Editorial Column) -->
       <div class="flex flex-col justify-between px-2 py-6 sm:px-6 sm:py-10">
         <div>

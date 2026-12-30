@@ -4,7 +4,7 @@ export const deSiteTagline =
 export const deSiteCopy = {
   layout: {
     defaultDescription:
-      "EdgeEver ist ein quelloffener, KI-nativer und selbst gehosteter Notiz- und Wissensarbeitsbereich als Alternative zu Notion, Obsidian und Evernote. Erleben Sie den klassischen Drei-Spalten-Workflow (Notizbuchbaum · Notizliste · Editor) unter macOS, Windows, Linux, iOS, Android und Web Clipper, mit mehrdimensionalen Tabellen, nativer lokaler ACP-Agentensynergie, Begleit-Seitenleiste und Diagramm-Notizen. Läuft im kostenlosen Cloudflare-Tarif oder in Docker.",
+      "EdgeEver ist ein quelloffener, KI-nativer Notiz- und Wissensarbeitsbereich als Alternative zu Notion, Obsidian und Evernote. Klassischer Drei-Spalten-Workflow, mehrdimensionale Tabellen, natives MCP & ACP und Sofort-Sync – startklar in der Official Cloud oder kostenlos selbst gehostet auf Cloudflare oder Docker.",
     defaultTitle: `EdgeEver - ${deSiteTagline}`,
     imageAlt: "Screenshot der EdgeEver Notiz-App",
     ogLocale: "de_DE",

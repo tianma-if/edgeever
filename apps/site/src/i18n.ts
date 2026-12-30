@@ -198,7 +198,7 @@ export const siteCopy = {
   "zh-CN": {
     layout: {
       defaultDescription:
-        "EdgeEver 是 AI 原生开源笔记软件，可作为 Notion、Obsidian 或印象笔记的替代方案。支持多维表格、原生 MCP、桌面端 ACP、多端瞬时同步和网页剪藏，可在 Cloudflare 免费额度内运行或用 Docker 自托管。",
+        "EdgeEver 是 AI 原生开源笔记软件，可作为 Notion、Obsidian 或印象笔记的替代方案。支持多维表格、原生 MCP、桌面端 ACP、多端瞬时同步和网页剪藏，支持官方托管云开箱即用，也可免费自托管于 Cloudflare 或 Docker。",
       defaultTitle: "EdgeEver｜AI 原生开源笔记软件",
       imageAlt: "EdgeEver 笔记应用截图",
       ogLocale: "zh_CN",
@@ -485,7 +485,7 @@ export const siteCopy = {
   "en-US": {
     layout: {
       defaultDescription:
-        "EdgeEver is an AI-native, open-source alternative to Notion, Obsidian, and Evernote, with multi-dimensional tables, built-in MCP, desktop ACP, instant sync, and a web clipper. Deploy on Cloudflare’s free tier or self-host with Docker.",
+        "EdgeEver is an AI-native, open-source alternative to Notion, Obsidian, and Evernote, with multi-dimensional tables, built-in MCP, desktop ACP, instant sync, and a web clipper. Ready to use on Official Cloud, or self-hosted free on Cloudflare or Docker.",
       defaultTitle: "EdgeEver | AI-native open-source notes app",
       imageAlt: "EdgeEver notes app screenshot",
       ogLocale: "en_US",

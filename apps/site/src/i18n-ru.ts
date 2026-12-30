@@ -4,7 +4,7 @@ export const ruSiteTagline =
 export const ruSiteCopy = {
   layout: {
     defaultDescription:
-      "EdgeEver — это self-hosted рабочее пространство для заметок и база знаний с открытым исходным кодом и нативной поддержкой ИИ, альтернатива Notion, Obsidian и Evernote. Классический трехпанельный интерфейс (дерево блокнотов · список заметок · редактор) на macOS, Windows, Linux, iOS, Android и Web Clipper, с многомерными таблицами, прямой интеграцией с локальными агентами ACP, боковой панелью ассистента и визуальными диаграммами. Работает в бесплатном тарифе Cloudflare или в Docker.",
+      "EdgeEver — открытое рабочее пространство для заметок и база знаний с нативной поддержкой ИИ, альтернатива Notion, Obsidian и Evernote. Классический трёхпанельный интерфейс, многомерные таблицы, нативные MCP и ACP и мгновенная синхронизация. Готово в официальном Cloud или бесплатно на Cloudflare и в Docker.",
     defaultTitle: `EdgeEver - ${ruSiteTagline}`,
     imageAlt: "Скриншот приложения заметок EdgeEver",
     ogLocale: "ru_RU",
