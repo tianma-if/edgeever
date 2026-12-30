@@ -27,6 +27,7 @@ const resourceRow = {
   height: 480,
   created_at: "2026-08-08T00:00:00.000Z",
   updated_at: "2026-08-08T01:00:00.000Z",
+  source_modified_at: "2026-08-07T23:00:00.000Z",
   memo_title: "Architecture",
   memo_excerpt: "System overview",
   memo_is_deleted: 0,
@@ -47,11 +48,19 @@ describe("resource service contracts", () => {
       height: 480,
       createdAt: "2026-08-08T00:00:00.000Z",
       updatedAt: "2026-08-08T01:00:00.000Z",
+      sourceModifiedAt: "2026-08-07T23:00:00.000Z",
       url: "/api/v1/resources/res_1/blob",
       memoTitle: "Architecture",
       memoExcerpt: "System overview",
       memoDeleted: false,
     });
+  });
+
+  test("defaults sourceModifiedAt to null without a stored modified time", () => {
+    expect(mapResourceListItem({ ...resourceRow, source_modified_at: null }).sourceModifiedAt).toBeNull();
+    const legacyRow = { ...resourceRow };
+    delete legacyRow.source_modified_at;
+    expect(mapResourceListItem(legacyRow).sourceModifiedAt).toBeNull();
   });
 
   test("normalizes filenames and keeps UTF-8 download names", () => {
