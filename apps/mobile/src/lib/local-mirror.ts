@@ -150,14 +150,24 @@ export const listLocalMemos = async (scope: string, params: LocalMemoListParams)
   const limit = params.limit ?? 50;
   const offset = Math.max(0, params.offset ?? 0);
 
-  const runSearchQuery = async (searchClause: SqliteSearchClause | null): Promise<ListMemosResponse> => {
+  const runSearchQuery = async (
+    searchClause: (SqliteSearchClause & { titleTierSql?: string | null; titleTierBinds?: string[] }) | null,
+  ): Promise<ListMemosResponse> => {
     const conditions = searchClause ? [...baseConditions, searchClause.whereSql] : baseConditions;
     const whereBinds = searchClause ? [...baseBinds, ...searchClause.binds] : baseBinds;
     const whereSql = conditions.join(" AND ");
-    const effectiveOrderBy = searchClause?.coverageSql
-      ? `${searchClause.coverageSql} DESC, ${orderBy}`
-      : orderBy;
-    const orderBinds = searchClause?.coverageSql ? searchClause.coverageBinds : [];
+    const orderParts: string[] = [];
+    const orderBinds: string[] = [];
+    if (searchClause?.coverageSql) {
+      orderParts.push(`${searchClause.coverageSql} DESC`);
+      orderBinds.push(...searchClause.coverageBinds);
+    }
+    if (searchClause?.titleTierSql) {
+      orderParts.push(`${searchClause.titleTierSql} DESC`);
+      orderBinds.push(...(searchClause.titleTierBinds ?? []));
+    }
+    orderParts.push(orderBy);
+    const effectiveOrderBy = orderParts.join(", ");
 
     if (tag) {
       const rows = await db.getAllAsync<StoredMemoRow>(
@@ -213,7 +223,8 @@ export const listLocalMemos = async (scope: string, params: LocalMemoListParams)
 
   const { strict, relaxed } = buildSqliteClientSearchClauses(
     buildClientSearchPlan(params.q),
-    MOBILE_SEARCH_HAYSTACK_SQL
+    MOBILE_SEARCH_HAYSTACK_SQL,
+    { rawQuery: params.q, titleColumnExpr: "title" }
   );
   const strictResult = await runSearchQuery(strict);
   if ((strictResult.totalCount ?? strictResult.memos.length) > 0 || !relaxed) {

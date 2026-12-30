@@ -319,26 +319,80 @@ export const countClientSearchCoverage = (haystackLower: string, coverageTerms: 
   return count;
 };
 
+export type ClientSearchRankOptions<T> = {
+  query?: string;
+  getTitleLower?: (item: T) => string;
+};
+
+/**
+ * Scores how directly a lowercased note title matches the query string/tokens:
+ * `4` exact, `3` prefix, `2` contiguous substring, `1` all strict tokens (or any relaxed term), `0` none.
+ */
+export const computeClientTitleMatchTier = (
+  titleLower: string,
+  queryLower: string,
+  strictTokens: readonly string[],
+  coverageTerms: readonly string[] = [],
+  relaxed = false,
+): number => {
+  const title = titleLower.trim();
+  const q = queryLower.trim();
+  if (!title || !q) return 0;
+  if (title === q) return 4;
+  if (title.startsWith(q)) return 3;
+  if (title.includes(q)) return 2;
+  if (relaxed) {
+    const terms = coverageTerms.length > 0 ? coverageTerms : strictTokens;
+    if (terms.some((term) => term.length > 0 && title.includes(term))) return 1;
+    return 0;
+  }
+  if (strictTokens.length > 0 && strictTokens.every((term) => term.length > 0 && title.includes(term))) {
+    return 1;
+  }
+  return 0;
+};
+
 /**
  * Filters and ranks an in-memory memo array using a `ClientSearchPlan`:
  * tries strict AND first; if 0 items match and `relaxedGroups` exist, falls back to
- * relaxed OR ordered by `coverage DESC` before `compareTie`.
+ * relaxed OR ordered by title match tier DESC, `coverage DESC`, and `compareTie`.
  */
 export const filterAndRankByClientSearchPlan = <T>(
   items: T[],
   plan: ClientSearchPlan,
   getSearchableTextLower: (item: T) => string,
   compareTie: (left: T, right: T) => number,
+  options?: ClientSearchRankOptions<T>,
 ): { items: T[]; relaxed: boolean } => {
   if (plan.strictTokens.length === 0) {
     return { items: [...items].sort(compareTie), relaxed: false };
   }
+
+  const queryLower = options?.getTitleLower ? (options.query ?? "").trim().toLocaleLowerCase() : "";
+  const getTitleLower = options?.getTitleLower;
 
   const indexed = items.map((item) => ({ item, haystack: getSearchableTextLower(item) }));
   const strictMatches = indexed.filter(({ haystack }) =>
     plan.strictTokens.every((token) => haystack.includes(token)),
   );
   if (strictMatches.length > 0 || plan.relaxedGroups.length === 0) {
+    if (queryLower && getTitleLower) {
+      const scored = strictMatches.map(({ item }) => ({
+        item,
+        tier: computeClientTitleMatchTier(
+          getTitleLower(item),
+          queryLower,
+          plan.strictTokens,
+          plan.coverageTerms,
+          false,
+        ),
+      }));
+      scored.sort((left, right) => right.tier - left.tier || compareTie(left.item, right.item));
+      return {
+        items: scored.map(({ item }) => item),
+        relaxed: false,
+      };
+    }
     return {
       items: strictMatches.map(({ item }) => item).sort(compareTie),
       relaxed: false,
@@ -351,13 +405,86 @@ export const filterAndRankByClientSearchPlan = <T>(
     )
     .map(({ item, haystack }) => ({
       item,
+      tier:
+        queryLower && getTitleLower
+          ? computeClientTitleMatchTier(
+              getTitleLower(item),
+              queryLower,
+              plan.strictTokens,
+              plan.coverageTerms,
+              true,
+            )
+          : 0,
       coverage: countClientSearchCoverage(haystack, plan.coverageTerms),
     }));
 
-  relaxedMatches.sort((left, right) => right.coverage - left.coverage || compareTie(left.item, right.item));
+  relaxedMatches.sort(
+    (left, right) => right.coverage - left.coverage || right.tier - left.tier || compareTie(left.item, right.item),
+  );
   return {
     items: relaxedMatches.map(({ item }) => item),
     relaxed: true,
+  };
+};
+
+export type SqliteTitleMatchTierClause = {
+  sql: string;
+  binds: string[];
+};
+
+/**
+ * Builds a parameterized SQLite `CASE` expression (tiers 4..0) ranking raw-title matches
+ * above body/tag-only matches, keeping empty/untitled titles at tier 0.
+ */
+export const buildSqliteTitleMatchTierClause = (
+  rawQuery: string,
+  options: {
+    strictTokens?: readonly string[];
+    coverageTerms?: readonly string[];
+    relaxed?: boolean;
+  },
+  titleColumnExpr: string,
+): SqliteTitleMatchTierClause | null => {
+  const qLower = rawQuery.trim().toLocaleLowerCase();
+  if (!qLower) return null;
+
+  const normTitle = `trim(lower(COALESCE(${titleColumnExpr}, '')))`;
+  const strictTokens = [
+    ...new Set((options.strictTokens ?? []).map((token) => token.trim().toLocaleLowerCase()).filter(Boolean)),
+  ].slice(0, 16);
+  const relaxedTerms = [
+    ...new Set(
+      (options.coverageTerms?.length ? options.coverageTerms : strictTokens)
+        .map((token) => token.trim().toLocaleLowerCase())
+        .filter(Boolean),
+    ),
+  ].slice(0, 12);
+
+  const branches = [
+    `WHEN ${normTitle} = ? THEN 4`,
+    `WHEN instr(${normTitle}, ?) = 1 THEN 3`,
+    `WHEN instr(${normTitle}, ?) > 0 THEN 2`,
+  ];
+  const binds: string[] = [qLower, qLower, qLower];
+
+  if (options.relaxed) {
+    const partialTerms = relaxedTerms.filter((term) => term !== qLower);
+    if (partialTerms.length > 0) {
+      branches.push(
+        `WHEN (${partialTerms.map(() => `instr(${normTitle}, ?) > 0`).join(" OR ")}) THEN 1`,
+      );
+      binds.push(...partialTerms);
+    }
+  } else if (strictTokens.length > 1 || (strictTokens.length === 1 && strictTokens[0] !== qLower)) {
+    branches.push(
+      `WHEN (${strictTokens.map(() => `instr(${normTitle}, ?) > 0`).join(" AND ")}) THEN 1`,
+    );
+    binds.push(...strictTokens);
+  }
+
+  return {
+    sql: `(CASE ${branches.join(" ")} ELSE 0 END)`,
+    binds,
   };
 };
 
@@ -375,7 +502,11 @@ export type SqliteSearchClause = {
 export const buildSqliteClientSearchClauses = (
   plan: ClientSearchPlan,
   haystackExpr: string,
-): { strict: SqliteSearchClause | null; relaxed: SqliteSearchClause | null } => {
+  titleTierOptions?: { rawQuery: string; titleColumnExpr: string },
+): {
+  strict: (SqliteSearchClause & { titleTierSql?: string | null; titleTierBinds?: string[] }) | null;
+  relaxed: (SqliteSearchClause & { titleTierSql?: string | null; titleTierBinds?: string[] }) | null;
+} => {
   if (plan.strictTokens.length === 0) {
     return { strict: null, relaxed: null };
   }
@@ -384,11 +515,20 @@ export const buildSqliteClientSearchClauses = (
     .map(() => `instr(${haystackExpr}, ?) > 0`)
     .join(" AND ");
 
-  const strict: SqliteSearchClause = {
+  const strictTitleTier = titleTierOptions
+    ? buildSqliteTitleMatchTierClause(
+        titleTierOptions.rawQuery,
+        { strictTokens: plan.strictTokens, coverageTerms: plan.coverageTerms, relaxed: false },
+        titleTierOptions.titleColumnExpr,
+      )
+    : null;
+
+  const strict: SqliteSearchClause & { titleTierSql?: string | null; titleTierBinds?: string[] } = {
     whereSql: `(${strictWhere})`,
     binds: [...plan.strictTokens],
     coverageSql: null,
     coverageBinds: [],
+    ...(strictTitleTier ? { titleTierSql: strictTitleTier.sql, titleTierBinds: strictTitleTier.binds } : {}),
   };
 
   if (plan.relaxedGroups.length === 0) {
@@ -409,6 +549,14 @@ export const buildSqliteClientSearchClauses = (
     ? `(${coverageBinds.map(() => `CASE WHEN instr(${haystackExpr}, ?) > 0 THEN 1 ELSE 0 END`).join(" + ")})`
     : null;
 
+  const relaxedTitleTier = titleTierOptions
+    ? buildSqliteTitleMatchTierClause(
+        titleTierOptions.rawQuery,
+        { strictTokens: plan.strictTokens, coverageTerms: plan.coverageTerms, relaxed: true },
+        titleTierOptions.titleColumnExpr,
+      )
+    : null;
+
   return {
     strict,
     relaxed: {
@@ -416,6 +564,7 @@ export const buildSqliteClientSearchClauses = (
       binds: relaxedBinds,
       coverageSql,
       coverageBinds,
+      ...(relaxedTitleTier ? { titleTierSql: relaxedTitleTier.sql, titleTierBinds: relaxedTitleTier.binds } : {}),
     },
   };
 };

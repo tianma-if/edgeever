@@ -1,5 +1,7 @@
+import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { createDefaultDiagramDocument, serializeDiagramDocument } from "@edgeever/shared";
+import { segmentSearchText } from "./memo-search-index.ts";
 import { listMemos, mapMemoSummary, toFtsQuery } from "./memo-list-service.ts";
 
 const memoRow = (id, overrides = {}) => ({
@@ -237,5 +239,122 @@ describe("memo list service", () => {
     expect(mapMemoSummary(memoRow("m_linked", {
       connector_providers_json: JSON.stringify(["feishu-docs", "notion"]),
     })).connectorProviders).toEqual(["feishu-docs", "notion"]);
+  });
+
+  test("ranks title matches by directness before body hits and preserves cursor pagination across tiers", async () => {
+    const sqlite = new Database(":memory:");
+    try {
+      sqlite.exec(`
+        CREATE TABLE memo_title_backfill (id TEXT PRIMARY KEY);
+        CREATE TABLE memos (
+          id TEXT PRIMARY KEY,
+          workspace_id TEXT NOT NULL,
+          notebook_id TEXT NOT NULL,
+          title TEXT,
+          excerpt TEXT NOT NULL DEFAULT '',
+          tags_json TEXT NOT NULL DEFAULT '[]',
+          is_pinned INTEGER NOT NULL DEFAULT 0,
+          is_archived INTEGER NOT NULL DEFAULT 0,
+          is_deleted INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT,
+          row_table_id TEXT,
+          row_record_id TEXT
+        );
+        CREATE TABLE memo_contents (
+          memo_id TEXT PRIMARY KEY,
+          revision INTEGER NOT NULL DEFAULT 1,
+          content_text TEXT NOT NULL DEFAULT '',
+          content_markdown TEXT NOT NULL DEFAULT '',
+          shared_table_revision INTEGER
+        );
+        CREATE TABLE memo_search_documents (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          memo_id TEXT UNIQUE NOT NULL,
+          title TEXT,
+          content_text TEXT NOT NULL DEFAULT '',
+          tags TEXT NOT NULL DEFAULT '',
+          segmented_version INTEGER NOT NULL DEFAULT 1,
+          segmented_title TEXT NOT NULL DEFAULT '',
+          segmented_content_text TEXT NOT NULL DEFAULT '',
+          segmented_tags TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE ee_table_heads (workspace_id TEXT, table_id TEXT, row_count INTEGER);
+        CREATE TABLE ee_table_records (id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id TEXT, table_id TEXT, search_text TEXT);
+        CREATE VIRTUAL TABLE ee_table_search USING fts5(search_text);
+        CREATE TABLE connectors (id TEXT, workspace_id TEXT, provider_id TEXT);
+        CREATE TABLE connector_memo_links (connector_id TEXT, workspace_id TEXT, memo_id TEXT);
+        CREATE VIRTUAL TABLE memos_fts USING fts5(memo_id UNINDEXED, title, content_text, tags);
+      `);
+
+      const addMemo = (id, title, body, tagsJson, updatedAt, pinned = 0) => {
+        sqlite.query(
+          "INSERT INTO memos (id, workspace_id, notebook_id, title, excerpt, tags_json, is_pinned, created_at, updated_at) VALUES (?, 'ws_1', 'nb_1', ?, '', ?, ?, ?, ?)",
+        ).run(id, title, tagsJson, pinned, updatedAt, updatedAt);
+        sqlite.query(
+          "INSERT INTO memo_contents (memo_id, content_text, content_markdown) VALUES (?, ?, ?)",
+        ).run(id, body, body);
+        sqlite.query(
+          "INSERT INTO memo_search_documents (memo_id, title, content_text, tags, segmented_version) VALUES (?, ?, ?, ?, 1)",
+        ).run(id, title, body, tagsJson);
+        sqlite.query(
+          "INSERT INTO memos_fts (memo_id, title, content_text, tags) VALUES (?, ?, ?, ?)",
+        ).run(id, segmentSearchText(title ?? ""), segmentSearchText(body), segmentSearchText(tagsJson));
+      };
+
+      addMemo("m_body_pinned", "其他备忘", "正文里有 谷歌 密码 关键词", "[]", "2026-06-05T00:00:00.000Z", 1);
+      addMemo("m_untitled_body", null, "谷歌 密码 正文命中", "[]", "2026-06-04T00:00:00.000Z", 0);
+      addMemo("m_token_title", "谷歌 与 密码", "补充说明", "[]", "2026-06-01T00:00:00.000Z", 0);
+      addMemo("m_sub_title", "备用谷歌密码清单", "补充说明", "[]", "2026-06-02T00:00:00.000Z", 0);
+      addMemo("m_pre_title", "谷歌密码本", "补充说明", "[]", "2026-06-03T00:00:00.000Z", 0);
+      addMemo("m_exact_title", "谷歌密码", "补充说明", "[]", "2026-06-01T00:00:00.000Z", 0);
+      addMemo("m_char_body", "下午喝饮料", "泡了绿茶", "[]", "2026-06-05T00:00:00.000Z", 1);
+      addMemo("m_char_title", "绿茶清单", "记录清单", "[]", "2026-06-01T00:00:00.000Z", 0);
+
+      const adapter = {
+        prepare: (sql) => ({
+          bind: (...parameters) => ({
+            all: async () => ({ results: sqlite.query(sql).all(...parameters) }),
+            first: async () => sqlite.query(sql).get(...parameters) ?? null,
+          }),
+        }),
+      };
+
+      // Strict FTS search paginated in pages of 2 preserves exact > prefix > substring > token > pinned body > untitled body
+      const seen = [];
+      let cursor;
+      for (let page = 0; page < 4; page++) {
+        const res = await listMemos(adapter, {
+          workspaceId: "ws_1",
+          query: "谷歌密码",
+          limit: 2,
+          cursor,
+        });
+        seen.push(...res.memos.map((memo) => memo.id));
+        if (!res.nextCursor) break;
+        cursor = res.nextCursor;
+      }
+      expect(seen).toEqual([
+        "m_exact_title",
+        "m_pre_title",
+        "m_sub_title",
+        "m_token_title",
+        "m_body_pinned",
+        "m_untitled_body",
+      ]);
+
+      // Single-char LIKE fallback also puts title hit ahead of pinned body hit
+      const singleChar = await listMemos(adapter, {
+        workspaceId: "ws_1",
+        query: "茶",
+      });
+      expect(singleChar.memos.map((memo) => memo.id)).toEqual([
+        "m_char_title",
+        "m_char_body",
+      ]);
+    } finally {
+      sqlite.close();
+    }
   });
 });

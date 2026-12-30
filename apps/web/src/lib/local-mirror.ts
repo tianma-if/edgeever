@@ -355,6 +355,7 @@ export const listLocalMemos = async (
       plan,
       (memo) => `${memo.title || DEFAULT_MEMO_TITLE} ${memo.excerpt ?? ""} ${memo.contentText ?? ""} ${memo.tags.join(" ")}`.toLocaleLowerCase(),
       compareMemos,
+      { query: params.q, getTitleLower: (memo) => (memo.title ?? "").trim().toLocaleLowerCase() },
     ).items;
   } else {
     memos.sort(compareMemos);

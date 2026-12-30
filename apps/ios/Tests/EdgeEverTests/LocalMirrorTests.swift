@@ -401,4 +401,46 @@ final class LocalMirrorTests: XCTestCase {
         ).formattedTimestampText()
         XCTAssertTrue(createdEn.hasPrefix("Created "))
     }
+
+    func testSearchPrioritizesTitleMatchesByDirectnessOverBodyAndPinnedNotes() throws {
+        let db = try AppDatabase.makeEmpty()
+        let mirror = LocalMirrorRepository(dbQueue: db)
+        let scope = "https://demo.example|u-rank"
+        let notebook = Notebook(
+            id: "nb1",
+            parentId: nil,
+            name: "Inbox",
+            slug: nil,
+            icon: nil,
+            color: nil,
+            sortOrder: 0,
+            memoCount: 0,
+            lastMemoUpdatedAt: nil,
+            createdAt: "2026-06-01T00:00:00.000Z",
+            updatedAt: "2026-06-01T00:00:00.000Z"
+        )
+        let makeNote = { (id: String, title: String, body: String, updatedAt: String, pinned: Bool) -> MemoDetail in
+            var memo = MemoDetail.localPlaceholder(
+                id: id,
+                notebookId: "nb1",
+                title: title,
+                contentMarkdown: body,
+                tags: [],
+                createdAt: updatedAt
+            )
+            memo.updatedAt = updatedAt
+            memo.isPinned = pinned
+            return memo
+        }
+        try mirror.applyBootstrapBatch(scope: scope, notebooks: [notebook], memos: [
+            makeNote("m-body-pin", "日常随笔", "里面记录了谷歌密码", "2026-06-05T00:00:00.000Z", true),
+            makeNote("m-tok", "谷歌与密码", "正文", "2026-06-01T00:00:00.000Z", false),
+            makeNote("m-sub", "新谷歌密码", "正文", "2026-06-02T00:00:00.000Z", false),
+            makeNote("m-pre", "谷歌密码本", "正文", "2026-06-03T00:00:00.000Z", false),
+            makeNote("m-exact", "谷歌密码", "正文", "2026-06-01T00:00:00.000Z", false),
+        ])
+
+        let listed = try mirror.listMemos(scope: scope, params: .init(q: "谷歌密码"))
+        XCTAssertEqual(listed.memos.map(\.id), ["m-exact", "m-pre", "m-sub", "m-tok", "m-body-pin"])
+    }
 }

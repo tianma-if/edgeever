@@ -68,14 +68,26 @@ test("executes mobile SQLite Chinese segmented strict and coverage-ranked relaxe
 
     const haystack = "lower(COALESCE(NULLIF(title, ''), '无标题笔记') || ' ' || content_text || ' ' || tags_text)";
     const run = (q: string) => {
-      const { strict, relaxed } = buildSqliteClientSearchClauses(buildClientSearchPlan(q), haystack);
+      const { strict, relaxed } = buildSqliteClientSearchClauses(
+        buildClientSearchPlan(q),
+        haystack,
+        { rawQuery: q, titleColumnExpr: "title" },
+      );
       const exec = (clause: NonNullable<typeof strict>) => {
-        const orderBy = clause.coverageSql
-          ? `${clause.coverageSql} DESC, is_pinned DESC, updated_at DESC, id DESC`
-          : "is_pinned DESC, updated_at DESC, id DESC";
+        const orderParts: string[] = [];
+        const orderBinds: string[] = [];
+        if (clause.coverageSql) {
+          orderParts.push(`${clause.coverageSql} DESC`);
+          orderBinds.push(...clause.coverageBinds);
+        }
+        if (clause.titleTierSql) {
+          orderParts.push(`${clause.titleTierSql} DESC`);
+          orderBinds.push(...(clause.titleTierBinds ?? []));
+        }
+        orderParts.push("is_pinned DESC, updated_at DESC, id DESC");
         const rows = sqlite
-          .query(`SELECT id FROM mobile_memos WHERE scope = 's1' AND is_deleted = 0 AND ${clause.whereSql} ORDER BY ${orderBy}`)
-          .all(...clause.binds, ...clause.coverageBinds) as Array<{ id: string }>;
+          .query(`SELECT id FROM mobile_memos WHERE scope = 's1' AND is_deleted = 0 AND ${clause.whereSql} ORDER BY ${orderParts.join(", ")}`)
+          .all(...clause.binds, ...orderBinds) as Array<{ id: string }>;
         return rows.map((row) => row.id);
       };
       const strictIds = strict ? exec(strict) : [];
@@ -88,6 +100,21 @@ test("executes mobile SQLite Chinese segmented strict and coverage-ranked relaxe
     expect(run("算法 第二季度")).toEqual(["m_deploy"]);
     expect(run("深度学习 deployment")).toEqual(["m_deploy", "m_ops"]);
     expect(run("茶")).toEqual(["m_ops"]);
+
+    insert.run("m_rank_body_pin", "其他随笔", "谷歌账号密码正文", "", "2026-06-05");
+    sqlite.query("UPDATE mobile_memos SET is_pinned = 1 WHERE id = 'm_rank_body_pin'").run();
+    insert.run("m_rank_tok", "谷歌与密码记录", "内容", "", "2026-06-01");
+    insert.run("m_rank_sub", "新谷歌密码", "内容", "", "2026-06-02");
+    insert.run("m_rank_pre", "谷歌密码本", "内容", "", "2026-06-03");
+    insert.run("m_rank_exact", "谷歌密码", "内容", "", "2026-06-01");
+    expect(run("谷歌密码")).toEqual([
+      "m_rank_exact",
+      "m_rank_pre",
+      "m_rank_sub",
+      "m_rank_tok",
+      "m_rank_body_pin",
+      "m_google_pwd",
+    ]);
   } finally {
     sqlite.close();
   }

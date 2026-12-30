@@ -803,4 +803,47 @@ describe("local mirror", () => {
     expect(isLocalMemoId("memo_local_456")).toBe(true);
     expect(isLocalMemoId("memo_durable_789")).toBe(false);
   });
+
+  test("ranks title hits before pinned or newer body matches in local mirror search", async () => {
+    const scope = createLocalDataScope("https://notes.example.org", "user-rank");
+    const put = (id, title, body, updatedAt, isPinned = false) =>
+      putLocalMemo(scope, {
+        id,
+        notebookId: "nb-1",
+        title,
+        excerpt: "",
+        tags: [],
+        isPinned,
+        isArchived: false,
+        isDeleted: false,
+        revision: 1,
+        createdAt: updatedAt,
+        updatedAt,
+        deletedAt: null,
+        contentJson: null,
+        contentMarkdown: body,
+        contentText: body,
+        contentHash: `hash-${id}`,
+        sourceMemoIds: [],
+        mergeSourceCount: 0,
+        mergedIntoMemoId: null,
+      });
+
+    await put("body-pinned", "周会备忘", "会后整理谷歌密码清单", "2026-05-05T00:00:00.000Z", true);
+    await put("untitled-body", "", "谷歌密码在这里", "2026-05-04T00:00:00.000Z", false);
+    await put("token-title", "谷歌账号与密码", "内容", "2026-05-01T00:00:00.000Z", false);
+    await put("substring-title", "重要谷歌密码", "内容", "2026-05-02T00:00:00.000Z", false);
+    await put("prefix-title", "谷歌密码本", "内容", "2026-05-03T00:00:00.000Z", false);
+    await put("exact-title", "谷歌密码", "内容", "2026-05-01T00:00:00.000Z", false);
+
+    const res = await listLocalMemos(scope, { q: "谷歌密码", limit: 20 });
+    expect(res.memos.map((memo) => memo.id)).toEqual([
+      "exact-title",
+      "prefix-title",
+      "substring-title",
+      "token-title",
+      "body-pinned",
+      "untitled-body",
+    ]);
+  });
 });

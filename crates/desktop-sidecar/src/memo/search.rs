@@ -214,6 +214,67 @@ fn dedup_groups(groups: Vec<Vec<String>>) -> Vec<Vec<String>> {
     out
 }
 
+fn build_title_match_tier_sql(
+    raw_query: &str,
+    plan: &MemoSearchPlan,
+    relaxed: bool,
+) -> Option<(String, Vec<String>)> {
+    let q_lower = raw_query.trim().to_lowercase();
+    if q_lower.is_empty() {
+        return None;
+    }
+
+    let title_expr = "trim(lower(COALESCE(m.title, '')))";
+    let mut branches = vec![
+        format!("WHEN {title_expr} = ? THEN 4"),
+        format!("WHEN instr({title_expr}, ?) = 1 THEN 3"),
+        format!("WHEN instr({title_expr}, ?) > 0 THEN 2"),
+    ];
+    let mut binds = vec![q_lower.clone(), q_lower.clone(), q_lower.clone()];
+
+    if relaxed {
+        let source = if plan.coverage_terms.is_empty() {
+            &plan.strict_tokens
+        } else {
+            &plan.coverage_terms
+        };
+        let partial_terms: Vec<String> = source
+            .iter()
+            .filter(|t| !t.is_empty() && **t != q_lower)
+            .cloned()
+            .collect();
+        if !partial_terms.is_empty() {
+            let expr = partial_terms
+                .iter()
+                .map(|_| format!("instr({title_expr}, ?) > 0"))
+                .collect::<Vec<_>>()
+                .join(" OR ");
+            branches.push(format!("WHEN ({expr}) THEN 1"));
+            binds.extend(partial_terms);
+        }
+    } else if plan.strict_tokens.len() > 1
+        || (plan.strict_tokens.len() == 1 && plan.strict_tokens[0] != q_lower)
+    {
+        let tokens: Vec<String> = plan
+            .strict_tokens
+            .iter()
+            .filter(|t| !t.is_empty())
+            .cloned()
+            .collect();
+        if !tokens.is_empty() {
+            let expr = tokens
+                .iter()
+                .map(|_| format!("instr({title_expr}, ?) > 0"))
+                .collect::<Vec<_>>()
+                .join(" AND ");
+            branches.push(format!("WHEN ({expr}) THEN 1"));
+            binds.extend(tokens);
+        }
+    }
+
+    Some((format!("(CASE {} ELSE 0 END)", branches.join(" ")), binds))
+}
+
 fn fallback_search_plan(raw_query: &str) -> Option<MemoSearchPlan> {
     let trimmed = raw_query.trim();
     if trimmed.is_empty() {
@@ -573,6 +634,7 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
     let execute_query = |fts_filter: Option<&FtsFilter>,
                          search_where: Option<&str>,
                          search_binds: &[String],
+                         title_tier: Option<&(String, Vec<String>)>,
                          coverage_terms: Option<&[String]>|
      -> Result<(i64, Vec<Value>), String> {
         if let Some(filter) = fts_filter {
@@ -636,6 +698,15 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
             }
             _ => String::new(),
         };
+        let title_tier_order = match title_tier {
+            Some((expr, binds)) => {
+                for bind in binds {
+                    list_params.push(SqlValue::Text(bind.clone()));
+                }
+                format!("{expr} DESC, ")
+            }
+            None => String::new(),
+        };
         list_params.push(SqlValue::Integer(limit));
         list_params.push(SqlValue::Integer(offset));
 
@@ -645,7 +716,7 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
                {from_clause}
               LEFT JOIN memos p ON p.id=m.row_table_id AND p.is_deleted=0 AND m.row_record_id IS NOT NULL
               WHERE {full_where}
-              ORDER BY {coverage_order}{pinned_order}{order} LIMIT ? OFFSET ?"
+              ORDER BY {coverage_order}{title_tier_order}{pinned_order}{order} LIMIT ? OFFSET ?"
         );
         let mut statement = database.prepare(&query).map_err(|e| e.to_string())?;
         let rows = statement
@@ -662,7 +733,7 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
     };
 
     let (total, memos) = match search_plan {
-        None => execute_query(None, None, &[], None)?,
+        None => execute_query(None, None, &[], None, None)?,
         Some(plan) => {
             let strict_fts = if fts_available {
                 build_fts_strict_filter(&plan.strict_tokens)
@@ -675,10 +746,12 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
                 .map(|_| format!("instr({HAYSTACK_SQL}, ?) > 0"))
                 .collect::<Vec<_>>()
                 .join(" AND ");
+            let strict_tier = build_title_match_tier_sql(&q, &plan, false);
             let (strict_total, strict_memos) = execute_query(
                 strict_fts.as_ref(),
                 Some(&strict_clause),
                 &plan.strict_tokens,
+                strict_tier.as_ref(),
                 None,
             )?;
 
@@ -710,10 +783,12 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
                     })
                     .collect::<Vec<_>>()
                     .join(" OR ");
+                let relaxed_tier = build_title_match_tier_sql(&q, &plan, true);
                 execute_query(
                     relaxed_fts.as_ref(),
                     Some(&group_clauses),
                     &relaxed_binds,
+                    relaxed_tier.as_ref(),
                     Some(&plan.coverage_terms),
                 )?
             }
