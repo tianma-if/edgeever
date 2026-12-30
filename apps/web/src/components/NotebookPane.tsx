@@ -6,6 +6,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   ChevronLeft,
+  ChevronsDownUp,
+  ChevronsUpDown,
   ChevronDown,
   Plus,
   LayoutGrid,
@@ -34,6 +36,7 @@ import { CreateMemoTypeItems } from "./CreateMemoTypeItems";
 import { ClipboardCopyNotice } from "./ClipboardCopyNotice";
 import { SidebarStarMilestoneCard } from "./SidebarStarMilestoneCard";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { NotebookSearch } from "./NotebookSearch";
 import { NotebookTreeItem } from "./NotebookTreeItem";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -43,6 +46,8 @@ import type { NotebookDropPosition, NotebookSortMode } from "@/lib/app-helpers";
 import type { SyncQueueSummary } from "@/lib/sync-queue";
 import {
   buildNotebookTree,
+  getExpandableNotebookIds,
+  getNotebookAncestorIds,
   getNotebookSortOptions,
   getNotebookSortComparator,
   hasEdgeEverDragData,
@@ -364,6 +369,9 @@ export const NotebookPane = ({
   });
   const sharedNotebookIds = useMemo(() => new Set(notebookSharesQuery.data?.shares.map(share => share.notebookId) ?? []), [notebookSharesQuery.data]);
   const tree = useMemo(() => buildNotebookTree(notebooks, getNotebookSortComparator(notebookSortMode)), [notebooks, notebookSortMode]);
+  const branchIds = useMemo(() => getExpandableNotebookIds(tree), [tree]);
+  const allCollapsed = branchIds.every(id => collapsedNotebookIds.has(id));
+  const toggleBranchesLabel = t(allCollapsed ? "mobileNotebookPicker.expandAllAria" : "mobileNotebookPicker.collapseAllAria");
   const activeNotebookSortLabel = notebookSortOptions.find((option) => option.value === notebookSortMode)?.label ?? t("options.notebookSort.nameAsc");
 
   useEffect(() => {
@@ -605,7 +613,7 @@ export const NotebookPane = ({
         {!pinnedTagsSection.belowNotebooks && pinnedTagList}
         <PinnedGroupDropLine markerRef={pinnedGroupDrag.notebooksStartRef} visible={pinnedGroupDrag.lineAbove} />
 
-        <div className="group mb-2 flex items-center justify-between gap-2">
+        <div className="group mb-2 flex flex-wrap items-center justify-between gap-x-1 [&>:first-child]:basis-24">
           <SidebarSectionLabel
             icon={<NotebookIcon className="h-4 w-4" />}
             label={t("notebookPane.notebooks")}
@@ -614,7 +622,30 @@ export const NotebookPane = ({
             onToggle={handleToggleNotebookSection}
             toggleLabel={t(notebookSectionCollapsed ? "notebookPane.expandNotebooks" : "notebookPane.collapseNotebooks")}
           />
-          <div className="flex items-center gap-1 opacity-100 transition-opacity duration-200 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
+          <div className="ml-auto flex items-center opacity-100 transition-opacity duration-200 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
+            {!isLoading && !notebookSectionCollapsed && branchIds.length > 0 && (
+              <TooltipProvider delayDuration={0}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={toggleBranchesLabel}
+                      className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2"
+                      onClick={() => setCollapsedNotebookIds(new Set(allCollapsed ? [] : branchIds))}
+                    >
+                      {allCollapsed ? <ChevronsUpDown className="h-3.5 w-3.5" /> : <ChevronsDownUp className="h-3.5 w-3.5" />}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{toggleBranchesLabel}</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            )}
+            <NotebookSearch notebooks={notebooks} onSelect={(id) => {
+              setNotebookSectionCollapsed(false);
+              const ancestors = new Set(getNotebookAncestorIds(tree, id));
+              setCollapsedNotebookIds(current => new Set([...current].filter(key => !ancestors.has(key))));
+              onSelect(id);
+            }} />
             <button
               className="flex h-6 w-6 items-center justify-center rounded-md text-slate-500 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70"
               type="button"

@@ -2971,11 +2971,11 @@ export const fr = {
   },
   quickSwitcher: {
     title: "Sélecteur rapide",
-    description: "Recherchez et ouvrez n'importe quelle note non supprimée.",
-    placeholder: "Rechercher dans les titres ou le contenu des notes…",
+    description: "Recherchez et ouvrez des carnets et des notes non supprimées.",
+    placeholder: "Rechercher des carnets, des titres ou du contenu…",
     recent: "Modifiées récemment",
     results: "Résultats de recherche",
-    empty: "Aucune note correspondante",
+    empty: "Aucune note ni aucun carnet correspondant",
     loading: "Recherche en cours…",
     openHint: "Ouvrir · Entrée",
     closeHint: "Fermer · Échap"

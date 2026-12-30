@@ -804,6 +804,24 @@ describe("local mirror", () => {
     expect(isLocalMemoId("memo_durable_789")).toBe(false);
   });
 
+  test("matches title pinyin before pagination without transliterating bodies or tags", async () => {
+    const scope = createLocalDataScope("https://notes.example.org", "user-pinyin");
+    for (const [id, title] of [["prefix", "学习笔记本"], ["exact", "学习笔记"], ["body", null]]) {
+      await putLocalMemo(scope, {
+        id, title, notebookId: "nb-1", tags: ["学习笔记"], contentText: "学习笔记",
+        isDeleted: false, isPinned: false, updatedAt: "2026-05-01T00:00:00.000Z",
+      });
+    }
+    for (const q of ["XXBJ", "xuexibiji"]) {
+      const first = await listLocalMemos(scope, { q, limit: 1 });
+      expect(first.totalCount).toBe(2);
+      expect(first.memos[0].id).toBe("exact");
+      const second = await listLocalMemos(scope, { q, limit: 1, offset: 1 });
+      expect(second.memos[0].id).toBe("prefix");
+    }
+    expect((await listLocalMemos(scope, { q: "x" })).memos).toHaveLength(0);
+  });
+
   test("ranks title hits before pinned or newer body matches in local mirror search", async () => {
     const scope = createLocalDataScope("https://notes.example.org", "user-rank");
     const put = (id, title, body, updatedAt, isPinned = false) =>

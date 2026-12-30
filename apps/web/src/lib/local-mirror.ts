@@ -34,7 +34,8 @@ import {
   buildClientSearchPlan,
   filterAndRankByClientSearchPlan,
 } from "@edgeever/shared/search-segmentation";
-import { liveQuery } from "dexie";
+import { isPinyinQuery, searchTitlePinyin } from "./title-search";
+import Dexie, { liveQuery } from "dexie";
 import type { MemoFilterMode, MemoSortMode } from "@/lib/app-helpers";
 import { api, type SyncChangesResponse } from "@/lib/api";
 import { localDb, selectNewestLocalDraft, type LocalDraft, type LocalMemo, type LocalNotebook } from "@/lib/local-db";
@@ -144,8 +145,18 @@ const toSummary = (memo: MemoDetail): MemoSummary => ({
   deletedAt: memo.deletedAt,
 });
 
-const replaceScope = async (scope: string, notebooks: Notebook[], memos: MemoDetail[]) => {
-  await localDb.transaction("rw", [localDb.notebooks, localDb.memos, localDb.revisions, localDb.resources, localDb.syncQueue], async () => {
+// A search can race with an offline edit. Check before requesting the
+// snapshot and again inside the write transaction before replacing notes.
+const hasPendingWrites = async (scope: string) => {
+  if (await localDb.syncQueue.filter(item => !item.scope || item.scope === scope).first()) return true;
+  // A new memo is persisted just before its queue item is created.
+  return Boolean(await localDb.memos.where("[scope+id]")
+    .between([scope, "local_"], [scope, "local_\uffff"]).first());
+};
+
+const replaceScope = async (scope: string, notebooks: Notebook[], memos: MemoDetail[], searchOnly: boolean) => {
+  return localDb.transaction("rw", [localDb.notebooks, localDb.memos, localDb.revisions, localDb.resources, localDb.syncQueue], async () => {
+    if (searchOnly && await hasPendingWrites(scope)) return false;
     const pendingLocalResources = (await localDb.resources.where("scope").equals(scope).toArray())
       .filter((resource) => resource.id.startsWith("local_resource_"));
     const guards = await readNotebookSyncGuards(scope);
@@ -155,6 +166,7 @@ const replaceScope = async (scope: string, notebooks: Notebook[], memos: MemoDet
     await localDb.resources.where("scope").equals(scope).delete();
     await localDb.memos.bulkPut(memos.map((memo) => ({ ...memo, scope })));
     await localDb.resources.bulkPut(pendingLocalResources);
+    return true;
   });
 };
 
@@ -181,7 +193,7 @@ const applyChanges = async (scope: string, changes: SyncChangesResponse["changes
   });
 };
 
-const bootstrapScope = async (scope: string) => {
+const bootstrapScope = async (scope: string, searchOnly = false) => {
   let afterId: string | null = null;
   let firstPage = true;
   let snapshotCursor = 0;
@@ -209,6 +221,8 @@ const bootstrapScope = async (scope: string) => {
     if (firstPage) {
       snapshotCursor = page.snapshotCursor;
       syncIdentity = page.syncIdentity;
+    } else if (syncIdentity && page.syncIdentity && page.syncIdentity !== syncIdentity) {
+      throw new Error("Workspace changed during sync bootstrap");
     }
     notebooks.push(...page.notebooks);
     memos.push(...page.memos);
@@ -216,15 +230,17 @@ const bootstrapScope = async (scope: string) => {
     firstPage = false;
   } while (afterId);
 
-  await replaceScope(scope, notebooks, memos);
+  if (!await replaceScope(scope, notebooks, memos, searchOnly)) {
+    return { bootstrapped: false, changed: 0 };
+  }
   await setMeta(scope, SYNC_CURSOR_KEY, String(snapshotCursor));
   if (syncIdentity) {
     await setMeta(scope, SYNC_IDENTITY_KEY, syncIdentity);
   }
-  return memos.length;
+  return { bootstrapped: true, changed: memos.length };
 };
 
-const performSyncLocalMirror = async (scope: string) => {
+const performSyncLocalMirror = async (scope: string, searchOnly: boolean) => {
   if (isBrowserOffline()) {
     return { bootstrapped: false, changed: 0 };
   }
@@ -234,9 +250,11 @@ const performSyncLocalMirror = async (scope: string) => {
   const storedIdentity = await getMeta(scope, SYNC_IDENTITY_KEY);
   let changed = 0;
 
+  if (searchOnly && (storedIdentity || await hasPendingWrites(scope))) {
+    return { bootstrapped: false, changed: 0 };
+  }
   if (cursor === null || !storedIdentity) {
-    changed = await bootstrapScope(scope);
-    return { bootstrapped: true, changed };
+    return bootstrapScope(scope, searchOnly);
   }
 
   let currentCursor = cursor;
@@ -251,8 +269,7 @@ const performSyncLocalMirror = async (scope: string) => {
     // browser cursor is ahead of the server and an incremental request looks
     // empty even though the IndexedDB mirror is stale. Rebuild from the
     // authoritative snapshot just as we do for a changed sync identity.
-    changed = await bootstrapScope(scope);
-    return { bootstrapped: true, changed };
+    return bootstrapScope(scope);
   }
 
   while (response.changes.length > 0) {
@@ -278,16 +295,23 @@ const performSyncLocalMirror = async (scope: string) => {
   return { bootstrapped: false, changed };
 };
 
-export const syncLocalMirror = (scope: string) => {
+export const syncLocalMirror = (scope: string, options?: { initialSearch: boolean }) => {
   const active = activeSyncs.get(scope);
   if (active) return active;
 
-  const operation = performSyncLocalMirror(scope).finally(() => {
+  const operation = performSyncLocalMirror(scope, Boolean(options?.initialSearch)).finally(() => {
     activeSyncs.delete(scope);
   });
   activeSyncs.set(scope, operation);
   return operation;
 };
+
+// Search membership and rank may change after any memo write, including
+// sync in a different tab. A stale ID list must not survive that write.
+let memoGeneration = 0;
+Dexie.on("storagemutated", parts => {
+  if (Object.keys(parts).some(part => part.startsWith(`idb://${localDb.name}/memos/`))) memoGeneration++;
+});
 
 export type LocalMemoOrder = { key: string; ids: string[] };
 
@@ -297,9 +321,9 @@ export const listLocalMemos = async (
   const listScope = resolveMemoListScope(params);
   const notebooks = listScope ? await localDb.notebooks.where("scope").equals(scope).toArray() : [];
   const excluded = new Set(excludedNotebookIds(listScope, notebooks));
-  const notebookIds = params.notebookIds ?? (params.notebookId ? [params.notebookId] : null);
+  const notebookIds = params.notebookIds?.length ? params.notebookIds : (params.notebookId ? [params.notebookId] : null);
   const tag = params.tag?.trim().toLocaleLowerCase();
-  const offset = Math.max(0, params.offset ?? 0);
+  const offset = Math.max(0, params.offset ?? (Number(params.cursor) || 0));
   const limit = params.limit ?? 50;
   const hideRows = params.hideRowPages && (listScope || notebookIds?.length) && !params.trash && !tag && !params.q?.trim();
   const sources = new Map<string, LocalMemo>();
@@ -332,8 +356,12 @@ export const listLocalMemos = async (
   };
 
   // Keep only the ordered IDs between pages. A first-page refresh always rebuilds the order.
-  const orderKey = (listScope || hideRows)
-    && JSON.stringify([scope, listScope, notebookIds, params.sort, params.filter, hideRows, ...excluded]);
+  const query = params.q?.trim().toLowerCase() ?? "";
+  const pinyinQuery = isPinyinQuery(query);
+  const orderKey = (pinyinQuery || listScope || hideRows) && JSON.stringify([
+    scope, listScope, notebookIds, params.sort, params.filter, hideRows, Array.from(excluded),
+    pinyinQuery ? [query, tag, params.trash, memoGeneration] : null,
+  ]);
   if (order && order.key === orderKey && offset > 0) {
     const keys = order.ids.slice(offset, offset + limit).map((id): [string, string] => [scope, id]);
     const page = await localDb.memos.bulkGet(keys);
@@ -366,12 +394,19 @@ export const listLocalMemos = async (
 
   if (params.q?.trim()) {
     const plan = buildClientSearchPlan(params.q);
+    const pinyin = pinyinQuery
+      ? await searchTitlePinyin(memos.map(memo => (memo.title ?? "").trim()), query)
+      : undefined;
     memos = filterAndRankByClientSearchPlan(
       memos,
       plan,
       (memo) => `${memo.title || DEFAULT_MEMO_TITLE} ${memo.excerpt ?? ""} ${memo.contentText ?? ""} ${memo.tags.join(" ")}`.toLocaleLowerCase(),
       compareMemos,
-      { query: params.q, getTitleLower: (memo) => (memo.title ?? "").trim().toLocaleLowerCase() },
+      {
+        query: params.q,
+        getTitleLower: (memo) => (memo.title ?? "").trim().toLocaleLowerCase(),
+        getAlternateTitleTier: pinyin ? (memo) => pinyin.get((memo.title ?? "").trim()) ?? 0 : undefined,
+      },
     ).items;
   } else {
     memos.sort(compareMemos);

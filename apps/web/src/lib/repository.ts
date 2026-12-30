@@ -1,4 +1,5 @@
 import type { NotebookUpdateInput } from "@edgeever/shared";
+import { isPinyinQuery } from "./title-search";
 import { assertLocalMemoSnapshot } from "./local-memo-guard";
 import { localizeDefaultMemoTemplate } from "@edgeever/shared/memo-template-seeds";
 import { getBrowserTimeZone, markdownToDoc, renderTemplateTitle, type MemoDetail, type MemoRevision, type MemoTemplate, type Notebook, type Resource, type ResourceListItem, type ResourceStorageSummary, type TagSummary, type TiptapDoc } from "@edgeever/shared";
@@ -282,6 +283,7 @@ const applyRemoteNotebookList = async (
 export const createWebRepository = (scope: string): EdgeEverRepository => {
   const isOffline = isBrowserOffline;
   const allNotesOrder: LocalMemoOrder = { key: "", ids: [] };
+  const searchOrder: LocalMemoOrder = { key: "", ids: [] };
 
   return ({
   async listNotebooks(startupTarget) {
@@ -625,8 +627,21 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
   },
 
   async listMemos(params) {
-    if (await isLocalMirrorInitialized(scope) || await hasLocalMirrorData(scope)) {
-      return listLocalMemos(scope, params, allNotesOrder);
+    const pinyin = isPinyinQuery(params.q?.trim().toLowerCase() ?? "");
+    const remoteCursor = pinyin && params.cursor && !/^\d+$/u.test(params.cursor);
+    if (!remoteCursor) {
+      let initialized = await isLocalMirrorInitialized(scope);
+      let failed = false;
+      // A cached notebook catalog is not a complete memo snapshot. Join the
+      // normal first sync so ranking includes matches beyond the first page.
+      if (pinyin && !initialized && !isOffline() && !params.cursor && !params.offset) {
+        const sync = await syncLocalMirror(scope, { initialSearch: true }).catch(() => null);
+        failed = !sync;
+        initialized = Boolean(sync?.bootstrapped) || await isLocalMirrorInitialized(scope);
+      }
+      if (initialized || (pinyin && isOffline()) || (!failed && await hasLocalMirrorData(scope))) {
+        return listLocalMemos(scope, params, pinyin ? searchOrder : allNotesOrder);
+      }
     }
 
     const remote = await api.listMemos({
