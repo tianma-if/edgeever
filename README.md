@@ -37,11 +37,10 @@
 EdgeEver is a modern, open-source notes and knowledge base workspace. It preserves the classic, high-efficiency three-pane productivity workflow (Tree View · Note List · Editor) while offering an open data architecture and seamless AI Agent integration for complete ownership and smart productivity.
 
 > [!TIP]
-> **Want to use EdgeEver without managing servers?** **[Start Free Trial](https://app.edgeever.app/?ref=gh-readme-top)** — sign in and get instant sync across unlimited desktop, mobile, and web devices, automatic updates, and cloud recovery backups out of the box.
-> - Includes a 30-day free trial · Export everything losslessly or switch to self-hosting anytime. **Zero data lock-in, and your notes are never used to train AI.**
-> - 🎉 **New Year Early-Bird 25% Off** (through Jan 15, 2027): ~~$48~~ **$36/yr** ($3/mo, one-time annual pass with **zero auto-renewal** & 14-day full refund) · [View Pricing](https://edgeever.org/en/pricing/?ref=gh-readme-top)
+> **Want to use EdgeEver without managing servers?** **[Start Free Trial](https://app.edgeever.app/?ref=gh-readme-top)** — sign in and get instant sync across unlimited desktop, mobile, and web devices, automatic updates, and cloud recovery backups out of the box.  
+> 🎉 **New Year Early-Bird 25% Off** (through Jan 15, 2027): ~~$48~~ **$36/yr** ($3/mo, one-time annual pass with **zero auto-renewal** & 14-day full refund) · [View Pricing](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
-> **Prefer to self-host?** Deploy the exact same AGPL-3.0 codebase on your own Cloudflare account or VPS / NAS via Docker ([Deployment Guide](#deployment)). If EdgeEver is useful to you, consider giving it a ⭐ **Star**!
+> **Prefer to self-host?** Fully open source — deploy on your own Cloudflare account or VPS / NAS via Docker ([Deployment Guide](#deployment)). If EdgeEver is useful to you, consider giving it a ⭐ **Star**!
 
 ## Why EdgeEver
 
