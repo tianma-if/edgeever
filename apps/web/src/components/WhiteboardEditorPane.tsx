@@ -143,11 +143,9 @@ export default function WhiteboardEditorPane({
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
 
-  const metadataDirty = useMemo(() => {
-    const baseTitle = currentMemoRef.current.title ?? "";
-    const baseTags = currentMemoRef.current.tags.join(", ");
-    return title !== baseTitle || tagsText !== baseTags;
-  }, [title, tagsText]);
+  // Not memoized: a save moves the base without changing the title or tags.
+  const metadataDirty = title !== (currentMemoRef.current.title ?? "")
+    || tagsText !== currentMemoRef.current.tags.join(", ");
   const dirty = sceneDirty || metadataDirty;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -163,7 +161,8 @@ export default function WhiteboardEditorPane({
   }, [toast]);
 
   const getCurrentScene = useCallback((): WhiteboardSceneSnapshot | null => {
-    const instance = excalidrawApiRef.current;
+    // Excalidraw empties its scene before this pane's own cleanup runs.
+    const instance = mountedRef.current ? excalidrawApiRef.current : null;
     if (instance) {
       const elements = instance.getSceneElements();
       const appState = instance.getAppState();
@@ -672,8 +671,8 @@ export default function WhiteboardEditorPane({
   useEffect(() => {
     mountedRef.current = true;
     return () => {
-      flushDraftToStorage();
       mountedRef.current = false;
+      flushDraftToStorage();
       if (
         editableRef.current &&
         dirtyRef.current &&
