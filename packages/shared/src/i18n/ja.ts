@@ -3442,6 +3442,7 @@ export const ja = {
     deleteMemo: "ノートを削除",
     notebookPlaceholder: "現在のノートブック",
     tagPlaceholder: "タグを追加（カンマ区切り）",
+    inlineTagColor: "この端末のタグの色",
     tagPicker: {
       open: "ノートのタグを選ぶ",
       title: "タグを選ぶ",

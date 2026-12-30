@@ -3429,6 +3429,7 @@ export const enUS = {
     deleteMemo: "Delete note",
     notebookPlaceholder: "Current notebook",
     tagPlaceholder: "Add tags, separated by commas",
+    inlineTagColor: "Tag color on this device",
     tagPicker: {
       open: "Choose note tags",
       title: "Choose tags",

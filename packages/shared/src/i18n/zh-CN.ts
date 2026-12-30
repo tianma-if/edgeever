@@ -3452,6 +3452,7 @@ export const zhCN = {
     deleteMemo: "删除笔记",
     notebookPlaceholder: "所在笔记本",
     tagPlaceholder: "添加标签，用逗号分隔",
+    inlineTagColor: "此设备上的标签颜色",
     tagPicker: {
       open: "选择笔记标签",
       title: "选择标签",

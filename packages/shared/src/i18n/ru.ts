@@ -3453,6 +3453,7 @@ export const ru = {
     deleteMemo: "Удалить заметку",
     notebookPlaceholder: "Текущий блокнот",
     tagPlaceholder: "Добавьте теги через запятую",
+    inlineTagColor: "Цвет тега на этом устройстве",
     tagPicker: {
       open: "Выберите теги заметки",
       title: "Выберите теги",

@@ -1035,3 +1035,15 @@
     opacity: 0.65;
   }
 }
+
+/* Tint the background instead of replacing the note theme's foreground. */
+.ProseMirror .edgeever-inline-tag {
+  border-radius: 0.3em;
+  background-color: color-mix(in srgb, var(--inline-tag-color, currentColor) 13%, transparent);
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--inline-tag-color, currentColor) 52%, transparent);
+}
+
+.ProseMirror[contenteditable="true"] .edgeever-inline-tag:hover {
+  cursor: pointer;
+  background-color: color-mix(in srgb, var(--inline-tag-color, currentColor) 22%, transparent);
+}

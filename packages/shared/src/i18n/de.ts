@@ -3643,6 +3643,7 @@ export const de = {
     "deleteMemo": "Notiz löschen",
     "notebookPlaceholder": "Aktuelles Notizbuch",
     "tagPlaceholder": "Tags durch Kommas getrennt hinzufügen",
+    "inlineTagColor": "Tag-Farbe auf diesem Gerät",
     "tagPicker": {
       "open": "Notiz-Tags auswählen",
       "title": "Tags auswählen",
