@@ -34,6 +34,7 @@ export const CloudShareDomainCard = ({ cloud }: { cloud: CloudInstanceInfo }) =>
   const currentHandle = statusQuery.data?.tenant.handle ?? "";
   const canRenameHandle = Boolean(
     statusQuery.data &&
+      statusQuery.data.tenant.planCode !== "free" &&
       !statusQuery.data.tenant.isTrialing &&
       statusQuery.data.tenant.effectiveStatus === "active",
   );

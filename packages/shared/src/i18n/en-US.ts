@@ -3689,6 +3689,7 @@ export const enUS = {
     publicContentPolicyNotice: "Anyone with the link can view this content. Do not publish illegal, explicit, fraudulent, or infringing material; violating public links may be taken down immediately.",
     demoDisabled: "Public sharing is disabled in the public demo environment.",
     instanceDisabled: "Public sharing is disabled on this workspace.",
+    freeDisabled: "Public sharing is available on Pro and Ultra plans. Upgrade to share notes and notebooks publicly.",
     trialDisabled: "Public sharing is unavailable during the trial. Upgrade to a paid plan to share publicly.",
     readOnly: "Read-only share",
     wideContent: "Wide content",

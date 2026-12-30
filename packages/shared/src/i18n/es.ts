@@ -3900,6 +3900,7 @@ export const es = {
     "publicContentPolicyNotice": "Cualquier persona con el enlace puede ver este contenido. No publiques material ilegal, explícito, fraudulento o que infrinja derechos; los enlaces que incumplan pueden retirarse de inmediato.",
     "demoDisabled": "El uso compartido público está desactivado en el entorno de demostración.",
     "instanceDisabled": "El uso compartido público está desactivado en este espacio de trabajo.",
+    "freeDisabled": "El uso compartido público está disponible en los planes Pro y Ultra. Mejora tu plan para compartir públicamente.",
     "trialDisabled": "El uso compartido público no está disponible durante la prueba. Mejora a un plan de pago para compartir públicamente.",
     "readOnly": "Compartido de solo lectura",
     "wideContent": "Contenido ancho",

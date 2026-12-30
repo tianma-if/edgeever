@@ -3702,6 +3702,7 @@ export const pl = {
     publicContentPolicyNotice: "Każdy z linkiem może wyświetlić tę treść. Nie publikuj materiałów nielegalnych, obscenicznych, oszukańczych ani naruszających prawa; naruszające linki mogą zostać natychmiast usunięte.",
     demoDisabled: "Publiczne udostępnianie jest wyłączone w środowisku demonstracyjnym.",
     instanceDisabled: "Publiczne udostępnianie jest wyłączone w tej przestrzeni roboczej.",
+    freeDisabled: "Publiczne udostępnianie jest dostępne w planach Pro i Ultra. Ulepsz plan, aby udostępniać publicznie.",
     trialDisabled: "Publiczne udostępnianie jest niedostępne podczas okresu próbnego. Ulepsz plan, aby udostępniać publicznie.",
     readOnly: "Udostępnienie tylko do odczytu",
     wideContent: "Szeroka treść",

@@ -3900,6 +3900,7 @@ export const de = {
     "publicContentPolicyNotice": "Jeder mit dem Link kann diesen Inhalt ansehen. Veröffentlichen Sie keine illegalen, anstößigen, betrügerischen oder rechtsverletzenden Inhalte; Verstöße können umgehend entfernt werden.",
     "demoDisabled": "Öffentliches Teilen ist in der Demo-Umgebung deaktiviert.",
     "instanceDisabled": "Öffentliches Teilen ist in diesem Arbeitsbereich deaktiviert.",
+    "freeDisabled": "Öffentliches Teilen ist in den Tarifen Pro und Ultra verfügbar. Upgrade deinen Tarif, um öffentlich zu teilen.",
     "trialDisabled": "Öffentliches Teilen ist während der Testphase nicht verfügbar. Upgrade auf einen kostenpflichtigen Tarif, um öffentlich zu teilen.",
     "readOnly": "Schreibgeschützte Freigabe",
     "wideContent": "Breite Ansicht",

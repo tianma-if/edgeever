@@ -3712,6 +3712,7 @@ export const zhCN = {
     publicContentPolicyNotice: "公开链接可供任何人访问。请勿发布违法违规、色情低俗、诈骗或侵权内容，违规公开链接将被立即下架。",
     demoDisabled: "公开演示环境已禁用对外公开分享。",
     instanceDisabled: "当前工作区未启用公开分享。",
+    freeDisabled: "免费版暂不支持公开分享，升级至 Pro 或 Ultra 方案后即可使用。",
     trialDisabled: "试用期暂不支持公开分享，升级至付费方案后即可使用。",
     readOnly: "只读分享",
     wideContent: "加宽正文",

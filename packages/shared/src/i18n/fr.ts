@@ -3900,6 +3900,7 @@ export const fr = {
     publicContentPolicyNotice: "Toute personne disposant du lien peut consulter ce contenu. Ne publiez pas de contenu illégal, explicite, frauduleux ou portant atteinte aux droits d’auteur ; les liens en infraction peuvent être retirés immédiatement.",
     demoDisabled: "Le partage public est désactivé dans l’environnement de démonstration.",
     instanceDisabled: "Le partage public est désactivé sur cet espace de travail.",
+    freeDisabled: "Le partage public est disponible avec les forfaits Pro et Ultra. Passez à un forfait payant pour partager publiquement.",
     trialDisabled: "Le partage public n’est pas disponible pendant l’essai. Passez à un forfait payant pour partager publiquement.",
     readOnly: "Partage en lecture seule",
     wideContent: "Contenu élargi",

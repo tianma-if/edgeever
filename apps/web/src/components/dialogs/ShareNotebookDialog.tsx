@@ -189,10 +189,20 @@ export const ShareNotebookDialog = ({
           <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
             {t("sharing.demoDisabled")}
           </p>
-        ) : publicSharingDisabled ? (
+        ) : publicSharingDisabled ? (() => {
+          const isFreeCloudPlan =
+            session?.cloud?.planCode?.toLowerCase() === "free" && !session?.cloud?.isTrial;
+          const isUnpaidCloudGate = Boolean(session?.cloud?.isTrial || isFreeCloudPlan);
+          return (
           <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300" role="status">
-            <p>{session?.cloud?.isTrial ? t("sharing.trialDisabled") : t("sharing.instanceDisabled")}</p>
-            {session?.cloud?.isTrial && billingLink ? (
+            <p>
+              {isFreeCloudPlan
+                ? t("sharing.freeDisabled")
+                : session?.cloud?.isTrial
+                  ? t("sharing.trialDisabled")
+                  : t("sharing.instanceDisabled")}
+            </p>
+            {isUnpaidCloudGate && billingLink ? (
               <a
                 href={billingLink.href}
                 target={billingLink.openInNewTab ? "_blank" : undefined}
@@ -205,7 +215,8 @@ export const ShareNotebookDialog = ({
               </a>
             ) : null}
           </div>
-        ) : (
+          );
+        })() : (
         <>
         {query.isPending ? (
           <div className="flex min-h-20 items-center justify-center text-slate-500" role="status">

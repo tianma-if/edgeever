@@ -3712,6 +3712,7 @@ export const zhTW = {
     publicContentPolicyNotice: "公開連結可供任何人存取。請勿發佈違法違規、色情低俗、詐騙或侵權內容，違規公開連結將被立即下架。",
     demoDisabled: "公開演示環境已停用對外公開分享。",
     instanceDisabled: "目前工作區未啟用公開分享。",
+    freeDisabled: "免費版暫不支援公開分享，升級至 Pro 或 Ultra 方案後即可使用。",
     trialDisabled: "試用期暫不支援公開分享，升級至付費方案後即可使用。",
     readOnly: "只讀分享",
     wideContent: "加寬內文",
