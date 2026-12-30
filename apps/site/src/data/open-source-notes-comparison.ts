@@ -73,7 +73,7 @@ export const notesComparisonCopy = {
       "已有 WebDAV 或 Nextcloud，并想沿用当前存储方式，可以试 Joplin。",
       "重视块引用和双链，可以试思源笔记。以时间线随手记为主，可以试 Memos。",
     ],
-    cloud: "免费试用 EdgeEver",
+    cloud: "免费使用 EdgeEver",
     docs: "查看 EdgeEver 部署指南",
     migration: "从印象笔记迁移",
   },
