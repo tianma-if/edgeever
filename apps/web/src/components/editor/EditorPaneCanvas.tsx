@@ -419,7 +419,7 @@ export const EditorPaneCanvas = ({
                     palette={noteProse.palette}
                   />
                 ) : null}
-                <EditorTableContextMenu editor={editor} readOnly={effectiveReadOnly}>
+                <EditorTableContextMenu editor={editor} readOnly={effectiveReadOnly} mobile={isMobileViewport}>
                   <AttachmentTranscriptContext.Provider value={attachmentTranscriptContext}>
                     <CodeCollapseMinLinesContext.Provider value={noteProse.codeCollapseMinLines}>
                       <DetailsRailTooltip label={t("editor.collapseDetails")}>

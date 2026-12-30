@@ -2,15 +2,17 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEv
 import { useEditorState, type Editor } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { EditorTableEdgeControls } from "./EditorTableEdgeControls";
 import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
 import { copyHtmlToClipboard, copyTextToClipboard } from "@/lib/clipboard";
 import { readTableClipboard } from "@/lib/editor-table-clipboard";
 import { getEditorTableActions } from "@/lib/editor-table-actions";
 import { isMouseTableContextEvent, selectTableContextTarget } from "@/lib/editor-table-context";
 
-export const EditorTableContextMenu = ({ editor, readOnly, children }: {
+export const EditorTableContextMenu = ({ editor, readOnly, mobile, children }: {
   editor: Editor | null;
   readOnly: boolean;
+  mobile?: boolean;
   children: ReactNode;
 }) => {
   const { t } = useTranslation();
@@ -181,6 +183,7 @@ export const EditorTableContextMenu = ({ editor, readOnly, children }: {
         onPointerDownCapture={(event) => { pointerType.current = event.pointerType; }}
       >
         {children}
+        {editor && !readOnly && !mobile && !menuOpen && !busy && <EditorTableEdgeControls editor={editor} />}
         <ContextMenuTrigger asChild disabled={readOnly || !editor || editor.isDestroyed}>
           <span ref={trigger} aria-hidden="true" />
         </ContextMenuTrigger>
