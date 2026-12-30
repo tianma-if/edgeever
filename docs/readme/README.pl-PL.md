@@ -37,9 +37,9 @@
 EdgeEver to nowoczesna, otwartoźródłowa przestrzeń do notatek i zarządzania wiedzą. Zachowuje wygodę klasycznego, wysoce efektywnego układu trzech paneli (drzewo katalogów · lista notatek · edytor), a jednocześnie daje kontrolę nad danymi i bezpośrednią współpracę z agentami AI.
 
 > [!TIP]
-> **Chcesz korzystać z EdgeEver bez zarządzania serwerami?** **[Zacznij korzystać z EdgeEver od razu](https://app.edgeever.app/?ref=gh-readme-top)** — zaloguj się i korzystaj od razu z natychmiastowej synchronizacji na nieograniczonej liczbie komputerów, telefonów i w przeglądarce, wraz z automatycznymi aktualizacjami i kopiami odzyskiwania w chmurze.
+> **Chcesz korzystać z EdgeEver bez zarządzania serwerami?** **[Wypróbuj za darmo](https://app.edgeever.app/?ref=gh-readme-top)** — zaloguj się i korzystaj od razu z natychmiastowej synchronizacji na nieograniczonej liczbie komputerów, telefonów i w przeglądarce, wraz z automatycznymi aktualizacjami i kopiami odzyskiwania w chmurze.
 > - Zawiera 30-dniowy bezpłatny okres próbny · W każdej chwili wyeksportujesz wszystko bezstratnie lub przejdziesz na self-hosting. **Brak blokady danych, a Twoje notatki nigdy nie służą do trenowania AI.**
-> - 🎉 **Promocja noworoczna -25%** (do 15.01.2027): ~~$48~~ **$36/rok** ($3/mies., jednorazowy pakiet roczny **bez automatycznego odnawiania** i 14 dni pełnego zwrotu) · **[Wypróbuj za darmo →](https://app.edgeever.app/?ref=gh-readme-top)** · [Zobacz cennik](https://edgeever.org/en/pricing/?ref=gh-readme-top)
+> - 🎉 **Promocja noworoczna -25%** (do 15.01.2027): ~~$48~~ **$36/rok** ($3/mies., jednorazowy pakiet roczny **bez automatycznego odnawiania** i 14 dni pełnego zwrotu) · [Zobacz cennik](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Wolisz własny hosting?** Wdróż dokładnie ten sam kod AGPL-3.0 na własnym koncie Cloudflare albo przez Dockera na VPS / NAS ([Instrukcja wdrożenia](#wdrożenie)). Jeśli EdgeEver Ci pomaga, zostaw ⭐ **Star**!
 

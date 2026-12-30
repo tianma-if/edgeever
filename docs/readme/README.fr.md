@@ -37,9 +37,9 @@
 EdgeEver est un espace de travail moderne et open source pour vos notes et votre base de connaissances. Il préserve le flux de travail classique et ultra-efficace à trois volets (Arborescence · Liste des notes · Éditeur), tout en offrant une architecture de données ouverte et une intégration fluide d'agents IA pour un contrôle total de vos données et une productivité intelligente.
 
 > [!TIP]
-> **Envie d'utiliser EdgeEver sans gérer de serveurs ?** **[Commencez avec EdgeEver dès maintenant](https://app.edgeever.app/?ref=gh-readme-top)** : connectez-vous et profitez instantanément d'une synchronisation illimitée sur ordinateur, mobile et web, avec mises à jour automatiques et sauvegardes de récupération dans le cloud.
+> **Envie d'utiliser EdgeEver sans gérer de serveurs ?** **[Démarrer l'essai gratuit](https://app.edgeever.app/?ref=gh-readme-top)** : connectez-vous et profitez instantanément d'une synchronisation illimitée sur ordinateur, mobile et web, avec mises à jour automatiques et sauvegardes de récupération dans le cloud.
 > - Inclut un essai gratuit de 30 jours · Exportez tout sans perte ou passez à l'auto-hébergement à tout moment. **Zéro verrouillage des données, et vos notes ne servent jamais à entraîner l'IA.**
-> - 🎉 **Offre Nouvel An -25 %** (jusqu'au 15/01/2027) : ~~$48~~ **$36/an** ($3/mois, pass annuel unique **sans renouvellement automatique** & remboursement intégral sous 14 jours) · **[Démarrer l'essai gratuit →](https://app.edgeever.app/?ref=gh-readme-top)** · [Voir les tarifs](https://edgeever.org/en/pricing/?ref=gh-readme-top)
+> - 🎉 **Offre Nouvel An -25 %** (jusqu'au 15/01/2027) : ~~$48~~ **$36/an** ($3/mois, pass annuel unique **sans renouvellement automatique** & remboursement intégral sous 14 jours) · [Voir les tarifs](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Vous préférez l'auto-hébergement ?** Déployez exactement le même code AGPL-3.0 sur votre compte Cloudflare ou votre VPS / NAS via Docker ([Guide de déploiement](#déploiement)). Si EdgeEver vous est utile, pensez à lui donner une ⭐ **Star** !
 

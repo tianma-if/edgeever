@@ -37,9 +37,9 @@
 EdgeEver ist ein moderner, quelloffener Arbeitsbereich für Notizen und persönliches Wissensmanagement. Es bewahrt den klassischen, hocheffizienten Drei-Spalten-Produktivitäts-Workflow (Verzeichnisbaum · Notizliste · Editor) und bietet gleichzeitig eine offene Datenarchitektur sowie nahtlose KI-Agenten-Integration für vollständige Datenhoheit und intelligente Produktivität.
 
 > [!TIP]
-> **EdgeEver nutzen, ohne Server zu verwalten?** **[Jetzt direkt mit EdgeEver starten](https://app.edgeever.app/?ref=gh-readme-top)** – einfach anmelden und sofort unbegrenzte Desktop-, Mobil- und Web-Geräte synchronisieren, inklusive automatischer Updates und Cloud-Wiederherstellungs-Backups.
+> **EdgeEver nutzen, ohne Server zu verwalten?** **[Kostenlos testen](https://app.edgeever.app/?ref=gh-readme-top)** – einfach anmelden und sofort unbegrenzte Desktop-, Mobil- und Web-Geräte synchronisieren, inklusive automatischer Updates und Cloud-Wiederherstellungs-Backups.
 > - Mit 30-tägiger kostenloser Testphase · Exportiere jederzeit alles verlustfrei oder wechsle zum Self-Hosting. **Kein Daten-Lock-in, und deine Notizen werden niemals für KI-Training verwendet.**
-> - 🎉 **Neujahrs-Frühbucherrabatt 25 %** (bis 15.01.2027): ~~$48~~ **$36/Jahr** ($3/Monat, Einmal-Jahrespass **ohne automatische Verlängerung** & 14 Tage Geld-zurück-Garantie) · **[Kostenlos testen →](https://app.edgeever.app/?ref=gh-readme-top)** · [Preise ansehen](https://edgeever.org/en/pricing/?ref=gh-readme-top)
+> - 🎉 **Neujahrs-Frühbucherrabatt 25 %** (bis 15.01.2027): ~~$48~~ **$36/Jahr** ($3/Monat, Einmal-Jahrespass **ohne automatische Verlängerung** & 14 Tage Geld-zurück-Garantie) · [Preise ansehen](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Lieber selbst hosten?** Stelle exakt dieselbe AGPL-3.0-Codebasis im eigenen Cloudflare-Konto oder per Docker auf VPS / NAS bereit ([Bereitstellungsleitfaden](#bereitstellung)). Wenn dir EdgeEver hilft, freuen wir uns über einen ⭐ **Star**!
 
