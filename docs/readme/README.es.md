@@ -21,7 +21,7 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <b>Español</b> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Probar gratis</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Empezar gratis</a></strong> &nbsp;|&nbsp;
     <a href="#despliegue">🛠️ Autoalojamiento</a> &nbsp;|&nbsp;
     <a href="#clientes-y-extensiones">📱 Clientes y extensión</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Migrar notas</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Vista previa del espacio de trabajo de EdgeEver — Probar gratis" width="800" />
+      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Vista previa del espacio de trabajo de EdgeEver — Empezar gratis" width="800" />
     </a>
   </p>
 </div>
@@ -37,7 +37,7 @@
 EdgeEver es un espacio de trabajo moderno y de código abierto para notas y bases de conocimiento. Conserva el flujo de trabajo de productividad clásico y altamente eficiente de tres paneles (Vista de árbol · Lista de notas · Editor), al tiempo que ofrece una arquitectura de datos abierta e integración fluida con agentes de IA para un control total y una productividad inteligente.
 
 > [!TIP]
-> **[Empezar prueba gratis](https://app.edgeever.app/?ref=gh-readme-top)**: inicia sesión y disfruta al instante de sincronización ilimitada en escritorio, móvil y web, actualizaciones automáticas y copias de recuperación en la nube.  
+> **[Listo para usar](https://app.edgeever.app/?ref=gh-readme-top)**: inicia sesión y disfruta al instante de sincronización ilimitada en escritorio, móvil y web, actualizaciones automáticas y copias de recuperación en la nube.  
 > 🎉 **Oferta de Año Nuevo -25%** (hasta el 15/01/2027): ~~$48~~ **$36/año** ($3/mes, pase anual único **sin renovación automática** y reembolso íntegro en 14 días) · [Ver precios](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **¿Prefieres autoalojarlo?** Totalmente open source: despliégalo en tu cuenta de Cloudflare o en tu VPS / NAS mediante Docker ([Guía de despliegue](#despliegue)). Si EdgeEver te resulta útil, ¡considera darle una ⭐ **Star**!
@@ -118,8 +118,8 @@ EdgeEver Cloud y la versión autoalojada ejecutan **exactamente las mismas funci
 
 - **☁️ EdgeEver Cloud oficial (Ideal para empezar sin configurar nada)**  
   ¿No quieres configurar Cloudflare, añadir una tarjeta para activar R2, gestionar un dominio propio ni mantener un VPS / NAS? Inicia sesión y empieza a escribir al instante: incluye 10 GB (Pro) / 50 GB (Ultra) de almacenamiento, dominio aislado para enlaces públicos y copias de recuperación en la nube (**los datos de usuarios de pago nunca se eliminan automáticamente al vencer**).  
-  Incluye 30 días de prueba gratis; oferta de Año Nuevo -25% (hasta el 15/01/2027) desde **$36/año** (**pase anual único sin renovación automática** y 14 días de reembolso íntegro), además de ser la forma más directa de sostener el desarrollo open source a largo plazo.  
-  👉 **[Empezar prueba gratis →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [Ver precios](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
+  Incluye un plan Free permanente; oferta de Año Nuevo -25% (hasta el 15/01/2027) desde **$36/año** (**pase anual único sin renovación automática** y 14 días de reembolso íntegro), además de ser la forma más directa de sostener el desarrollo open source a largo plazo.  
+  👉 **[Empezar gratis →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [Ver precios](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
 
 - **🛠️ Autoalojamiento open source (Ideal si ya gestionas tu propia infraestructura)**  
   Si ya te manejas bien con Cloudflare y un dominio propio, o dispones de un VPS / NAS, sigue la guía de abajo para desplegarlo en unos minutos manteniendo todos tus datos en tu propia infraestructura.

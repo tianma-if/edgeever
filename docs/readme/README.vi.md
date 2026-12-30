@@ -21,7 +21,7 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <b>Tiếng Việt</b> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Dùng thử miễn phí</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Bắt đầu miễn phí</a></strong> &nbsp;|&nbsp;
     <a href="#triển-khai">🛠️ Tự lưu trữ</a> &nbsp;|&nbsp;
     <a href="#ứng-dụng-đa-nền-tảng-và-tiện-ích-trình-duyệt">📱 Ứng dụng &amp; Tiện ích</a> &nbsp;|&nbsp;
     <a href="../../docs/note-migration-guide.en-US.md">📥 Di chuyển ghi chú</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Xem trước không gian làm việc EdgeEver — Dùng thử miễn phí" width="800" />
+      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Xem trước không gian làm việc EdgeEver — Bắt đầu miễn phí" width="800" />
     </a>
   </p>
 </div>
@@ -37,7 +37,7 @@
 EdgeEver là không gian làm việc ghi chú và cơ sở tri thức mã nguồn mở hiện đại. Dự án giữ nguyên quy trình làm việc ba khung kinh điển, hiệu suất cao (Cây thư mục · Danh sách ghi chú · Trình soạn thảo), đồng thời mang đến kiến trúc dữ liệu mở và khả năng tích hợp AI Agent liền mạch để bạn toàn quyền làm chủ dữ liệu và nâng cao năng suất thông minh.
 
 > [!TIP]
-> **[Dùng thử miễn phí](https://app.edgeever.app/?ref=gh-readme-top)** — chỉ cần đăng nhập để đồng bộ tức thì trên không giới hạn thiết bị máy tính, di động và web, sẵn tự động cập nhật và sao lưu khôi phục đám mây.  
+> **[Sẵn sàng dùng ngay](https://app.edgeever.app/?ref=gh-readme-top)** — chỉ cần đăng nhập để đồng bộ tức thì trên không giới hạn thiết bị máy tính, di động và web, sẵn tự động cập nhật và sao lưu khôi phục đám mây.  
 > 🎉 **Ưu đãi Năm Mới giảm 25%** (đến 15/01/2027): ~~$48~~ **$36/năm** ($3/tháng, thanh toán năm một lần **không tự động gia hạn** & hoàn tiền 100% trong 14 ngày) · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Thích tự lưu trữ?** Mã nguồn mở toàn ngăn xếp — triển khai trên tài khoản Cloudflare của bạn hoặc qua Docker trên VPS / NAS ([Hướng dẫn triển khai](#triển-khai)). Nếu EdgeEver hữu ích, hãy tặng dự án một ⭐ **Star**!
@@ -116,8 +116,8 @@ Cloud chính thức và bản tự lưu trữ chạy **hoàn toàn giống nhau 
 
 - **☁️ EdgeEver Cloud chính thức (Tốt nhất nếu muốn dùng ngay không cần cấu hình)**  
   Không muốn thiết lập Cloudflare, thêm thẻ để bật R2, quản lý tên miền riêng hay bảo trì VPS / NAS? Đăng nhập và viết ngay lập tức — kèm 10 GB (Pro) / 50 GB (Ultra) dung lượng lưu trữ, tên miền chia sẻ công khai tách biệt và sao lưu khôi phục đám mây (**dữ liệu của người dùng trả phí không bao giờ bị tự động xóa sau khi hết hạn**).  
-  Kèm dùng thử miễn phí 30 ngày; ưu đãi Năm Mới giảm 25% (đến 15/01/2027) từ **$36/năm** (**thanh toán năm một lần không tự động gia hạn**, hoàn tiền 100% trong 14 ngày) — đồng thời là cách trực tiếp nhất để duy trì phát triển mã nguồn mở lâu dài.  
-  👉 **[Dùng thử miễn phí →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
+  Kèm gói Free miễn phí vĩnh viễn; ưu đãi Năm Mới giảm 25% (đến 15/01/2027) từ **$36/năm** (**thanh toán năm một lần không tự động gia hạn**, hoàn tiền 100% trong 14 ngày) — đồng thời là cách trực tiếp nhất để duy trì phát triển mã nguồn mở lâu dài.  
+  👉 **[Bắt đầu miễn phí →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
 
 - **🛠️ Tự lưu trữ mã nguồn mở (Tốt nhất nếu bạn đã có sẵn hạ tầng riêng)**  
   Đã quen với Cloudflare + tên miền riêng, hoặc có sẵn VPS / NAS? Làm theo hướng dẫn bên dưới để triển khai chỉ trong vài phút và giữ toàn bộ dữ liệu trên hạ tầng của riêng bạn.

@@ -21,7 +21,7 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <b>日本語</b> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 無料で試す</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 無料で始める</a></strong> &nbsp;|&nbsp;
     <a href="#導入">🛠️ セルフホスト</a> &nbsp;|&nbsp;
     <a href="#全プラットフォームクライアントと拡張機能">📱 クライアントと拡張機能</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.md">📥 ノート移行</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver ワークスペースプレビュー — 無料で試す" width="800" />
+      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver ワークスペースプレビュー — 無料で始める" width="800" />
     </a>
   </p>
 </div>
@@ -37,7 +37,7 @@
 EdgeEver は、オープンソースのノートと知識ベースの作業領域です。クラシックで高効率な三ペインの作業体験（ツリー階層・ノート一覧・エディタ）を継承しつつ、データを自分で持ち、AI Agent と連携できます。
 
 > [!TIP]
-> **[無料で試す](https://app.edgeever.app/?ref=gh-readme-top)** — ログインするだけで PC・スマホ・Web を台数無制限で即時同期。自動アップデートやクラウド復元バックアップも標準搭載です。  
+> **[すぐ使い始める](https://app.edgeever.app/?ref=gh-readme-top)** — ログインするだけで PC・スマホ・Web を台数無制限で即時同期。自動アップデートやクラウド復元バックアップも標準搭載です。  
 > 🎉 **新年早割 25% OFF**（2027-01-15 まで）：~~$48~~ **$36/年**（月 $3・**自動更新なしの年額パス**・14日間全額返金保証）· [料金プランを見る](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **自分で構築したい方へ：** フルスタック OSS として、ご自身の Cloudflare アカウントや VPS / NAS（Docker）へセルフホストできます（[導入ガイドを見る](#導入)）。役に立ったらぜひ ⭐ **Star** をお願いします！
@@ -116,8 +116,8 @@ EdgeEver は、オープンソースのノートと知識ベースの作業領�
 
 - **☁️ 公式マネージドクラウド（設定不要ですぐ使いたい方向け）**  
   Cloudflare の登録や R2 有効化のためのカード登録、独自ドメイン管理、VPS / NAS の保守をしたくない方に最適です。ログインしてすぐ書き始められ、10 GB（Pro）/ 50 GB（Ultra）の添付ストレージ、独立した公開共有ドメイン、クラウド復元バックアップを備えています（**有料ユーザーのデータは期限切れ後も自動削除されません**）。  
-  30日間の無料トライアル付き。新年早割 25% OFF（2027-01-15 まで）で **$36/年**〜（**自動更新なしの年額パス**・14日間全額返金保証）。オープンソース開発の継続を支援する最も直接的な方法でもあります。  
-  👉 **[無料で試す →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [料金プランを見る](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
+  永続 Free プラン付き。新年早割 25% OFF（2027-01-15 まで）で **$36/年**〜（**自動更新なしの年額パス**・14日間全額返金保証）。オープンソース開発の継続を支援する最も直接的な方法でもあります。  
+  👉 **[無料で始める →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [料金プランを見る](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
 
 - **🛠️ オープンソース・セルフホスト（自前環境をお持ちの方向け）**  
   Cloudflare＋独自ドメイン、またはお手元の VPS / NAS に慣れている方は、下記の手順に沿って数分で導入でき、すべてのデータを自分のインフラ上に保持できます。

@@ -21,7 +21,7 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <b>繁體中文</b> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 免費試用</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 免費使用</a></strong> &nbsp;|&nbsp;
     <a href="#部署">🛠️ 開源自託管</a> &nbsp;|&nbsp;
     <a href="#全平台用戶端與瀏覽器外掛">📱 用戶端與外掛</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.md">📥 筆記遷入</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="../../assets/readme/edgeever-hero-v8.png" alt="EdgeEver 產品工作區預覽 — 點擊免費試用" width="800" />
+      <img src="../../assets/readme/edgeever-hero-v8.png" alt="EdgeEver 產品工作區預覽 — 點擊免費使用" width="800" />
     </a>
   </p>
 </div>
@@ -37,7 +37,7 @@
 EdgeEver 是一款現代化的開源筆記與個人知識庫工作區。它延續經典高效的三欄工作區體驗（目錄樹 · 筆記列表 · 編輯寫作），同時具備完全開放的資料架構與原生 AI Agent 聯動能力，讓個人知識沉澱更輕量、更自由。
 
 > [!TIP]
-> **[立即免費試用](https://app.edgeever.app/?ref=gh-readme-top)** —— 無需伺服器與技術設定，登入後即享電腦、手機、網頁不限裝置即時同步、自動更新與雲端防誤刪備份。  
+> **[開箱即用](https://app.edgeever.app/?ref=gh-readme-top)** —— 無需伺服器與技術設定，登入後即享電腦、手機、網頁不限裝置即時同步、自動更新與雲端防誤刪備份。  
 > 🎉 **新年早鳥 75 折**（至 2027-01-15）：~~$48~~ **$36/年**（或 ~~¥128~~ **¥96/年**）起，單次年付**絕不自動扣費**，享 14 天全額退款 · [查看方案與定價](https://edgeever.org/pricing/?ref=gh-readme-top)
 >
 > **偏愛自己掌控基礎設施？** 全端開源，支援自託管於個人 Cloudflare 帳號或私有 VPS / NAS（[查看部署指南](#部署)）。如果 EdgeEver 對你有幫助，歡迎點個 ⭐ **Star**！
@@ -116,8 +116,8 @@ EdgeEver 的核心功能在官方雲與自託管版本中 **100% 一致**，且�
 
 - **☁️ 直接用官方託管雲（適合想零門檻上手的使用者）**  
   不想註冊 Cloudflare、綁卡開通 R2、折騰個人網域，也不想維護 VPS / NAS？官方雲登入即用，免去一切前期設定與後續雜事，內建 10 GB（Pro）/ 50 GB（Ultra）附件空間、獨立公開分享網域與雲端防誤刪恢復，付費使用者到期**永不自動刪資料**。  
-  提供 30 天免費試用；新年早鳥 75 折（至 2027-01-15）**$36/年**（或 **¥96/年**）起（單次年付**絕不自動續費**，14 天全額退款），同時也是支持開源專案長期維護最直接的方式。  
-  👉 **[立即免費試用 →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [查看方案與定價](https://edgeever.org/pricing/?ref=gh-readme-deploy)
+  提供永久 Free 免費版；新年早鳥 75 折（至 2027-01-15）**$36/年**（或 **¥96/年**）起（單次年付**絕不自動續費**，14 天全額退款），同時也是支持開源專案長期維護最直接的方式。  
+  👉 **[免費開始使用 →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [查看方案與定價](https://edgeever.org/pricing/?ref=gh-readme-deploy)
 
 - **🛠️ 自己開源自託管（適合已有雲端帳號或伺服器的使用者）**  
   如果你已經熟悉 Cloudflare + 個人網域，或者手頭有現成的 VPS / NAS，按下方指南花幾分鐘完成首次部署即可，資料完全留在你自己的基礎設施中。

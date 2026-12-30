@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver Workspace Preview — Start Free Trial" width="800" />
+      <img src="assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver Workspace Preview — Start Free" width="800" />
     </a>
   </p>
 </div>
@@ -37,7 +37,7 @@
 EdgeEver is a modern, open-source notes and knowledge base workspace. It preserves the classic, high-efficiency three-pane productivity workflow (Tree View · Note List · Editor) while offering an open data architecture and seamless AI Agent integration for complete ownership and smart productivity.
 
 > [!TIP]
-> **[Start Free Trial](https://app.edgeever.app/?ref=gh-readme-top)** — sign in and get instant sync across unlimited desktop, mobile, and web devices, automatic updates, and cloud recovery backups out of the box.  
+> **[Ready out of the box](https://app.edgeever.app/?ref=gh-readme-top)** — sign in and get instant sync across unlimited desktop, mobile, and web devices, automatic updates, and cloud recovery backups.  
 > 🎉 **New Year Early-Bird 25% Off** (through Jan 15, 2027): ~~$48~~ **$36/yr** ($3/mo, one-time annual pass with **zero auto-renewal** & 14-day full refund) · [View Pricing](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Prefer to self-host?** Fully open source — deploy on your own Cloudflare account or VPS / NAS via Docker ([Deployment Guide](#deployment)). If EdgeEver is useful to you, consider giving it a ⭐ **Star**!
@@ -116,8 +116,8 @@ Official Cloud and Self-Hosted run the **exact same feature set**, with lossless
 
 - **☁️ Official Hosted Cloud (Best for zero-setup convenience)**  
   Don't want to set up Cloudflare, add a card to enable R2, manage a custom domain, or maintain a VPS / NAS? Sign in and start writing immediately—with 10 GB (Pro) / 50 GB (Ultra) storage, an isolated public sharing domain, and managed cloud recovery backups (**paid users' data is never auto-deleted after expiry**).  
-  Includes a 30-day free trial; New Year Early-Bird 25% Off (through Jan 15, 2027) from **$36/yr** (**one-time annual pass, zero auto-renewal**, 14-day full refund)—and the most direct way to sustain long-term open-source development.  
-  👉 **[Start Free Trial →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [View Pricing](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
+  Includes a permanent Free tier; New Year Early-Bird 25% Off (through Jan 15, 2027) from **$36/yr** (**one-time annual pass, zero auto-renewal**, 14-day full refund)—and the most direct way to sustain long-term open-source development.  
+  👉 **[Start Free →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [View Pricing](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
 
 - **🛠️ Open-Source Self-Hosting (Best if you already run your own stack)**  
   Already comfortable with Cloudflare + a custom domain, or have a VPS / NAS ready? Follow the guide below to deploy in a few minutes, keeping all data on your own infrastructure.

@@ -21,7 +21,7 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <b>Deutsch</b> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Kostenlos testen</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Kostenlos starten</a></strong> &nbsp;|&nbsp;
     <a href="#bereitstellung">🛠️ Self-Hosting</a> &nbsp;|&nbsp;
     <a href="#clients-und-erweiterung">📱 Clients &amp; Erweiterung</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Notizen migrieren</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver Arbeitsbereich-Vorschau — Kostenlos testen" width="800" />
+      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="EdgeEver Arbeitsbereich-Vorschau — Kostenlos starten" width="800" />
     </a>
   </p>
 </div>
@@ -37,7 +37,7 @@
 EdgeEver ist ein moderner, quelloffener Arbeitsbereich für Notizen und persönliches Wissensmanagement. Es bewahrt den klassischen, hocheffizienten Drei-Spalten-Produktivitäts-Workflow (Verzeichnisbaum · Notizliste · Editor) und bietet gleichzeitig eine offene Datenarchitektur sowie nahtlose KI-Agenten-Integration für vollständige Datenhoheit und intelligente Produktivität.
 
 > [!TIP]
-> **[Kostenlos testen](https://app.edgeever.app/?ref=gh-readme-top)** – einfach anmelden und sofort unbegrenzte Desktop-, Mobil- und Web-Geräte synchronisieren, inklusive automatischer Updates und Cloud-Wiederherstellungs-Backups.  
+> **[Sofort startklar](https://app.edgeever.app/?ref=gh-readme-top)** – einfach anmelden und sofort unbegrenzte Desktop-, Mobil- und Web-Geräte synchronisieren, inklusive automatischer Updates und Cloud-Wiederherstellungs-Backups.  
 > 🎉 **Neujahrs-Frühbucherrabatt 25 %** (bis 15.01.2027): ~~$48~~ **$36/Jahr** ($3/Monat, Einmal-Jahrespass **ohne automatische Verlängerung** & 14 Tage Geld-zurück-Garantie) · [Preise ansehen](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Lieber selbst hosten?** Vollständig Open Source – im eigenen Cloudflare-Konto oder per Docker auf VPS / NAS bereitstellen ([Bereitstellungsleitfaden](#bereitstellung)). Wenn dir EdgeEver hilft, freuen wir uns über einen ⭐ **Star**!
@@ -117,8 +117,8 @@ Offizielle Cloud und Self-Hosting bieten **exakt denselben Funktionsumfang**, in
 
 - **☁️ Offizielle Hosted Cloud (Ideal für den sofortigen Start ohne Einrichtung)**  
   Keine Lust auf Cloudflare-Einrichtung, Karte hinterlegen für R2, eigene Domain oder Pflege von VPS / NAS? Melde dich an und schreibe sofort los – mit 10 GB (Pro) / 50 GB (Ultra) Speicher, isolierter Freigabe-Domain und verwalteten Cloud-Wiederherstellungs-Backups (**Daten zahlender Nutzer werden nach Ablauf niemals automatisch gelöscht**).  
-  Mit 30-tägiger kostenloser Testphase; Neujahrs-Frühbucherrabatt 25 % (bis 15.01.2027) ab **$36/Jahr** (**Einmal-Jahrespass ohne automatische Verlängerung**, 14 Tage Geld-zurück-Garantie) – und der direkteste Weg, die langfristige Open-Source-Entwicklung zu tragen.  
-  👉 **[Kostenlos testen →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [Preise ansehen](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
+  Mit dauerhaftem Free-Tarif; Neujahrs-Frühbucherrabatt 25 % (bis 15.01.2027) ab **$36/Jahr** (**Einmal-Jahrespass ohne automatische Verlängerung**, 14 Tage Geld-zurück-Garantie) – und der direkteste Weg, die langfristige Open-Source-Entwicklung zu tragen.  
+  👉 **[Kostenlos starten →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [Preise ansehen](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
 
 - **🛠️ Open-Source-Self-Hosting (Ideal, wenn du bereits eigene Infrastruktur betreibst)**  
   Schon vertraut mit Cloudflare + eigener Domain oder hast bereits einen VPS / NAS? Folge der Anleitung unten, um in wenigen Minuten zu starten und alle Daten auf deiner eigenen Infrastruktur zu behalten.

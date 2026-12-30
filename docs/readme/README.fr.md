@@ -21,7 +21,7 @@
     <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <b>Français</b> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <a href="README.vi.md">Tiếng Việt</a> | <a href="README.ar.md">العربية</a>
   </p>
   <p>
-    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Essai gratuit</a></strong> &nbsp;|&nbsp;
+    <strong><a href="https://app.edgeever.app/?ref=gh-readme-nav">🚀 Commencer gratuitement</a></strong> &nbsp;|&nbsp;
     <a href="#déploiement">🛠️ Auto-hébergement</a> &nbsp;|&nbsp;
     <a href="#all-platform-clients--browser-extension">📱 Clients &amp; extension</a> &nbsp;|&nbsp;
     <a href="../note-migration-guide.en-US.md">📥 Migrer des notes</a> &nbsp;|&nbsp;
@@ -29,7 +29,7 @@
   </p>
   <p align="center">
     <a href="https://app.edgeever.app/?ref=gh-readme-hero">
-      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Aperçu de l'espace de travail EdgeEver — Essai gratuit" width="800" />
+      <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Aperçu de l'espace de travail EdgeEver — Commencer gratuitement" width="800" />
     </a>
   </p>
 </div>
@@ -37,7 +37,7 @@
 EdgeEver est un espace de travail moderne et open source pour vos notes et votre base de connaissances. Il préserve le flux de travail classique et ultra-efficace à trois volets (Arborescence · Liste des notes · Éditeur), tout en offrant une architecture de données ouverte et une intégration fluide d'agents IA pour un contrôle total de vos données et une productivité intelligente.
 
 > [!TIP]
-> **[Démarrer l'essai gratuit](https://app.edgeever.app/?ref=gh-readme-top)** : connectez-vous et profitez instantanément d'une synchronisation illimitée sur ordinateur, mobile et web, avec mises à jour automatiques et sauvegardes de récupération dans le cloud.  
+> **[Prêt à l'emploi](https://app.edgeever.app/?ref=gh-readme-top)** : connectez-vous et profitez instantanément d'une synchronisation illimitée sur ordinateur, mobile et web, avec mises à jour automatiques et sauvegardes de récupération dans le cloud.  
 > 🎉 **Offre Nouvel An -25 %** (jusqu'au 15/01/2027) : ~~$48~~ **$36/an** ($3/mois, pass annuel unique **sans renouvellement automatique** & remboursement intégral sous 14 jours) · [Voir les tarifs](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Vous préférez l'auto-hébergement ?** Entièrement open source — déployez-le sur votre compte Cloudflare ou votre VPS / NAS via Docker ([Guide de déploiement](#déploiement)). Si EdgeEver vous est utile, pensez à lui donner une ⭐ **Star** !
@@ -118,8 +118,8 @@ Le Cloud officiel et la version auto-hébergée offrent **exactement les mêmes 
 
 - **☁️ Cloud hébergé officiel (Idéal pour démarrer sans configuration)**  
   Pas envie de configurer Cloudflare, d'ajouter une carte pour activer R2, de gérer un domaine personnalisé ou d'administrer un VPS / NAS ? Connectez-vous et écrivez immédiatement — avec 10 Go (Pro) / 50 Go (Ultra) de stockage, un domaine isolé pour le partage public et des sauvegardes de récupération managées (**les données des utilisateurs payants ne sont jamais supprimées automatiquement après expiration**).  
-  Inclut un essai gratuit de 30 jours ; offre Nouvel An -25 % (jusqu'au 15/01/2027) dès **$36/an** (**pass annuel unique sans renouvellement automatique**, remboursement intégral sous 14 jours) — et le moyen le plus direct de soutenir le développement open source sur le long terme.  
-  👉 **[Démarrer l'essai gratuit →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [Voir les tarifs](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
+  Inclut une offre Free permanente ; offre Nouvel An -25 % (jusqu'au 15/01/2027) dès **$36/an** (**pass annuel unique sans renouvellement automatique**, remboursement intégral sous 14 jours) — et le moyen le plus direct de soutenir le développement open source sur le long terme.  
+  👉 **[Commencer gratuitement →](https://app.edgeever.app/?ref=gh-readme-deploy)** · [Voir les tarifs](https://edgeever.org/en/pricing/?ref=gh-readme-deploy)
 
 - **🛠️ Auto-hébergement open source (Idéal si vous avez déjà votre propre infrastructure)**  
   Déjà à l'aise avec Cloudflare et un domaine personnalisé, ou équipé d'un VPS / NAS ? Suivez le guide ci-dessous pour déployer en quelques minutes tout en gardant vos données sur votre propre infrastructure.
