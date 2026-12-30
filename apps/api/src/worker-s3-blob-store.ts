@@ -53,6 +53,24 @@ const escapeXml = (value: string) => value
   .replaceAll('"', "&quot;")
   .replaceAll("'", "&apos;");
 
+/**
+ * Buffer stream/blob payloads so Fetch sends an explicit Content-Length header
+ * instead of chunked transfer encoding, which strict S3/OSS providers reject with 411.
+ */
+const toUploadBody = async (value: unknown): Promise<Uint8Array> => {
+  if (value instanceof Uint8Array) return value;
+  if (ArrayBuffer.isView(value)) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  }
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (value instanceof Blob) return new Uint8Array(await value.arrayBuffer());
+  if (value instanceof ReadableStream) {
+    return new Uint8Array(await new Response(value).arrayBuffer());
+  }
+  if (typeof value === "string") return new TextEncoder().encode(value);
+  return new Uint8Array(await new Response(value as BodyInit).arrayBuffer());
+};
+
 export const createWorkerS3BlobStore = (config: WorkerS3Config): BlobStoreAdapter => {
   const client = new AwsClient({
     accessKeyId: config.accessKeyId,
@@ -67,7 +85,12 @@ export const createWorkerS3BlobStore = (config: WorkerS3Config): BlobStoreAdapte
       const url = createObjectUrl(config, objectKey);
       url.searchParams.set("partNumber", String(partNumber));
       url.searchParams.set("uploadId", uploadId);
-      const response = await client.fetch(url.toString(), { method: "PUT", body: value as BodyInit });
+      const body = await toUploadBody(value);
+      const response = await client.fetch(url.toString(), {
+        method: "PUT",
+        headers: { "content-length": String(body.byteLength) },
+        body: body as BodyInit,
+      });
       if (!response.ok) throw await responseError("Multipart part upload", response);
       const etag = response.headers.get("etag");
       if (!etag) throw new Error("Multipart upload part did not return an ETag.");
@@ -126,14 +149,16 @@ export const createWorkerS3BlobStore = (config: WorkerS3Config): BlobStoreAdapte
     async put(objectKey, value, options) {
       const metadata = options as { httpMetadata?: Record<string, string> } | undefined;
       const httpMetadata = metadata?.httpMetadata ?? {};
+      const body = await toUploadBody(value);
       const headers = new Headers();
+      headers.set("content-length", String(body.byteLength));
       if (httpMetadata.contentType) headers.set("content-type", httpMetadata.contentType);
       if (httpMetadata.cacheControl) headers.set("cache-control", httpMetadata.cacheControl);
       if (httpMetadata.contentDisposition) headers.set("content-disposition", httpMetadata.contentDisposition);
       const response = await client.fetch(createObjectUrl(config, objectKey).toString(), {
         method: "PUT",
         headers,
-        body: value as BodyInit,
+        body: body as BodyInit,
       });
       if (!response.ok) throw await responseError("Object upload", response);
     },
