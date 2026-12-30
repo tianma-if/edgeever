@@ -229,7 +229,7 @@ export const WorkspaceSidebarAndList = ({
                     onCreateMemo={mutations.handleCreateMemo}
                     onCreateNotebook={mutations.handleCreateNotebook}
                     onRenameNotebook={mutations.handleRenameNotebook}
-                    onImportMarkdown={(notebookId) => runtime.noteImport.open("markdown", notebookId)}
+                    onImportMarkdown={runtime.noteImport.openMarkdown}
                     onEditNotebookAppearance={setAppearanceNotebook}
                     onToggleAllNotes={mutations.handleToggleAllNotes}
                     onDeleteNotebook={mutations.handleDeleteNotebook}

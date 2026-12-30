@@ -174,3 +174,45 @@ test("Markdown import keeps standalone styled remote img for EdgeEverImage while
   const inline = 'Prefix <img src="https://example.com/image.png" alt="image" /> suffix';
   expect(normalizeExportMedia(inline, "local-images")).toBe('Prefix ![image](https://example.com/image.png) suffix');
 });
+
+test("explicit mixed files keep literal content outside Markdown and attachment resolution", async () => {
+  const source = "---\ntitle: ignored\n---\n```\n![local](image.png)\n<img src='local.png'>\n````";
+  const session = new NoteImportSession("markdown", files({
+    "First.md": "# First", "Second.markdown": "[First](First.md)", "Test.canvas": source,
+    "Notes.BASE": "views: []", "Data.yml": "name: A", "More.txt": "hello",
+  }), new MemoryImportIndex(), undefined, { explicitTextFiles: true });
+  try {
+    expect(await session.scan()).toMatchObject({ notes: 6, notebooks: 0, resources: 0, errors: 0 });
+    const notes = await session.index.page("note");
+    const canvas = notes.find(n => n.path === "Test.canvas");
+    expect(canvas.title).toBe("Test.canvas");
+    expect(canvas.references).toEqual([]);
+    expect((await session.readNote(canvas.key)).contentMarkdown).toBe("`````text\n" + source + "\n`````");
+    expect(notes.find(n => n.path === "Second.markdown").references[0].noteKey).toBe(notes.find(n => n.path === "First.md").key);
+  } finally { await session.close(); }
+});
+
+test("folder imports never promote unrelated text or configuration files", async () => {
+  const { session, summary } = await scan("markdown", {
+    "Plan.md": "Hello", "Account.json": "{}", "Settings.toml": "a=2", "Board.canvas": "{}", "Extra.html": "<p>skip</p>",
+  });
+  expect(summary).toMatchObject({ notes: 1, resources: 0, errors: 0 });
+  await session.close();
+});
+
+test("HTML file imports preserve source across Markdown round trips without fetching dependencies", async () => {
+  const { markdownToDoc, docToMarkdown } = await import("../content");
+  const source = '<style>h1{color:red}</style>\n<h1>Hi</h1>\n```\n<img src="local.png">\n<script>alert(1)</script>';
+  const session = new NoteImportSession("markdown", files({
+    "One.HTML": source, "Two.htm": source,
+  }), new MemoryImportIndex(), undefined, { explicitTextFiles: true });
+  try {
+    expect(await session.scan()).toMatchObject({ notes: 2, resources: 0, errors: 0 });
+    for (const note of await session.index.page("note")) {
+      const { contentMarkdown } = await session.readNote(note.key);
+      const doc = markdownToDoc(contentMarkdown);
+      expect(doc.content).toMatchObject([{ type: "codeBlock", attrs: { language: "edgeever-html" }, content: [{ text: source }] }]);
+      expect(docToMarkdown(doc)).toBe(contentMarkdown);
+    }
+  } finally { await session.close(); }
+});

@@ -3083,7 +3083,7 @@ export const es = {
     "noFilteredDescription": "Prueba con otro filtro o ajusta los términos de búsqueda.",
     "newMemo": "Nueva nota",
     "dropMarkdownTitle": "Suelta para crear una nota",
-    "dropMarkdownDescription": "Admite un archivo .md o .markdown",
+    "dropMarkdownDescription": "Suelta uno o varios archivos Markdown o de texto",
     "importMarkdownFailedTitle": "No se pudo importar el archivo Markdown",
     "importMarkdownSingleFile": "Arrastra un archivo Markdown a la vez.",
     "importMarkdownUnsupported": "Solo se admiten archivos .md y .markdown.",

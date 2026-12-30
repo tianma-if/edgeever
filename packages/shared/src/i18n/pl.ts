@@ -2884,7 +2884,7 @@ export const pl = {
     noFilteredDescription: "Wybierz inny filtr lub zmień słowa kluczowe wyszukiwania.",
     newMemo: "Nowa notatka",
     dropMarkdownTitle: "Upuść, aby utworzyć notatkę",
-    dropMarkdownDescription: "Obsługiwany jest jeden plik .md lub .markdown",
+    dropMarkdownDescription: "Upuść jeden lub więcej plików Markdown lub tekstowych",
     importMarkdownFailedTitle: "Nie udało się zaimportować pliku Markdown",
     importMarkdownSingleFile: "Przeciągaj pliki Markdown pojedynczo.",
     importMarkdownUnsupported: "Obsługiwane są tylko pliki .md i .markdown.",

@@ -2895,7 +2895,7 @@ export const zhTW = {
     noFilteredDescription: "試試切換篩選條件，或調整搜尋關鍵詞。",
     newMemo: "新建筆記",
     dropMarkdownTitle: "鬆開以建立筆記",
-    dropMarkdownDescription: "支援單個 .md 或 .markdown 檔案",
+    dropMarkdownDescription: "支援多篇 Markdown 及文字檔案",
     importMarkdownFailedTitle: "無法匯入 Markdown 檔案",
     importMarkdownSingleFile: "請一次只拖入一個 Markdown 檔案。",
     importMarkdownUnsupported: "僅支援 .md 或 .markdown 檔案。",

@@ -15,6 +15,7 @@ import { importDesktopScreenshot, type DesktopScreenshotPayload } from "@/lib/de
 import { importDesktopShare, type DesktopSharePayload } from "@/lib/desktop-share-import";
 import { localDb } from "@/lib/local-db";
 import { putLocalMemo } from "@/lib/local-mirror";
+import type { NoteImportController } from "@/lib/note-import/controller";
 import { isMarkdownFile, readMarkdownFile } from "@/lib/markdown-file-import";
 import { updateMemoSummaryInLists } from "@/lib/memo-list-cache";
 import { cacheMemoDetail, memoToSummary } from "@/lib/workspace-memo-cache";
@@ -38,6 +39,7 @@ type UseWorkspaceDesktopImportsParams = {
   selectedNotebookId: string | null;
   defaultMemoNotebookId: string | null;
   createMemoNotebookId: string | null;
+  noteImport: NoteImportController;
   imageCompressionEnabled: boolean;
   creatingMemoSelectionRef: MutableRefObject<boolean>;
   selectedMemoIdRef: MutableRefObject<string | null>;
@@ -74,6 +76,7 @@ export function useWorkspaceDesktopImports({
   selectedNotebookId,
   defaultMemoNotebookId,
   createMemoNotebookId,
+  noteImport,
   imageCompressionEnabled,
   creatingMemoSelectionRef,
   selectedMemoIdRef,
@@ -194,20 +197,10 @@ export function useWorkspaceDesktopImports({
     const targetNotebookId = createMemoNotebookId;
 
     if (!targetNotebookId || memoView === "trash") return;
-    if (files.length !== 1) {
-      setAppNoticeDialog({
-        title: t("memoList.importMarkdownFailedTitle"),
-        description: t("memoList.importMarkdownSingleFile"),
-      });
-      return;
-    }
-
     const [file] = files;
-    if (!isMarkdownFile(file)) {
-      setAppNoticeDialog({
-        title: t("memoList.importMarkdownFailedTitle"),
-        description: t("memoList.importMarkdownUnsupported"),
-      });
+    if (!file) return;
+    if (files.length > 1 || !isMarkdownFile(file)) {
+      noteImport.openMarkdown(targetNotebookId, files);
       return;
     }
 

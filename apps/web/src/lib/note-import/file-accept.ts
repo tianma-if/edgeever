@@ -1,4 +1,4 @@
-import type { ImportSourceFormat } from "@edgeever/shared/note-import/types";
+import { literalNoteExtensions, type ImportSourceFormat } from "@edgeever/shared/note-import/types";
 
 export interface ImportPickerEnvironment {
   userAgent?: string;
@@ -16,7 +16,7 @@ const IMPORT_FILE_ACCEPT: Record<ImportSourceFormat, string> = {
   obsidian: ".zip",
   spreadsheet: ".xlsx,.csv",
   docx: ".docx",
-  markdown: ".md,.markdown",
+  markdown: [".md", ".markdown", ...literalNoteExtensions].join(","),
 };
 
 const CUSTOM_EXTENSION_FORMATS = new Set<ImportSourceFormat>(["evernote", "joplin", "yuque"]);

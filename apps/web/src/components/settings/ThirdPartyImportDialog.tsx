@@ -108,7 +108,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
       const entries = Array.from(dataTransfer.items, item => item.webkitGetAsEntry?.()).filter(entry => entry != null);
 
       if (entries.length > 0) {
-        if (markdown && entries.length !== 1) {
+        if (markdown && entries.length > 1 && entries.some(entry => entry.isDirectory)) {
           controller.rejectMarkdownSelection();
           return;
         }
@@ -312,7 +312,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
           <input
             ref={files}
             type="file"
-            multiple={!markdown && !yuque}
+            multiple={!yuque}
             className="hidden"
             data-testid="note-import-files"
             accept={getImportFileAccept(state.format)}

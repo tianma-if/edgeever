@@ -3083,7 +3083,7 @@ export const de = {
     "noFilteredDescription": "Versuchen Sie einen anderen Filter oder passen Sie Ihre Suchbegriffe an.",
     "newMemo": "Neue Notiz",
     "dropMarkdownTitle": "Hier ablegen, um eine Notiz zu erstellen",
-    "dropMarkdownDescription": "Unterstützt eine .md- oder .markdown-Datei",
+    "dropMarkdownDescription": "Eine oder mehrere Markdown- oder Textdateien ablegen",
     "importMarkdownFailedTitle": "Markdown-Datei konnte nicht importiert werden",
     "importMarkdownSingleFile": "Ziehen Sie jeweils nur eine Markdown-Datei hinein.",
     "importMarkdownUnsupported": "Es werden nur .md- und .markdown-Dateien unterstützt.",

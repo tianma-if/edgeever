@@ -731,6 +731,7 @@ export const WorkspaceApp = ({
     resolveDesktopMarkdownConflict,
     dismissDesktopMarkdownConflict,
   } = useWorkspaceDesktopImports({
+    noteImport: runtime.noteImport,
     repository,
     queryClient,
     localDataScope,
@@ -1075,7 +1076,7 @@ export const WorkspaceApp = ({
             onSelect={nav.handleSelectNotebook}
             onCreateNotebook={mutations.handleCreateNotebook}
             onRenameNotebook={mutations.handleRenameNotebook}
-            onImportMarkdown={(notebookId) => runtime.noteImport.open("markdown", notebookId)}
+            onImportMarkdown={runtime.noteImport.openMarkdown}
             onEditNotebookAppearance={setAppearanceNotebook}
             onToggleAllNotes={mutations.handleToggleAllNotes}
             onDeleteNotebook={mutations.handleDeleteNotebook}

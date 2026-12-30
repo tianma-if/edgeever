@@ -1,5 +1,5 @@
 import type { ImportDocument, ImportFile, ImportFormat, ImportIndex, ImportIssue, ImportNote, ImportNotebook, ImportOptions, ImportReference, ImportResource, ImportSummary, SourceEntry } from "./types";
-import { MARKDOWN_DESTINATION_REQUIRED } from "./types";
+import { HTML_NOTE_LANGUAGE, MARKDOWN_DESTINATION_REQUIRED, isLiteralNoteFile } from "./types";
 import { IMPORT_CHUNK_BYTES } from "./types";
 import { indexItems } from "./index-store";
 import { addIssue, basename, dirname, ImportSources, normalPath, stem } from "./sources";
@@ -162,6 +162,9 @@ export class NoteImportSession {
               await this.saveNote(note);
             }
           } catch (error) { signal?.throwIfAborted(); await addIssue(this.index, "invalidEnex", entry.path, "error", String(error)); }
+        } else if (this.format === "markdown" && this.options.explicitTextFiles && isLiteralNoteFile(entry.path)) {
+          await this.saveNote({ key: "", path: entry.path, entryKey: entry.key, title: basename(entry.path),
+            notebookKey: await this.notebook(dirname(entry.path)), resources: [], tags: [] });
         } else if (/\.(?:md|markdown)$/i.test(entry.path)) {
           if (this.format === "joplin") {
             if (!await this.rawBinaryId(entry)) await this.indexRaw(entry, signal);
@@ -454,6 +457,15 @@ export class NoteImportSession {
     }
     let text = await this.sources.text(entry, signal);
     if (note.spreadsheet) return { note, contentMarkdown: text };
+    if (this.format === "markdown" && this.options.explicitTextFiles && isLiteralNoteFile(entry.path)) {
+      // Never interpret front matter, links or markup in a literal document. Its own
+      // backticks must not be able to close the fence and inject Markdown.
+      let width = 3;
+      for (const match of text.matchAll(/`+/g)) width = Math.max(width, match[0].length + 1);
+      const fence = "`".repeat(width);
+      const language = /\.html?$/i.test(entry.path) ? HTML_NOTE_LANGUAGE : "text";
+      return { note, contentMarkdown: fence + language + "\n" + text + "\n" + fence };
+    }
     const localImagesOnly = this.format === "markdown";
     const mediaTag = localImagesOnly ? /<img(?=[\s/>])/i : /<(?:img|audio|video|source)\b/i;
     if ((localImagesOnly || this.format === "notion" || this.format === "siyuan") && mediaTag.test(text)) {

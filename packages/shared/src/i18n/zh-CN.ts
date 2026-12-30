@@ -2895,7 +2895,7 @@ export const zhCN = {
     noFilteredDescription: "试试切换筛选条件，或调整搜索关键词。",
     newMemo: "新建笔记",
     dropMarkdownTitle: "松开以创建笔记",
-    dropMarkdownDescription: "支持单个 .md 或 .markdown 文件",
+    dropMarkdownDescription: "支持多篇 Markdown 及文本文件",
     importMarkdownFailedTitle: "无法导入 Markdown 文件",
     importMarkdownSingleFile: "请一次只拖入一个 Markdown 文件。",
     importMarkdownUnsupported: "仅支持 .md 或 .markdown 文件。",
