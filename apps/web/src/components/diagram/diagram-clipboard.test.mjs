@@ -60,6 +60,9 @@ test("mind maps preserve whole branches and images without creating disconnected
 
 test("native clipboard events respect text editing, read-only state, foreign data and teardown", () => {
   const { window, document } = parseHTML("<html><body><div><input></div></body></html>");
+  // ProseMirror can patch linkedom's shared prototype during the bulk suite.
+  const selection = { isCollapsed: true };
+  Object.defineProperty(document, "getSelection", { value: () => selection });
   const canvas = document.querySelector("div");
   let editable = true;
   const pasted = [];
@@ -74,6 +77,10 @@ test("native clipboard events respect text editing, read-only state, foreign dat
     return event.defaultPrevented;
   }
   expect(dispatch("copy", canvas.querySelector("input"))).toBe(false);
+  selection.isCollapsed = false;
+  expect(dispatch("copy")).toBe(false);
+  expect(data.size).toBe(0);
+  selection.isCollapsed = true;
   expect(dispatch("copy")).toBe(true);
   expect(data.get("text/plain")).toBe("step");
   editable = false;
