@@ -3841,6 +3841,8 @@ export const zhCN = {
     markdown: "切换到 Markdown 源码",
     richText: "切换到富文本编辑",
     appearance: "外观与样式",
+    blockActions: "块操作",
+    duplicateBlock: "复制块",
     blockStyle: "段落样式",
     markdownSource: "Markdown 源码",
     markdownTheme: "Markdown 源码主题",

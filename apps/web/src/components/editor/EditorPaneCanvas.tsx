@@ -36,6 +36,7 @@ import { cn, parseTagsText } from "@/lib/utils";
 import { EDITOR_CONTENT_MAX_WIDTH } from "@/lib/workspace-ui";
 import { AttachmentTranscriptContext, type AttachmentTranscriptContextValue } from "./AttachmentTranscriptContext";
 import { DetailsRailTooltip } from "./DetailsRailTooltip";
+import { EditorBlockHandle } from "./EditorBlockHandle";
 import { EditorMagazineHeader } from "./EditorMagazineHeader";
 import type { MarkdownSourceEditorRef } from "./MarkdownSourceEditor";
 import { SelectionAiActions } from "./SelectionAiActions";
@@ -396,6 +397,9 @@ export const EditorPaneCanvas = ({
                 onFocusCapture={onEditorFocusCapture}
                 onBlurCapture={onEditorBlurCapture}
               >
+                {!isMobileViewport && !effectiveReadOnly && editorIsHydratedForCurrentMemo && (
+                  <EditorBlockHandle key={memo.id} editor={editor} />
+                )}
                 <BubbleMenu
                   editor={editor}
                   shouldShow={aiBubbleMenu.shouldShow}

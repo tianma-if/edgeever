@@ -3831,6 +3831,8 @@ export const ja = {
     markdown: "Markdown ソースに切り替え",
     richText: "リッチテキストに切り替え",
     appearance: "外観とスタイル",
+    blockActions: "ブロック操作",
+    duplicateBlock: "ブロックを複製",
     blockStyle: "段落スタイル",
     markdownSource: "Markdown ソース",
     markdownTheme: "Markdown ソースのテーマ",

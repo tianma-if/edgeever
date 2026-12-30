@@ -4029,6 +4029,8 @@ export const fr = {
     markdown: "Passer au code source Markdown",
     richText: "Passer au texte enrichi",
     appearance: "Apparence et style",
+    blockActions: "Actions du bloc",
+    duplicateBlock: "Dupliquer le bloc",
     blockStyle: "Style de paragraphe",
     markdownSource: "Code source Markdown",
     markdownTheme: "Thème du code source Markdown",

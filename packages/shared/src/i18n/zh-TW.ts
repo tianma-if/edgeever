@@ -3841,6 +3841,8 @@ export const zhTW = {
     markdown: "切換到 Markdown 原始碼",
     richText: "切換到富文字編輯",
     appearance: "外觀與樣式",
+    blockActions: "區塊操作",
+    duplicateBlock: "複製區塊",
     blockStyle: "段落樣式",
     markdownSource: "Markdown 原始碼",
     markdownTheme: "Markdown 原始碼主題",

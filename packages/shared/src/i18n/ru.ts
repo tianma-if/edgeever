@@ -3842,6 +3842,8 @@ export const ru = {
     markdown: "Перейти к исходной разметке Markdown",
     richText: "Перейти к форматированному тексту",
     appearance: "Внешний вид и стиль",
+    blockActions: "Действия с блоком",
+    duplicateBlock: "Дублировать блок",
     blockStyle: "Стиль абзаца",
     markdownSource: "Исходная разметка Markdown",
     markdownTheme: "Тема исходной разметки Markdown",

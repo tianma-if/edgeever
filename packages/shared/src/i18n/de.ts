@@ -4029,6 +4029,8 @@ export const de = {
     "markdown": "Zu Markdown-Quelltext wechseln",
     "richText": "Zu Rich-Text wechseln",
     "appearance": "Erscheinungsbild und Stil",
+    "blockActions": "Blockaktionen",
+    "duplicateBlock": "Block duplizieren",
     "blockStyle": "Absatzstil",
     "markdownSource": "Markdown-Quelltext",
     "markdownTheme": "Markdown-Quelltext-Design",
