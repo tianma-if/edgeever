@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { PreviewPortalContext } from "@/lib/preview-portal";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import Lightbox, { type ZoomRef } from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
@@ -33,6 +34,7 @@ export const MermaidViewer = ({
   zoomOutLabel,
   onClose,
 }: MermaidViewerProps) => {
+  const portalRoot = useContext(PreviewPortalContext);
   const zoomRef = useRef<ZoomRef | null>(null);
   const [objectUrl, setObjectUrl] = useState("");
   const [zoom, setZoom] = useState(1);
@@ -82,6 +84,7 @@ export const MermaidViewer = ({
   return (
     <Lightbox
       className="edgeever-mermaid-viewer"
+      portal={{ root: portalRoot }}
       open
       close={onClose}
       index={0}

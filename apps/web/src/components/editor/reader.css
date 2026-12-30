@@ -1,0 +1,40 @@
+/* The warm surface follows the app's light/dark tokens, including automatic
+   theme changes. Keep it local to the reader and its translucent header. */
+[data-note-reader] [data-paper="warm"] {
+  background-color: color-mix(in srgb, hsl(var(--card)) 65%, rgb(var(--amber-100-rgb)));
+}
+
+[data-note-reader] [data-paper="warm"] > header::before {
+  background-color: color-mix(in srgb, hsl(var(--card)) 62%, rgb(var(--amber-100-rgb) / 0.8));
+}
+
+[data-note-reader] [data-paper="warm"] .ProseMirror .tableWrapper {
+  background-color: transparent;
+}
+
+[data-note-reader] [data-paper="warm"] .ProseMirror tbody tr:nth-child(even) td {
+  background-color: hsl(var(--foreground) / 0.035);
+}
+
+[data-note-reader] [data-paper="warm"] .ProseMirror th,
+[data-note-reader] [data-paper="warm"] [data-note-quote-style="default"] .ProseMirror blockquote {
+  background-color: hsl(var(--foreground) / 0.06);
+}
+
+[data-note-reader] [data-typeface="serif"] [data-reader-scroll] {
+  --editor-body-font-family: Georgia, "Iowan Old Style", ui-serif, serif;
+}
+
+[data-note-reader] [data-typeface="serif"] :is(article > header h1, .ProseMirror) {
+  font-family: var(--editor-body-font-family);
+}
+
+[data-note-reader] .ProseMirror img {
+  cursor: zoom-in;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-note-reader] [data-paper] {
+    transition: background-color 180ms ease-out;
+  }
+}

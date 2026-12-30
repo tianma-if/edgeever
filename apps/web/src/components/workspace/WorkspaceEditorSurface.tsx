@@ -76,6 +76,7 @@ export type WorkspaceEditorSurfaceProps = {
   noteAiAssistantOpenToken: number;
   noteSaveAndSyncToken: number;
   noteReadingProtectionToggleToken: number;
+  noteReaderModeToggleToken: number;
   noteEditorModeToggleToken: number;
   noteOutlineToggleToken: number;
   noteTitleFocusToken: number;
@@ -156,6 +157,7 @@ export const WorkspaceEditorSurface = ({
   noteAiAssistantOpenToken,
   noteSaveAndSyncToken,
   noteReadingProtectionToggleToken,
+  noteReaderModeToggleToken,
   noteEditorModeToggleToken,
   noteOutlineToggleToken,
   noteTitleFocusToken,
@@ -411,6 +413,7 @@ export const WorkspaceEditorSurface = ({
           aiAssistantOpenToken={noteAiAssistantOpenToken}
           saveAndSyncToken={noteSaveAndSyncToken}
           readingProtectionToggleToken={noteReadingProtectionToggleToken}
+          readerModeToggleToken={noteReaderModeToggleToken}
           editorModeToggleToken={noteEditorModeToggleToken}
           outlineToggleToken={noteOutlineToggleToken}
           titleFocusToken={noteTitleFocusToken}

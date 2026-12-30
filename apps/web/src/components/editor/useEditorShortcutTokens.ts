@@ -286,6 +286,7 @@ export function useEditorShortcutTokens({
   ]);
 
   return {
+    editorShortcutBlocked,
     connectorPushOpen,
     setConnectorPushOpen,
     memoConnectorLinks,

@@ -112,7 +112,7 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
   const [focusMode, setFocusMode] = useState(false);
-  const [tokens, setTokens] = useState({ search: 0, replace: 0, ai: 0, saveAndSync: 0, readingProtection: 0, editorMode: 0, outline: 0, title: 0, body: 0 });
+  const [tokens, setTokens] = useState({ search: 0, replace: 0, ai: 0, saveAndSync: 0, readingProtection: 0, readerMode: 0, editorMode: 0, outline: 0, title: 0, body: 0 });
   const [closeError, setCloseError] = useState(false);
   const pendingSaveRef = useRef<(() => Promise<boolean>) | null>(null);
   const closeFailedRef = useRef(false);
@@ -173,6 +173,13 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const action = getShortcutActionForEvent(event, shortcutSettings);
+      if (action === "toggleReaderMode") {
+        event.preventDefault();
+        if (!event.repeat && !event.isComposing) {
+          setTokens((current) => ({ ...current, readerMode: current.readerMode + 1 }));
+        }
+        return;
+      }
       const key = action === "focusSearch" ? "search"
         : action === "focusReplace" ? "replace"
           : action === "openAiAssistant" ? "ai"
@@ -183,7 +190,7 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
                     : action === "focusTitle" ? "title"
                       : action === "focusBody" ? "body"
                         : null;
-      if (!key) return;
+      if (!key || document.querySelector("[data-note-reader]")) return;
       event.preventDefault();
       setTokens((current) => ({ ...current, [key]: current[key] + 1 }));
     };
@@ -267,6 +274,7 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
             aiAssistantOpenToken={tokens.ai}
             saveAndSyncToken={tokens.saveAndSync}
             readingProtectionToggleToken={tokens.readingProtection}
+            readerModeToggleToken={tokens.readerMode}
             editorModeToggleToken={tokens.editorMode}
             outlineToggleToken={tokens.outline}
             titleFocusToken={tokens.title}

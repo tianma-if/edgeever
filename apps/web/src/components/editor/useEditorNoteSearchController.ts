@@ -281,7 +281,7 @@ export const useEditorNoteSearchController = ({
     }
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("[data-note-reader]")) {
         return;
       }
 

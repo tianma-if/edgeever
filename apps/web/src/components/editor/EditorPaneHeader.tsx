@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentProps, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { lazy, Suspense, type ComponentProps, type ReactNode, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { Editor } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
@@ -141,6 +141,7 @@ export type EditorPaneHeaderProps = {
   desktopReadingProtection: boolean;
   shortcutSettings: ShortcutSettings;
   showCompactDocumentOutline: boolean;
+  readerModeAction: ReactNode;
   editorIsHydratedForCurrentMemo: boolean;
   useMarkdownSourceEditor: boolean;
   useMobilePlainTextEditor: boolean;
@@ -288,6 +289,7 @@ export const EditorPaneHeader = ({
   desktopReadingProtection,
   shortcutSettings,
   showCompactDocumentOutline,
+  readerModeAction,
   editorIsHydratedForCurrentMemo,
   useMarkdownSourceEditor,
   useMobilePlainTextEditor,
@@ -634,6 +636,7 @@ export const EditorPaneHeader = ({
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            {readerModeAction}
             <MemoEditorFocusModeButton
               desktopFocusMode={desktopFocusMode}
               onToggleDesktopFocusMode={onToggleDesktopFocusMode}

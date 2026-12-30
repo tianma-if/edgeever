@@ -121,6 +121,7 @@ type WorkspaceRightPaneProps = {
   noteAiAssistantOpenToken: number;
   noteSaveAndSyncToken: number;
   noteReadingProtectionToggleToken: number;
+  noteReaderModeToggleToken: number;
   noteEditorModeToggleToken: number;
   noteOutlineToggleToken: number;
   noteTitleFocusToken: number;
@@ -190,6 +191,7 @@ export const WorkspaceRightPane = ({
   noteAiAssistantOpenToken,
   noteSaveAndSyncToken,
   noteReadingProtectionToggleToken,
+  noteReaderModeToggleToken,
   noteEditorModeToggleToken,
   noteOutlineToggleToken,
   noteTitleFocusToken,
@@ -454,6 +456,7 @@ export const WorkspaceRightPane = ({
                 noteAiAssistantOpenToken={noteAiAssistantOpenToken}
                 noteSaveAndSyncToken={noteSaveAndSyncToken}
                 noteReadingProtectionToggleToken={noteReadingProtectionToggleToken}
+                noteReaderModeToggleToken={noteReaderModeToggleToken}
                 noteEditorModeToggleToken={noteEditorModeToggleToken}
                 noteOutlineToggleToken={noteOutlineToggleToken}
                 noteTitleFocusToken={noteTitleFocusToken}
