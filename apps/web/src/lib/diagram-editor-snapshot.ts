@@ -1,7 +1,7 @@
 import { DIAGRAM_DEFAULT_THEME, type DiagramDocument } from "@edgeever/shared";
 
 // Ordinary node dimensions are computed by the renderer, including font metrics.
-// Only boundaries have authored dimensions. Display changes must not create edits.
+// Topics store authored width separately from computed dimensions. Display changes must not create edits.
 // Mind maps and flowcharts materialize the plain default. Architecture keeps the
 // previous materialized theme so opening one does not write a color scheme.
 export const diagramEditorSnapshot = (title: string, document: DiagramDocument) => JSON.stringify({
@@ -16,6 +16,7 @@ export const diagramEditorSnapshot = (title: string, document: DiagramDocument) 
       parentId: node.parentId, resourceIcon: node.resourceIcon,
       imageResourceId: node.imageResourceId, imageWidth: node.imageWidth, imageHeight: node.imageHeight,
       imageDisplaySize: node.imageDisplaySize,
+      customWidth: node.customWidth,
       ...(node.shape === "boundary" ? { width: node.width, height: node.height } : {}),
     })),
     edges: document.edges.map((edge) => ({

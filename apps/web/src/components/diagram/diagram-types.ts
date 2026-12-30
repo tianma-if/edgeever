@@ -16,6 +16,7 @@ export type NodeData = {
   imageWidth?: number;
   imageHeight?: number;
   imageDisplaySize?: number;
+  customWidth?: number;
 };
 
 export type EdgeData = { kind?: DiagramEdgeKind; bidirectional?: boolean };

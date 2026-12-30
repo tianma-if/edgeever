@@ -822,6 +822,8 @@ export const ru = {
     replaceNodeImage: "Заменить изображение",
     removeNodeImage: "Удалить изображение",
     nodeImageUploadError: "Не удалось загрузить изображение. Попробуйте снова.",
+    nodeWidth: "Ширина узла",
+    autoWidth: "Вернуть автоматическую ширину",
     resizeNodeImage: "Изменить размер изображения",
     nodeImageUnsupported: "Поддерживаются только изображения PNG, JPEG, WebP, GIF и SVG.",
     edgeText: "Подпись связи",

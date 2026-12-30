@@ -157,7 +157,7 @@ export const DiagramCanvasOverlays = ({
           clipPath: nodeEditor.shape === "decision" ? "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" : undefined,
         }}
         value={nodeEditor.value}
-        maxLength={120}
+        maxLength={documentKind === "mind-map" ? 500 : 120}
         aria-label={t("diagram.editNode")}
         onFocus={(event) => event.currentTarget.select()}
         onChange={(event) => onChangeNodeEditorValue(event.target.value)}

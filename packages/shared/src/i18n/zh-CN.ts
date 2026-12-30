@@ -822,6 +822,8 @@ export const zhCN = {
     replaceNodeImage: "更换图片",
     removeNodeImage: "移除图片",
     nodeImageUploadError: "图片上传失败，请重试。",
+    nodeWidth: "节点宽度",
+    autoWidth: "恢复自动宽度",
     resizeNodeImage: "调整图片大小",
     nodeImageUnsupported: "仅支持 PNG、JPEG、WebP、GIF 和 SVG 格式图片。",
     edgeText: "连线说明",

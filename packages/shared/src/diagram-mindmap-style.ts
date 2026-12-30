@@ -1,4 +1,4 @@
-import { isValidMindMapImageDisplaySize, MIND_MAP_IMAGE_DISPLAY_MAX, type DiagramStructure, type DiagramTheme } from "./diagram";
+import { isValidMindMapWidth, isValidMindMapImageDisplaySize, MIND_MAP_IMAGE_DISPLAY_MAX, type DiagramStructure, type DiagramTheme } from "./diagram";
 import { buildDiagramBranchTints, diagramThemeUsesBranchColors } from "./diagram-palette";
 import { visualTextUnits } from "./diagram-node-presentation";
 
@@ -46,6 +46,8 @@ export type MindMapNodeImage = {
   imageHeight?: number;
   imageDisplaySize?: number;
 };
+
+type MindMapNodeSizing = MindMapNodeImage & { customWidth?: number };
 
 export type MindMapImageRect = {
   x: number;
@@ -151,15 +153,28 @@ export const MIND_MAP_BRANCH_TINTS: Record<MindMapAppearance, MindMapBranchTint[
   ],
 };
 
-const wrapVisualText = (label: string, capacity: number) => label.split("\n").flatMap((paragraph) => {
+// The portable renderer has no DOM font metrics. Budget extra space for wide Latin glyphs
+// so unbroken identifiers do not run outside the SVG viewBox at large topic widths.
+const topicCharacterUnits = (character: string) => {
+  if (/[WMm@%&]/.test(character)) return 1.1;
+  if (/[A-Zw]/.test(character)) return 0.8;
+  if (/[a-z0-9]/.test(character)) return 0.65;
+  return visualTextUnits(character);
+};
+
+const wrapVisualText = (label: string, capacity: number, measure = visualTextUnits) => label.split("\n").flatMap((paragraph) => {
   const lines: string[] = [];
   let line = "";
+  let used = 0;
   for (const character of Array.from(paragraph)) {
-    if (line && visualTextUnits(line + character) > capacity) {
+    const units = measure(character);
+    if (line && used + units > capacity) {
       lines.push(line);
       line = "";
+      used = 0;
     }
     line += character;
+    used += units;
   }
   lines.push(line);
   return lines;
@@ -277,8 +292,9 @@ export const mindMapNodeSize = (
   label: string,
   role: MindMapRole = "primary",
   structure?: DiagramStructure,
-  image?: MindMapNodeImage,
+  image?: MindMapNodeSizing,
 ) => {
+  const customWidth = isValidMindMapWidth(image?.customWidth) ? image.customWidth : undefined;
   const isRoot = role === "root";
   const underline = mindMapUsesUnderline(role, structure);
   const form = mindMapTopicForm(structure, role);
@@ -290,9 +306,9 @@ export const mindMapNodeSize = (
       ? (isRoot ? 124 : underline ? 88 : form === "circle" ? 108 : 96)
       : (isRoot ? 80 : 64);
     const width = Math.max(
-      hasText
+      customWidth ?? (hasText
         ? Math.min(isRoot ? 180 : form === "circle" ? 132 : 168, Math.max(minWidth, visualTextUnits(label) * 13 + padX))
-        : minWidth,
+        : minWidth),
       imageBox.width + padX,
     );
     const padTop = isRoot ? 10 : underline ? 6 : 8;
@@ -300,7 +316,7 @@ export const mindMapNodeSize = (
     const height = padTop + imageBox.height + (hasText ? MIND_MAP_IMAGE_GAP + (isRoot ? 20 : 18) : 0) + padBottom;
     return { width, height };
   }
-  const width = Math.round(Math.min(
+  const width = customWidth ?? Math.round(Math.min(
     isRoot ? 180 : form === "circle" ? 132 : 168,
     Math.max(isRoot ? 124 : underline ? 88 : form === "circle" ? 108 : 96, visualTextUnits(label) * 13 + padX),
   ));
@@ -316,17 +332,21 @@ export const mindMapNodePresentation = (
   label: string,
   role: MindMapRole,
   structure?: DiagramStructure,
-  image?: MindMapNodeImage,
+  image?: MindMapNodeSizing,
 ) => {
   const size = mindMapNodeSize(label, role, structure, image);
+  const fontSize = role === "root" ? 15 : role === "primary" ? 14 : 13;
   const underline = mindMapUsesUnderline(role, structure);
   const lineHeight = role === "root" ? 20 : 18;
   const form = mindMapTopicForm(structure, role);
   const padX = role === "root" ? 36 : underline ? 22 : form === "diamond" || form === "hexagon" || form === "circle" ? 36 : 28;
+  // Preserve legacy line breaks, but account for larger root and primary fonts on wide topics.
+  const lines = isValidMindMapWidth(image?.customWidth)
+    ? wrapVisualText(label, (size.width - padX) / fontSize, topicCharacterUnits)
+    : wrapVisualText(label, Math.max(4, (size.width - padX) / 13));
   const imageBox = mindMapNodeImageBox(image);
   if (imageBox) {
     const hasText = label.trim().length > 0;
-    const lines = hasText ? wrapVisualText(label, Math.max(4, (size.width - padX) / 13)) : [];
     const padTop = role === "root" ? 10 : underline ? 6 : 8;
     const padBottom = role === "root" ? 10 : underline ? 8 : 8;
     const textHeight = lines.length * lineHeight;
@@ -341,18 +361,17 @@ export const mindMapNodePresentation = (
     return {
       width: size.width,
       height,
-      text: lines.join("\n"),
-      fontSize: role === "root" ? 15 : role === "primary" ? 14 : 13,
+      text: hasText ? lines.join("\n") : "",
+      fontSize,
       imageRect,
       labelOffsetY,
     };
   }
-  const lines = wrapVisualText(label, Math.max(4, (size.width - padX) / 13));
   return {
     ...size,
     height: Math.max(size.height, lines.length * lineHeight + (role === "root" ? 18 : underline ? 10 : 14)),
     text: lines.join("\n"),
-    fontSize: role === "root" ? 15 : role === "primary" ? 14 : 13,
+    fontSize,
   };
 };
 

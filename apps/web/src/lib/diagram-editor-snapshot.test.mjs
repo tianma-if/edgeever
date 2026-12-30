@@ -65,3 +65,12 @@ test("authored mind-map image size persists even when the rest of the diagram is
   rendered.nodes[0].imageDisplaySize = 250;
   expect(snapshot(rendered)).not.toBe(snapshot(original));
 });
+
+test("pinning the current width is an edit even when the computed size stays the same", () => {
+  const map = { kind: "mind-map", schemaVersion: 1, nodes: [{ ...document.nodes[1], shape: "topic" }], edges: [] };
+  const automatic = snapshot(map);
+  map.nodes[0].customWidth = map.nodes[0].width;
+  expect(snapshot(map)).not.toBe(automatic);
+  delete map.nodes[0].customWidth;
+  expect(snapshot(map)).toBe(automatic);
+});

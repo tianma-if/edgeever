@@ -3,6 +3,9 @@ import type { MemoDetail } from "./types";
 import {
   ARCHITECTURE_RESOURCE_ICONS,
   DIAGRAM_THEMES,
+  isValidMindMapWidth,
+  MIND_MAP_WIDTH_MIN,
+  MIND_MAP_WIDTH_MAX,
   DIAGRAM_STRUCTURES,
   parseDiagramDocument,
   serializeDiagramDocument,
@@ -21,7 +24,7 @@ const DIAGRAM_IR_NODE_TYPES = new Set<DiagramIrNodeType>([
 ]);
 const DIAGRAM_EDGE_KINDS = new Set(["dependency", "request", "async", "data"]);
 const DIAGRAM_MEMO_KEYS = new Set(["notebookId", "title", "kind", "theme", "structure", "layout", "tags", "nodes", "edges"]);
-const DIAGRAM_NODE_KEYS = new Set(["id", "label", "type", "parentId", "resourceIcon"]);
+const DIAGRAM_NODE_KEYS = new Set(["id", "label", "type", "parentId", "resourceIcon", "customWidth"]);
 const DIAGRAM_EDGE_KEYS = new Set(["source", "target", "label", "type", "bidirectional"]);
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -48,6 +51,9 @@ const parseDiagramNode = (value: unknown, index: number) => {
   }
   if (value.parentId !== undefined && (typeof value.parentId !== "string" || !value.parentId.trim() || value.parentId.length > 100)) {
     throw new StructuredNoteError("invalid_params", `${path}.parentId must be a non-empty string with at most 100 characters`, 400);
+  }
+  if (value.customWidth !== undefined && !isValidMindMapWidth(value.customWidth)) {
+    throw new StructuredNoteError("invalid_params", `${path}.customWidth must be an integer from ${MIND_MAP_WIDTH_MIN} to ${MIND_MAP_WIDTH_MAX}`, 400);
   }
   if (value.resourceIcon !== undefined && (
     typeof value.resourceIcon !== "string"
@@ -132,6 +138,9 @@ export const parseDiagramMemoIr = (args: Record<string, unknown>): DiagramIr => 
     if (!allowedTypes.has(node.type)) {
       throw new StructuredNoteError("invalid_params", `${node.type} is not a valid node type for ${ir.kind}`, 400);
     }
+    if (ir.kind !== "mind-map" && node.customWidth !== undefined) {
+      throw new StructuredNoteError("invalid_params", "customWidth is only available for mind-map nodes", 400);
+    }
     if (ir.kind === "flowchart" && node.parentId) {
       throw new StructuredNoteError("invalid_params", "flowchart nodes cannot use parentId", 400);
     }
@@ -180,6 +189,7 @@ export const diagramSemanticGraph = (document: DiagramDocument, includeLayout = 
     type: diagramNodeType(node.shape),
     ...(node.parentId ? { parentId: node.parentId } : {}),
     ...(node.resourceIcon ? { resourceIcon: node.resourceIcon } : {}),
+    ...(document.kind === "mind-map" && node.customWidth !== undefined ? { customWidth: node.customWidth } : {}),
     ...(includeLayout ? { layout: { x: node.x, y: node.y, width: node.width, height: node.height } } : {}),
   })),
   edges: document.edges.map((edge) => ({
@@ -212,14 +222,10 @@ export const applyDiagramOperations = async (
     throw new StructuredNoteError("invalid_params", "reflow must be preserve or all", 400);
   }
 
-  let nodes: DiagramIr["nodes"] = current.nodes.map((node) => ({
-    id: node.id,
-    label: node.label,
-    type: diagramNodeType(node.shape),
-    ...(node.parentId ? { parentId: node.parentId } : {}),
-    ...(node.resourceIcon ? { resourceIcon: node.resourceIcon } : {}),
-  }));
-  let edges: MutableDiagramEdge[] = diagramSemanticGraph(current).edges;
+  const semantic = diagramSemanticGraph(current);
+  const currentById = new Map(current.nodes.map((node) => [node.id, node]));
+  let nodes: DiagramIr["nodes"] = semantic.nodes;
+  let edges: MutableDiagramEdge[] = semantic.edges;
   const resizedNodeIds = new Set<string>();
   const repositionedNodeIds = new Set<string>();
   const affectedBoundaryIds = new Set<string>();
@@ -262,15 +268,21 @@ export const applyDiagramOperations = async (
       if (!isPlainRecord(operation.changes) || Object.keys(operation.changes).length === 0) {
         throw new StructuredNoteError("invalid_params", `${path}.changes must be a non-empty object`, 400);
       }
-      assertAllowedKeys(operation.changes, new Set(["label", "type", "parentId", "resourceIcon"]), `${path}.changes`);
+      assertAllowedKeys(operation.changes, new Set(["label", "type", "parentId", "resourceIcon", "customWidth"]), `${path}.changes`);
       const index = findNodeIndex(nodeId);
       const previous = nodes[index];
       const candidate: Record<string, unknown> = { ...previous, ...operation.changes, id: nodeId };
+      if (operation.changes.customWidth !== undefined && current.kind !== "mind-map") {
+        throw new StructuredNoteError("invalid_params", "customWidth is only available for mind-map nodes", 400);
+      }
+      if (operation.changes.customWidth === null) delete candidate.customWidth;
       if (operation.changes.parentId === null || operation.changes.parentId === "") delete candidate.parentId;
       if (operation.changes.resourceIcon === null || operation.changes.resourceIcon === "") delete candidate.resourceIcon;
       const next = parseDiagramNode(candidate, operationIndex);
       nodes[index] = next;
-      if (operation.changes.label !== undefined || operation.changes.type !== undefined) resizedNodeIds.add(nodeId);
+      if (operation.changes.label !== undefined || operation.changes.type !== undefined || previous.customWidth !== next.customWidth) {
+        resizedNodeIds.add(nodeId);
+      }
       if (operation.changes.parentId !== undefined && previous.parentId !== next.parentId) {
         repositionedNodeIds.add(nodeId);
         if (previous.parentId) affectedBoundaryIds.add(previous.parentId);
@@ -299,6 +311,7 @@ export const applyDiagramOperations = async (
       }
       for (const node of nodes) if (removalIds.has(node.id) && node.parentId) affectedBoundaryIds.add(node.parentId);
       const priorEdgeCount = edges.length;
+      for (const id of removalIds) currentById.delete(id);
       nodes = nodes.filter((node) => !removalIds.has(node.id));
       edges = edges.filter((edge) => !removalIds.has(edge.source) && !removalIds.has(edge.target));
       counts.removedNodes += removalIds.size;
@@ -366,7 +379,7 @@ export const applyDiagramOperations = async (
     edges: edges.map(({ id: _id, ...edge }) => edge),
   });
   const { compileDiagramIr } = await import("./diagram-layout");
-  const next = compileDiagramIr(validatedIr);
+  const next = compileDiagramIr(validatedIr, currentById);
   // Editing content must preserve the persisted visual identity.
   next.theme = current.theme;
   next.structure = current.structure;
@@ -380,7 +393,6 @@ export const applyDiagramOperations = async (
   }));
 
   if (args.reflow !== "all") {
-    const currentById = new Map(current.nodes.map((node) => [node.id, node]));
     for (const node of next.nodes) {
       const previous = currentById.get(node.id);
       if (!previous) continue;

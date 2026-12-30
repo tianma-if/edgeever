@@ -71,6 +71,10 @@ export const applyMindMapHierarchy = (
     node.attr("underline", visual.underline);
     if (visual.nodeImage) node.attr("nodeImage", visual.nodeImage);
     else node.removeAttrByPath("nodeImage");
+    // A pasted branch gets its final font and line breaks only after its parent is in the graph.
+    if (data?.customWidth && node.attr("label/text") !== presentation.text) {
+      node.attr("label/text", presentation.text);
+    }
     node.attr("label/fill", visual.label.fill);
     node.attr("label/fontSize", visual.label.fontSize);
     node.attr("label/fontWeight", visual.label.fontWeight);

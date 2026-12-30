@@ -961,6 +961,8 @@ export const de = {
     "replaceNodeImage": "Bild ersetzen",
     "removeNodeImage": "Bild entfernen",
     "nodeImageUploadError": "Bild konnte nicht hochgeladen werden. Bitte erneut versuchen.",
+    "nodeWidth": "Knotenbreite",
+    "autoWidth": "Automatische Breite wiederherstellen",
     "resizeNodeImage": "Bildgröße ändern",
     "nodeImageUnsupported": "Nur PNG-, JPEG-, WebP-, GIF- und SVG-Bilder werden unterstützt.",
     "edgeText": "Verbindungsbeschriftung",

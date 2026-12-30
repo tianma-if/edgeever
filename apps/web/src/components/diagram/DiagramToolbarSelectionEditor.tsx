@@ -27,6 +27,8 @@ import {
   ARCHITECTURE_COMPONENT_SHAPES,
   ARCHITECTURE_NODE_COLOR_PRESETS,
   ARCHITECTURE_SHAPE_RESOURCE,
+  MIND_MAP_WIDTH_MIN,
+  MIND_MAP_WIDTH_MAX,
   resolveArchitectureSurface,
   type ArchitectureComponentShape,
   type ArchitectureResourceIcon,
@@ -149,6 +151,7 @@ type DiagramToolbarSelectionEditorProps = {
   onAttachImage: (nodeId: string, file: File) => void;
   onPreviewImage: (image: DiagramImage) => void;
   onRemoveImage: () => void;
+  onUpdateWidth: (nodeId: string, customWidth?: number) => void;
   onUpdateResourceIcon: (icon: ArchitectureResourceIcon) => void;
   onUpdateNodesColor: (color: string | null) => void;
   onAlignNodes: (align: DiagramNodeAlign) => void;
@@ -179,6 +182,7 @@ export const DiagramToolbarSelectionEditor = ({
   onAttachImage,
   onPreviewImage,
   onRemoveImage,
+  onUpdateWidth,
   onUpdateResourceIcon,
   onUpdateNodesColor,
   onAlignNodes,
@@ -213,6 +217,51 @@ export const DiagramToolbarSelectionEditor = ({
       void nodeImageRevision;
       return (
         <div className="ml-auto flex items-center gap-1">
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="hidden sm:inline">{t("diagram.nodeWidth")}</span>
+            <Input
+              key={`${selectedNodeId}:${selectedData?.customWidth ?? "auto"}`}
+              aria-label={t("diagram.nodeWidth")}
+              className="h-8 w-20 px-2 text-xs"
+              type="number"
+              min={MIND_MAP_WIDTH_MIN}
+              max={MIND_MAP_WIDTH_MAX}
+              defaultValue={selectedData?.customWidth ?? ""}
+              placeholder={selectedNode?.isNode() ? String(Math.round(selectedNode.getSize().width)) : ""}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" && event.key !== "Escape") return;
+                event.preventDefault();
+                if (event.key === "Escape") event.currentTarget.value = event.currentTarget.defaultValue;
+                event.currentTarget.blur();
+              }}
+              onBlur={({ currentTarget }) => {
+                if (currentTarget.validity.badInput) {
+                  currentTarget.value = currentTarget.defaultValue;
+                  return;
+                }
+                if (!currentTarget.value) {
+                  onUpdateWidth(selectedNodeId);
+                  return;
+                }
+                const width = Math.max(MIND_MAP_WIDTH_MIN, Math.min(MIND_MAP_WIDTH_MAX, Math.round(currentTarget.valueAsNumber)));
+                currentTarget.value = String(width);
+                onUpdateWidth(selectedNodeId, width);
+              }}
+            />
+            px
+          </label>
+          <IconTooltip label={t("diagram.autoWidth")}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={t("diagram.autoWidth")}
+              disabled={!selectedData?.customWidth}
+              onClick={() => onUpdateWidth(selectedNodeId)}
+            >
+              <RotateCcw className="h-4 w-4" />
+            </Button>
+          </IconTooltip>
           <input
             ref={nodeImageInputRef}
             type="file"
