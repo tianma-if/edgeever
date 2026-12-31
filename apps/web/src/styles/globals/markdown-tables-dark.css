@@ -291,7 +291,6 @@
   word-break: normal;
   letter-spacing: normal;
   line-height: 1.45;
-  transition: background-color 120ms ease;
 }
 
 .ProseMirror th,
@@ -337,14 +336,11 @@
   margin-bottom: -1px;
 }
 
-.ProseMirror tbody tr:nth-child(even) td,
-.markdown-content tbody tr:nth-child(even) td {
-  background: #f1f5f9;
-}
-
-.ProseMirror tbody tr:hover td,
-.markdown-content tbody tr:hover td {
-  background: rgb(var(--slate-100-rgb) / 0.6);
+.ProseMirror tbody:where(:has(> tr:first-child > th)) > tr:nth-child(2n+3) > td,
+.ProseMirror tbody:where(:not(:has(> tr:first-child > th))) > tr:nth-child(even) > td,
+.markdown-content tbody:where(:has(> tr:first-child > th)) > tr:nth-child(2n+3) > td,
+.markdown-content tbody:where(:not(:has(> tr:first-child > th))) > tr:nth-child(even) > td {
+  background: #fafafa;
 }
 
 /* On narrow containers (phones, split panes, phone preview), protect readable
@@ -436,14 +432,11 @@
   border-color: rgb(var(--slate-200-rgb) / 0.7);
 }
 
-:root.dark .ProseMirror tbody tr:nth-child(even) td,
-:root.dark .markdown-content tbody tr:nth-child(even) td {
-  background: rgb(255 255 255 / 0.06);
-}
-
-:root.dark .ProseMirror tbody tr:hover td,
-:root.dark .markdown-content tbody tr:hover td {
-  background: rgb(255 255 255 / 0.055);
+:root.dark .ProseMirror tbody:where(:has(> tr:first-child > th)) > tr:nth-child(2n+3) > td,
+:root.dark .ProseMirror tbody:where(:not(:has(> tr:first-child > th))) > tr:nth-child(even) > td,
+:root.dark .markdown-content tbody:where(:has(> tr:first-child > th)) > tr:nth-child(2n+3) > td,
+:root.dark .markdown-content tbody:where(:not(:has(> tr:first-child > th))) > tr:nth-child(even) > td {
+  background: rgb(255 255 255 / 0.03);
 }
 
 :root.dark .edgeever-paper,
