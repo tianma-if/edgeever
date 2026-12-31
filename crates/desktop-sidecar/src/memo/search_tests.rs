@@ -309,13 +309,59 @@ fn supports_segmented_chinese_strict_relaxed_and_cross_field_queries() {
 #[test]
 fn prioritizes_title_matches_by_directness_over_body_and_pinned_notes() {
     let conn = create_search_test_db();
-    insert_test_memo(&conn, "m_body_pinned", Some("日常杂记"), "里面记录了谷歌密码", "[]", "2026-06-05T00:00:00Z");
-    conn.execute("UPDATE memos SET is_pinned = 1 WHERE id = 'm_body_pinned'", []).unwrap();
-    insert_test_memo(&conn, "m_untitled", None, "谷歌密码正文", "[]", "2026-06-04T00:00:00Z");
-    insert_test_memo(&conn, "m_tok_title", Some("谷歌与密码"), "说明", "[]", "2026-06-01T00:00:00Z");
-    insert_test_memo(&conn, "m_sub_title", Some("我的谷歌密码"), "说明", "[]", "2026-06-02T00:00:00Z");
-    insert_test_memo(&conn, "m_pre_title", Some("谷歌密码本"), "说明", "[]", "2026-06-03T00:00:00Z");
-    insert_test_memo(&conn, "m_exact_title", Some("谷歌密码"), "说明", "[]", "2026-06-01T00:00:00Z");
+    insert_test_memo(
+        &conn,
+        "m_body_pinned",
+        Some("日常杂记"),
+        "里面记录了谷歌密码",
+        "[]",
+        "2026-06-05T00:00:00Z",
+    );
+    conn.execute(
+        "UPDATE memos SET is_pinned = 1 WHERE id = 'm_body_pinned'",
+        [],
+    )
+    .unwrap();
+    insert_test_memo(
+        &conn,
+        "m_untitled",
+        None,
+        "谷歌密码正文",
+        "[]",
+        "2026-06-04T00:00:00Z",
+    );
+    insert_test_memo(
+        &conn,
+        "m_tok_title",
+        Some("谷歌与密码"),
+        "说明",
+        "[]",
+        "2026-06-01T00:00:00Z",
+    );
+    insert_test_memo(
+        &conn,
+        "m_sub_title",
+        Some("我的谷歌密码"),
+        "说明",
+        "[]",
+        "2026-06-02T00:00:00Z",
+    );
+    insert_test_memo(
+        &conn,
+        "m_pre_title",
+        Some("谷歌密码本"),
+        "说明",
+        "[]",
+        "2026-06-03T00:00:00Z",
+    );
+    insert_test_memo(
+        &conn,
+        "m_exact_title",
+        Some("谷歌密码"),
+        "说明",
+        "[]",
+        "2026-06-01T00:00:00Z",
+    );
 
     let ranked = list_memos(
         &conn,

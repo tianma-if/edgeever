@@ -4182,6 +4182,13 @@ export const zhCN = {
   mcp: {
     copyToken: "复制 Token",
     copyConfig: "复制 MCP 配置",
+    rotateToken: "轮换 Token",
+    rotateTokenDisabled: "已过期或已撤销的 Token 无法轮换",
+    rotateConfirmTitle: "确定要轮换 Token「{{name}}」吗？",
+    rotateConfirmDescription: "旧 Token 将立即失效，请同步更新所有使用它的集成。此操作不可撤销。",
+    rotateConfirmLabel: "轮换 Token",
+    rotateTokenSuccess: "Token 已轮换，请立即复制新 Token 或 MCP 配置。",
+    rotateTokenError: "Token 轮换失败，请重试。",
     bearerPlaceholder: "Bearer 我创建的token",
     title: "API Token 与 MCP 配置",
     example: "配置示例",

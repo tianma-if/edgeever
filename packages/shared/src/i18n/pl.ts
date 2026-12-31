@@ -4172,6 +4172,13 @@ export const pl = {
   mcp: {
     copyToken: "Kopiuj token",
     copyConfig: "Kopiuj konfigurację MCP",
+    rotateToken: "Obróć token",
+    rotateTokenDisabled: "Nie można obrócić wygasłych lub unieważnionych tokenów",
+    rotateConfirmTitle: "Obrócić token „{{name}}”?",
+    rotateConfirmDescription: "Stary token przestanie działać natychmiast. Zaktualizuj wszystkie integracje, które go używają. Tej operacji nie można cofnąć.",
+    rotateConfirmLabel: "Obróć token",
+    rotateTokenSuccess: "Token obrócony. Możesz teraz skopiować nowy token lub konfigurację MCP.",
+    rotateTokenError: "Nie udało się obrócić tokenu. Spróbuj ponownie.",
     bearerPlaceholder: "Bearer my-created-token",
     title: "Tokeny API i konfiguracja MCP",
     example: "Przykładowa konfiguracja",

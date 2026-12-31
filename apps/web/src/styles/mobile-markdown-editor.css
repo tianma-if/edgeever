@@ -940,7 +940,6 @@ html.dark .edgeever-mobile-tiptap-content a:hover {
   overflow-wrap: break-word;
   word-break: normal;
   line-height: 1.45;
-  transition: background-color 120ms ease;
 }
 
 .edgeever-mobile-tiptap-content th {
@@ -965,12 +964,9 @@ html.dark .edgeever-mobile-tiptap-content a:hover {
   margin-bottom: -1px;
 }
 
-.edgeever-mobile-tiptap-content tbody tr:nth-child(even) td {
+.edgeever-mobile-tiptap-content tbody:where(:has(> tr:first-child > th)) > tr:nth-child(2n+3) > td,
+.edgeever-mobile-tiptap-content tbody:where(:not(:has(> tr:first-child > th))) > tr:nth-child(even) > td {
   background: #fafafa;
-}
-
-.edgeever-mobile-tiptap-content tbody tr:hover td {
-  background: #f1f5f9;
 }
 
 .edgeever-mobile-tiptap-content th p,
@@ -1070,12 +1066,9 @@ html.dark .edgeever-mobile-tiptap-content {
   border-color: #334155;
 }
 
-:root.dark .edgeever-mobile-tiptap-content tbody tr:nth-child(even) td {
+:root.dark .edgeever-mobile-tiptap-content tbody:where(:has(> tr:first-child > th)) > tr:nth-child(2n+3) > td,
+:root.dark .edgeever-mobile-tiptap-content tbody:where(:not(:has(> tr:first-child > th))) > tr:nth-child(even) > td {
   background: #182235;
-}
-
-:root.dark .edgeever-mobile-tiptap-content tbody tr:hover td {
-  background: #1e293b;
 }
 
 :root.dark .mobile-editor-fallback {

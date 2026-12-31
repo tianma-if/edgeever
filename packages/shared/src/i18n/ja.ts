@@ -4172,6 +4172,13 @@ export const ja = {
   mcp: {
     copyToken: "トークンをコピー",
     copyConfig: "MCP 設定をコピー",
+    rotateToken: "トークンをローテーション",
+    rotateTokenDisabled: "期限切れまたは無効化されたトークンはローテーションできません",
+    rotateConfirmTitle: "トークン「{{name}}」をローテーションしますか？",
+    rotateConfirmDescription: "古いトークンはすぐに使えなくなります。使用しているすべての連携を更新してください。この操作は取り消せません。",
+    rotateConfirmLabel: "トークンをローテーション",
+    rotateTokenSuccess: "トークンをローテーションしました。新しいトークンまたは MCP 設定をすぐにコピーできます。",
+    rotateTokenError: "トークンをローテーションできませんでした。もう一度お試しください。",
     bearerPlaceholder: "Bearer 作成したトークン",
     title: "API トークンと MCP 設定",
     example: "設定例",
