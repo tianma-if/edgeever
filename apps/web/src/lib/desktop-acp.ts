@@ -120,6 +120,8 @@ export type DesktopAcpPromptInput = {
   // Plugin text generation processes untrusted input and must reject ACP
   // permission prompts instead of automatically approving tool requests.
   allowPermissions?: boolean;
+  // Requests a non-persisted session for stateless one-shot prompts when supported by the adapter.
+  ephemeral?: boolean;
   configValues?: DesktopAcpConfigValues;
 };
 

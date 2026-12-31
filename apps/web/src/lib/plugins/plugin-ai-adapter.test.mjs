@@ -118,6 +118,7 @@ describe("plugin AI adapter", () => {
       prompt: "{\"articles\":[]}",
       noteAccess: false,
       allowPermissions: false,
+      ephemeral: true,
     });
     expect(prompts[0].sessionKey).toBeUndefined();
     expect(prompts[0].contextText).toContain("Do not call tools");
