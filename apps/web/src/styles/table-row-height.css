@@ -8,6 +8,10 @@ table[data-row-height] tr[data-ghost-row] > td {
   vertical-align: middle;
 }
 
+table[data-row-height="low"] tr[data-record-id] > td:has(.grid-attachments) {
+  vertical-align: top;
+}
+
 table[data-row-height="low"] { --attachment-height: 32px; }
 table[data-row-height="medium"] { --cell-lines: 2; --attachment-height: 56px; }
 table[data-row-height="high"] { --cell-lines: 3; --attachment-height: 80px; }
@@ -16,10 +20,26 @@ table[data-row-height="extraHigh"] { --cell-lines: 5; --attachment-height: 128px
 table[data-row-height] .attachment-list {
   max-height: var(--attachment-height, none);
   overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior-y: contain;
 }
 
 table[data-row-height] .attachment-list > * {
   flex-shrink: 0;
+}
+
+table[data-row-height] .attachment-list > :not(input) {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+table[data-row-height="low"] .attachment-list {
+  gap: 0;
+  scrollbar-width: none;
+}
+
+table[data-row-height="low"] .attachment-list::-webkit-scrollbar {
+  display: none;
 }
 
 table[data-row-height]:not([data-row-height="low"]) .grid-text-button {
