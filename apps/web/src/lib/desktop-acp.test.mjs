@@ -307,6 +307,15 @@ test("persists per-adapter ACP config preferences and attaches them to prepare, 
 
     await promptDesktopAcp({ adapterId: "antigravity", prompt: "hi", sessionKey: "thread-2" });
     expect(calls.prompt[0]?.configValues).toEqual({ model: "gemini-4-neon", thinking_level: "high" });
+
+    await promptDesktopAcp({ adapterId: "codex", prompt: "digest", noteAccess: false, allowPermissions: false, ephemeral: true });
+    expect(calls.prompt[1]).toMatchObject({
+      adapterId: "codex",
+      prompt: "digest",
+      noteAccess: false,
+      allowPermissions: false,
+      ephemeral: true,
+    });
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;

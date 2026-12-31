@@ -218,7 +218,7 @@ acp.agent({ name: "edgeever-fake-agent" })
     if (requireAuth && !authenticated) throw new acp.RequestError(-32000, "auth_required");
     report.sessionCount = (report.sessionCount ?? 0) + 1;
     appendFileSync(reportPath + ".sessions", String(process.pid) + "\\n");
-    report.newSession = { cwd: ctx.params.cwd, mcpServers: ctx.params.mcpServers };
+    report.newSession = { cwd: ctx.params.cwd, mcpServers: ctx.params.mcpServers, _meta: ctx.params._meta ?? null };
     save();
     if (${hangSession ? "true" : "false"}) return new Promise(() => {});
     if (${sessionDelayMs > 0 ? String(sessionDelayMs) : "0"} > 0) await new Promise((resolve) => setTimeout(resolve, ${sessionDelayMs > 0 ? String(sessionDelayMs) : "0"}));
@@ -2823,6 +2823,72 @@ describe("ACP stdio session", () => {
         const report = await readReport(reportPath);
         expect(report.setModelCalls).toEqual([{ modelId: "grok-4-heavy" }]);
         expect(report.setConfigCalls).toEqual([{ configId: "thinking", value: false, type: "boolean" }]);
+      } finally {
+        await runtime.releaseWarmSessions();
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  sessionTest("marks one-shot Codex prompts ephemeral while keeping persistent and non-Codex sessions unchanged", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-ephemeral-"));
+    const reportPath = path.join(directory, "report.json");
+    try {
+      const scriptPath = await writeFakeAgent(directory, {
+        reportPath,
+        secretPath: path.join(directory, "secret.txt"),
+        allowImage: false,
+        allowEmbedded: false,
+        hold: false,
+      });
+      const runtime = createAcpHostRuntime({
+        adapterManager: { get: (id) => id === "codex" ? { version: "2.18.0", command: { command: scriptPath, args: [] } } : null },
+        pathEnv: "",
+      });
+      try {
+        const pluginEvents = collector();
+        await runtime.prompt({
+          adapterId: "codex",
+          prompt: "Consolidate memory",
+          noteAccess: false,
+          allowPermissions: false,
+          ephemeral: true,
+        }, pluginEvents.emit);
+        await pluginEvents.waitFor((event) => event.type === "done");
+        expect((await readReport(reportPath)).newSession._meta).toEqual({ codex: { ephemeral: true } });
+
+        const optedOutEvents = collector();
+        await runtime.prompt({
+          adapterId: "codex",
+          prompt: "Persist one-shot",
+          noteAccess: false,
+          ephemeral: false,
+        }, optedOutEvents.emit);
+        await optedOutEvents.waitFor((event) => event.type === "done");
+        expect((await readReport(reportPath)).newSession._meta).toBeNull();
+
+        const chatEvents = collector();
+        await runtime.prompt({
+          adapterId: "codex",
+          prompt: "Interactive chat",
+          sessionKey: "chat-1",
+          ephemeral: true,
+          noteAccess: false,
+        }, chatEvents.emit);
+        await chatEvents.waitFor((event) => event.type === "done");
+        expect((await readReport(reportPath)).newSession._meta).toBeNull();
+
+        const agyEvents = collector();
+        await runtime.prompt({
+          adapterId: "antigravity",
+          path: scriptPath,
+          prompt: "Other adapter",
+          noteAccess: false,
+          ephemeral: true,
+        }, agyEvents.emit);
+        await agyEvents.waitFor((event) => event.type === "done");
+        expect((await readReport(reportPath)).newSession._meta).toBeNull();
       } finally {
         await runtime.releaseWarmSessions();
       }
