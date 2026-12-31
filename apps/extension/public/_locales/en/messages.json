@@ -892,11 +892,41 @@
   "clipEditorFailed": {
     "message": "Could not open the clip editor."
   },
-  "quickSignInTitle": {
-    "message": "Quick sign-in"
+  "connectionTitle": {
+    "message": "Connection"
+  },
+  "connectionModeCloud": {
+    "message": "EdgeEver Cloud"
+  },
+  "connectionModeSelfHosted": {
+    "message": "Self-hosted"
+  },
+  "connectionModeActive": {
+    "message": "Active"
   },
   "quickSignInDescription": {
-    "message": "Sign in to automatically fill your workspace URL and token."
+    "message": "Sign in with your EdgeEver Cloud account to connect automatically — no API token required."
+  },
+  "selfHostedDescription": {
+    "message": "Connect to your own EdgeEver instance using its URL and an API token."
+  },
+  "switchToCloudHint": {
+    "message": "Currently connected to a self-hosted instance. Signing in to EdgeEver Cloud will replace it."
+  },
+  "switchToSelfHostedHint": {
+    "message": "Currently connected to EdgeEver Cloud. Saving these settings will switch to your self-hosted instance."
+  },
+  "switchAndSave": {
+    "message": "Save & switch"
+  },
+  "disconnectInstance": {
+    "message": "Disconnect"
+  },
+  "instanceDisconnected": {
+    "message": "Disconnected from self-hosted instance."
+  },
+  "preferencesTitle": {
+    "message": "Clipping preferences"
   },
   "continueWithGoogle": {
     "message": "Continue with Google"
@@ -906,9 +936,6 @@
   },
   "continueWithGitHub": {
     "message": "Continue with GitHub"
-  },
-  "orSelfHosted": {
-    "message": "or configure a self-hosted instance manually"
   },
   "quickSignInFailed": {
     "message": "Sign-in did not complete. Please try again."

@@ -892,11 +892,41 @@
   "clipEditorFailed": {
     "message": "編集画面を開けませんでした。"
   },
-  "quickSignInTitle": {
-    "message": "クイックログイン"
+  "connectionTitle": {
+    "message": "接続方法"
+  },
+  "connectionModeCloud": {
+    "message": "EdgeEver Cloud"
+  },
+  "connectionModeSelfHosted": {
+    "message": "セルフホスト"
+  },
+  "connectionModeActive": {
+    "message": "使用中"
   },
   "quickSignInDescription": {
-    "message": "サインインすると、インスタンス URL とトークンが自動で設定されます。"
+    "message": "EdgeEver Cloud アカウントでサインインすると自動接続されます。API トークンの入力は不要です。"
+  },
+  "selfHostedDescription": {
+    "message": "ご自身でホストしている EdgeEver インスタンスの URL と API トークンを入力します。"
+  },
+  "switchToCloudHint": {
+    "message": "現在はセルフホストインスタンスに接続しています。EdgeEver Cloud にサインインすると接続先が切り替わります。"
+  },
+  "switchToSelfHostedHint": {
+    "message": "現在は EdgeEver Cloud に接続しています。設定を保存するとセルフホストインスタンスに切り替わります。"
+  },
+  "switchAndSave": {
+    "message": "保存して切り替え"
+  },
+  "disconnectInstance": {
+    "message": "接続を解除"
+  },
+  "instanceDisconnected": {
+    "message": "セルフホストインスタンスとの接続を解除しました。"
+  },
+  "preferencesTitle": {
+    "message": "クリップ設定"
   },
   "continueWithGoogle": {
     "message": "Google で続行"
@@ -906,9 +936,6 @@
   },
   "continueWithGitHub": {
     "message": "GitHub で続行"
-  },
-  "orSelfHosted": {
-    "message": "またはセルフホストインスタンスを手動設定"
   },
   "quickSignInFailed": {
     "message": "ログインを完了できませんでした。もう一度お試しください。"

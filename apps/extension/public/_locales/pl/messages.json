@@ -892,11 +892,41 @@
   "clipEditorFailed": {
     "message": "Nie udało się otworzyć edytora."
   },
-  "quickSignInTitle": {
-    "message": "Szybkie logowanie"
+  "connectionTitle": {
+    "message": "Połączenie"
+  },
+  "connectionModeCloud": {
+    "message": "EdgeEver Cloud"
+  },
+  "connectionModeSelfHosted": {
+    "message": "Self-hosted"
+  },
+  "connectionModeActive": {
+    "message": "Aktywne"
   },
   "quickSignInDescription": {
-    "message": "Zaloguj się, aby automatycznie uzupełnić adres instancji i token."
+    "message": "Zaloguj się kontem EdgeEver Cloud, aby połączyć się automatycznie — bez ręcznego kopiowania tokenu API."
+  },
+  "selfHostedDescription": {
+    "message": "Połącz się z własną instancją EdgeEver za pomocą jej adresu URL i tokenu API."
+  },
+  "switchToCloudHint": {
+    "message": "Obecnie połączono z własną instancją. Zalogowanie się do EdgeEver Cloud zastąpi to połączenie."
+  },
+  "switchToSelfHostedHint": {
+    "message": "Obecnie połączono z EdgeEver Cloud. Zapisanie tych ustawień przełączy na własną instancję."
+  },
+  "switchAndSave": {
+    "message": "Zapisz i przełącz"
+  },
+  "disconnectInstance": {
+    "message": "Rozłącz"
+  },
+  "instanceDisconnected": {
+    "message": "Rozłączono z własną instancją."
+  },
+  "preferencesTitle": {
+    "message": "Preferencje wycinania"
   },
   "continueWithGoogle": {
     "message": "Kontynuuj z Google"
@@ -906,9 +936,6 @@
   },
   "continueWithGitHub": {
     "message": "Kontynuuj z GitHub"
-  },
-  "orSelfHosted": {
-    "message": "lub skonfiguruj własną instancję ręcznie"
   },
   "quickSignInFailed": {
     "message": "Logowanie nie zostało ukończone. Spróbuj ponownie."

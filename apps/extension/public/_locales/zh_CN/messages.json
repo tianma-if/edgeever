@@ -892,11 +892,41 @@
   "clipEditorFailed": {
     "message": "无法打开剪藏编辑窗口。"
   },
-  "quickSignInTitle": {
-    "message": "快捷登录"
+  "connectionTitle": {
+    "message": "连接方式"
+  },
+  "connectionModeCloud": {
+    "message": "官方托管"
+  },
+  "connectionModeSelfHosted": {
+    "message": "自托管实例"
+  },
+  "connectionModeActive": {
+    "message": "当前"
   },
   "quickSignInDescription": {
-    "message": "授权后自动填入实例地址与凭证，无需手动复制 API Token。"
+    "message": "使用 EdgeEver Cloud 账号快捷登录，授权后自动完成连接，无需手动复制 API Token。"
+  },
+  "selfHostedDescription": {
+    "message": "连接你自己部署的 EdgeEver 实例，需填写实例地址与 API Token。"
+  },
+  "switchToCloudHint": {
+    "message": "当前正在使用自托管实例。登录 EdgeEver Cloud 后将替换当前连接。"
+  },
+  "switchToSelfHostedHint": {
+    "message": "当前已连接 EdgeEver Cloud。保存自托管配置后将切换为自托管实例。"
+  },
+  "switchAndSave": {
+    "message": "保存并切换"
+  },
+  "disconnectInstance": {
+    "message": "断开连接"
+  },
+  "instanceDisconnected": {
+    "message": "已断开自托管实例连接。"
+  },
+  "preferencesTitle": {
+    "message": "剪藏偏好"
   },
   "continueWithGoogle": {
     "message": "使用 Google 账号继续"
@@ -906,9 +936,6 @@
   },
   "continueWithGitHub": {
     "message": "使用 GitHub 账号继续"
-  },
-  "orSelfHosted": {
-    "message": "或手动配置自托管实例"
   },
   "quickSignInFailed": {
     "message": "登录未完成，请稍后重试。"
