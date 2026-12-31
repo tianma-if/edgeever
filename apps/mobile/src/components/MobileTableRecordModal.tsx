@@ -260,7 +260,7 @@ export function MobileTableRecordModal({
             disabled={readOnly}
             ios_backgroundColor={isDark ? "#475569" : "#cbd5e1"}
             thumbColor={isDark ? "#f2f2f2" : "#ffffff"}
-            trackColor={isDark ? { false: "#475569", true: "#64748b" } : { false: "#cbd5e1", true: "#334155" }}
+            trackColor={isDark ? { false: "#475569", true: "#64748b" } : { false: "#cbd5e1", true: "#525252" }}
             onValueChange={(next) => updateDraftField(field.id, next)}
           />
         </View>

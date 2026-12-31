@@ -43,6 +43,7 @@ import type { NotebookDropPosition, NotebookSortMode } from "@/lib/app-helpers";
 import type { SyncQueueSummary } from "@/lib/sync-queue";
 import {
   buildNotebookTree,
+  getNotebookAncestorIds,
   getNotebookSortOptions,
   getNotebookSortComparator,
   hasEdgeEverDragData,
@@ -266,6 +267,7 @@ export const NotebookPane = ({
         : cloudTier === "pro"
           ? t("accountInfo.cloudPlans.pro")
           : "Cloud";
+  const scrolledNotebookId = useRef<string | null>(null);
   const notebookScrollRef = useRef<HTMLDivElement | null>(null);
   const notebookDragScrollFrameRef = useRef<number | null>(null);
   const [expandSiblingsRequest, setExpandSiblingsRequest] = useState<{ parentId: string | null; token: number } | null>(null);
@@ -404,18 +406,43 @@ export const NotebookPane = ({
   }, []);
 
   useEffect(() => {
-    if (!selectedNotebookId) {
+    if (scrolledNotebookId.current === selectedNotebookId) return;
+    scrolledNotebookId.current = null;
+    if (!selectedNotebookId || collapsed || notebookSectionCollapsed || isLoading) return;
+
+    const ancestors = getNotebookAncestorIds(tree, selectedNotebookId);
+    const closed = ancestors.filter((id) => id !== selectedNotebookId && collapsedNotebookIds.has(id));
+    if (closed.length > 0) {
+      setCollapsedNotebookIds((current) => {
+        const next = new Set(current);
+        for (const id of closed) next.delete(id);
+        return next;
+      });
       return;
     }
 
-    window.setTimeout(() => {
-      const selectedNode = notebookScrollRef.current?.querySelector<HTMLElement>(
-        `[data-notebook-id="${CSS.escape(selectedNotebookId)}"]`
-      );
+    const selectedNode = notebookScrollRef.current?.querySelector<HTMLElement>(
+      `[data-notebook-id="${CSS.escape(selectedNotebookId)}"]`
+    );
+    if (!selectedNode) return;
 
-      selectedNode?.scrollIntoView({ block: "nearest" });
-    }, 0);
-  }, [selectedNotebookId, tree]);
+    let observer: ResizeObserver | undefined;
+    const scroll = () => {
+      if (!selectedNode.getClientRects().length) {
+        observer ??= new ResizeObserver(scroll);
+        observer.observe(selectedNode);
+        return;
+      }
+      observer?.disconnect();
+      selectedNode.scrollIntoView({ block: "nearest" });
+      scrolledNotebookId.current = selectedNotebookId;
+    };
+    const timer = window.setTimeout(scroll, 0);
+    return () => {
+      window.clearTimeout(timer);
+      observer?.disconnect();
+    };
+  }, [selectedNotebookId, tree, collapsedNotebookIds, collapsed, notebookSectionCollapsed, isLoading]);
 
   const activePinnedTag = !isPluginPanelActive && view === "notebook" && selectedTag !== null && pinnedTags.includes(selectedTag)
     ? selectedTag
