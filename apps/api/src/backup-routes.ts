@@ -386,7 +386,8 @@ export const registerBackupRoutes = (
         WHERE h.workspace_id=? AND h.table_id=? AND m.is_deleted=0`).bind(workspaceId, memoId).first<{ revision: number }>();
       if (!head || through > head.revision) return notFound(context, "Backup property history not found.");
       let cursor;
-      try { cursor = after ? JSON.parse(after) : undefined; } catch { return badRequest(context, "Invalid property history cursor."); }
+      // Older desktop workers serialized a missing first-page cursor as the literal "undefined".
+      try { cursor = after && after !== "undefined" ? JSON.parse(after) : undefined; } catch { return badRequest(context, "Invalid property history cursor."); }
       const page = await new TablePropertyHistoryStore(database).page(workspaceId, memoId, through, since, cursor);
       if (!await unchanged()) return changed();
       return context.json(page);
