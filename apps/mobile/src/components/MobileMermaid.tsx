@@ -148,8 +148,8 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   messageDark: {
-    color: "#cbd5e1",
-    backgroundColor: "#1e293b",
+    color: "#dddddf",
+    backgroundColor: "#1d1e20",
   },
   renderer: {
     position: "absolute",

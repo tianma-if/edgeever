@@ -352,7 +352,7 @@ export const SettingsView = ({
             ) : avatarInitials ? (
               <Text style={localStyles.accountAvatarInitials}>{avatarInitials}</Text>
             ) : (
-              <UserRound color="#ffffff" size={20} />
+              <UserRound color="#2a3037" size={20} />
             )}
           </View>
           <View style={styles.accountSummaryContent}>
@@ -457,7 +457,7 @@ export const SettingsView = ({
                 ) : avatarInitials ? (
                   <Text style={localStyles.accountAvatarInitials}>{avatarInitials}</Text>
                 ) : (
-                  <UserRound color="#ffffff" size={20} />
+                  <UserRound color="#2a3037" size={20} />
                 )}
               </View>
               <View style={styles.accountSummaryContent}>
@@ -543,7 +543,7 @@ export const SettingsView = ({
                   <View style={styles.settingsFeedbackCopy}>
                     <View style={styles.settingsMenuTitleRow}>
                       <Text style={localStyles.hubMenuText}>{systemInfoCopy.title}</Text>
-                      {hasUpdate ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={localStyles.neutralUpdateDot} /> : null}
+                      {hasUpdate ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={localStyles.updateDot} /> : null}
                     </View>
                     <Text style={[styles.settingsFeedbackDescription, hasUpdate && localStyles.neutralUpdateDescription]}>
                       {systemInfoDescription}
@@ -981,15 +981,17 @@ const baseSettingsLocalStyles = StyleSheet.create({
   },
   accountAvatarCircle: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#e8ecf0",
+    borderColor: "#e2e8f0",
     borderRadius: 999,
+    borderWidth: 1,
     height: 48,
     justifyContent: "center",
     overflow: "hidden",
     width: 48,
   },
   accountAvatarInitials: {
-    color: "#ffffff",
+    color: "#2a3037",
     fontSize: 16,
     fontWeight: "700",
   },
@@ -1019,8 +1021,8 @@ const baseSettingsLocalStyles = StyleSheet.create({
     borderColor: "#cbd5e1",
   },
   hubPlanBadgeUltra: {
-    backgroundColor: "#2a3037",
-    borderColor: "#2a3037",
+    backgroundColor: "#45494e",
+    borderColor: "#45494e",
   },
   hubPlanBadgeAlert: {
     backgroundColor: "#fef2f2",
@@ -1075,8 +1077,8 @@ const baseSettingsLocalStyles = StyleSheet.create({
     height: 1,
     marginLeft: 60,
   },
-  neutralUpdateDot: {
-    backgroundColor: "#2a3037",
+  updateDot: {
+    backgroundColor: "#12c578",
     borderColor: "#ffffff",
     borderRadius: 5,
     borderWidth: 1,
@@ -1115,7 +1117,7 @@ const baseSettingsLocalStyles = StyleSheet.create({
   },
   systemPrimaryPill: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 12,
     flexDirection: "row",
     gap: 8,

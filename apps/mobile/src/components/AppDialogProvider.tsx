@@ -217,8 +217,8 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   buttonPrimary: {
-    backgroundColor: "#2a3037",
-    borderColor: "#2a3037",
+    backgroundColor: "#45494e",
+    borderColor: "#45494e",
   },
   buttonDanger: {
     backgroundColor: "#e11d48",

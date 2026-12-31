@@ -407,7 +407,7 @@ const baseAccountSecurityStyles = StyleSheet.create({
   modalCancelText: { color: "#363c44", fontSize: 14, fontWeight: "600" },
   modalConfirmButton: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 12,
     flex: 1,
     flexDirection: "row",

@@ -14,7 +14,7 @@ export type ExcalidrawInitialData = Awaited<
 
 export type WhiteboardSceneSnapshot = {
   elements: ExcalidrawElements;
-  appState: ExcalidrawAppState;
+  appState: Partial<ExcalidrawAppState>;
   files: ExcalidrawFiles;
   fingerprint: string;
 };
@@ -53,6 +53,28 @@ export const computeSceneFingerprint = (
     .join(",");
   return `${nonDeleted.length}:${appState.viewBackgroundColor ?? ""}:${fileIds}:${elementsDigest}`;
 };
+
+export const buildWhiteboardSceneSnapshot = (
+  elements: ExcalidrawElements,
+  appState: Partial<ExcalidrawAppState>,
+  files: ExcalidrawFiles,
+): WhiteboardSceneSnapshot => ({
+  elements,
+  appState,
+  files,
+  fingerprint: computeSceneFingerprint(elements, appState, files),
+});
+
+export const toExcalidrawInitialScene = (
+  elements: ExcalidrawElements,
+  appState: Partial<ExcalidrawAppState>,
+  files?: ExcalidrawFiles | null,
+): ExcalidrawInitialData => ({
+  elements,
+  appState: { ...appState, theme: undefined },
+  files: files ?? {},
+  scrollToContent: true,
+});
 
 export const safeLocalStorage = () => {
   try {

@@ -383,7 +383,7 @@ const baseStyles = StyleSheet.create({
   },
   primaryButton: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 12,
     flex: 1,
     flexDirection: "row",

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { consumeStandaloneMobileEditorReturn, openStandaloneMobileEditor } from "@/lib/mobile-editor";
+import {
+  consumeStandaloneMobileEditorReturn,
+  isDesktopRuntime,
+  openStandaloneMobileEditor,
+  shouldUseStandaloneMobileEditor,
+} from "@/lib/mobile-editor";
 
 const MOBILE_EDITOR_QUERY = "(max-width: 639px)";
 
@@ -19,15 +24,20 @@ export const useStandaloneMobileEditor = ({
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
     typeof window === "undefined" ? false : window.matchMedia(MOBILE_EDITOR_QUERY).matches
   );
+  const desktopRuntime = isDesktopRuntime();
+  const standaloneMobileViewport = shouldUseStandaloneMobileEditor({
+    mobileViewport: isMobileViewport,
+    desktopRuntime,
+  });
   const [requestedMemoId, setRequestedMemoId] = useState<string | null>(null);
   const standaloneOpenMemoIdRef = useRef<string | null>(null);
   const defaultEditRequested = Boolean(memoId && memoId === mobileDefaultEditMemoId && !readOnly);
   const editingActive = Boolean(
-    isMobileViewport && memoId && !readOnly && (defaultEditRequested || requestedMemoId === memoId)
+    standaloneMobileViewport && memoId && !readOnly && (defaultEditRequested || requestedMemoId === memoId)
   );
 
   useEffect(() => {
-    if (!isMobileViewport || !defaultEditRequested || !memoId) return;
+    if (!standaloneMobileViewport || !defaultEditRequested || !memoId) return;
     if (consumeStandaloneMobileEditorReturn(memoId)) {
       onDefaultEditConsumed();
       setRequestedMemoId(null);
@@ -39,7 +49,7 @@ export const useStandaloneMobileEditor = ({
     standaloneOpenMemoIdRef.current = memoId;
     onDefaultEditConsumed();
     openStandaloneMobileEditor(memoId);
-  }, [defaultEditRequested, isMobileViewport, memoId, onBackToList, onDefaultEditConsumed]);
+  }, [defaultEditRequested, memoId, onBackToList, onDefaultEditConsumed, standaloneMobileViewport]);
 
   useEffect(() => {
     const clearReturnedEditor = () => {
@@ -71,10 +81,10 @@ export const useStandaloneMobileEditor = ({
   }, [memoId]);
 
   const requestEdit = useCallback(() => {
-    if (!memoId || readOnly) return;
+    if (desktopRuntime || !memoId || readOnly) return;
     setRequestedMemoId(memoId);
     openStandaloneMobileEditor(memoId);
-  }, [memoId, readOnly]);
+  }, [desktopRuntime, memoId, readOnly]);
 
-  return { editingActive, requestEdit };
+  return { editingActive, requestEdit: desktopRuntime ? undefined : requestEdit };
 };
