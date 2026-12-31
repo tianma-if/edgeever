@@ -24,7 +24,7 @@
   "web_accessible_resources": [
     {
       "resources": ["options.html"],
-      "matches": ["https://app.edgeever.app/*"]
+      "matches": ["https://*/*"]
     }
   ],
   "content_scripts": [

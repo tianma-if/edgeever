@@ -11,4 +11,7 @@ localizeDocument();
 document.title = t(titles[page] ?? "actionTitle");
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing extension UI root");
-createRoot(root).render(page === "options" ? <Options /> : page in titles && page !== "popup" ? <Permission page={page as PermissionPage} /> : <Popup initialClip={location.hash.length > 1 ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : undefined} />);
+const framedByWebOrigin = Array.from(location.ancestorOrigins ?? []).some((origin) => /^https?:\/\//i.test(origin));
+if (!(page === "options" && framedByWebOrigin)) {
+  createRoot(root).render(page === "options" ? <Options /> : page in titles && page !== "popup" ? <Permission page={page as PermissionPage} /> : <Popup initialClip={location.hash.length > 1 ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : undefined} />);
+}

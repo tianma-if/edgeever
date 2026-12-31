@@ -26,6 +26,12 @@ describe("extension manifests", () => {
         "http://localhost/*",
         "http://127.0.0.1/*",
       ]);
+      expect(manifest.web_accessible_resources).toEqual([
+        {
+          resources: ["options.html"],
+          matches: ["https://*/*"],
+        },
+      ]);
       expect(manifest.content_scripts).toEqual([
         {
           matches: [
