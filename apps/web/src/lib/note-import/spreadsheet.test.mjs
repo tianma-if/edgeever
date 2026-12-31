@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { utils, write } from "xlsx";
 import { MemoryImportIndex } from "@edgeever/shared/note-import";
+import { CELL_TEXT_LIMIT, TABLE_FIELD_LIMIT, TABLE_RECORD_LIMIT } from "@edgeever/shared/table";
 import { SpreadsheetSession } from "./spreadsheet-session";
 import { tableDocumentToCsv } from "@edgeever/shared";
 import { parseSpreadsheet, mapSheet, buildSpreadsheetTable } from "./spreadsheet";
@@ -35,7 +36,7 @@ test("explicit blank CSV records count toward the limit and normalized field nam
 });
 
 test("the complete selection is checked before importing and deselected sheets produce no notes", async () => {
-  const files = [csv("价格\n20"), new File([Array(2002).fill("1").join("\n")], "oversize.csv")].map(file => ({ path: file.name, file }));
+  const files = [csv("价格\n20"), new File([Array(TABLE_RECORD_LIMIT + 2).fill("1").join("\n")], "oversize.csv")].map(file => ({ path: file.name, file }));
   const index = new MemoryImportIndex();
   const session = new SpreadsheetSession(files, index, crypto.randomUUID());
   const initial = await session.scan(new AbortController().signal, () => {});
@@ -55,9 +56,9 @@ test("header selection, row/column limits and text length are checked before cre
   expect(mapSheet(sheet, 2)).toMatchObject({ names: ["名称", "数量"], count: 1 });
   expect(mapSheet(sheet, 0).count).toBe(3);
   for (const [text, code] of [
-    [Array(2002).fill("1").join("\n"), "dimensions"],
-    [Array(41).fill("a").join(","), "dimensions"],
-    ["内容\n" + "字".repeat(2001), "cellLength"],
+    [Array(TABLE_RECORD_LIMIT + 2).fill("1").join("\n"), "dimensions"],
+    [Array(TABLE_FIELD_LIMIT + 1).fill("a").join(","), "dimensions"],
+    ["内容\n" + "字".repeat(CELL_TEXT_LIMIT + 1), "cellLength"],
   ]) {
     const { sheets: [source] } = await parseSpreadsheet(csv(text));
     const map = mapSheet(source, 1);

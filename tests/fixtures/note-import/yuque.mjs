@@ -1,5 +1,6 @@
 import { deflateSync } from "node:zlib";
 import { pack } from "it-tar";
+import { TABLE_FIELD_LIMIT, TABLE_RECORD_LIMIT } from "@edgeever/shared/table";
 
 export async function lakebookFixture(mode = "mixed") {
   const root = { uuid: "intro", type: "DOC", url: "intro", title: "Overview", level: 0 };
@@ -41,9 +42,9 @@ export async function lakebookFixture(mode = "mixed") {
     sheets[1].data = { 0: { 0: { v: { class: "formula" } } } };
   }
   if (mode === "limits") {
-    sheets[0].data = { 1999: { 39: { v: 0 } } };
-    sheets[1].data = { 2000: { 0: { v: 1 } } };
-    sheets.push({ name: "Wide", data: { 0: { 40: { v: 2 } } } });
+    sheets[0].data = { [TABLE_RECORD_LIMIT - 1]: { [TABLE_FIELD_LIMIT - 1]: { v: 0 } } };
+    sheets[1].data = { [TABLE_RECORD_LIMIT]: { 0: { v: 1 } } };
+    sheets.push({ name: "Wide", data: { 0: { [TABLE_FIELD_LIMIT]: { v: 2 } } } });
   }
   const body = JSON.stringify({ format: "lakesheet", sheet: deflateSync(JSON.stringify(sheets)).toString("latin1") });
   const entries = [
