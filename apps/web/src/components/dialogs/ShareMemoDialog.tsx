@@ -233,7 +233,7 @@ export const ShareMemoDialog = ({
             session?.cloud?.planCode?.toLowerCase() === "free" && !session?.cloud?.isTrial;
           const isUnpaidCloudGate = Boolean(session?.cloud?.isTrial || isFreeCloudPlan);
           return (
-          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300" role="status">
+          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
             <p>
               {isFreeCloudPlan
                 ? t("sharing.freeDisabled")
@@ -295,7 +295,7 @@ export const ShareMemoDialog = ({
             </div>
 
             <div className="flex items-center justify-between gap-2 px-0.5 text-xs">
-              <span className="flex min-w-0 items-center gap-1.5 text-slate-700 dark:text-slate-300">
+              <span className="flex min-w-0 items-center gap-1.5 text-slate-700">
                 <FileCode2 className="h-4 w-4 shrink-0 text-slate-500" />
                 <span className="font-medium">{t("sharing.markdownRawLabel")}</span>
                 <span className="truncate text-[11px] text-slate-400">

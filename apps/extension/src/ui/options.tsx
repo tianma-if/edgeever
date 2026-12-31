@@ -25,7 +25,7 @@ const diagnosticFields = [
   ["extensionVersion", "extensionVersion"], ["manifestVersion", "manifestVersion"], ["browserVersion", "browser"],
   ["systemVersion", "system"], ["extensionId", "extensionId"], ["instanceOrigin", "instanceOrigin"], ["instancePermission", "instancePermission"],
 ] as const;
-const selectStyle = "h-10 w-full rounded-md border border-neutral-300 bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 disabled:opacity-50";
+const selectStyle = "h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-50";
 
 const GoogleIcon = () => (
   <svg className="block size-[17px]" viewBox="0 0 24 24" aria-hidden="true">
@@ -242,7 +242,7 @@ export function Options() {
             type="button"
             disabled={!ready || busy}
             onClick={() => void quickSignIn(item.id)}
-            className="flex h-10 w-full cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-[#2a3037] transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-10 w-full cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span className="inline-flex size-5 shrink-0 items-center justify-center">{item.icon}</span>
             <span data-oauth-label style={oauthLabelStyle} className="whitespace-nowrap text-left">{item.label}</span>

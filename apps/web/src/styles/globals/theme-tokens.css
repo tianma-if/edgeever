@@ -247,8 +247,37 @@
   }
 }
 
+@keyframes edgeever-token-created-dark {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.625rem);
+    background-color: rgb(22 160 110 / 28%);
+    box-shadow: inset 0 0 0 1px rgb(58 181 139 / 50%);
+  }
+  24% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: rgb(22 160 110 / 22%);
+    box-shadow: inset 0 0 0 1px rgb(58 181 139 / 38%);
+  }
+  68% {
+    background-color: rgb(22 160 110 / 12%);
+    box-shadow: inset 0 0 0 1px rgb(58 181 139 / 22%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px transparent;
+  }
+}
+
 .edgeever-token-created {
   animation: edgeever-token-created 2.2s ease-out;
+}
+
+:root.dark .edgeever-token-created {
+  animation: edgeever-token-created-dark 2.2s ease-out;
 }
 
 .ProseMirror .tiptap-mathematics-render {
@@ -455,7 +484,7 @@
   --slate-50-rgb: 17 17 17;
   --slate-100-rgb: 25 25 25;
   --slate-200-rgb: 43 43 43;
-  --slate-300-rgb: 116 116 116;
+  --slate-300-rgb: 74 74 74;
   --slate-400-rgb: 140 140 140;
   --slate-500-rgb: 161 161 161;
   --slate-600-rgb: 188 188 188;

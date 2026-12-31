@@ -69,14 +69,14 @@ export const resolveCloudTierKind = (
 export const getCloudTierBadgeClassName = (tier: CloudTierKind): string => {
   switch (tier) {
     case "ultra":
-      return "border border-[#2a3037] bg-[#2a3037] text-white dark:border-slate-100 dark:bg-slate-100 dark:text-[#181a1d]";
+      return "border border-[#2a3037] bg-[#2a3037] text-white dark:border-[#e8eaed] dark:bg-[#e8eaed] dark:text-[#181a1d]";
     case "pro":
-      return "border border-slate-300/90 bg-slate-200/80 text-slate-800 dark:border-slate-600/80 dark:bg-slate-700/80 dark:text-slate-100";
+      return "border border-slate-300/90 bg-slate-200/80 text-slate-800";
     case "trial":
     case "free":
-      return "border border-slate-200/90 bg-card text-slate-500 dark:border-slate-700/80 dark:bg-transparent dark:text-slate-400";
+      return "border border-slate-200/90 bg-card text-slate-500";
     default:
-      return "border border-slate-200/90 bg-slate-100/90 text-slate-600 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300";
+      return "border border-slate-200/90 bg-slate-100/90 text-slate-600";
   }
 };
 

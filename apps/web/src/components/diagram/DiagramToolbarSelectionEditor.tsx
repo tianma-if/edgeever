@@ -96,7 +96,7 @@ const ArchitectureColorPicker = ({
               type="button"
               aria-label={preset}
               aria-pressed={active}
-              className="flex h-7 items-center justify-center rounded-md border border-slate-200 transition hover:scale-105 dark:border-slate-700"
+              className="flex h-7 items-center justify-center rounded-md border border-slate-200 transition hover:scale-105"
               style={{ backgroundColor: preset }}
               onClick={() => onSelectColor(preset)}
             >
@@ -105,8 +105,8 @@ const ArchitectureColorPicker = ({
           );
         })}
       </div>
-      <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2 dark:border-slate-800">
-        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+      <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2">
+        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
           <input
             type="color"
             aria-label={t("diagram.nodeColor")}

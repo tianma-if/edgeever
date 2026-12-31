@@ -22,7 +22,7 @@ export function TableMatch({ text }: { text: string }) {
   for (const [start, end] of ranges) {
     if (end <= cursor) continue;
     if (start > cursor) parts.push(text.slice(cursor, start));
-    parts.push(<mark key={end} className="rounded-sm bg-yellow-200 text-slate-950 dark:bg-amber-400/70 dark:text-white">{text.slice(Math.max(cursor, start), end)}</mark>);
+    parts.push(<mark key={end} className="rounded-sm bg-yellow-200 text-slate-950 dark:bg-amber-500/35 dark:text-[#fef3c7]">{text.slice(Math.max(cursor, start), end)}</mark>);
     cursor = end;
   }
   parts.push(text.slice(cursor));

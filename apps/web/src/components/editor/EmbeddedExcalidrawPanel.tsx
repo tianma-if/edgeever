@@ -181,7 +181,7 @@ export default function EmbeddedExcalidrawPanel({
 
   if (!ready) {
     return (
-      <div className="flex items-center justify-center bg-white text-xs text-slate-500" style={{ height }} />
+      <div className="flex items-center justify-center bg-card text-xs text-slate-500" style={{ height }} />
     );
   }
 
@@ -200,7 +200,7 @@ export default function EmbeddedExcalidrawPanel({
   return (
     <div
       ref={hostRef}
-      className="edgeever-embedded-excalidraw relative w-full overflow-hidden bg-white"
+      className="edgeever-embedded-excalidraw relative w-full overflow-hidden bg-card"
       style={{ height }}
       onKeyDown={stopBubble}
       onKeyUp={stopBubble}

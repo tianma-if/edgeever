@@ -243,7 +243,7 @@ export const DesktopSyncIssuesDialog = ({
                     const uploadedBytes = staged.uploadSession?.uploadedBytes ?? 0;
                     const percent = staged.size > 0 ? Math.min(100, Math.round((uploadedBytes / staged.size) * 100)) : 0;
                     return (
-                      <div key={staged.id} className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-white px-3 py-2">
+                      <div key={staged.id} className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-card px-3 py-2">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-slate-800">{staged.name}</p>
                           <p className="mt-0.5 text-xs text-slate-500">

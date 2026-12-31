@@ -285,8 +285,8 @@ export function AiAgentSelector({ source, adapterId, sessionKey, disabled, onPen
                               }}
                               className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                                 active
-                                  ? "bg-slate-800/5 font-medium text-slate-800 dark:bg-white/10 dark:text-slate-100"
-                                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
+                                  ? "bg-slate-800/5 font-medium text-slate-800 dark:bg-white/10"
+                                  : "text-slate-600 hover:bg-slate-100 dark:hover:bg-white/5"
                               }`}
                             >
                               <span className="truncate">{option.name}</span>
@@ -322,8 +322,8 @@ export function AiAgentSelector({ source, adapterId, sessionKey, disabled, onPen
                                 }}
                                 className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                                   active
-                                    ? "border-slate-800 bg-slate-800 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900"
-                                    : "border-slate-200 bg-transparent text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-white/5"
+                                    ? "border-slate-800 bg-slate-800 text-white dark:border-[#e8eaed] dark:bg-[#e8eaed] dark:text-[#141619]"
+                                    : "border-slate-200 bg-transparent text-slate-600 hover:bg-slate-100 dark:hover:bg-white/5"
                                 }`}
                               >
                                 {entry.label}
@@ -346,8 +346,8 @@ export function AiAgentSelector({ source, adapterId, sessionKey, disabled, onPen
                                 }}
                                 className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                                   active
-                                    ? "border-slate-800 bg-slate-800 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900"
-                                    : "border-slate-200 bg-transparent text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-white/5"
+                                    ? "border-slate-800 bg-slate-800 text-white dark:border-[#e8eaed] dark:bg-[#e8eaed] dark:text-[#141619]"
+                                    : "border-slate-200 bg-transparent text-slate-600 hover:bg-slate-100 dark:hover:bg-white/5"
                                 }`}
                               >
                                 {option.name}

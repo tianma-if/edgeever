@@ -295,12 +295,12 @@ export const EmbeddedCanvasCard = ({
         className={`overflow-hidden rounded-xl border bg-card transition-shadow ${
           selected
             ? "border-emerald-500/70 ring-2 ring-emerald-500/20"
-            : "border-slate-200 dark:border-slate-700"
+            : "border-slate-200"
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/40">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3 py-2">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <KindIcon className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+            <KindIcon className="h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
             {editing ? (
               <input
                 type="text"
@@ -309,15 +309,15 @@ export const EmbeddedCanvasCard = ({
                 onKeyDown={(event) => event.stopPropagation()}
                 placeholder={t("embeddedCanvas.titlePlaceholder")}
                 aria-label={t("embeddedCanvas.titleLabel")}
-                className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="min-w-0 flex-1 rounded border border-slate-200 bg-card px-2 py-1 text-xs text-slate-800 focus:border-slate-400 focus:outline-none"
               />
             ) : (
-              <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
+              <span className="truncate text-xs font-medium text-slate-700">
                 {displayTitle}
               </span>
             )}
             {!editing && attributes.kind !== "whiteboard" ? (
-              <span className="shrink-0 rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <span className="shrink-0 rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                 {t("embeddedCanvas.previewOnlyBadge")}
               </span>
             ) : null}
@@ -427,7 +427,7 @@ export const EmbeddedCanvasCard = ({
         </div>
 
         {error ? (
-          <div role="alert" className="border-b border-rose-100 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-300">
+          <div role="alert" className="border-b border-rose-100 bg-rose-50 px-3 py-1.5 text-xs text-rose-700">
             {error}
           </div>
         ) : null}
@@ -436,7 +436,7 @@ export const EmbeddedCanvasCard = ({
           <Suspense
             fallback={
               <div
-                className="flex items-center justify-center gap-2 bg-white text-xs text-slate-500"
+                className="flex items-center justify-center gap-2 bg-card text-xs text-slate-500"
                 style={{ height: canvasHeight }}
               >
                 <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -455,7 +455,7 @@ export const EmbeddedCanvasCard = ({
           </Suspense>
         ) : effectivePreviewSrc ? (
           <div
-            className={`relative flex items-center justify-center bg-white p-3 ${canEditWhiteboard ? "cursor-pointer" : ""}`}
+            className={`relative flex items-center justify-center bg-card p-3 ${canEditWhiteboard ? "cursor-pointer" : ""}`}
             onClick={canEditWhiteboard ? () => void beginEdit() : undefined}
           >
             <img
@@ -467,11 +467,11 @@ export const EmbeddedCanvasCard = ({
           </div>
         ) : (
           <div
-            className={`flex min-h-40 flex-col items-center justify-center gap-2 bg-slate-50/50 px-4 py-8 text-center dark:bg-slate-900/20 ${canEditWhiteboard ? "cursor-pointer" : ""}`}
+            className={`flex min-h-40 flex-col items-center justify-center gap-2 bg-slate-50/50 px-4 py-8 text-center ${canEditWhiteboard ? "cursor-pointer" : ""}`}
             onClick={canEditWhiteboard ? () => void beginEdit() : undefined}
           >
             <KindIcon className="h-7 w-7 text-slate-400" aria-hidden="true" />
-            <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+            <p className="text-sm font-medium text-slate-600">
               {attributes.kind === "whiteboard"
                 ? canEditWhiteboard
                   ? t("embeddedCanvas.emptyPrompt")

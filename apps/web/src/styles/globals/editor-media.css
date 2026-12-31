@@ -58,6 +58,12 @@
   line-height: normal;
 }
 
+:root.dark .ProseMirror .edgeever-image-upload-placeholder {
+  background:
+    linear-gradient(110deg, transparent 24%, rgb(255 255 255 / 0.08) 42%, transparent 60%) -18rem 0 / 18rem 100% no-repeat,
+    rgb(var(--slate-100-rgb) / 0.82);
+}
+
 .ProseMirror .edgeever-image-upload-placeholder__preview {
   width: 100%;
   height: 100%;

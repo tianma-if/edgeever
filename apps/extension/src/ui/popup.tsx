@@ -101,7 +101,7 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
         type="button"
         disabled={captureDisabled}
         onClick={primaryItem.run}
-        className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#d5d9df] bg-gradient-to-b from-white to-[#f5f6f8] px-3.5 text-[13px] font-semibold text-foreground shadow-[0_1px_2px_rgba(42,48,55,0.07),inset_0_1px_0_rgba(255,255,255,0.9)] transition-[background-color,border-color,box-shadow,transform] duration-150 hover:border-[#c5cad2] hover:from-[#fcfcfd] hover:to-[#eef0f3] active:scale-[0.99] active:from-[#eef0f3] active:to-[#eef0f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45"
+        className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#d5d9df] bg-gradient-to-b from-white to-[#f5f6f8] px-3.5 text-[13px] font-semibold text-foreground shadow-[0_1px_2px_rgba(42,48,55,0.07),inset_0_1px_0_rgba(255,255,255,0.9)] transition-[background-color,border-color,box-shadow,transform] duration-150 hover:border-[#c5cad2] hover:from-[#fcfcfd] hover:to-[#eef0f3] active:scale-[0.99] active:from-[#eef0f3] active:to-[#eef0f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 dark:border-border dark:from-[#2c2e32] dark:to-[#222427] dark:shadow-[0_1px_2px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.06)] dark:hover:border-[#4c4f55] dark:hover:from-[#33363b] dark:hover:to-[#282a2e] dark:active:from-[#282a2e] dark:active:to-[#282a2e]"
       >
         <PrimaryIcon
           aria-hidden="true"
@@ -177,17 +177,17 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
         aria-label={mode?.platform ? `${mode.platform} · ${label}` : undefined}
         className={`inline-flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
           access
-            ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200/70"
+            ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-950/60 dark:text-amber-200 dark:ring-amber-800/70"
             : "bg-muted text-muted-foreground"
         }`}>
-        {access ? <LockKeyhole aria-hidden="true" className="size-3 shrink-0 text-amber-600" /> : adapted && <Check aria-hidden="true" className="size-3 shrink-0 text-foreground/70" />}
+        {access ? <LockKeyhole aria-hidden="true" className="size-3 shrink-0 text-amber-600 dark:text-amber-300" /> : adapted && <Check aria-hidden="true" className="size-3 shrink-0 text-foreground/70" />}
         <span id="capture-mode" className="truncate">{label}</span>
       </div>}
       <Button id="settings" variant="ghost" size="icon-sm" className="ms-auto size-7 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" title={t("pluginSettings")} aria-label={t("pluginSettings")}
         onClick={() => void chrome.runtime.openOptionsPage()}><Settings aria-hidden="true" className="size-[15px]" /></Button>
     </header>
     {!clip && menuActions}
-    <div className={statusMessage || isUnconfigured ? `${clip ? "border-b" : "border-t"} border-border/80 px-3.5 py-2.5 ${statusKind === "error" ? "bg-rose-50/75" : "bg-muted/45"}` : "sr-only"}>
+    <div className={statusMessage || isUnconfigured ? `${clip ? "border-b" : "border-t"} border-border/80 px-3.5 py-2.5 ${statusKind === "error" ? "bg-rose-50/75 dark:bg-rose-950/45" : "bg-muted/45"}` : "sr-only"}>
       <Status kind={statusKind} message={statusMessage} busy={busy} className="mt-0" />
       {needsSettingsAction ? (
         <div className={statusMessage ? "mt-2" : ""}>

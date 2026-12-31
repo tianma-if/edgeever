@@ -97,7 +97,7 @@ export const MindMapOutlineEditor = ({ value, error, readOnly, onChange, onUndo,
   return (
     <section className="absolute inset-0 z-40 flex min-h-0 flex-col bg-card" aria-label={t("diagram.outlineView")}>
       <div className="shrink-0 border-b border-slate-200 px-4 py-3">
-        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{t("diagram.outlineView")}</p>
+        <p className="text-sm font-medium text-slate-900">{t("diagram.outlineView")}</p>
         <p className="mt-0.5 text-xs text-slate-500">{t("diagram.outlineHint")}</p>
       </div>
       <div className="min-h-0 flex-1 p-3 sm:p-5">

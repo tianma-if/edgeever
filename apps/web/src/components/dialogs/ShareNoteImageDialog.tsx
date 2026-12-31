@@ -327,7 +327,7 @@ export const ShareNoteImageDialog = ({
         </DialogHeader>
 
         <div className="grid min-h-0 flex-1 gap-0 overflow-y-auto md:overflow-hidden md:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="relative flex min-h-72 flex-1 flex-col overflow-auto bg-[#e9e9e7] md:max-h-[72vh]">
+          <div className="relative flex min-h-72 flex-1 flex-col overflow-auto bg-[#e9e9e7] dark:bg-[#17181a] md:max-h-[72vh]">
             <div className="flex min-h-full w-full flex-col items-center justify-start p-4 sm:p-6">
               <FontLoadFeedback template status={contentFontStatus} onRetry={() => setRetry(value => value + 1)} />
               {previewUrl && prepared ? (

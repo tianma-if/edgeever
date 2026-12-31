@@ -99,13 +99,13 @@ export const EditorPaneLinkDialogs = ({
       {noteLinkNotice && (
         <div
           role="alert"
-          className="absolute left-3 right-3 top-14 z-30 flex max-w-xl items-center gap-2 rounded-lg border border-amber-200/90 bg-amber-50/95 px-3 py-2 text-xs font-medium text-amber-900 shadow-lg backdrop-blur sm:left-5 sm:right-auto dark:border-amber-900/70 dark:bg-amber-950/90 dark:text-amber-200"
+          className="absolute left-3 right-3 top-14 z-30 flex max-w-xl items-center gap-2 rounded-lg border border-amber-200/90 bg-amber-50/95 px-3 py-2 text-xs font-medium text-amber-900 shadow-lg backdrop-blur sm:left-5 sm:right-auto"
         >
           <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">{noteLinkNotice}</span>
           <button
             type="button"
-            className="rounded p-0.5 text-amber-700 hover:bg-amber-200/50 dark:text-amber-300 dark:hover:bg-amber-900/50"
+            className="rounded p-0.5 text-amber-700 hover:bg-amber-200/50"
             aria-label={t("noteLinkPicker.close")}
             onClick={() => setNoteLinkNotice(null)}
           >

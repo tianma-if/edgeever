@@ -257,7 +257,7 @@ export const NoteLinkHeadingList = ({
             value={filterValue}
             placeholder={`${memoTitle} · ${placeholder}`}
             aria-label={placeholder}
-            className="min-w-0 flex-1 bg-transparent py-1 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100"
+            className="min-w-0 flex-1 bg-transparent py-1 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
             onChange={(event) => onFilterChange?.(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Escape" || (event.key === "ArrowLeft" && !filterValue)) {
@@ -270,10 +270,10 @@ export const NoteLinkHeadingList = ({
             }}
           />
         ) : (
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-slate-600">
             <span className="truncate">{memoTitle}</span>
             {filterValue ? (
-              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
                 #{filterValue}
               </span>
             ) : null}
@@ -285,7 +285,7 @@ export const NoteLinkHeadingList = ({
       {error ? (
         <div
           role="alert"
-          className="border-b border-amber-200/80 bg-amber-50/90 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200"
+          className="border-b border-amber-200/80 bg-amber-50/90 px-3 py-2 text-xs text-amber-900"
         >
           {error}
         </div>
@@ -318,7 +318,7 @@ export const NoteLinkHeadingList = ({
                   ) : (
                     <>
                       <Hash className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500">
                         H{option.level ?? 1}
                       </span>
                       <span

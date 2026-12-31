@@ -219,8 +219,8 @@ export const TotpBindStep = ({
             />
           </div>
           {expired ? (
-            <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-white/55">
-              <span className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-sm">
+            <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-white/75">
+              <span className="rounded-md border border-[#d4d4d4] bg-white px-2.5 py-1 text-xs font-medium text-[#2a3037] shadow-sm">
                 {t("twoFactor.setupExpiredBadge")}
               </span>
             </div>

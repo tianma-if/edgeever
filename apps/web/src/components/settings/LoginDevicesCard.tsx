@@ -128,7 +128,7 @@ export const LoginDevicesCard = ({ authRequired }: LoginDevicesCardProps) => {
             <MonitorSmartphone className={SETTINGS_CARD_ICON_CLASSNAME} />
             <span>{t("loginDevices.title")}</span>
             {sessions.length > 0 ? (
-              <span className={cn(SETTINGS_STATUS_BADGE_CLASSNAME, "bg-slate-100 tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>
+              <span className={cn(SETTINGS_STATUS_BADGE_CLASSNAME, "bg-slate-100 tabular-nums text-slate-600")}>
                 {sessions.length}
               </span>
             ) : null}
@@ -137,7 +137,7 @@ export const LoginDevicesCard = ({ authRequired }: LoginDevicesCardProps) => {
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2 text-xs text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+              className="h-7 px-2 text-xs text-slate-500 hover:bg-rose-50 hover:text-rose-600"
               disabled={revokeMutation.isPending}
               onClick={() => setRevokeTarget({ type: "others" })}
             >
@@ -151,7 +151,7 @@ export const LoginDevicesCard = ({ authRequired }: LoginDevicesCardProps) => {
           {sessionsQuery.data && sessions.length === 0 ? <p className="text-xs leading-5 text-slate-500">{t("loginDevices.empty")}</p> : null}
           {sessions.length ? (
             <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              <ul className="divide-y divide-slate-100">
                 {sessions.map((session) => {
                   const { deviceKind, os, browser } = describeUserAgent(session.userAgent);
                   const DeviceIcon = getDeviceIcon(deviceKind);
@@ -164,7 +164,7 @@ export const LoginDevicesCard = ({ authRequired }: LoginDevicesCardProps) => {
 
                   return (
                     <li key={session.id} className="group flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
                         <DeviceIcon className="h-4 w-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -188,7 +188,7 @@ export const LoginDevicesCard = ({ authRequired }: LoginDevicesCardProps) => {
                             </p>
                           )}
                           {session.isCurrent ? (
-                            <span className={cn(SETTINGS_STATUS_BADGE_CLASSNAME, "border border-slate-200/80 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300")}>
+                            <span className={cn(SETTINGS_STATUS_BADGE_CLASSNAME, "border border-slate-200/80 bg-slate-100 text-slate-600")}>
                               {t("loginDevices.current")}
                             </span>
                           ) : null}

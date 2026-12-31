@@ -559,7 +559,7 @@ export const SystemInfoPanel = ({ active = true }: { active?: boolean }) => {
                   {isCloud && isManagedCloudInstance ? (
                     <span
                       data-cloud-edition-badge="true"
-                      className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-slate-100/90 px-2 py-0.5 text-[10px] font-medium leading-none text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-slate-100/90 px-2 py-0.5 text-[10px] font-medium leading-none text-slate-700"
                     >
                       {managedCloudDisplayName}
                     </span>
@@ -636,7 +636,7 @@ export const SystemInfoPanel = ({ active = true }: { active?: boolean }) => {
               <DesktopUpdateProgress progress={desktopUpdateStatusQuery.data?.progress} />
             ) : null}
             {isClient && desktopAvailable && desktopUpdateDiagnostic && updateDiagnosticText ? (
-              <div className="grid gap-2 rounded-lg border border-red-200 bg-red-50/50 p-3 text-xs" role="alert">
+              <div className="grid gap-2 rounded-lg border border-rose-200 bg-rose-50/50 p-3 text-xs" role="alert">
                 <p className="break-words font-medium text-red-700">{desktopUpdateDiagnostic.code && !desktopUpdateDiagnostic.message.includes(desktopUpdateDiagnostic.code) ? `${desktopUpdateDiagnostic.code}: ` : ""}{desktopUpdateDiagnostic.message}</p>
                 <details>
                   <summary className="cursor-pointer">{t("systemInfo.desktopUpdateDiagnosticDetails")}</summary>

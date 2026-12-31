@@ -329,11 +329,11 @@ export const SettingsPane = ({
         return (
           <SettingsGroup>
             {import.meta.env.DEV && (
-              <div className="flex items-center justify-between rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-300">
+              <div className="flex items-center justify-between rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700">
                 <span>Dev 预览模式：{devShowWebExport ? "当前为 Web 端原生导出卡片" : "当前为桌面端备份与恢复预览"}</span>
                 <button
                   type="button"
-                  className="font-medium underline hover:text-amber-900 dark:hover:text-amber-100"
+                  className="font-medium underline hover:text-amber-900"
                   onClick={() => setDevShowWebExport((prev) => !prev)}
                 >
                   {devShowWebExport ? "切换到桌面端预览" : "切换到 Web 原生导出"}

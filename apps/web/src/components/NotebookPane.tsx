@@ -222,7 +222,7 @@ export const NotebookPane = ({
     <span
       data-profile-avatar-initials="true"
       aria-hidden="true"
-      className="flex h-[18px] w-[18px] shrink-0 select-none items-center justify-center rounded-full bg-gradient-to-b from-[#f1f3f6] to-[#e4e8ee] text-[10px] font-semibold leading-none text-[#2a3037] ring-1 ring-slate-900/10 dark:from-[#3d444d] dark:to-[#2a3037] dark:text-slate-100 dark:ring-white/15"
+      className="flex h-[18px] w-[18px] shrink-0 select-none items-center justify-center rounded-full bg-gradient-to-b from-[#f1f3f6] to-[#e4e8ee] text-[10px] font-semibold leading-none text-[#2a3037] ring-1 ring-slate-900/10 dark:from-[#3d444d] dark:to-[#2a3037] dark:text-[#eceff3] dark:ring-white/15"
     >
       {profileAvatarInitials}
     </span>

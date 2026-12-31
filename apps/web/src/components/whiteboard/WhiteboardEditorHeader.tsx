@@ -272,7 +272,7 @@ export function WhiteboardEditorHeader({
       </div>
 
       {(error || conflictMemo || !initialDoc) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-amber-50/70 px-4 py-1.5 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-amber-50/70 px-4 py-1.5 text-xs text-amber-900">
           <span>
             {error ?? (conflictMemo ? t("whiteboard.conflict") : t("whiteboard.loadError"))}
           </span>

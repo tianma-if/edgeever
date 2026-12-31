@@ -97,7 +97,7 @@ export const CloudShareDomainCard = ({ cloud }: { cloud: CloudInstanceInfo }) =>
             : t("cloudAccount.handleDescriptionFallback")}
         </CardDescription>
       </CardHeader>
-      <CardContent className="border-t border-slate-100 p-4 dark:border-slate-800">
+      <CardContent className="border-t border-slate-100 p-4">
         {statusQuery.isPending ? (
           <div className="flex items-center gap-2 text-xs text-slate-500" role="status">
             <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
@@ -115,7 +115,7 @@ export const CloudShareDomainCard = ({ cloud }: { cloud: CloudInstanceInfo }) =>
         ) : (
           <div className="space-y-2.5">
             <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2" noValidate>
-              <div className="flex min-w-0 flex-1 items-center rounded-md border border-slate-200 bg-card focus-within:ring-2 focus-within:ring-slate-900/15 dark:border-slate-700">
+              <div className="flex min-w-0 flex-1 items-center rounded-md border border-slate-200 bg-card focus-within:ring-2 focus-within:ring-slate-900/15">
                 <Input
                   type="text"
                   value={draft}
@@ -127,7 +127,7 @@ export const CloudShareDomainCard = ({ cloud }: { cloud: CloudInstanceInfo }) =>
                   aria-label={t("cloudAccount.handleInputLabel")}
                   className="h-8 min-w-0 flex-1 border-0 bg-transparent px-2.5 text-xs font-mono shadow-none focus-visible:ring-0"
                 />
-                <span className="shrink-0 border-l border-slate-200 px-2.5 text-xs font-mono text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                <span className="shrink-0 border-l border-slate-200 px-2.5 text-xs font-mono text-slate-500">
                   .edgeever.link
                 </span>
               </div>
@@ -156,7 +156,7 @@ export const CloudShareDomainCard = ({ cloud }: { cloud: CloudInstanceInfo }) =>
                 className={
                   feedback.kind === "error"
                     ? "text-xs leading-5 text-rose-600"
-                    : "text-xs leading-5 text-slate-600 dark:text-slate-300"
+                    : "text-xs leading-5 text-slate-600"
                 }
               >
                 {feedback.message}

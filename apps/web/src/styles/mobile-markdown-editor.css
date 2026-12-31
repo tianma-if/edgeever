@@ -178,23 +178,23 @@ input {
 }
 
 :root.dark .mobile-editor-fatal {
-  background: #111827;
+  background: #121315;
 }
 
 :root.dark .mobile-editor-fatal-card {
-  border-color: #7f1d1d;
-  background: #19222b;
-  color: #f8fafc;
+  border-color: #9f1239;
+  background: #1d1e20;
+  color: #f2f2f2;
 }
 
 :root.dark .mobile-editor-fatal-card p {
-  color: #94a3b8;
+  color: #b6b6b8;
 }
 
 :root.dark .mobile-editor-fatal-actions button {
-  border-color: #475569;
-  background: #1e293b;
-  color: #f8fafc;
+  border-color: #4e5156;
+  background: #27282a;
+  color: #f2f2f2;
 }
 
 :root.dark .mobile-editor-fatal-actions button.primary {
@@ -342,86 +342,97 @@ input {
 
 :root.dark body,
 :root.dark .mobile-editor-shell {
-  background: #0f172a;
-  color: #f8fafc;
+  background: #121315;
+  color: #f2f2f2;
 }
 
 :root.dark .mobile-editor-header,
 :root.dark .mobile-editor-title,
 :root.dark .mobile-editor-tags,
 :root.dark .mobile-editor-notebook-sheet {
-  background: #1e293b;
-  color: #f8fafc;
+  background: #1d1e20;
+  color: #f2f2f2;
+}
+
+:root.dark .mobile-editor-done {
+  background: #e8eaed;
+  color: #121315;
+}
+
+:root.dark .mobile-editor-done:disabled,
+:root.dark .mobile-editor-tool-button:disabled {
+  background: #27282a;
+  color: #949598;
 }
 
 :root.dark .mobile-editor-header,
 :root.dark .mobile-editor-tool-row {
-  border-color: #334155;
+  border-color: #323437;
 }
 
 :root.dark .mobile-editor-back,
 :root.dark .mobile-editor-tool-button {
-  color: #cbd5e1;
+  color: #dddddf;
 }
 
 :root.dark .mobile-editor-status {
-  background: #334155;
-  color: #cbd5e1;
+  background: #27282a;
+  color: #b6b6b8;
 }
 
 :root.dark .mobile-editor-status.active,
 :root.dark .mobile-editor-tool-button:active,
 :root.dark .mobile-editor-tool-button[aria-pressed="true"] {
-  background: #14532d;
-  border-color: #166534;
-  color: #86efac;
+  background: #323437;
+  border-color: #4e5156;
+  color: #f2f2f2;
 }
 
 :root.dark .mobile-editor-status.error,
 :root.dark .mobile-editor-error {
   background: #4c0519;
-  border-color: #881337;
+  border-color: #9f1239;
   color: #fda4af;
 }
 
 :root.dark .mobile-editor-notebook-button,
 :root.dark .mobile-editor-tags::placeholder,
 :root.dark .mobile-editor-title::placeholder {
-  color: #94a3b8;
+  color: #949598;
 }
 
 :root.dark .mobile-editor-sheet-backdrop {
-  background: rgb(2 6 23 / 0.62);
+  background: rgb(0 0 0 / 0.62);
 }
 
 :root.dark .mobile-editor-notebook-sheet-handle {
-  background: #475569;
+  background: #4e5156;
 }
 
 :root.dark .mobile-editor-notebook-sheet-header {
-  border-bottom-color: #334155;
+  border-bottom-color: #323437;
 }
 
 :root.dark .mobile-editor-notebook-sheet-header h2 {
-  color: #f8fafc;
+  color: #f2f2f2;
 }
 
 :root.dark .mobile-editor-notebook-sheet-header button {
-  background: #334155;
-  color: #cbd5e1;
+  background: #27282a;
+  color: #dddddf;
 }
 
 :root.dark .mobile-editor-notebook-option {
-  color: #e2e8f0;
+  color: #dddddf;
 }
 
 :root.dark .mobile-editor-notebook-option[aria-current="page"] {
-  background: #14532d;
-  color: #86efac;
+  background: #323437;
+  color: #f2f2f2;
 }
 
 :root.dark .mobile-editor-notebook-option:active {
-  background: #334155;
+  background: #27282a;
 }
 
 .mobile-editor-notebook-sheet-handle {
@@ -986,69 +997,69 @@ html.dark .edgeever-mobile-tiptap-content a:hover {
 
 :root.dark .edgeever-mobile-tiptap-content,
 html.dark .edgeever-mobile-tiptap-content {
-  color: #f8fafc;
+  color: #f2f2f2;
 }
 
 :root.dark .edgeever-mobile-tiptap-content blockquote {
-  color: #e7e5e4;
+  color: #dddddf;
   background: rgb(255 255 255 / 0.05);
 }
 
 :root.dark .edgeever-mobile-tiptap-content hr {
-  border-top-color: var(--memo-content-divider-color, #475569);
+  border-top-color: var(--memo-content-divider-color, #4e5156);
 }
 
 :root.dark .edgeever-mobile-tiptap-content ul[data-type="taskList"] li[data-checked] > label input {
-  accent-color: #cbd5e1;
+  accent-color: #e8eaed;
 }
 
 :root.dark .edgeever-mobile-tiptap-content .ee-inline-field {
-  border-color: #334155;
-  background: #1e293b;
-  color: #cbd5e1;
+  border-color: #383a3d;
+  background: #27282a;
+  color: #b6b6b8;
 }
 
 :root.dark .edgeever-mobile-tiptap-content th {
-  background: #1e293b;
-  color: #f8fafc;
+  background: #1d1e20;
+  color: #f2f2f2;
 }
 
 :root.dark .edgeever-mobile-tiptap-content code {
   border-color: rgb(255 255 255 / 0.12);
   background: rgb(255 255 255 / 0.06);
-  color: #e7e5e4;
+  color: #dddddf;
 }
 
 :root.dark .edgeever-mobile-tiptap-content .edgeever-code-source {
-  border-color: #334155;
-  background: #1e293b;
-  color: #e2e8f0;
+  border-color: #323437;
+  background: #1d1e20;
+  color: #dddddf;
 }
 
 :root.dark .edgeever-mobile-tiptap-content .edgeever-mermaid-toolbar {
-  border-color: #334155;
-  background: rgb(30 41 59 / 0.94);
+  border-color: #323437;
+  background: rgb(29 30 32 / 0.94);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
 }
 
 :root.dark .edgeever-mobile-tiptap-content .edgeever-mermaid-tool-button {
-  color: #cbd5e1;
+  color: #dddddf;
 }
 
 :root.dark .edgeever-mobile-tiptap-content .edgeever-mermaid-tool-button:active,
 :root.dark .edgeever-mobile-tiptap-content .edgeever-mermaid-tool-button:focus-visible,
 :root.dark .edgeever-mobile-tiptap-content .edgeever-mermaid-tool-button[aria-pressed="true"] {
-  background: #14532d;
-  color: #86efac;
+  background: #323437;
+  color: #f2f2f2;
 }
 
 :root.dark .edgeever-mobile-tiptap-content .edgeever-mermaid-preview {
-  border-color: #334155;
-  background: var(--workspace-editor, #1e293b);
+  border-color: #323437;
+  background: var(--workspace-editor, #1d1e20);
 }
 
 :root.dark .edgeever-mobile-tiptap-content .edgeever-mermaid-message {
-  color: #94a3b8;
+  color: #b6b6b8;
 }
 
 :root.dark .edgeever-mobile-tiptap-content .edgeever-mermaid-error {
@@ -1056,24 +1067,24 @@ html.dark .edgeever-mobile-tiptap-content {
 }
 
 :root.dark .edgeever-mobile-tiptap-content .tableWrapper {
-  border-color: #334155;
-  background: #0f172a;
+  border-color: #323437;
+  background: #121315;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
 }
 
 :root.dark .edgeever-mobile-tiptap-content th,
 :root.dark .edgeever-mobile-tiptap-content td {
-  border-color: #334155;
+  border-color: #323437;
 }
 
 :root.dark .edgeever-mobile-tiptap-content tbody:where(:has(> tr:first-child > th)) > tr:nth-child(2n+3) > td,
 :root.dark .edgeever-mobile-tiptap-content tbody:where(:not(:has(> tr:first-child > th))) > tr:nth-child(even) > td {
-  background: #182235;
+  background: #17181a;
 }
 
 :root.dark .mobile-editor-fallback {
-  border-color: #334155;
-  color: #cbd5e1;
+  border-color: #323437;
+  color: #dddddf;
 }
 
 .edgeever-mobile-tiptap-content p.is-editor-empty:first-child::before {

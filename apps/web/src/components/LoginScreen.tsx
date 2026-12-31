@@ -41,7 +41,7 @@ const LOGIN_INPUT_CLASSNAME =
 const LOGIN_SUBMIT_CLASSNAME =
   "h-11 w-full justify-center rounded-xl bg-[#2a3037] font-semibold text-white hover:bg-[#363c44] disabled:bg-slate-400 disabled:opacity-70 dark:bg-[#e8eaed] dark:text-[#141619] dark:hover:bg-white";
 const LOGIN_LINK_CLASSNAME =
-  "text-xs text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-slate-100";
+  "text-xs text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline";
 
 const isCustomSelfHostedUrl = (raw?: string): boolean => {
   const trimmed = (raw ?? "").trim();
@@ -112,12 +112,12 @@ const MfaLoginForm = ({ username, isSubmitting, error, onSubmit, onBack }: MfaLo
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       {error ? (
-        <div className="rounded-xl border border-rose-100 bg-rose-50/80 px-3.5 py-3 text-rose-800 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-200" role="alert">
+        <div className="rounded-xl border border-rose-100 bg-rose-50/80 px-3.5 py-3 text-rose-800" role="alert">
           <p className="text-sm font-medium leading-6">{error}</p>
         </div>
       ) : null}
       <div className="space-y-1">
-        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        <h2 className="text-sm font-semibold text-slate-700">
           {useRecovery ? t("twoFactor.loginRecoveryTitle") : t("twoFactor.loginTitle")}
         </h2>
         <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
@@ -126,7 +126,7 @@ const MfaLoginForm = ({ username, isSubmitting, error, onSubmit, onBack }: MfaLo
       </div>
       {useRecovery ? (
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200">{t("twoFactor.recoveryCode")}</span>
+          <span className="mb-2 block text-sm font-semibold text-slate-700">{t("twoFactor.recoveryCode")}</span>
           <Input
             autoFocus
             autoCapitalize="characters"
@@ -141,7 +141,7 @@ const MfaLoginForm = ({ username, isSubmitting, error, onSubmit, onBack }: MfaLo
         </label>
       ) : (
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200">{t("twoFactor.loginCode")}</span>
+          <span className="mb-2 block text-sm font-semibold text-slate-700">{t("twoFactor.loginCode")}</span>
           <Input
             autoFocus
             autoComplete="one-time-code"
@@ -234,15 +234,15 @@ export const LoginScreen = ({
 
   const errorBanner = error ? (
     <div
-      className="rounded-xl border border-rose-100 bg-rose-50/80 px-3.5 py-3 text-rose-800 transition duration-150 animate-shake dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-200"
+      className="rounded-xl border border-rose-100 bg-rose-50/80 px-3.5 py-3 text-rose-800 transition duration-150 animate-shake"
       role="alert"
     >
       <p className="text-sm font-medium leading-6">{error.message}</p>
-      <p className="mt-1 font-mono text-xs text-rose-500 dark:text-rose-300">
+      <p className="mt-1 font-mono text-xs text-rose-500">
         {t("login.diagnosticCode", { code: error.diagnosticCode })}
       </p>
       {error.rayId ? (
-        <p className="mt-0.5 break-all font-mono text-xs text-rose-500 dark:text-rose-300">
+        <p className="mt-0.5 break-all font-mono text-xs text-rose-500">
           {t("login.cloudflareRayId", { id: error.rayId })}
         </p>
       ) : null}
@@ -279,7 +279,7 @@ export const LoginScreen = ({
             {errorBanner}
             {cloudOAuthProvider ? (
               <div className="space-y-4 rounded-xl border border-slate-200/90 bg-slate-50/80 p-5 text-center dark:border-white/10 dark:bg-white/[0.04]">
-                <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-card text-slate-700 dark:border-white/10 dark:text-slate-200">
+                <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-card text-slate-700 dark:border-white/10">
                   <Loader2 className="h-4 w-4 animate-spin" />
                 </div>
                 <div className="space-y-1">
@@ -351,7 +351,7 @@ export const LoginScreen = ({
                   </div>
                   <button
                     type="button"
-                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-slate-50/70 px-4 text-[13px] font-medium text-slate-600 transition hover:border-slate-300 hover:bg-card hover:text-[#2a3037] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white"
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-slate-50/70 px-4 text-[13px] font-medium text-slate-600 transition hover:border-slate-300 hover:bg-card hover:text-[#2a3037] dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 dark:hover:text-white"
                     onClick={() => setShowSelfHostedForm(true)}
                   >
                     <Server className="h-4 w-4 shrink-0" />
@@ -383,7 +383,7 @@ export const LoginScreen = ({
 
             {initialInstanceUrl !== undefined ? (
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <span className="mb-1.5 block text-xs font-semibold text-slate-600">
                   {t("login.desktopInstanceUrl")}
                 </span>
                 <Input
@@ -402,7 +402,7 @@ export const LoginScreen = ({
             ) : null}
 
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-600">
                 {t("login.username")}
               </span>
               <Input
@@ -415,7 +415,7 @@ export const LoginScreen = ({
             </label>
 
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-600">
                 {t("login.password")}
               </span>
               <Input

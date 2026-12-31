@@ -52,6 +52,11 @@
   margin: 28px 0 !important;
 }
 
+:root.dark .edgeever-editor[data-note-heading-style="numbered"] .ProseMirror hr,
+:root.dark .edgeever-editor[data-note-heading-style="numbered"] .markdown-content hr {
+  border-top-color: var(--workspace-divider) !important;
+}
+
 .edgeever-editor[data-note-heading-style="numbered"] .ProseMirror h2,
 .edgeever-editor[data-note-heading-style="numbered"] .markdown-content h2 {
   counter-increment: note-prose-h2;
@@ -157,6 +162,12 @@
   color: #111827;
   font-size: calc(var(--editor-body-font-size, 16px) * 1.125);
   font-weight: 800;
+}
+
+:root.dark .edgeever-editor[data-note-heading-style="numbered"] .ProseMirror h4,
+:root.dark .edgeever-editor[data-note-heading-style="numbered"] .markdown-content h4 {
+  background: rgb(217 119 6 / 0.32);
+  color: #fef3c7;
 }
 
 /* 4. Quote style: Dashed card ("dashed" — Moyu Green quote card & code block accent bar) */
@@ -268,4 +279,19 @@
   padding: 1px 4px;
   border-radius: 2px;
   font-weight: 600;
+}
+
+:root.dark .edgeever-editor[data-note-emphasis-style="marker"] .ProseMirror blockquote strong,
+:root.dark .edgeever-editor[data-note-emphasis-style="marker"] .ProseMirror blockquote b,
+:root.dark .edgeever-editor[data-note-emphasis-style="marker"] .markdown-content blockquote strong,
+:root.dark .edgeever-editor[data-note-emphasis-style="marker"] .markdown-content blockquote b,
+:root.dark .edgeever-editor[data-note-emphasis-style="marker"] .ProseMirror blockquote :is(p, li) > :is(strong, b),
+:root.dark .edgeever-editor[data-note-emphasis-style="marker"] .markdown-content blockquote :is(p, li) > :is(strong, b) {
+  border-bottom-color: rgb(245 158 11 / 0.55);
+}
+
+:root.dark .edgeever-editor[data-note-emphasis-style="marker"] .ProseMirror mark,
+:root.dark .edgeever-editor[data-note-emphasis-style="marker"] .markdown-content mark {
+  background-color: rgb(217 119 6 / 0.32);
+  color: #fef3c7;
 }

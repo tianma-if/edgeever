@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 import { contrastRatio } from "./color-contrast";
 import {
@@ -149,14 +151,59 @@ describe("dark theme contracts", () => {
     expect(editorThemeCss).toContain("--editor-theme-dark-bg");
   });
 
-  test("standalone mobile editor overrides light body text and chrome in dark mode", () => {
+  test("no web component double-inverts auto-inverted dark palette scales", () => {
+    const srcRoot = fileURLToPath(new URL("../", import.meta.url));
+    const doubleInversionPattern =
+      /dark:(?:[a-z0-9-]+:)*(?:(?:text|placeholder|fill|stroke)-(?:slate|amber|rose|emerald)-(?:50|100|200|300)|(?:bg|from|to|via|border|ring|divide)-(?:slate|amber|rose|emerald)-(?:600|700|800|900|950))\b/g;
+
+    const walk = (dir, out = []) => {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        const st = statSync(full);
+        if (st.isDirectory()) {
+          walk(full, out);
+        } else if ((entry.endsWith(".tsx") || entry.endsWith(".ts")) && !entry.includes(".test.")) {
+          out.push(full);
+        }
+      }
+      return out;
+    };
+
+    const violations = [];
+    for (const file of walk(srcRoot)) {
+      const lines = readFileSync(file, "utf8").split("\n");
+      lines.forEach((line, index) => {
+        const matches = [...line.matchAll(doubleInversionPattern)].map((match) => match[0]);
+        if (matches.length > 0) {
+          violations.push(`${relative(srcRoot, file)}:${index + 1}: ${matches.join(", ")}`);
+        }
+      });
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  test("index.html initializes dark appearance before first paint from stored theme preference", () => {
+    const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+    expect(html).toContain('localStorage.getItem("edgeever.theme")');
+    expect(html).toContain(":root.dark .edgeever-boot-loader");
+  });
+
+  test("standalone mobile editor overrides light body text and chrome with neutral charcoal in dark mode", () => {
     const mobileCss = readFileSync(new URL("../styles/mobile-markdown-editor.css", import.meta.url), "utf8");
 
-    expect(mobileCss).toContain(":root.dark .edgeever-mobile-tiptap-content,\nhtml.dark .edgeever-mobile-tiptap-content {\n  color: #f8fafc;\n}");
+    expect(mobileCss).toContain(":root.dark .edgeever-mobile-tiptap-content,\nhtml.dark .edgeever-mobile-tiptap-content {\n  color: #f2f2f2;\n}");
     expect(mobileCss).toContain(":root.dark .edgeever-mobile-tiptap-content hr {");
     expect(mobileCss).toContain(":root.dark .mobile-editor-notebook-sheet-header h2 {");
     expect(mobileCss).toContain(":root.dark .mobile-editor-notebook-option {");
-    expect(contrastRatio("#f8fafc", "#0f172a")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#e2e8f0", "#1e293b")).toBeGreaterThanOrEqual(4.5);
+    expect(mobileCss).not.toContain(":root.dark .mobile-editor-shell {\n  background: #0f172a;");
+    expect(mobileCss).not.toContain("background: #14532d;");
+    expect(contrastRatio("#f2f2f2", "#121315")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#dddddf", "#1d1e20")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("browser extension theme tokens support dark mode on extension pages", () => {
+    const extTokens = readFileSync(new URL("../../../../apps/extension/src/ui/theme-tokens.css", import.meta.url), "utf8");
+    expect(extTokens).toContain("@media (prefers-color-scheme: dark) {\n  :root,\n  :host {");
   });
 });

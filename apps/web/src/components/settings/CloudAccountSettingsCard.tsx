@@ -141,7 +141,7 @@ export const CloudAccountSettingsCard = ({
         </CardTitle>
       </CardHeader>
 
-          <CardContent className="border-t border-slate-100 p-0 dark:border-slate-800">
+          <CardContent className="border-t border-slate-100 p-0">
             {statusQuery.isPending ? (
               <div className="flex items-center gap-2 p-4 text-xs text-slate-500" role="status">
                 <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
@@ -171,7 +171,7 @@ export const CloudAccountSettingsCard = ({
                   return (
                     <div key={provider.key}>
                       {index > 0 ? (
-                        <div className="ml-[60px] h-px bg-slate-100 dark:bg-slate-800/80" />
+                        <div className="ml-[60px] h-px bg-slate-100" />
                       ) : null}
                       <div
                         data-identity-provider={provider.key}
@@ -242,7 +242,7 @@ export const CloudAccountSettingsCard = ({
                               target={linkAction.openInNewTab ? "_blank" : undefined}
                               rel={linkAction.openInNewTab ? "noopener noreferrer" : undefined}
                               aria-label={t("cloudAccount.linkProvider", { provider: provider.label })}
-                              className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-200 bg-card px-3 text-xs font-medium text-[#2a3037] transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                              className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-200 bg-card px-3 text-xs font-medium text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:ring-offset-2"
                             >
                               <span>{t("cloudAccount.linkAction")}</span>
                               {linkAction.openInNewTab ? (
@@ -260,8 +260,8 @@ export const CloudAccountSettingsCard = ({
                     role={identityFeedback.kind === "error" ? "alert" : "status"}
                     className={
                       identityFeedback.kind === "error"
-                        ? "border-t border-slate-100 px-4 py-2.5 text-xs leading-5 text-rose-600 dark:border-slate-800"
-                        : "border-t border-slate-100 px-4 py-2.5 text-xs leading-5 text-slate-600 dark:border-slate-800 dark:text-slate-300"
+                        ? "border-t border-slate-100 px-4 py-2.5 text-xs leading-5 text-rose-600"
+                        : "border-t border-slate-100 px-4 py-2.5 text-xs leading-5 text-slate-600"
                     }
                   >
                     {identityFeedback.message}
@@ -332,7 +332,7 @@ export const CloudAccountDeleteCard = ({
             type="button"
             size="sm"
             variant="outline"
-            className="shrink-0 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/70 dark:text-rose-400 dark:hover:bg-rose-950/40"
+            className="shrink-0 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
             onClick={() => {
               setDeleteConfirmEmail("");
               setDeleteError(null);

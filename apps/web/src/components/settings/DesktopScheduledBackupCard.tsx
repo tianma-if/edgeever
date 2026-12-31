@@ -118,7 +118,7 @@ export const DesktopScheduledBackupCard = () => {
           <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => void attempt(() => bridge.backup("open-folder", { backupSetId: status.backupSetId }))}><FolderOpen className="mr-1.5 h-4 w-4" />{t("desktopBackup.openFolder")}</Button>
         </div>
         <div className="grid gap-2 rounded-lg border border-border/60 bg-muted/30 p-3.5 text-xs" aria-live="polite" data-backup-status>
-          <div className="flex flex-wrap items-center gap-2 border-b border-border/40 pb-2 font-medium text-slate-800 dark:text-slate-200">
+          <div className="flex flex-wrap items-center gap-2 border-b border-border/40 pb-2 font-medium text-slate-800">
             {status.task ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
@@ -139,7 +139,7 @@ export const DesktopScheduledBackupCard = () => {
           </div>
 
           <div className="grid gap-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-700 dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-700">
               <span>{t("desktopBackup.lastSuccess", { time: date(status.lastSuccessAt) })}</span>
               {lastBackup ? (
                 <>

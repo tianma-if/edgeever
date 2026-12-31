@@ -194,7 +194,7 @@ export const ShareNotebookDialog = ({
             session?.cloud?.planCode?.toLowerCase() === "free" && !session?.cloud?.isTrial;
           const isUnpaidCloudGate = Boolean(session?.cloud?.isTrial || isFreeCloudPlan);
           return (
-          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300" role="status">
+          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
             <p>
               {isFreeCloudPlan
                 ? t("sharing.freeDisabled")

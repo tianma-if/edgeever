@@ -6,7 +6,20 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#f8f9fa" />
+    <meta name="theme-color" content="#eef0f2" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem("edgeever.theme");
+          var dark = pref === "dark" || (pref !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.dataset.edgeeverThemeInit = "1";
+          document.documentElement.classList.toggle("dark", dark);
+          document.documentElement.style.colorScheme = dark ? "dark" : "light";
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", dark ? "#121315" : "#eef0f2");
+        } catch (_) {}
+      })();
+    </script>
     <meta name="format-detection" content="telephone=no" />
     <meta
       name="description"
@@ -77,21 +90,37 @@
             transform: rotate(360deg);
           }
         }
+        :root.dark .edgeever-boot-loader {
+          background: #121315;
+          color: #dedede;
+        }
+        :root.dark .edgeever-boot-loader__spinner,
+        :root.dark .edgeever-boot-loader__recovery {
+          color: #a3a3a3;
+        }
+        :root.dark .edgeever-boot-loader__btn {
+          border-color: #3a3d42;
+          background: #e8eaed;
+          color: #141619;
+        }
+        :root.dark .edgeever-boot-loader__btn:hover {
+          background: #ffffff;
+        }
         @media (prefers-color-scheme: dark) {
-          .edgeever-boot-loader {
+          :root:not([data-edgeever-theme-init]) .edgeever-boot-loader {
             background: #121315;
             color: #dedede;
           }
-          .edgeever-boot-loader__spinner,
-          .edgeever-boot-loader__recovery {
+          :root:not([data-edgeever-theme-init]) .edgeever-boot-loader__spinner,
+          :root:not([data-edgeever-theme-init]) .edgeever-boot-loader__recovery {
             color: #a3a3a3;
           }
-          .edgeever-boot-loader__btn {
+          :root:not([data-edgeever-theme-init]) .edgeever-boot-loader__btn {
             border-color: #3a3d42;
             background: #e8eaed;
             color: #141619;
           }
-          .edgeever-boot-loader__btn:hover {
+          :root:not([data-edgeever-theme-init]) .edgeever-boot-loader__btn:hover {
             background: #ffffff;
           }
         }

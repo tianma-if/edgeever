@@ -524,6 +524,22 @@
   color: #be123c;
 }
 
+:root.dark .ProseMirror .edgeever-mermaid-message {
+  color: hsl(var(--muted-foreground));
+}
+
+:root.dark .ProseMirror .edgeever-mermaid-error {
+  color: #fda4af;
+}
+
+:root.dark .ProseMirror .edgeever-mermaid-tool-button[data-state="copied"] {
+  color: #68d6b0;
+}
+
+:root.dark .ProseMirror .edgeever-mermaid-tool-button[data-state="error"] {
+  color: #fda4af;
+}
+
 .ProseMirror .edgeever-mermaid-svg {
   display: flex;
   width: max-content;

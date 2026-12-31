@@ -172,6 +172,10 @@
   background: color-mix(in srgb, var(--workspace-surface, #eef3f0) 76%, white);
 }
 
+:root.dark .edgeever-phone-stage {
+  background: var(--workspace-sidebar);
+}
+
 .edgeever-phone-device {
   position: relative;
   width: 331px;
@@ -227,12 +231,8 @@
   inset: 10px 8px 10px;
   overflow: hidden;
   border-radius: 40px;
-  background: #fff;
+  background: var(--publish-bg, #fff);
   container-type: size;
-}
-
-:root.dark .edgeever-phone-device__screen {
-  background: #111;
 }
 
 .edgeever-phone-device__top {
@@ -243,12 +243,8 @@
   z-index: 3;
   height: 44px;
   pointer-events: none;
-  background: #fff;
+  background: var(--publish-bg, #fff);
   border-radius: 40px 40px 0 0;
-}
-
-:root.dark .edgeever-phone-device__top {
-  background: #111;
 }
 
 .edgeever-phone-device__island {
@@ -969,9 +965,9 @@
 }
 
 :root.dark .ProseMirror .ee-inline-field {
-  border-color: rgb(51 65 85);
-  background: rgb(30 41 59);
-  color: rgb(148 163 184);
+  border-color: var(--workspace-divider);
+  background: rgb(var(--slate-100-rgb));
+  color: rgb(var(--slate-500-rgb));
 }
 
 .ProseMirror .ee-inline-field[data-field-key="due"],
@@ -1021,8 +1017,8 @@
 
 :root.dark .ProseMirror .ee-task-schedule-trigger:hover,
 :root.dark .ProseMirror .ee-task-schedule-trigger:focus-visible {
-  background: rgb(30 41 59);
-  color: rgb(226 232 240);
+  background: var(--workspace-hover);
+  color: hsl(var(--foreground));
 }
 
 .ProseMirror .ee-task-schedule-trigger-icon {

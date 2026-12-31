@@ -684,7 +684,7 @@ export const EditorToolbar = ({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
-                    className="flex h-8 w-8 items-center justify-center rounded-md bg-workspace-editor text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                    className="flex h-8 w-8 items-center justify-center rounded-md bg-workspace-editor text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
                     type="button"
                     aria-expanded={expanded}
                     aria-label={t(expanded ? "editorToolbar.showLess" : "editorToolbar.showMore")}
@@ -709,7 +709,7 @@ export const EditorToolbar = ({
                     aria-label={t("editor.collapseToolbar")}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={onCollapseToolbar}
-                    className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
                   >
                     <PanelTopClose className="h-4 w-4" aria-hidden="true" />
                   </button>

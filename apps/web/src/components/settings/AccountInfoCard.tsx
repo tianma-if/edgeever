@@ -115,7 +115,7 @@ export const AccountInfoCard = ({
       <CardContent className="p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4">
           <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-700 ring-1 ring-slate-200/80 dark:ring-slate-700/80">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-700 ring-1 ring-slate-200/80">
               {avatarUrl && !avatarFailed ? (
                 <img
                   src={avatarUrl}
@@ -128,7 +128,7 @@ export const AccountInfoCard = ({
                 <span
                   data-avatar-initials="true"
                   aria-hidden="true"
-                  className="flex h-full w-full select-none items-center justify-center bg-gradient-to-b from-[#f1f3f6] to-[#e4e8ee] text-sm font-semibold tracking-tight text-[#2a3037] dark:from-[#3d444d] dark:to-[#2a3037] dark:text-slate-100"
+                  className="flex h-full w-full select-none items-center justify-center bg-gradient-to-b from-[#f1f3f6] to-[#e4e8ee] text-sm font-semibold tracking-tight text-[#2a3037] dark:from-[#3d444d] dark:to-[#2a3037] dark:text-[#eceff3]"
                 >
                   {avatarInitials}
                 </span>
@@ -142,7 +142,7 @@ export const AccountInfoCard = ({
                   {user.displayName || user.username}
                 </p>
                 {!cloud ? (
-                  <span className={cn(SETTINGS_STATUS_BADGE_CLASSNAME, "border border-slate-200/80 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300")}>
+                  <span className={cn(SETTINGS_STATUS_BADGE_CLASSNAME, "border border-slate-200/80 bg-slate-100 text-slate-600")}>
                     {t(`users.roles.${user.role}`)}
                   </span>
                 ) : null}
@@ -164,13 +164,13 @@ export const AccountInfoCard = ({
         </div>
 
         {cloud && cloudTier ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/30">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span
                 data-cloud-edition-badge="true"
-                className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-800 dark:text-slate-100"
+                className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-800"
               >
-                <Cloud className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                <Cloud className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
                 <span>{cloud.name}</span>
               </span>
               {tierLabel ? (
@@ -193,7 +193,7 @@ export const AccountInfoCard = ({
                   title={promoTooltip}
                   className={cn(
                     SETTINGS_STATUS_BADGE_CLASSNAME,
-                    "border border-[#2a3037] bg-[#2a3037] text-white dark:border-slate-100 dark:bg-slate-100 dark:text-[#181a1d]",
+                    "border border-[#2a3037] bg-[#2a3037] text-white dark:border-[#e8eaed] dark:bg-[#e8eaed] dark:text-[#181a1d]",
                   )}
                 >
                   {promoCampaignLabel} · {promoDiscountLabel}
@@ -210,7 +210,7 @@ export const AccountInfoCard = ({
                   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:ring-offset-2",
                   isUpgradeCta
                     ? "bg-primary/90 text-primary-foreground hover:bg-primary"
-                    : "border border-slate-200 bg-card text-slate-700 hover:bg-slate-50 hover:text-slate-950 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800",
+                    : "border border-slate-200 bg-card text-slate-700 hover:bg-slate-50 hover:text-slate-950",
                 )}
               >
                 <span>{billingCtaLabel}</span>
@@ -231,34 +231,34 @@ export const AccountInfoCard = ({
           const isFull = used >= storageQuotaBytes;
           const isNearFull = !isFull && pct >= 85;
           return (
-            <div className="space-y-1.5 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+            <div className="space-y-1.5 border-t border-slate-100 px-4 py-3">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-slate-700 dark:text-slate-200">
+                <span className="font-medium text-slate-700">
                   {t("accountInfo.storageUsage")}
                 </span>
-                <span className="font-mono text-slate-500 dark:text-slate-400">
+                <span className="font-mono text-slate-500">
                   {formatStorageBytes(used)} / {formatStorageBytes(storageQuotaBytes)} ({pct}%)
                 </span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                 <div
                   className={cn(
                     "h-full rounded-full transition-all",
                     isFull
-                      ? "bg-rose-600 dark:bg-rose-500"
+                      ? "bg-rose-600"
                       : isNearFull
-                        ? "bg-amber-500 dark:bg-amber-400"
-                        : "bg-[#2a3037] dark:bg-slate-300",
+                        ? "bg-amber-500"
+                        : "bg-primary",
                   )}
                   style={{ width: `${pct}%` }}
                 />
               </div>
               {isFull ? (
-                <p className="text-xs text-rose-600 dark:text-rose-400" role="status">
+                <p className="text-xs text-rose-600" role="status">
                   {t("accountInfo.storageQuotaExceeded")}
                 </p>
               ) : isNearFull ? (
-                <p className="text-xs text-amber-700 dark:text-amber-300" role="status">
+                <p className="text-xs text-amber-700" role="status">
                   {t("accountInfo.storageQuotaNearLimit")}
                 </p>
               ) : null}
@@ -267,13 +267,13 @@ export const AccountInfoCard = ({
         })() : null}
 
         {readOnly ? (
-          <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs leading-5 text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300" role="status">
+          <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs leading-5 text-slate-600" role="status">
             {t("accountInfo.instanceReadOnlyNotice")}
           </div>
         ) : null}
 
         {showInstanceUrl ? (
-          <div className="space-y-1 border-t border-slate-100 px-4 py-3 text-xs leading-5 text-slate-500 dark:border-slate-800">
+          <div className="space-y-1 border-t border-slate-100 px-4 py-3 text-xs leading-5 text-slate-500">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span>{t("session.currentInstance")}</span>
               <span className="break-all font-mono text-slate-700">{instanceUrl}</span>

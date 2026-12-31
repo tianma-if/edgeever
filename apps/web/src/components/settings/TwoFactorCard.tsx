@@ -341,7 +341,7 @@ export const TwoFactorCard = ({ authRequired }: { authRequired: boolean }) => {
                   SETTINGS_STATUS_BADGE_CLASSNAME,
                   enabled
                     ? "bg-primary text-primary-foreground"
-                    : "border border-slate-200/80 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
+                    : "border border-slate-200/80 bg-slate-100 text-slate-600",
                 )}
               >
                 {enabled ? t("twoFactor.statusOn") : t("twoFactor.statusOff")}

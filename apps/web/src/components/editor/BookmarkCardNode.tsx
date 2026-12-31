@@ -112,7 +112,7 @@ export const BookmarkCardView = ({
       data-bookmark-url={url}
       contentEditable={false}
     >
-      <div className="group relative overflow-hidden rounded-xl border border-slate-200 bg-card transition hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600">
+      <div className="group relative overflow-hidden rounded-xl border border-slate-200 bg-card transition hover:border-slate-300">
         <a
           href={url}
           target="_blank"
@@ -134,15 +134,15 @@ export const BookmarkCardView = ({
               ) : (
                 <Bookmark className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
               )}
-              <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+              <span className="truncate text-xs text-slate-500">
                 {hostname}
               </span>
             </div>
-            <p className="m-0 line-clamp-1 text-sm font-semibold text-slate-800 dark:text-slate-100">
+            <p className="m-0 line-clamp-1 text-sm font-semibold text-slate-800">
               {displayTitle}
             </p>
             {description ? (
-              <p className="m-0 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="m-0 line-clamp-2 text-xs leading-relaxed text-slate-500">
                 {description}
               </p>
             ) : status === "loading" ? (
@@ -150,7 +150,7 @@ export const BookmarkCardView = ({
             ) : null}
           </div>
           {imageUrl && !imageFailed ? (
-            <div className="hidden w-36 shrink-0 border-l border-slate-100 bg-slate-50 sm:block dark:border-slate-800 dark:bg-slate-900/40">
+            <div className="hidden w-36 shrink-0 border-l border-slate-100 bg-slate-50 sm:block">
               <img
                 src={imageUrl}
                 alt={displayTitle}
@@ -163,7 +163,7 @@ export const BookmarkCardView = ({
           ) : null}
         </a>
 
-        <div className="flex items-center justify-end gap-1 border-t border-slate-100 bg-slate-50/60 px-2.5 py-1 dark:border-slate-800 dark:bg-slate-900/30">
+        <div className="flex items-center justify-end gap-1 border-t border-slate-100 bg-slate-50/60 px-2.5 py-1">
           {isEditable && fetchLinkPreview ? (
             <ButtonTooltip title={t("bookmarkCard.refresh")}>
               <button

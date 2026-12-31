@@ -15,8 +15,8 @@ export function Button({ variant = "soft", className = "", ...props }: Component
 export type Feedback = { message: string; kind?: "normal" | "success" | "error" };
 export function Status({ message, kind = "normal", busy = false, id = "status", className = "" }: Feedback & { busy?: boolean; id?: string; className?: string }) {
   const Icon = busy ? LoaderCircle : kind === "success" ? CheckCircle2 : kind === "error" ? CircleAlert : null;
-  const tone = kind === "error" ? "text-rose-700" : kind === "success" ? "text-foreground/85" : "text-muted-foreground";
-  const iconTone = kind === "error" ? "text-rose-600" : kind === "success" ? "text-foreground/75" : "text-muted-foreground";
+  const tone = kind === "error" ? "text-rose-700 dark:text-rose-300" : kind === "success" ? "text-foreground/85" : "text-muted-foreground";
+  const iconTone = kind === "error" ? "text-rose-600 dark:text-rose-400" : kind === "success" ? "text-foreground/75" : "text-muted-foreground";
   return <p id={id} role="status" aria-atomic="true" data-kind={kind} className={`flex items-start gap-2 text-xs leading-5 ${message ? "mt-3" : ""} ${tone} ${className}`}>
     {message && Icon && <Icon aria-hidden="true" className={`mt-[3px] size-3.5 shrink-0 ${iconTone} ${busy ? "animate-spin motion-reduce:animate-none" : ""}`} />}{message}
   </p>;
