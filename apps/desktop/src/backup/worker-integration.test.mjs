@@ -357,6 +357,10 @@ test("exports and restores structured tables with property history without sendi
   );
   table = addTableRecord(table, "row-1", { state: "new" }, { occurredAt: "2026-12-30T01:00:00Z", operationId: "op-create" });
   table = updateTableCell(table, "row-1", "state", "done", { occurredAt: "2026-12-30T02:00:00Z", operationId: "op-update" });
+  // A full first page and a single event on the second exercise both cursor forms.
+  for (let index = 2; index <= 50; index++) {
+    table = addTableRecord(table, `row-${index}`, { state: "new" });
+  }
   const { memo } = await source.client.createMemo({
     notebookId: notebook.id,
     title: "History table",
@@ -364,8 +368,18 @@ test("exports and restores structured tables with property history without sendi
     contentMarkdown: serializeTableDocument(table),
   });
 
-  const sourceState = await (await fetch(`${source.baseUrl}/api/v1/backups/state`)).json();
+  // Pre-migration revisions have no table reference. Only the current memo
+  // determines whether ZIP v3 includes its revisions.
+  const { memo: plain } = await source.client.createMemo({ notebookId: notebook.id, contentMarkdown: "Plain note" });
+  const before = await source.client.getJsonBackupState();
+  const addRevision = source.db.query(`INSERT INTO memo_revisions
+    (id, memo_id, revision, content_json, content_markdown, content_hash, created_by)
+    VALUES (?, ?, 1, '{"type":"doc","content":[]}', 'Previous', 'previous', 'owner')`);
+  addRevision.run("legacy-table", memo.id);
+  addRevision.run("legacy-plain", plain.id);
+  const sourceState = await source.client.getJsonBackupState();
   expect(sourceState.tableChunks).toBe(true);
+  expect(sourceState.counts.revisions).toBe(before.counts.revisions + 1);
   const archive = join(await directory(), "table-history-backup.zip");
   const exported = await launch({
     operation: "export",
@@ -376,8 +390,17 @@ test("exports and restores structured tables with property history without sendi
   const done = await exported.next("done");
   expect(done.result.manifest.counts).toEqual(sourceState.counts);
   const historyQueries = backupQueries.filter((query) => query.kind === "tablePropertyHistory");
-  expect(historyQueries.length).toBeGreaterThan(0);
-  expect(historyQueries.every((query) => query.after !== "undefined")).toBe(true);
+  expect(historyQueries).toHaveLength(2);
+  expect(historyQueries[0].after).toBe("");
+  expect(JSON.parse(historyQueries[1].after)).toMatchObject({ revision: 1, kind: 0, eventId: expect.any(String) });
+
+  const requestHistory = after => source.client.getJsonBackupData(sourceState, {
+    kind: "tablePropertyHistory", memoId: memo.id, since: "0", through: "1", after,
+  });
+  const firstPage = await requestHistory("undefined");
+  expect(firstPage.history.events).toHaveLength(50);
+  expect(firstPage.next).toEqual(JSON.parse(historyQueries[1].after));
+  await expect(requestHistory("broken")).rejects.toMatchObject({ status: 400, code: "bad_request" });
 
   const target = await instance();
   await activateSharedTables(target.env.storage.db);
@@ -393,7 +416,10 @@ test("exports and restores structured tables with property history without sendi
 
   const restored = parseTableDocument((await target.client.getMemo(memo.id)).memo.contentMarkdown);
   expect(restored.records).toEqual(table.records);
+  expect(restored.history.events).toHaveLength(51);
   // Storage is ordered by event ID, not by the causal order shown for a field.
   expect(restored.history).toEqual(table.history);
   expect(tableFieldHistory(restored.history, "row-1", "state").map((event) => event.newValue)).toEqual(["new", "done"]);
+  expect(target.db.query("SELECT id FROM memo_revisions WHERE memo_id IN (?, ?)").all(memo.id, plain.id))
+    .toEqual([{ id: "legacy-plain" }]);
 }, 20000);

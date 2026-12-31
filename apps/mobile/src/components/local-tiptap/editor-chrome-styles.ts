@@ -67,14 +67,14 @@ export const getEditorChromeStyles = (theme: "light" | "dark", options?: { viewe
   .edgeever-ai-result::-webkit-scrollbar,
   .edgeever-slash-menu::-webkit-scrollbar,
   .edgeever-ai-picker-options::-webkit-scrollbar { display: none; }
-  .edgeever-ai-selection-hint { position: absolute; z-index: 15; top: 64px; left: 50%; max-width: calc(100% - 32px); transform: translateX(-50%); padding: 9px 13px; border-radius: 999px; background: ${theme === "dark" ? "#27282a" : "#2a3037"}; color: #fff; font-size: 13px; font-weight: 650; box-shadow: 0 8px 24px rgb(0 0 0 / 24%); }
+  .edgeever-ai-selection-hint { position: absolute; z-index: 15; top: 64px; left: 50%; max-width: calc(100% - 32px); transform: translateX(-50%); padding: 9px 13px; border-radius: 999px; background: ${theme === "dark" ? "#27282a" : "#45494e"}; color: #fff; font-size: 13px; font-weight: 650; box-shadow: 0 8px 24px rgb(0 0 0 / 24%); }
   .edgeever-slash-menu { position: absolute; z-index: 19; right: 12px; left: 12px; display: grid; max-height: 224px; gap: 2px; overflow-y: auto; padding: 6px; border: 1px solid ${theme === "dark" ? "#383a3d" : "#e2e8f0"}; border-radius: 14px; background: ${theme === "dark" ? "#1d1e20" : "#fff"}; box-shadow: 0 12px 32px rgb(0 0 0 / 20%); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .edgeever-slash-menu.is-above { transform: translateY(-100%); }
   .edgeever-slash-item { display: flex; min-height: 42px; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 0; border-radius: 9px; background: transparent; color: ${theme === "dark" ? "#f2f2f2" : "#2a3037"}; text-align: left; font: inherit; font-size: 14px; font-weight: 600; }
   .edgeever-slash-item.is-selected, .edgeever-slash-item:active { background: ${theme === "dark" ? "#2d3035" : "#f1f5f9"}; color: ${theme === "dark" ? "#e8eaed" : "#2a3037"}; }
   .edgeever-slash-badge { display: inline-flex; min-width: 34px; height: 24px; align-items: center; justify-content: center; border-radius: 7px; background: ${theme === "dark" ? "#27282a" : "#f1f5f9"}; color: ${theme === "dark" ? "#b6b6b8" : "#525b66"}; font-size: 12px; font-weight: 800; }
   .edgeever-slash-empty { padding: 12px 10px; color: ${theme === "dark" ? "#949598" : "#64748b"}; font-size: 13px; text-align: center; }
-  .edgeever-ai-undo { position: absolute; z-index: 15; top: 64px; right: 14px; left: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px 9px 13px; border-radius: 10px; background: ${theme === "dark" ? "#27282a" : "#2a3037"}; color: #fff; font-size: 13px; font-weight: 650; box-shadow: 0 8px 24px rgb(0 0 0 / 24%); }
+  .edgeever-ai-undo { position: absolute; z-index: 15; top: 64px; right: 14px; left: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px 9px 13px; border-radius: 10px; background: ${theme === "dark" ? "#27282a" : "#45494e"}; color: #fff; font-size: 13px; font-weight: 650; box-shadow: 0 8px 24px rgb(0 0 0 / 24%); }
   .edgeever-ai-undo button { min-height: 32px; padding: 0 11px; border: 1px solid rgb(255 255 255 / 28%); border-radius: 8px; background: transparent; color: #f2f2f2; font: inherit; font-weight: 750; }
   .edgeever-ai-panel { position: absolute; z-index: 20; inset: 0; display: flex; min-width: 0; flex-direction: column; background: ${theme === "dark" ? "#121315" : "#f7f8fa"}; color: ${theme === "dark" ? "#f2f2f2" : "#2a3037"}; }
   .edgeever-ai-panel button, .edgeever-ai-panel input, .edgeever-ai-panel textarea { font: inherit; }
@@ -104,7 +104,7 @@ export const getEditorChromeStyles = (theme: "light" | "dark", options?: { viewe
   .edgeever-ai-picker-options > button:last-child { border-bottom-color: transparent; }
   .edgeever-ai-picker-options > button.is-selected { background: ${theme === "dark" ? "#2d3035" : "#f1f5f9"}; color: ${theme === "dark" ? "#e8eaed" : "#2a3037"}; font-weight: 720; }
   .edgeever-ai-picker-options > button:focus-visible { box-shadow: inset 0 0 0 2px ${theme === "dark" ? "#949598" : "#363c44"}; }
-  .edgeever-ai-picker-check { display: grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; border-radius: 999px; background: ${theme === "dark" ? "#3a3e45" : "#2a3037"}; color: #fff; font-size: 13px; font-weight: 850; opacity: 0; }
+  .edgeever-ai-picker-check { display: grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; border-radius: 999px; background: ${theme === "dark" ? "#484a4c" : "#525252"}; color: #fff; font-size: 13px; font-weight: 850; opacity: 0; }
   .edgeever-ai-picker-options > button.is-selected .edgeever-ai-picker-check { opacity: 1; }
   @keyframes edgeever-ai-picker-fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes edgeever-ai-picker-rise { from { transform: translateY(20px); opacity: .7; } to { transform: translateY(0); opacity: 1; } }
@@ -122,7 +122,7 @@ export const getEditorChromeStyles = (theme: "light" | "dark", options?: { viewe
   .edgeever-ai-panel-footer { display: grid; flex: 0 0 auto; gap: 9px; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid ${theme === "dark" ? "#383a3d" : "#e2e8f0"}; background: ${theme === "dark" ? "#1d1e20" : "#fff"}; }
   .edgeever-ai-panel-footer > div { display: flex; gap: 8px; }
   .edgeever-ai-panel-footer > div button { min-width: 0; flex: 1; }
-  .edgeever-ai-panel-footer .is-primary { border-color: ${theme === "dark" ? "#3a3e45" : "#2a3037"}; background: ${theme === "dark" ? "#3a3e45" : "#2a3037"}; color: #fff; }
+  .edgeever-ai-panel-footer .is-primary { border-color: ${theme === "dark" ? "#3a3e45" : "#45494e"}; background: ${theme === "dark" ? "#3a3e45" : "#45494e"}; color: #fff; }
   .edgeever-editor-content {
     min-height: 100%;
     max-width: 100%;
@@ -170,8 +170,8 @@ export const getEditorChromeStyles = (theme: "light" | "dark", options?: { viewe
     cursor: pointer;
   }
   .edgeever-editor-content a:active {
-    color: ${theme === "dark" ? "#eef3f0" : "#0a0a0a"};
-    text-decoration-color: ${theme === "dark" ? "#eef3f0" : "#0a0a0a"};
+    color: ${theme === "dark" ? "#eef3f0" : "#2a3037"};
+    text-decoration-color: ${theme === "dark" ? "#eef3f0" : "#2a3037"};
   }
   /* Compact attachment chips: still ≥48px touch height, less vertical bulk than 58px. */
   .edgeever-editor-content a.edgeever-attachment-link, .edgeever-editor-content a[href*="/api/v1/resources/"] {
@@ -277,7 +277,7 @@ export const getEditorChromeStyles = (theme: "light" | "dark", options?: { viewe
   .edgeever-editor-content .edgeever-bookmark-card-title {
     font-size: 14px;
     font-weight: 600;
-    color: ${theme === "dark" ? "#f1f5f9" : "#1e293b"};
+    color: ${theme === "dark" ? "#f1f5f9" : "#2a3037"};
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

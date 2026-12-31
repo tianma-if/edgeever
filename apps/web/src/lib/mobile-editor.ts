@@ -15,6 +15,21 @@ export type MobileEditorReturnPreview = {
   updatedAt: string;
 };
 
+export const isDesktopRuntime = () =>
+  typeof window !== "undefined" && Boolean(window.edgeeverDesktop?.isAvailable);
+
+// The standalone web editor opens in a separate document (`mobile-edit.html`)
+// and talks directly to relative `/api/v1/...` web endpoints. Electron desktop
+// serves renderer assets from `edgeever-app://app`, so it must stay in the
+// in-app editor regardless of viewport width or display scaling.
+export const shouldUseStandaloneMobileEditor = ({
+  mobileViewport,
+  desktopRuntime = isDesktopRuntime(),
+}: {
+  mobileViewport: boolean;
+  desktopRuntime?: boolean;
+}) => mobileViewport && !desktopRuntime;
+
 // The standalone web editor opens in a separate document and creates a server
 // edit session immediately, so it must never receive a local-first temporary ID.
 export const requiresRemoteMemoForStandaloneMobileEditor = ({
@@ -23,7 +38,7 @@ export const requiresRemoteMemoForStandaloneMobileEditor = ({
 }: {
   mobileViewport: boolean;
   desktopRuntime: boolean;
-}) => mobileViewport && !desktopRuntime;
+}) => shouldUseStandaloneMobileEditor({ mobileViewport, desktopRuntime });
 
 export const getStandaloneMobileEditorReturnPath = (memoId: string) => {
   const params = new URLSearchParams({
@@ -41,9 +56,14 @@ export const getStandaloneMobileEditorHref = (memoId: string, returnTo = getStan
   return `${STANDALONE_MOBILE_EDITOR_PATH}#${params.toString()}`;
 };
 
-export const openStandaloneMobileEditor = (memoId: string, returnTo = getStandaloneMobileEditorReturnPath(memoId)) => {
+export const openStandaloneMobileEditor = (memoId: string, returnTo?: string) => {
+  if (isDesktopRuntime()) {
+    return;
+  }
+
+  const resolvedReturnTo = returnTo ?? getStandaloneMobileEditorReturnPath(memoId);
   markStandaloneMobileEditorOpened(memoId);
-  window.location.href = getStandaloneMobileEditorHref(memoId, returnTo);
+  window.location.href = getStandaloneMobileEditorHref(memoId, resolvedReturnTo);
 };
 
 export const markStandaloneMobileEditorOpened = (memoId: string) => {

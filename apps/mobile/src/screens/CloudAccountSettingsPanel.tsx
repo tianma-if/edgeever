@@ -1087,7 +1087,7 @@ const baseCloudAccountStyles = StyleSheet.create({
   storageValue: { color: "#2a3037", fontSize: 12, fontVariant: ["tabular-nums"], fontWeight: "600" },
   storageValueDanger: { color: "#dc2626" },
   storageTrack: { backgroundColor: "#e2e8f0", borderRadius: 999, height: 6, overflow: "hidden", width: "100%" },
-  storageFill: { backgroundColor: "#2a3037", borderRadius: 999, height: "100%" },
+  storageFill: { backgroundColor: "#45494e", borderRadius: 999, height: "100%" },
   storageFillDanger: { backgroundColor: "#dc2626" },
 });
 
