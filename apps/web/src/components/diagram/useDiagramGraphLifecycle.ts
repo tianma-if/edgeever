@@ -23,6 +23,7 @@ import {
 import { diagramCanvasIsReady } from "@/lib/diagram-scroller-fit";
 import type { DiagramAppearance } from "@/lib/diagram-theme";
 import { DIAGRAM_ZOOM_SCALE_MAX, DIAGRAM_ZOOM_SCALE_MIN } from "@/lib/diagram-zoom";
+import { bindDiagramClipboard, copyDiagramSelection, pasteDiagramSelection } from "./diagram-clipboard";
 import { inferArchitectureResourceIcon } from "./architecture-library";
 import {
   applyOrthogonalEdgePorts,
@@ -35,6 +36,7 @@ import {
   applyGraphPalette,
   applyMindMapHierarchy,
   removeGraphSelection,
+  relayoutMindMapNodes,
 } from "./diagram-graph-operations";
 import type {
   FlowPointerDragState,
@@ -55,6 +57,7 @@ import {
   fitDiagramContent,
   getDiagramScroller,
   isConnectableDiagram,
+  revealDiagramNode,
   resolveDiagramNodeImageHref,
   setFlowConnectingPortsVisible,
   setFlowNodePortsActive,
@@ -881,49 +884,75 @@ export const useDiagramGraphLifecycle = ({
         openFlowQuickCreate(selected);
       }
     });
+    const readGraph = () => graphToDocument(graph, document.kind, themeRef.current, structureRef.current);
+    const selectedIds = () => graph.getSelectedCells().filter(cell => cell.isNode()).map(cell => cell.id);
+    const copySelection = () => copyDiagramSelection(readGraph(), selectedIds());
+    let lastPasteRoots: string[] = [];
+    let destinationId: string | undefined;
+    const pasteSelection = (
+      snapshot: NonNullable<ReturnType<typeof copySelection>>,
+      offset: number,
+      batch: "paste" | "duplicate",
+    ) => {
+      const selected = selectedIds();
+      const current = readGraph();
+      // Repeating Paste on the just-created branch should add siblings, not deepen the tree.
+      if (offset === 24 || selected.length !== lastPasteRoots.length || selected.some(id => !lastPasteRoots.includes(id))) {
+        destinationId = selected.length === 1 && !snapshot.nodes.some(node => node.id === selected[0]) ? selected[0] : undefined;
+      }
+      if (destinationId && !graph.getCellById(destinationId)) destinationId = undefined;
+      const copied = pasteDiagramSelection(snapshot, current, offset, destinationId);
+      lastPasteRoots = copied.roots;
+      const theme = themeRef.current;
+      const appearance = appearanceRef.current;
+      const structure = structureRef.current;
+      if (batch === "paste") graph.startBatch("paste");
+      else graph.startBatch("duplicate");
+      try {
+        graph.addNodes(copied.nodes.map(node => nodeMetadata(node, theme, document.kind, appearance, structure)));
+        if (document.kind === "architecture") {
+          for (const node of copied.nodes) {
+            const parent = node.parentId ? graph.getCellById(node.parentId) : null;
+            if (parent?.isNode()) parent.addChild(graph.getCellById(node.id));
+          }
+        }
+        graph.addEdges(copied.edges.map(edge => edgeMetadata(edge, document.kind, theme, appearance, structure)));
+        if (document.kind === "mind-map") {
+          relayoutMindMapNodes(graph, theme, structure, true);
+          applyMindMapHierarchy(graph, theme, appearance, structure);
+        } else if (usesOrthogonalDiagramEdges(document.kind)) {
+          applyOrthogonalEdgePorts(graph, document.kind);
+        }
+      } finally {
+        graph.stopBatch(batch);
+      }
+      graph.cleanSelection();
+      const ids = document.kind === "mind-map" ? copied.roots : copied.nodes.map(node => node.id);
+      const nodes = ids.map(id => graph.getCellById(id)).filter((cell): cell is Node => cell.isNode());
+      nodes.forEach(node => graph.select(node));
+      const single = nodes.length === 1 ? nodes[0] : null;
+      setSelectedNodeIds(ids);
+      setSelectedNodeId(single?.id ?? null);
+      setSelectedNodeLabel(single?.getData<NodeData>()?.label ?? "");
+      setSelectedEdgeId(null);
+      setSelectedEdgeLabel("");
+      setHasSelection(nodes.length > 0);
+      ensureDiagramPaperContainsNodes(graph);
+      if (single && document.kind === "mind-map") revealDiagramNode(graph, single);
+      markDirty();
+    };
+    const unbindClipboard = bindDiagramClipboard(
+      // X6 focuses the outer scroller after mouseup, not the nested graph container.
+      scroller?.container ?? containerElement,
+      () => !readOnly && !viewOnlyRef.current && !nodeEditorRef.current && !flowQuickCreateRef.current,
+      copySelection,
+      (snapshot, offset) => pasteSelection(snapshot, offset, "paste"),
+    );
     if (isConnectableDiagram(document.kind)) {
       graph.bindKey(["meta+d", "ctrl+d"], (event) => {
         event.preventDefault();
-        const selectedNodes = graph.getSelectedCells().filter((cell): cell is Node => cell.isNode());
-        if (selectedNodes.length === 0) return;
-        graph.startBatch("duplicate");
-        const duplicatedGroupIds = new Map<string, string>();
-        const duplicates = selectedNodes.map((node) => {
-          const data = node.getData<NodeData>();
-          const position = node.getPosition();
-          let nextGroupId: string | undefined;
-          if (data?.groupId) {
-            nextGroupId = duplicatedGroupIds.get(data.groupId);
-            if (!nextGroupId) {
-              nextGroupId = createId("group");
-              duplicatedGroupIds.set(data.groupId, nextGroupId);
-            }
-          }
-          const duplicate = graph.addNode(nodeMetadata({
-            id: createId("node"),
-            label: data?.label ?? (document.kind === "architecture" ? t("diagram.newService") : t("diagram.newStep")),
-            x: position.x + 24,
-            y: position.y + 24,
-            width: node.getSize().width,
-            height: node.getSize().height,
-            shape: data?.shape ?? "process",
-            ...(data?.parentId ? { parentId: data.parentId } : {}),
-            ...(nextGroupId ? { groupId: nextGroupId } : {}),
-            ...(data?.color ? { color: data.color } : {}),
-            ...(data?.resourceIcon ? { resourceIcon: data.resourceIcon } : {}),
-          }, themeRef.current, document.kind, appearanceRef.current, structureRef.current));
-          const parent = data?.parentId ? graph.getCellById(data.parentId) : null;
-          if (parent?.isNode()) parent.addChild(duplicate);
-          return duplicate;
-        });
-        graph.stopBatch("duplicate");
-        graph.cleanSelection();
-        duplicates.forEach((node) => graph.select(node));
-        const lastNode = duplicates.at(-1);
-        setSelectedNodeIds(duplicates.map((node) => node.id));
-        setSelectedNodeId(duplicates.length === 1 ? (lastNode?.id ?? null) : null);
-        setSelectedNodeLabel(duplicates.length === 1 ? (lastNode?.getData<NodeData>()?.label ?? "") : "");
-        setHasSelection(duplicates.length > 0);
+        const snapshot = copySelection();
+        if (snapshot) pasteSelection(snapshot, 24, "duplicate");
       });
     }
     const nudgeSelection = (event: KeyboardEvent) => {
@@ -994,6 +1023,7 @@ export const useDiagramGraphLifecycle = ({
       ));
     });
     return () => {
+      unbindClipboard();
       if (containerElement) delete containerElement.dataset.relationsFocused;
       containerElement?.removeEventListener("pointerdown", handleFlowPointerDown, true);
       window.removeEventListener("pointerup", handleFlowPointerUp, true);
