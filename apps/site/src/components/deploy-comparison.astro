@@ -1,11 +1,23 @@
 ---
 import { Icon } from "astro-icon/components";
+import {
+  computeEffectivePlanPrice,
+  formatPromoTag,
+  getCloudPricingSnapshot,
+  getPlanFromSnapshot,
+  isPromoActiveAt,
+} from "@/data/cloud-pricing";
 import { homeEditorialCopy } from "@/data/home-editorial";
 import { getCanonicalContentPath } from "@/data/seo";
 import { getLocalizedPath, getSiteLocale } from "@/i18n";
 
 const locale = getSiteLocale(Astro.url.pathname);
 const copy = homeEditorialCopy[locale].deploy;
+const pricingSnapshot = await getCloudPricingSnapshot();
+const activePromo = isPromoActiveAt(pricingSnapshot.publicPromo) ? pricingSnapshot.publicPromo : null;
+const proPlan = getPlanFromSnapshot(pricingSnapshot, "pro");
+const proPrice = computeEffectivePlanPrice(proPlan, locale === "zh-CN" ? "CNY" : "USD", activePromo);
+const promoTag = formatPromoTag(activePromo, locale);
 const pricingHref = `${getCanonicalContentPath(locale, "/pricing")}?ref=site-home-deploy`;
 const installCommand = "curl -fsSL https://edgeever.org/install.sh | bash";
 const focusRingClass =
@@ -54,20 +66,37 @@ const focusRingClass =
           </ul>
         </div>
 
-        <div class="md:col-span-5 md:border-l md:border-black/[0.06] md:pl-8 flex flex-col justify-between">
+        <div
+          class="md:col-span-5 md:border-l md:border-black/[0.06] md:pl-8 flex flex-col justify-between"
+          data-cloud-pricing-root="home-deploy"
+          data-cloud-locale={locale}
+          data-cloud-promo-ends-at={activePromo?.endsAt ?? ""}
+        >
           <div>
-            <span class="inline-flex items-center rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-text ring-1 ring-brand-border/70">
-              {copy.cloud.promoTag}
+            <span
+              data-cloud-promo-tag
+              class:list={[
+                "items-center rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-text ring-1 ring-brand-border/70",
+                proPrice.hasDiscount && promoTag ? "inline-flex" : "hidden",
+              ]}
+            >
+              {proPrice.hasDiscount ? promoTag : ""}
             </span>
             <div class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span class="font-display text-4xl font-bold tracking-tight text-ink">
-                {copy.cloud.price}
+              <span data-cloud-price class="font-display text-4xl font-bold tracking-tight text-ink">
+                {proPrice.currentFormatted}
               </span>
               <span class="text-sm font-medium text-ink-muted">
                 {copy.cloud.unit}
               </span>
-              <span class="text-base font-medium text-ink-muted/75 line-through decoration-ink-muted/60">
-                {copy.cloud.originalPrice}
+              <span
+                data-cloud-orig-price
+                class:list={[
+                  "text-base font-medium text-ink-muted/75 line-through decoration-ink-muted/60",
+                  proPrice.hasDiscount ? "" : "hidden",
+                ]}
+              >
+                {proPrice.hasDiscount ? proPrice.originalFormatted : ""}
               </span>
             </div>
             <p class="mt-2.5 text-xs leading-relaxed text-ink-muted">
@@ -82,7 +111,6 @@ const focusRingClass =
               rel="noopener noreferrer"
               class={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-white transition-colors hover:bg-brand-hover ${focusRingClass}`}
             >
-              <Icon name="bx:bx-cloud" class="h-4 w-4" aria-hidden="true" />
               <span>{copy.cloud.cta}</span>
               <span aria-hidden="true">→</span>
             </a>
@@ -252,4 +280,11 @@ const focusRingClass =
     initDockerCopy();
     document.addEventListener("astro:page-load", initDockerCopy);
   })();
+</script>
+
+<script>
+  import { initCloudPricingSync } from "@/lib/cloud-pricing-client";
+
+  initCloudPricingSync();
+  document.addEventListener("astro:page-load", initCloudPricingSync);
 </script>
