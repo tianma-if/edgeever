@@ -1,100 +1,43 @@
 {
-  "version": "2.84.0",
+  "version": "2.84.1",
   "changes": {
     "en-US": [
-      "Raise the structured table row limit to 20,000 with server-side paged queries and lightweight backups, and exclude skipped shared-table revisions from backup state counts.",
-      "Support importing CSV rows into existing structured tables with column mapping.",
-      "Preserve and display original attachment source modified timestamps across uploads, downloads, and structured table attachment fields on all platforms.",
-      "Add Copy Markdown actions across Web, Desktop, Android, and iOS editors to copy the current note as Markdown in one click.",
-      "Rank title matches ahead of body hits across all note search engines.",
-      "Support exporting a notebook and its sub-notebooks as a Markdown ZIP archive. Thanks to @sivdead (#1325).",
-      "Support pinning tags to the notebook sidebar with drag-and-drop reordering for quick cross-notebook filtering. Thanks to @imanty (#1323).",
-      "Support copying and pasting selected diagram nodes along with their internal connections. Thanks to @Bivectorfoil (#1361).",
-      "Support Chinese pinyin and initials search in the editor slash command menu. Thanks to @firefly293 (#1356).",
-      "Differentiate ordered and unordered list markers by nesting level in the editor. Thanks to @Duskva (#1349).",
-      "Refine Markdown table styling in the editor by removing row hover highlights and aligning zebra stripe shading.",
-      "Improve multi-attachment handling in structured tables and center the share dialog transition animation. Thanks to @sivdead (#1348).",
-      "Support rotating API tokens in place while preserving name, permissions, and notebook scopes and immediately revoking the previous secret. Thanks to @AdoShan (#1355).",
-      "Mark one-shot desktop ACP plugin tasks as ephemeral sessions for Codex so background tasks no longer clutter the recent threads list.",
-      "Support creating new notebooks inline directly from the Web Clipper editor. Thanks to @hexwander (#1345).",
-      "Show Pro upgrade prompts for public sharing and custom handle settings on the Free cloud tier.",
-      "Retire the legacy public demo entry across clients and API in favor of cloud account or self-hosted sign-in.",
-      "Fix HTTP 411 errors on external S3/OSS object storage uploads by sending an explicit Content-Length header.",
-      "Fix /api/health falsely returning 503 when external S3 storage is enabled without a RESOURCES R2 binding. Thanks to @Jeffropz (#1334).",
-      "Fix public share pages rendering a duplicate raw Markdown fallback below the note when the shell includes a boot loader. Thanks to @akang943578 (#1333).",
-      "Prevent 404 immutable asset cache poisoning in the web app and add boot-time self-healing recovery.",
-      "Fix desktop backup export failures caused by sending an undefined cursor to tablePropertyHistory.",
-      "Keep picker search inputs and results visible above the Android soft keyboard. Thanks to @hexwander (#1329)."
+      "Fix whiteboard scenes being cleared or falsely reporting save conflicts when switching notes.",
+      "Fix multi-attachment alignment when scrolling cells in low-height structured tables. Thanks to @QifUI (#1398).",
+      "Prevent the notebook sidebar from jumping back to the selected notebook when the list refreshes in the background. Thanks to @sivdead (#1396).",
+      "Keep narrow desktop windows from switching into the standalone mobile editor layout.",
+      "Accept legacy first-page table property history cursors during backup exports for older desktop clients. Thanks to @Bivectorfoil (#1357).",
+      "Soften dark charcoal buttons, controls, and surface colors across the Android and iOS apps.",
+      "Restore the green update indicator dots in Android settings."
     ],
     "zh-CN": [
-      "多维表格单表行数上限提升至 20,000 行，改用服务端分页查询与轻量化备份快照，并修复备份统计包含已跳过修订记录的问题。",
-      "多维表格支持将 CSV 文件行导入现有表格并映射字段。",
-      "全端上传、下载及多维表格附件字段支持保留并展示附件原始修改时间。",
-      "Web、桌面端、Android 与 iOS 编辑器新增「复制 Markdown」操作，支持一键复制当前笔记的 Markdown 内容。",
-      "优化全端笔记搜索排序策略，标题匹配的结果优先展示在正文匹配结果之前。",
-      "支持按笔记本及其子目录批量导出 Markdown ZIP 压缩包。感谢 @sivdead（#1325）。",
-      "支持将常用标签固定到左侧笔记本栏并拖拽排序，便于跨笔记本快速检索。感谢 @imanty（#1323）。",
-      "流程图与架构图支持复制并粘贴选中的多个节点及其内部连线。感谢 @Bivectorfoil（#1361）。",
-      "编辑器斜杠命令菜单（/）支持中文全拼与拼音首字母检索。感谢 @firefly293（#1356）。",
-      "编辑器有序列表与无序列表按嵌套层级自动区分项目符号与编号样式。感谢 @Duskva（#1349）。",
-      "优化编辑器内 Markdown 表格样式，移除行悬停背景色并统一斑马纹配色。",
-      "优化多维表格多附件查看与操作体验，并统一共享弹窗的居中过渡动画。感谢 @sivdead（#1348）。",
-      "设置页支持原地轮换 API Token，保留原有名称、权限与笔记本范围的同时立即使旧密钥失效。感谢 @AdoShan（#1355）。",
-      "桌面端一次性 ACP 插件后台任务为 Codex 标记临时会话，避免占用「最近」会话列表。",
-      "网页剪藏扩展支持在剪藏编辑器中直接创建新笔记本并自动选中。感谢 @hexwander（#1345）。",
-      "云端免费版在公开分享和个性域名句柄设置处新增 Pro 升级引导提示。",
-      "移除全端登录页及服务端的旧公开演示入口，统一通过云端账号或自建服务登录。",
-      "修复配置外部 S3/OSS 对象存储时上传附件缺少显式 Content-Length 导致返回 411 错误的问题。",
-      "修复未绑定 R2 RESOURCES 但已启用外部 S3 对象存储时 /api/health 误报 503 的问题。感谢 @Jeffropz（#1334）。",
-      "修复带启动加载壳的公开分享页底部重复显示原始 Markdown 内容的问题。感谢 @akang943578（#1333）。",
-      "修复 Web 端静态资源 404 被错误缓存导致白屏的问题，并增加启动阶段自动恢复机制。",
-      "修复桌面端导出备份时向 tablePropertyHistory 请求传入 undefined 游标参数导致备份失败的问题。",
-      "修复 Android 端底部选择器弹窗中搜索框与搜索结果被输入法键盘遮挡的问题。感谢 @hexwander（#1329）。"
+      "修复切换白板笔记时因组件卸载导致画布内容被清空或误报保存冲突的问题。",
+      "修复多维表格默认低行高下多附件单元格滚动浏览显示错位的问题。感谢 @QifUI（#1398）。",
+      "修复后台刷新笔记本列表时左侧目录栏自动滚回当前选中项的问题。感谢 @sivdead（#1396）。",
+      "修复桌面端窄窗口宽度下误进入独立移动端编辑器模式的问题。",
+      "修复备份接口遇到旧版桌面端传入的 tablePropertyHistory 首页游标时报错的问题。感谢 @Bivectorfoil（#1357）。",
+      "柔和化移动端（Android 与 iOS）深炭灰按钮、控件及表面配色。",
+      "修复 Android 端设置页更新提示绿点颜色异常的问题。"
     ],
     "ja": [
-      "構造化テーブルの上限を 20,000 行に引き上げ、サーバー側のページング検索と軽量バックアップに対応し、バックアップ件数からスキップされた履歴を除外しました。",
-      "既存の構造化テーブルに CSV 行を列マッピング付きでインポートできるようになりました。",
-      "アップロード、ダウンロード、および構造化テーブルの添付ファイル項目で、元のファイル更新日時を保持・表示できるようになりました。",
-      "Web、デスクトップ、Android、iOS のエディタに「Markdown をコピー」操作を追加し、現在のノートをワンクリックでコピーできるようになりました。",
-      "すべての検索エンジンで、本文一致よりもタイトル一致のノートを上位に表示するよう改善しました。",
-      "ノートブックとサブノートブックをまとめて Markdown ZIP アーカイブとしてエクスポートできるようになりました。",
-      "よく使うタグをサイドバーにピン留めし、ドラッグ＆ドロップで並び替えられるようになりました。",
-      "フローチャートや構成図で、選択したノードと内部の接続線をまとめてコピー＆ペーストできるようになりました。",
-      "エディタのスラッシュコマンドメニュー（/）で中国語のピンインおよび頭文字検索に対応しました。",
-      "エディタの番号付き・箇条書きリストで、ネスト階層に応じたマーカー表示に対応しました。",
-      "エディタ内の Markdown テーブル表示を調整し、行ホバー背景を削除して縞模様の配色を統一しました。",
-      "構造化テーブルでの複数添付ファイル操作と共有ダイアログの中央表示アニメーションを改善しました。",
-      "名前・権限・対象ノートブックを保持したまま API トークンをその場でローテーションし、旧トークンを即時無効化できるようになりました。",
-      "デスクトップ版の一回限り ACP プラグインバックグラウンドタスクを Codex で一時セッションとして扱い、最近の履歴一覧を圧迫しないようにしました。",
-      "Web Clipper の編集画面から新しいノートブックを直接作成できるようになりました。",
-      "クラウドの無料プランにおいて、公開共有およびカスタムハンドル設定に Pro アップグレード案内を表示するようにしました。",
-      "各クライアントおよび API から旧公開デモ導線を終了し、クラウドアカウントまたはセルフホストでのサインインに統一しました。",
-      "外部 S3/OSS ストレージへのアップロード時に明示的な Content-Length を付与し、411 エラーが発生する問題を修正しました。",
-      "R2 の RESOURCES バインディングなしで外部 S3 ストレージを有効化している場合に /api/health が誤って 503 を返す問題を修正しました。",
-      "起動ローダー付きシェルで公開共有ページの下部に生の Markdown が重複表示される問題を修正しました。",
-      "Web アプリの静的アセット 404 キャッシュ汚染を防ぎ、起動時の自動復旧処理を追加しました。",
-      "デスクトップ版のバックアップ書き出し時に tablePropertyHistory へ undefined カーソルが送信されて失敗する問題を修正しました。",
-      "Android のボトムシート選択画面で検索入力欄と検索結果がキーボードに隠れる問題を修正しました。"
+      "ノート切り替え時にホワイトボードの内容が消去されたり、誤って保存競合が報告されたりする問題を修正しました。",
+      "低行高のデータベーステーブルで複数添付ファイルをスクロールした際に表示がずれる問題を修正しました。",
+      "ノートブック一覧のバックグラウンド更新時に、サイドバーが選択中の項目へ自動的にスクロールバックしないように修正しました。",
+      "デスクトップの狭いウィンドウ幅で誤ってモバイル単独エディタレイアウトに切り替わる問題を修正しました。",
+      "旧デスクトップクライアントからのバックアップ時に、テーブルプロパティ履歴の先頭ページカーソルを受け入れるよう修正しました。",
+      "モバイルアプリ（Android・iOS）のダークチャコール調ボタン、コントロール、背景色を柔らかく調整しました。",
+      "Android の設定画面におけるアップデート通知の緑色ドット表示を修正しました。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Add a Copy Markdown action in the note editor to copy the current note as Markdown in one click.",
-      "Preserve and display original attachment source modified timestamps across uploads, downloads, and structured table attachment fields.",
-      "Raise the structured table row limit to 20,000 with paged queries and rank title matches ahead of body hits in note search.",
-      "Retire the legacy public demo login entry in favor of cloud account or self-hosted server sign-in."
+      "Soften dark charcoal colors across buttons, controls, and surfaces for a cleaner, more comfortable look."
     ],
     "zh-CN": [
-      "笔记编辑器新增「复制 Markdown」操作，支持一键复制当前笔记的 Markdown 内容。",
-      "上传、下载及多维表格附件字段支持保留并展示附件原始修改时间。",
-      "多维表格单表上限提升至 20,000 行并支持分页查询，同时优化笔记搜索排序使标题匹配优先展示。",
-      "登录页移除旧公开演示入口，统一通过云端账号或自建服务登录。"
+      "柔和化按钮、控件与表面区域的深炭灰配色，提升整体视觉层次与舒适度。"
     ],
     "ja": [
-      "ノートエディタに「Markdown をコピー」操作を追加し、現在のノートをワンクリックでコピーできるようになりました。",
-      "アップロード、ダウンロード、および構造化テーブルの添付ファイル項目で、元のファイル更新日時を保持・表示できるようになりました。",
-      "構造化テーブルの上限を 20,000 行に引き上げてページング検索に対応し、ノート検索でタイトル一致を本文一致より上位に表示するようにしました。",
-      "旧デモログイン導線を終了し、クラウドアカウントまたはセルフホストサーバーでのサインインに統一しました。"
+      "ボタン、コントロール、背景面のダークチャコール配色を柔らかく調整し、見やすさを向上しました。"
     ]
   }
 }
