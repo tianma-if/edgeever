@@ -371,7 +371,7 @@ export const SettingsPane = ({
       case "mcp":
         return (
           <SettingsGroup>
-            <McpConfigCard />
+            <McpConfigCard cloud={cloud} readOnly={authSession?.readOnly === true} />
           </SettingsGroup>
         );
       case "connectors":
