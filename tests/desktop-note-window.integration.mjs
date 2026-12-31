@@ -216,11 +216,23 @@ const typeAtEnd = async (target, editor, text) => {
   await target.keyboard.type(text);
 };
 const openInMain = async (memo) => {
+  const expectedLine = memo.contentMarkdown.split("\n")[0];
+  await focusMain();
   await page.getByPlaceholder("Search notes").first().fill(memo.title);
   const card = page.locator(`[data-memo-id="${memo.id}"]`).first();
   await expect(card).toBeVisible({ timeout: 30_000 });
-  await card.locator("button").first().click();
-  await expect(mainEditor()).toContainText(memo.contentMarkdown.split("\n")[0], { timeout: 20_000 });
+  // On slower runners (notably macOS Intel), closing a note window, deleting a
+  // note, or relaunching can race with search filtering and default selection
+  // refreshes and drop or overwrite a single click. Re-click until the main
+  // editor shows the target memo.
+  await expect.poll(async () => {
+    const before = await mainEditor().innerText({ timeout: 2_000 }).catch(() => "");
+    if (before.includes(expectedLine)) return before;
+    if (await card.isVisible().catch(() => false)) {
+      await card.locator("button").first().click({ timeout: 2_000 }).catch(() => undefined);
+    }
+    return await mainEditor().innerText({ timeout: 2_000 }).catch(() => "");
+  }, { timeout: 30_000, intervals: [600, 1000, 1000] }).toContain(expectedLine);
   return mainEditor();
 };
 const chooseOpenInNewWindow = async () => {
