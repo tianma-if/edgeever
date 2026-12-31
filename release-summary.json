@@ -1,5 +1,5 @@
 {
-  "version": "2.84.1",
+  "version": "2.84.2",
   "changes": {
     "en-US": [
       "Fix whiteboard scenes being cleared or falsely reporting save conflicts when switching notes.",
