@@ -56,7 +56,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     justifyContent: "flex-start",
   },
   updateDot: {
-    backgroundColor: "#64748b",
+    backgroundColor: "#12c578",
     borderColor: "#ffffff",
     borderRadius: 5,
     borderWidth: 1,
@@ -2890,7 +2890,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     color: "#12c578",
   },
   bottomNavBadge: {
-    backgroundColor: "#64748b",
+    backgroundColor: "#12c578",
     borderColor: "#ffffff",
     borderRadius: 5,
     borderWidth: 1,

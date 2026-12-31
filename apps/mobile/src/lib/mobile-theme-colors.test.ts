@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { resolveMobileThemeColor, resolveMobileThemeStyles } from "./mobile-theme-colors";
 
 describe("mobile dark theme colors", () => {
@@ -26,5 +27,15 @@ describe("mobile dark theme colors", () => {
     expect(resolveMobileThemeStyles(styles, "dark")).toEqual({
       card: { backgroundColor: "#1d1e20", borderColor: "#383a3d", color: "#f2f2f2" },
     });
+  });
+
+  test("keeps mobile update dots green in light and dark themes", () => {
+    const workspaceStyles = readFileSync(new URL("../screens/workspace-styles.ts", import.meta.url), "utf8");
+    const settingsView = readFileSync(new URL("../screens/WorkspaceSettingsView.tsx", import.meta.url), "utf8");
+
+    expect(workspaceStyles).toMatch(/bottomNavBadge:\s*\{[^}]*backgroundColor:\s*"#12c578"/);
+    expect(workspaceStyles).toMatch(/updateDot:\s*\{[^}]*backgroundColor:\s*"#12c578"/);
+    expect(settingsView).toMatch(/updateDot:\s*\{[^}]*backgroundColor:\s*"#12c578"/);
+    expect(resolveMobileThemeColor("#12c578", "dark", "background")).toBe("#36d98e");
   });
 });

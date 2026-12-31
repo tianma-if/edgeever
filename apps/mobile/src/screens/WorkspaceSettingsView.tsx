@@ -543,7 +543,7 @@ export const SettingsView = ({
                   <View style={styles.settingsFeedbackCopy}>
                     <View style={styles.settingsMenuTitleRow}>
                       <Text style={localStyles.hubMenuText}>{systemInfoCopy.title}</Text>
-                      {hasUpdate ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={localStyles.neutralUpdateDot} /> : null}
+                      {hasUpdate ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={localStyles.updateDot} /> : null}
                     </View>
                     <Text style={[styles.settingsFeedbackDescription, hasUpdate && localStyles.neutralUpdateDescription]}>
                       {systemInfoDescription}
@@ -1075,8 +1075,8 @@ const baseSettingsLocalStyles = StyleSheet.create({
     height: 1,
     marginLeft: 60,
   },
-  neutralUpdateDot: {
-    backgroundColor: "#2a3037",
+  updateDot: {
+    backgroundColor: "#12c578",
     borderColor: "#ffffff",
     borderRadius: 5,
     borderWidth: 1,
