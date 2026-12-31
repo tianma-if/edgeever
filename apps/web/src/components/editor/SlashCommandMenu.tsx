@@ -147,11 +147,28 @@ export const createSlashCommandItems = (labels: SlashCommandLabels): SlashComman
   { id: "embedded-whiteboard", command: "draw", group: "insert", icon: PenTool, label: labels.items["embedded-whiteboard"], keywords: ["whiteboard", "draw", "sketch", "canvas", "excalidraw", "手写", "绘图", "画板", "涂鸦", "草图"] },
 ];
 
+const getSearchableValues = (item: SlashCommandItem) => [item.command, item.label, item.id, ...item.keywords];
+
 export const filterSlashCommandItems = (items: SlashCommandItem[], query: string) => {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   if (!normalizedQuery) return items;
-  return items.filter((item) => [item.command, item.label, item.id, ...item.keywords]
+  return items.filter((item) => getSearchableValues(item)
     .some((value) => value.toLocaleLowerCase().includes(normalizedQuery)));
+};
+
+/**
+ * Literal matches first; pinyin is only a fallback, so existing queries keep their results and order.
+ * It needs two Latin letters, as in table search, and loads on demand to stay out of the editor bundle.
+ */
+export const searchSlashCommandItems = async (items: SlashCommandItem[], query: string) => {
+  const matches = filterSlashCommandItems(items, query);
+  const term = query.trim().toLowerCase();
+  if (matches.length || !/[a-z].*[a-z]/u.test(term)) return matches;
+  const pinyin = await import("@/lib/pinyin-search").catch(() => undefined);
+  if (!pinyin) return matches;
+  // Drop spaces so "标题 2" is also found by "bt2".
+  return items.filter((item) => getSearchableValues(item)
+    .some((value) => pinyin.matchPinyin(pinyin.indexText(value.replace(/\s/gu, "")), term).length > 0));
 };
 
 type SlashCommandMenuProps = SuggestionProps<SlashCommandItem, SlashCommandItem> & {
@@ -299,7 +316,6 @@ export const createSlashCommandExtension = ({
 }) => Extension.create({
   name: "edgeeverSlashCommand",
   addProseMirrorPlugins() {
-    const initialItems = createSlashCommandItems(getLabels());
     return [Suggestion<SlashCommandItem, SlashCommandItem>({
       editor: this.editor,
       pluginKey: slashCommandPluginKey,
@@ -308,12 +324,12 @@ export const createSlashCommandExtension = ({
       placement: "bottom-start",
       offset: { mainAxis: 6 },
       decorationClass: "edgeever-slash-command-query",
-      initialItems,
       allow: ({ state, range }) => {
         const position = state.doc.resolve(range.from);
         return this.editor.isEditable && position.parent.type.name === "paragraph";
       },
-      items: ({ query }) => filterSlashCommandItems(createSlashCommandItems(getLabels()), query),
+      // No `initialItems`: they would stay selectable while pinyin loads, so Enter could run an unrelated command.
+      items: ({ query }) => searchSlashCommandItems(createSlashCommandItems(getLabels()), query),
       command: ({ editor, range, props }) => runSlashCommand({ actions, editor, item: props, range }),
       render: createSuggestionPopupRenderer(SlashCommandMenu, () => ({
         labels: getLabels(),

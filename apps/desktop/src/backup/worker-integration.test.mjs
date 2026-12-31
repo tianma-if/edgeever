@@ -11,7 +11,7 @@ import { createSelfHostedStorageAdapter } from "../../../api/src/self-hosted-sto
 import { SharedTableMigration } from "../../../api/src/table-storage-migration.ts";
 import { BackupManager } from "../main/backup-manager.mjs";
 import { createEdgeEverClient } from "../../../../packages/client/src/index.ts";
-import { addTableRecord, parseTableDocument, serializeTableDocument, setTableHistoryTracking, updateTableCell } from "../../../../packages/shared/src/index.ts";
+import { addTableRecord, parseTableDocument, serializeTableDocument, setTableHistoryTracking, tableFieldHistory, updateTableCell } from "../../../../packages/shared/src/index.ts";
 
 const cleanups = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });
@@ -417,7 +417,9 @@ test("exports and restores structured tables with property history without sendi
   const restored = parseTableDocument((await target.client.getMemo(memo.id)).memo.contentMarkdown);
   expect(restored.records).toEqual(table.records);
   expect(restored.history.events).toHaveLength(51);
-  expect(restored.history.events).toEqual(table.history.events);
+  // Storage is ordered by event ID, not by the causal order shown for a field.
+  expect(restored.history).toEqual(table.history);
+  expect(tableFieldHistory(restored.history, "row-1", "state").map((event) => event.newValue)).toEqual(["new", "done"]);
   expect(target.db.query("SELECT id FROM memo_revisions WHERE memo_id IN (?, ?)").all(memo.id, plain.id))
     .toEqual([{ id: "legacy-plain" }]);
 }, 20000);

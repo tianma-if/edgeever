@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { act, createElement, createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { Editor } from "@tiptap/core";
+import { EditorContent, ReactRenderer } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { ensureTestWindowDom, restoreTestGlobal } from "../../lib/restore-test-global.mjs";
 import {
@@ -13,6 +14,7 @@ import {
   formatCurrentDate,
   formatCurrentDateTime,
   formatCurrentTime,
+  searchSlashCommandItems,
 } from "./SlashCommandMenu.tsx";
 
 const labels = {
@@ -53,6 +55,7 @@ const labels = {
 
 describe("slash command menu", () => {
   const items = createSlashCommandItems(labels);
+  const search = async (query) => (await searchSlashCommandItems(items, query)).map((item) => item.id);
 
   test("shows all commands for a bare slash", () => {
     const unfilteredItems = filterSlashCommandItems(items, "");
@@ -73,6 +76,24 @@ describe("slash command menu", () => {
     expect(filterSlashCommandItems(items, "h5").map((item) => item.id)).toEqual(["heading-5"]);
     expect(filterSlashCommandItems(items, "今天").map((item) => item.id)).toEqual(["current-date"]);
     expect(filterSlashCommandItems(items, "timestamp").map((item) => item.id)).toEqual(["current-date-time"]);
+  });
+
+  test("falls back to full pinyin and initials", async () => {
+    expect(await search("biaoge")).toEqual(["table"]);
+    expect(await search("daimakuai")).toEqual(["code-block"]);
+    expect(await search("bg")).toEqual(["table"]);
+    expect(await search("DM")).toEqual(["code-block"]);
+    expect(await search("db")).toEqual(["task-list"]);
+    expect(await search("bt2")).toEqual(["heading-2"]);
+    expect(await search("zzz")).toEqual([]);
+  });
+
+  test("keeps literal results and order when pinyin would match more", async () => {
+    for (const query of ["", "li", "ti", "ma", "表格"]) {
+      expect(await search(query)).toEqual(filterSlashCommandItems(items, query).map((item) => item.id));
+    }
+    // A single letter such as the "z" in zhengwen and zhedie is too broad for pinyin.
+    expect(await search("z")).toEqual([]);
   });
 
   test("assigns every item a unique lowercase slash command alias", () => {
@@ -400,6 +421,75 @@ describe("slash command menu", () => {
         expect(popupWrapper).not.toBeNull();
         expect(popupWrapper.classList.contains("z-50")).toBe(true);
       } finally {
+        editor.destroy();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        for (const [key, descriptor] of extraOriginals) {
+          if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+          else delete globalThis[key];
+        }
+      }
+    });
+
+    test("runs no command on Enter until search results arrive", async () => {
+      const { window } = parseHTML("<!DOCTYPE html><html><head></head><body><div id='root'></div></body></html>");
+      Object.defineProperty(window.document, "activeElement", { configurable: true, value: window.document.body });
+      window.document.getSelection = () => ({ rangeCount: 0, removeAllRanges: () => {}, addRange: () => {} });
+      const extraGlobals = ["Node", "HTMLElement", "Element", "MutationObserver", "getComputedStyle"];
+      const extraOriginals = new Map(extraGlobals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+      globalThis.window = window;
+      globalThis.document = window.document;
+      globalThis.Node = window.Node;
+      globalThis.HTMLElement = window.HTMLElement;
+      globalThis.Element = window.Element;
+      globalThis.MutationObserver = window.MutationObserver;
+      globalThis.getComputedStyle = () => ({ whiteSpace: "pre-wrap" });
+      globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+      globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+      globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+      window.Element.prototype.scrollIntoView = () => {};
+      ensureTestWindowDom();
+
+      const editor = new Editor({
+        injectCSS: false,
+        extensions: [StarterKit, createSlashCommandExtension({ actions: { openAi: () => {} }, getLabels: () => labels })],
+      });
+      root = createRoot(window.document.getElementById("root"));
+      const typeText = (text) => act(async () => {
+        editor.commands.insertContent(text);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      const pressEnter = () => act(async () => {
+        editor.view.someProp("handleKeyDown", (handle) => handle(editor.view, { key: "Enter" }));
+      });
+      const menuItems = () => [...window.document.querySelectorAll("[cmdk-item]")].map((item) => item.getAttribute("data-value"));
+      const { updateProps } = ReactRenderer.prototype;
+      let updateSpy;
+
+      try {
+        await search("dm"); // Load pinyin up front so the waits below stay short.
+        await act(async () => root.render(createElement(EditorContent, { editor })));
+        editor.view.coordsAtPos = () => ({ top: 10, bottom: 28, left: 20, right: 20 });
+        await typeText("/");
+        expect(menuItems()).toHaveLength(27);
+
+        // Hold back search results, as on a slow connection.
+        updateSpy = spyOn(ReactRenderer.prototype, "updateProps").mockImplementation(function (props) {
+          if (props.loading) updateProps.call(this, props);
+        });
+        await typeText("d");
+        await typeText("m");
+        await pressEnter();
+        // The key falls through to the editor and only starts a new line.
+        expect(editor.getText()).toBe("/dm\n\n");
+
+        updateSpy.mockRestore();
+        await typeText("/dm");
+        expect(menuItems()).toEqual(["code-block"]);
+        await pressEnter();
+        expect(editor.getJSON().content[1].type).toBe("codeBlock");
+      } finally {
+        updateSpy?.mockRestore();
         editor.destroy();
         await new Promise((resolve) => setTimeout(resolve, 0));
         for (const [key, descriptor] of extraOriginals) {
