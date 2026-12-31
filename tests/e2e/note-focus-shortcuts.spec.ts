@@ -92,7 +92,7 @@ for (const { platform, modifier, title: titleShortcut, body: bodyShortcut } of p
 
         // A blocking dialog keeps focus.
         await page.keyboard.press(`${modifier}+o`);
-        const switcher = page.getByPlaceholder("搜索笔记标题或内容…");
+        const switcher = page.getByRole("dialog", { name: "快速切换" }).getByRole("combobox");
         await expect(switcher).toBeFocused();
         await page.keyboard.press(titleShortcut);
         await expect(switcher).toBeFocused();

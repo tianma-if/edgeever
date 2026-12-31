@@ -7,7 +7,7 @@ import UIKit
 /// settings flows and the forced rebind screen).
 enum TotpUI {
     /// Neutral charcoal emphasis for TOTP progress and toggles.
-    static let primary = AppTheme.title
+    static let primary = AppTheme.charcoalAction
     static let warningBackground = AppTheme.syncErrorBackground
     static let warningBorder = AppTheme.syncErrorBorder
     static let warningTitle = AppTheme.syncErrorTitle
@@ -321,8 +321,8 @@ struct TotpActionButton: View {
     private var background: Color {
         switch role {
         case .primary:
-            if tone == .login { return isEnabled ? AppTheme.title : AppTheme.disabledFill }
-            return AppTheme.title
+            if tone == .login { return isEnabled ? AppTheme.charcoalAction : AppTheme.disabledFill }
+            return AppTheme.charcoalAction
         case .secondary: return AppTheme.card
         case .danger: return AppTheme.dangerAction
         }

@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   loadingDark: {
-    backgroundColor: "#0f172a",
+    backgroundColor: "#121315",
   },
   brand: {
     color: "#2a3037",
