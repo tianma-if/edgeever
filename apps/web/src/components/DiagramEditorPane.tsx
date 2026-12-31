@@ -439,6 +439,8 @@ export const DiagramEditorPane = ({
 
   const {
     addNode,
+    addSummary,
+    changeSummary,
     handleArchitectureDragOver,
     handleArchitectureDrop,
     handlePendingArchitecturePlacement,
@@ -618,11 +620,11 @@ export const DiagramEditorPane = ({
 
   if (!document) return null;
   const kindLabel = document.kind === "mind-map" ? t("diagram.mindMap") : document.kind === "architecture" ? t("diagram.architecture") : t("diagram.flowchart");
-  const assistantMarkdown = graphRef.current
-    ? serializeDiagramDocument(graphToDocument(graphRef.current, document.kind, themeRef.current, structureRef.current))
-    : memo.contentMarkdown;
+  const canvasDocument = graphRef.current
+    ? graphToDocument(graphRef.current, document.kind, themeRef.current, structureRef.current) : document;
+  const assistantMarkdown = graphRef.current ? serializeDiagramDocument(canvasDocument) : memo.contentMarkdown;
   const currentMarkdown = historyOpen && dirty
-    ? serializeDiagramDocument(graphRef.current ? graphToDocument(graphRef.current, document.kind, themeRef.current, structureRef.current) : document)
+    ? serializeDiagramDocument(canvasDocument)
     : memo.contentMarkdown;
   const saveStatus = saveError ? "error" : saving || notebookUpdatePending ? "saving" : editorDirty ? "unsaved" : "saved";
   const saveLabel = saveStatus === "error"
@@ -794,6 +796,9 @@ export const DiagramEditorPane = ({
               readOnly={readOnly}
               selectedNodeId={selectedNodeId}
               selectedNodeIds={selectedNodeIds}
+              canvasDocument={canvasDocument}
+              onAddSummary={addSummary}
+              onChangeSummary={changeSummary}
               selectedNodeLabel={selectedNodeLabel}
               selectedEdgeId={selectedEdgeId}
               selectedEdgeLabel={selectedEdgeLabel}
@@ -884,6 +889,7 @@ export const DiagramEditorPane = ({
           />
           {outlineMode && outlineDraft ? (
             <MindMapOutlineEditor
+              hasSummaries={outlineDraft.hasSummaries}
               value={outlineDraft.text}
               error={outlineError}
               readOnly={readOnly}

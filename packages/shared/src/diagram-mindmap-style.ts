@@ -1,3 +1,4 @@
+import type { MindMapSummaryBracket } from "./diagram-summaries";
 import { isValidMindMapImageDisplaySize, MIND_MAP_IMAGE_DISPLAY_MAX, type DiagramStructure, type DiagramTheme } from "./diagram";
 import { buildDiagramBranchTints, diagramThemeUsesBranchColors } from "./diagram-palette";
 import { visualTextUnits } from "./diagram-node-presentation";
@@ -723,7 +724,21 @@ const fishboneConnectorPath = (sourcePoint: MindMapPoint, targetPoint: MindMapPo
   return strokePolyline([sourcePoint, spineJoin, targetPoint]);
 };
 
+const summaryConnectorPath = ({ x, top, bottom, direction }: MindMapSummaryBracket, target: MindMapPoint) => {
+  const mid = (top + bottom) / 2;
+  const bend = Math.min(9, (bottom - top) / 4);
+  const tip = x + direction * bend;
+  const outer = x - direction * bend;
+  return [
+    `M ${outer} ${top} Q ${x} ${top} ${x} ${top + bend}`,
+    `L ${x} ${mid - bend} Q ${x} ${mid} ${tip} ${mid}`,
+    `Q ${x} ${mid} ${x} ${mid + bend} L ${x} ${bottom - bend} Q ${x} ${bottom} ${outer} ${bottom}`,
+    `M ${tip} ${mid} L ${target.x} ${target.y}`,
+  ].join(" ");
+};
+
 export type MindMapConnectorOptions = {
+  summaryBracket?: MindMapSummaryBracket;
   sourceWidth?: number;
   targetWidth?: number;
   raw?: boolean;
@@ -738,6 +753,7 @@ export const mindMapConnector = (
   _routePoints?: MindMapPoint[],
   options: MindMapConnectorOptions = {},
 ) => {
+  if (options.summaryBracket) return summaryConnectorPath(options.summaryBracket, targetPoint);
   const family = mindMapLayoutFamily(options.structure);
   if (family === "org") return orthConnectorPath(sourcePoint, targetPoint, "y");
   if (family === "tree") return hangingTreeConnectorPath(sourcePoint, targetPoint);

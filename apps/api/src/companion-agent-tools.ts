@@ -122,13 +122,13 @@ const TOOL_HINTS: Record<string, string> = {
   get_table_records: " Read an existing structured table's fields (page=true marks the row-memo column), record IDs (rowMemoId when a row memo already exists), and revision. Use this before adding a record or opening a row memo so field IDs and record IDs are exact. Do not infer field IDs from names.",
   add_table_record: " Add one requested record to a structured table. First call get_table_records, then use its field IDs and latest revision. Do not invent factual records to fill a new table.",
   open_table_row_memo: " Open or create the linked row memo for one structured table record. First call get_table_records to obtain the exact recordId. Returns the row memo id, revision, and current content so you can read it or follow up with update_memo.",
-  create_diagram_memo: " Create an editable visual diagram note. kind=mind-map for 思维导图/mind map, flowchart for 流程图, architecture for 架构图. Never use this for 信息图/infographic; call create_infographic_memo. Omit edge ids; EdgeEver generates them. For mind maps, give a root and children with parentId; omit node type. If the user did not name a notebook, omit notebookId. The diagram is saved in the inbox (等待分类). Do not ask which notebook, and do not use the open notebook unless the user named it. Build from the open note when the user referred to it, attached it, or asked for a diagram without a separate subject. When they named a separate subject, such as 一个关于某主题的思维导图, build only that subject and do not read the open note.",
+  create_diagram_memo: " Create an editable visual diagram note. kind=mind-map for 思维导图/mind map, flowchart for 流程图, architecture for 架构图. Never use this for 信息图/infographic; call create_infographic_memo. Omit edge ids; EdgeEver generates them. For mind maps, give a root and children with parentId; omit node type. For a mind-map summary (概要), create its topic alongside the covered siblings and include a summaries entry. If the user did not name a notebook, omit notebookId. The diagram is saved in the inbox (等待分类). Do not ask which notebook, and do not use the open notebook unless the user named it. Build from the open note when the user referred to it, attached it, or asked for a diagram without a separate subject. When they named a separate subject, such as 一个关于某主题的思维导图, build only that subject and do not read the open note.",
   create_poster_memo: " Create a real editable poster (海报笔记), never poster-style Markdown. Plan the key takeaway first. For informative topics such as 产业布局, summaries, comparisons and guides, provide 3–6 useful heading/body sections, not just a heading and generic subtitle. Choose grid for categories, list for steps, and a style suited to the subject. Use referenced note content and do not invent figures or sources. Quotes/slogans/minimal covers can omit sections. The tool handles editable canvas layout and encoding. If no notebook was named, omit notebookId and use the inbox. Report failure instead of substituting prose.",
   create_infographic_memo: " Create an AntV infographic note (信息图). A share, proportion, or 占比 uses template chart-pie-donut-plain-text and numeric data.values, not a mind map. If the user did not supply the figures, say in data.desc that they are illustrative and are not an official disclosure. If the user did not name a notebook, omit notebookId. The infographic is saved in the inbox (等待分类). Do not ask which notebook, and do not use the open notebook unless the user named it.",
   get_poster: " Read the existing poster canvas and elements before editing. Do not use raw Markdown for posters.",
   update_poster: " Edit poster text, colors, typography and positions after get_poster. Preserve unmentioned and locked elements. Pass the revision you read.",
-  get_diagram: " Read an existing editable diagram as a semantic graph. Call this before update_diagram. Do not use get_memo when you only need the diagram structure. Do not read the open note when the user named a separate diagram subject and did not refer to that note. Do read it when they ask to change it, or to diagram the open note.",
-  update_diagram: " Edit an existing diagram after get_diagram. Pass expectedRevision from get_diagram. Use add_node, update_node, remove_node, add_edge, update_edge, or remove_edge. Do not create a new diagram unless the user asked for a new note.",
+  get_diagram: " Read an existing editable diagram as a semantic graph including any mind-map summaries. Call this before update_diagram. Do not use get_memo when you only need the diagram structure. Do not read the open note when the user named a separate diagram subject and did not refer to that note. Do read it when they ask to change it, or to diagram the open note.",
+  update_diagram: " Edit an existing diagram after get_diagram. Pass expectedRevision from get_diagram. Use add_node, update_node, remove_node, add_edge, update_edge, remove_edge, add_summary, update_summary, or remove_summary. Edit a summary label with update_node on its summaryNodeId. Do not create a new diagram unless the user asked for a new note.",
   use_note_template: " Create a new memo from a template. If the user did not name a notebook, omit notebookId. The note is saved in the inbox (等待分类). Do not ask which notebook.",
   create_note_template: " Save a reusable note template from Markdown or from an existing memoId.",
   list_ai_instructions: " List the user's reusable AI instructions, including built-in ones.",
@@ -443,7 +443,7 @@ export function createCompanionTools(args: { db: DatabaseAdapter; scope: Compani
         if (autoApply && parameters_.dryRun !== true) {
           session.cursor = await companionWorkspaceCursor(args.db, args.scope.workspaceId);
           if (definition.name === "create_diagram_memo") {
-            const created = result as { memo: MemoDetail; diagramKind?: string; diagram?: { nodes?: unknown[] } };
+            const created = result as { memo: MemoDetail; diagramKind?: string; diagram?: { nodes?: unknown[]; summaries?: unknown[] } };
             remember(created.memo);
             return done({
               applied: true,
@@ -454,6 +454,7 @@ export function createCompanionTools(args: { db: DatabaseAdapter; scope: Compani
               revision: created.memo.revision,
               diagramKind: created.diagramKind,
               nodeCount: Array.isArray(created.diagram?.nodes) ? created.diagram.nodes.length : undefined,
+              ...(created.diagram?.summaries ? { summaryCount: created.diagram.summaries.length } : {}),
             });
           }
           if (definition.name === "create_infographic_memo" || definition.name === "create_poster_memo") {
@@ -507,7 +508,7 @@ export function createCompanionTools(args: { db: DatabaseAdapter; scope: Compani
             });
           }
           if (definition.name === "update_diagram") {
-            const updated = result as { memo: { id: string; title: string | null; revision: number }; diagram?: { nodes?: unknown[] }; changes?: unknown };
+            const updated = result as { memo: { id: string; title: string | null; revision: number }; diagram?: { nodes?: unknown[]; summaries?: unknown[] }; changes?: unknown };
             inspected.set(updated.memo.id, updated.memo.revision);
             return done({
               applied: true,
@@ -515,6 +516,7 @@ export function createCompanionTools(args: { db: DatabaseAdapter; scope: Compani
               title: updated.memo.title,
               revision: updated.memo.revision,
               nodeCount: Array.isArray(updated.diagram?.nodes) ? updated.diagram.nodes.length : undefined,
+              ...(updated.diagram?.summaries ? { summaryCount: updated.diagram.summaries.length } : {}),
               changes: updated.changes,
             });
           }

@@ -1,3 +1,4 @@
+import { mindMapSummaryMembers, normalizeMindMapSummaries, supportsMindMapSummaries } from "./diagram-summaries";
 import type { DiagramDocument } from "./diagram";
 import {
   MIND_MAP_HORIZONTAL_GAP,
@@ -78,6 +79,104 @@ export const computeMindMapLayout = (
   const positions: DiagramLayoutPositions = Object.fromEntries(
     document.nodes.map((node) => [node.id, { x: node.x, y: node.y }]),
   );
+
+  // A summary is a parallel subtree beside a stack of ordinary siblings. Measure
+  // both before placing either, so a tall summary expands its ancestors too.
+  const layoutSummarizedBranches = (gap: number, alignTop: boolean) => {
+    const summaries = normalizeMindMapSummaries(document.nodes, document.summaries, document.structure);
+    if (!summaries.length) return false;
+    type Slot = { width: number; height: number; place: (x: number, y: number, dir: 1 | -1) => void };
+    const memberOf = new Map<string, string>();
+    const roots = new Set(summaries.map(s => s.summaryNodeId));
+    for (const summary of summaries) {
+      for (const id of mindMapSummaryMembers(document.nodes, summaries, summary, document.structure)) {
+        memberOf.set(id, summary.summaryNodeId);
+      }
+    }
+    const stack = (slots: Slot[]): Slot => ({
+      width: slots.reduce((max, child) => Math.max(max, child.width), 0),
+      height: slots.reduce((h, child, i) => h + child.height + (i ? MIND_MAP_VERTICAL_GAP : 0), 0),
+      place(x, y, dir) {
+        for (const slot of slots) {
+          slot.place(x, y, dir);
+          y += slot.height + MIND_MAP_VERTICAL_GAP;
+        }
+      },
+    });
+    const rowsFor = (parentId: string) => {
+      const rows: Array<{ ids: string[]; summaryId?: string }> = [];
+      const groups = new Map<string, string[]>();
+      for (const id of childrenByParent.get(parentId) ?? []) {
+        if (roots.has(id)) continue;
+        const summaryId = memberOf.get(id);
+        if (!summaryId) rows.push({ ids: [id] });
+        else {
+          const ids = groups.get(summaryId);
+          if (ids) ids.push(id);
+          else {
+            const members = [id];
+            groups.set(summaryId, members);
+            rows.push({ ids: members, summaryId });
+          }
+        }
+      }
+      return rows;
+    };
+    const branch = (id: string): Slot => {
+      const node = nodeById.get(id)!;
+      const children = stack(rowsFor(id).map(rowSlot));
+      const height = Math.max(node.height, children.height);
+      return {
+        width: node.width + (children.width ? gap + children.width : 0),
+        height,
+        place(x, y, dir) {
+          positions[id] = {
+            x: dir === 1 ? x : x - node.width,
+            y: Math.round(y + (alignTop ? 0 : (height - node.height) / 2)),
+          };
+          children.place(x + dir * (node.width + gap), y + (alignTop ? 0 : (height - children.height) / 2), dir);
+        },
+      };
+    };
+    function rowSlot({ ids, summaryId }: { ids: string[]; summaryId?: string }): Slot {
+      if (!summaryId) return branch(ids[0]);
+      const members = stack(ids.map(branch));
+      const summary = branch(summaryId);
+      const height = Math.max(members.height, summary.height);
+      return {
+        width: members.width + gap + summary.width,
+        height,
+        place(x, y, dir) {
+          members.place(x, y + (height - members.height) / 2, dir);
+          summary.place(x + dir * (members.width + gap), y + (height - summary.height) / 2, dir);
+        },
+      };
+    }
+    for (const root of document.nodes) {
+      if (root.parentId && nodeById.has(root.parentId)) continue;
+      const rows = rowsFor(root.id);
+      const left: Slot[] = [];
+      const right: Slot[] = [];
+      let balance = 0;
+      const twoSided = !mindMapIsOneSided(document.structure);
+      const placed = rows.some(row => nodeById.get(row.ids[0])!.x < root.x);
+      const split = rows.reduce((count, row) => count + row.ids.length, 0) >= MIND_MAP_TWO_SIDED_THRESHOLD;
+      for (const row of rows) {
+        const slot = rowSlot(row);
+        // Preserve established sides after editing. Unpositioned IR ranges
+        // are balanced as single units so relayout cannot split a bracket.
+        const isLeft = twoSided && (placed ? nodeById.get(row.ids[0])!.x < root.x : split && balance > 0);
+        (isLeft ? left : right).push(slot);
+        balance += (isLeft ? -1 : 1) * (slot.height + MIND_MAP_VERTICAL_GAP);
+      }
+      for (const dir of [-1, 1] as const) {
+        const side = stack(dir === 1 ? right : left);
+        side.place(root.x + (dir === 1 ? root.width : 0) + dir * gap,
+          alignTop ? root.y : root.y + (root.height - side.height) / 2, dir);
+      }
+    }
+    return true;
+  };
 
   const placeBranchChildren = (
     nodeId: string,
@@ -328,6 +427,10 @@ export const computeMindMapLayout = (
   };
 
   const family = mindMapLayoutFamily(document.structure);
+  if (document.summaries?.length && supportsMindMapSummaries(document.structure)) {
+    const gap = family === "brace" ? BRACE_HORIZONTAL_GAP : family === "tree" ? TREE_HORIZONTAL_GAP : MIND_MAP_HORIZONTAL_GAP;
+    if (layoutSummarizedBranches(gap, family === "tree")) return positions;
+  }
   if (family === "org") return layoutOrgChart();
   if (family === "timeline") return layoutTimeline();
   if (family === "fishbone") return layoutFishbone();

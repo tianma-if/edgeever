@@ -40,6 +40,7 @@ import {
   type DiagramEdgeKind,
   type DiagramNodeShape,
   type DiagramStructure,
+  type DiagramSummary,
   type DiagramTheme,
 } from "@edgeever/shared";
 import {
@@ -253,7 +254,7 @@ export const flowPortGroup = (
 });
 
 export const nodeMetadata = (
-  node: DiagramDocument["nodes"][number],
+  node: DiagramDocument["nodes"][number] & { summary?: DiagramSummary },
   theme: DiagramTheme,
   kind: DiagramDocument["kind"],
   appearance: DiagramAppearance,
@@ -308,6 +309,7 @@ export const nodeMetadata = (
     data: {
       label: node.label,
       shape: node.shape,
+      ...(node.summary ? { summary: node.summary } : {}),
       ...(node.parentId ? { parentId: node.parentId } : {}),
       ...(node.groupId ? { groupId: node.groupId } : {}),
       ...(node.color ? { color: node.color } : {}),
@@ -508,6 +510,21 @@ export const applyOrthogonalEdgePorts = (graph: Graph, kind: DiagramDocument["ki
   }
 };
 
+/** Store each relation on its X6 topic so undo and redo restore both in one batch. */
+export const graphSummaries = (graph: Graph) => {
+  const summaries: DiagramSummary[] = [];
+  for (const node of graph.getNodes()) {
+    const summary = node.getData<NodeData>()?.summary;
+    if (summary) summaries.push(summary);
+  }
+  return summaries;
+};
+
+const summaryFields = (graph: Graph) => {
+  const summaries = graphSummaries(graph);
+  return summaries.length ? { summaries } : {};
+};
+
 export const graphToDocument = (
   graph: Graph,
   kind: DiagramDocument["kind"],
@@ -518,6 +535,7 @@ export const graphToDocument = (
   kind,
   theme,
   ...(kind === "mind-map" ? { structure: resolveDiagramStructure(structure) } : {}),
+  ...(kind === "mind-map" ? summaryFields(graph) : {}),
   nodes: graph.getNodes().map((node) => {
     const data = node.getData<NodeData>();
     const position = node.getPosition();
@@ -549,6 +567,7 @@ export const graphToDocument = (
     if (!source || !target) return [];
     const label = edge.getLabels()[0]?.attrs?.label?.text;
     const data = edge.getData<EdgeData>();
+    if (data?.syntheticSummary) return [];
     return [{
       id: edge.id,
       source,

@@ -1,3 +1,4 @@
+import { mindMapSummaryBrackets, normalizeMindMapSummaries } from "./diagram-summaries";
 import { flowchartNodePresentation } from "./diagram-node-presentation";
 import {
   ARCHITECTURE_EDGE_LABEL_FONT_SIZE,
@@ -175,7 +176,26 @@ export const diagramDocumentToX6Cells = (
   const architectureTerminals = document.kind === "architecture"
     ? architectureEdgeTerminals(document.nodes.filter((node) => node.shape !== "boundary"), document.edges)
     : null;
-  const edges = document.edges.map((edge) => {
+  const summaries = document.kind === "mind-map"
+    ? normalizeMindMapSummaries(document.nodes, document.summaries, document.structure) : [];
+  const brackets = mindMapSummaryBrackets(document.nodes, summaries, document.structure);
+  const ordinaryNodes = brackets.size ? document.nodes.filter(n => !brackets.has(n.id)) : document.nodes;
+  const parents = new Map(summaries.map(s => [s.summaryNodeId, s.parentId]));
+  const projectedEdges = brackets.size ? document.edges.slice() : document.edges;
+  if (brackets.size) {
+    // Files can encode parentId alone. A synthetic X6 edge must not mask a real node or edge.
+    const used = new Set([...projectedById.keys(), ...document.edges.map(e => e.id)]);
+    const linked = new Set(document.edges.filter(e => parents.get(e.target) === e.source).map(e => e.target));
+    for (const summary of summaries) {
+      if (!brackets.has(summary.summaryNodeId) || linked.has(summary.summaryNodeId)) continue;
+      let id = "summary-" + summary.id;
+      while (used.has(id)) id += "-";
+      used.add(id);
+      projectedEdges.push({ id, source: summary.parentId, target: summary.summaryNodeId });
+    }
+  }
+  const edges = projectedEdges.map((edge) => {
+    const summaryBracket = parents.get(edge.target) === edge.source ? brackets.get(edge.target) : undefined;
     const edgeKind = edge.kind ?? (document.kind === "architecture" ? "dependency" : undefined);
     const sourceNode = projectedById.get(edge.source);
     const targetNode = projectedById.get(edge.target);
@@ -195,7 +215,7 @@ export const diagramDocumentToX6Cells = (
       ? mindMapEdgeTerminal(targetNode, mindMapTargetRole, sides.target, document.structure)
       : null;
     const braceSpan = document.kind === "mind-map" && document.structure === "brace"
-      ? mindMapSiblingSpan(document.nodes, edge.source)
+      ? mindMapSiblingSpan(ordinaryNodes, edge.source)
       : null;
     const architectureEdge = document.kind === "architecture"
       ? architectureEdgeVisual(edgeKind, appearance, edge.bidirectional)
@@ -242,6 +262,7 @@ export const diagramDocumentToX6Cells = (
             sourceWidth: mindEdge?.sourceWidth,
             targetWidth: mindEdge?.targetWidth,
             structure: document.structure,
+            ...(summaryBracket ? { summaryBracket } : {}),
             ...(braceSpan ? { braceTop: braceSpan.top, braceBottom: braceSpan.bottom } : {}),
           },
         }
@@ -250,6 +271,7 @@ export const diagramDocumentToX6Cells = (
         ...(mindEdge ? mindMapEdgeLineAttrs(document.structure, stroke) : { fill: "none" }),
         stroke,
         strokeWidth: architectureEdge?.strokeWidth ?? (mindEdge ? mindMapEdgeLineAttrs(document.structure, stroke).strokeWidth : 1.5),
+        ...(summaryBracket ? { fill: "none", strokeWidth: 1.5 } : {}),
         strokeDasharray: architectureEdge?.strokeDasharray,
         sourceMarker: architectureEdge
           ? architectureEdge.sourceMarker

@@ -3,12 +3,14 @@ import type {
   ArchitectureResourceIcon,
   DiagramEdgeKind,
   DiagramNodeShape,
+  DiagramSummary,
 } from "@edgeever/shared";
 
 export type NodeData = {
   label: string;
   shape: DiagramNodeShape;
   parentId?: string;
+  summary?: DiagramSummary;
   groupId?: string;
   color?: string;
   resourceIcon?: ArchitectureResourceIcon;
@@ -18,7 +20,7 @@ export type NodeData = {
   imageDisplaySize?: number;
 };
 
-export type EdgeData = { kind?: DiagramEdgeKind; bidirectional?: boolean };
+export type EdgeData = { kind?: DiagramEdgeKind; bidirectional?: boolean; syntheticSummary?: boolean };
 export type MindMapInsertRelation = "child" | "sibling";
 export type FlowPort = "top" | "right" | "bottom" | "left";
 

@@ -40,6 +40,22 @@ const diagramNodeSchema = {
   properties: diagramNodeProperties,
 };
 
+const diagramSummaryProperties = {
+  id: diagramNodeProperties.id,
+  parentId: diagramNodeProperties.id,
+  startNodeId: diagramNodeProperties.id,
+  endNodeId: diagramNodeProperties.id,
+  summaryNodeId: diagramNodeProperties.id,
+};
+
+const diagramSummarySchema = {
+  type: "object",
+  description: "A unique mind-map summary over an inclusive, non-overlapping range of siblings on one side. Its summaryNodeId references a separate topic with the same parentId. Use the same start and end for one topic. Unsupported for org, timeline and fishbone.",
+  required: Object.keys(diagramSummaryProperties),
+  additionalProperties: false,
+  properties: diagramSummaryProperties,
+};
+
 const diagramEdgeProperties = {
   source: { type: "string", minLength: 1, maxLength: 100 },
   target: { type: "string", minLength: 1, maxLength: 100 },
@@ -160,7 +176,7 @@ export const VISUAL_MCP_TOOL_DEFINITIONS = [
   {
     name: "create_diagram_memo",
     description:
-      "Create an editable visual diagram memo from a semantic graph; EdgeEver generates node sizes, coordinates, edge IDs, and a deterministic layout. Mind maps and flowcharts always start with the default plain theme; any supplied theme is ignored for those kinds. For mind maps, omit node type and use parentId for hierarchy. Flowchart node types are process, decision, start, or end. Architecture node types are client, frontend, service, database, storage, queue, security, external, or boundary; boundary nodes contain components through those components' parentId and cannot be edge endpoints. Give every architecture boundary at least one contained component, or omit the boundary rather than creating an empty section.",
+      "Create an editable visual diagram memo from a semantic graph; EdgeEver generates node sizes, coordinates, edge IDs, and a deterministic layout. Mind maps and flowcharts always start with the default plain theme; any supplied theme is ignored for those kinds. For mind maps, omit node type and use parentId for hierarchy. To group a range under a summary, include its topic in nodes and link it in summaries. Flowchart node types are process, decision, start, or end. Architecture node types are client, frontend, service, database, storage, queue, security, external, or boundary; boundary nodes contain components through those components' parentId and cannot be edge endpoints. Give every architecture boundary at least one contained component, or omit the boundary rather than creating an empty section.",
     inputSchema: {
       type: "object",
       required: ["notebookId", "kind", "nodes"],
@@ -185,6 +201,7 @@ export const VISUAL_MCP_TOOL_DEFINITIONS = [
           maxItems: 200,
           items: diagramNodeSchema,
         },
+        summaries: { type: "array", maxItems: 200, items: diagramSummarySchema },
         edges: {
           type: "array",
           maxItems: 400,
@@ -268,7 +285,7 @@ export const VISUAL_MCP_TOOL_DEFINITIONS = [
   {
     name: "get_diagram",
     description:
-      "Read an editable diagram as a semantic graph. Coordinates and dimensions are omitted by default; set includeLayout only for an explicit visual-layout task.",
+      "Read an editable diagram as a semantic graph including mind-map summaries and their range references. Coordinates and dimensions are omitted by default; set includeLayout only for an explicit visual-layout task.",
     inputSchema: {
       type: "object",
       required: ["memoId"],
@@ -282,7 +299,7 @@ export const VISUAL_MCP_TOOL_DEFINITIONS = [
   {
     name: "update_diagram",
     description:
-      "Apply validated semantic operations to an existing diagram while preserving unaffected authored layout. Use expectedRevision to prevent concurrent overwrites. Set reflow to all only when the user explicitly wants a complete automatic layout.",
+      "Apply validated semantic operations to an existing diagram while preserving unaffected authored layout. Use expectedRevision to prevent concurrent overwrites. Use add_summary with summary, update_summary with summaryId and changes, or remove_summary with summaryId to unlink the range while keeping its topic and children. Set reflow to all only when the user explicitly wants a complete automatic layout.",
     inputSchema: {
       type: "object",
       required: ["memoId", "expectedRevision", "operations"],
@@ -303,10 +320,12 @@ export const VISUAL_MCP_TOOL_DEFINITIONS = [
             properties: {
               op: {
                 type: "string",
-                enum: ["add_node", "update_node", "remove_node", "add_edge", "update_edge", "remove_edge"],
+                enum: ["add_node", "update_node", "remove_node", "add_edge", "update_edge", "remove_edge", "add_summary", "update_summary", "remove_summary"],
               },
               node: diagramNodeSchema,
               nodeId: { type: "string", minLength: 1 },
+              summary: diagramSummarySchema,
+              summaryId: diagramNodeProperties.id,
               edge: mutableDiagramEdgeSchema,
               edgeId: { type: "string", minLength: 1 },
               changes: {
@@ -316,6 +335,9 @@ export const VISUAL_MCP_TOOL_DEFINITIONS = [
                   label: { type: "string", maxLength: 500 },
                   type: { type: "string", enum: [...DIAGRAM_IR_NODE_TYPES] },
                   parentId: { type: "string", maxLength: 100 },
+                  startNodeId: diagramNodeProperties.id,
+                  endNodeId: diagramNodeProperties.id,
+                  summaryNodeId: diagramNodeProperties.id,
                   resourceIcon: { type: "string", enum: [...ARCHITECTURE_RESOURCE_ICONS] },
                   source: { type: "string", minLength: 1, maxLength: 100 },
                   target: { type: "string", minLength: 1, maxLength: 100 },

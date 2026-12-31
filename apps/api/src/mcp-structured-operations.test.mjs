@@ -36,6 +36,36 @@ describe("MCP adapters for shared structured operations", () => {
     expect(result.document.edges).toHaveLength(0);
   });
 
+  test("summary edits respect the authored side and sibling order, including after reparenting or cascading", async () => {
+    const current = diagram();
+    current.structure = "map";
+    const topic = current.nodes[1];
+    current.nodes.push(
+      { ...topic, id: "last", y: 240 },
+      { ...topic, id: "left", x: -210, y: 50 },
+      { ...topic, id: "middle", y: 120 },
+      { ...topic, id: "s", y: 340 },
+      { ...topic, id: "nested", parentId: "s", x: 410, y: 340 },
+    );
+    const summary = { id: "range", parentId: "root", startNodeId: "child", endNodeId: "last", summaryNodeId: "s" };
+    const add = value => applyDiagramOperations({ operations: [{ op: "add_summary", summary: value }] }, current);
+    await expect(add({ ...summary, startNodeId: "left" })).rejects.toMatchObject({ code: "invalid_params", status: 400 });
+    const added = await add(summary);
+    expect(added.document.summaries).toEqual([summary]);
+    expect(current.summaries).toBeUndefined();
+    const moved = await applyDiagramOperations({ operations: [
+      { op: "update_node", nodeId: "child", changes: { parentId: "left" } },
+    ] }, added.document);
+    expect(moved.document.summaries).toEqual([{ ...summary, startNodeId: "middle" }]);
+    expect(added.document.summaries).toEqual([summary]);
+    const cleared = await applyDiagramOperations({ operations: [
+      { op: "remove_node", nodeId: "s", cascade: true },
+    ] }, moved.document);
+    expect(cleared.document.summaries).toBeUndefined();
+    expect(cleared.document.nodes.map(n => n.id)).toEqual(["root", "child", "last", "left", "middle"]);
+    expect(cleared.changes).toMatchObject({ removedNodes: 2, removedSummaries: 1 });
+  });
+
   test("isolates layouts by view and rejects invalid batches without mutating the table", () => {
     const original = { ...table(), schemaVersion: 2, views: ["one", "two"].map(id =>
       ({ id, name: id, match: "all", filters: [], sorts: [] })) };

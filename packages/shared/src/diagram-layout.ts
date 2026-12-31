@@ -1,3 +1,4 @@
+import { mindMapSummarySeedPosition, normalizeMindMapSummaries } from "./diagram-summaries";
 import { flowchartNodePresentation } from "./diagram-node-presentation";
 export { compactFlowchartNodeSize, flowchartNodePresentation } from "./diagram-node-presentation";
 import { DIAGRAM_READABLE_MIN_SCALE, FLOWCHART_LAYOUT_SPACING } from "./diagram-flowchart-style";
@@ -49,6 +50,7 @@ import {
   type DiagramNode,
   type DiagramNodeShape,
   type DiagramStructure,
+  type DiagramSummary,
   type DiagramTheme,
 } from "./diagram";
 
@@ -99,6 +101,7 @@ export type DiagramIrNodeType =
 // Product semantics for mind maps, flowcharts, and architecture diagrams.
 // AntV Infographic syntax is a separate, renderer-native document format.
 export type DiagramIr = {
+  summaries?: DiagramSummary[];
   kind: DiagramKind;
   theme?: DiagramTheme;
   structure?: DiagramStructure;
@@ -343,7 +346,7 @@ export const computeDiagramLayout = (
   options: DiagramLayoutOptions = {},
 ): DiagramLayoutPositions => DIAGRAM_LAYOUT_STRATEGIES[document.kind].layout(document, options);
 
-export const compileDiagramIr = (ir: DiagramIr): DiagramDocument => {
+export const compileDiagramIr = (ir: DiagramIr, existingNodes?: ReadonlyMap<string, DiagramNode>): DiagramDocument => {
   const nodes = ir.nodes.map((node, index) => {
     const shape = irNodeShape(ir.kind, node.type);
     const size = ir.kind === "mind-map"
@@ -354,8 +357,9 @@ export const compileDiagramIr = (ir: DiagramIr): DiagramDocument => {
     return {
       id: node.id,
       label: node.label,
-      x: 72,
-      y: 64 + index * 80,
+      ...(ir.kind === "mind-map" && ir.summaries?.length
+        ? mindMapSummarySeedPosition(node, index, existingNodes, ir.summaries)
+        : { x: 72, y: 64 + index * 80 }),
       width: size.width,
       height: size.height,
       shape,
@@ -378,7 +382,9 @@ export const compileDiagramIr = (ir: DiagramIr): DiagramDocument => {
       edges.push({ id: `edge-${edges.length + 1}`, source: node.parentId, target: node.id });
     }
   }
+  const summaries = ir.kind === "mind-map" ? normalizeMindMapSummaries(nodes, ir.summaries, ir.structure) : [];
   const document: DiagramDocument = {
+    ...(summaries.length ? { summaries } : {}),
     schemaVersion: ir.kind === "architecture" ? ARCHITECTURE_DIAGRAM_SCHEMA_VERSION : DIAGRAM_SCHEMA_VERSION,
     kind: ir.kind,
     ...(ir.theme

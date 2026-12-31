@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { MindMapOutlineError } from "@/lib/mind-map-outline";
 
 type MindMapOutlineEditorProps = {
+  hasSummaries?: boolean;
   value: string;
   error: MindMapOutlineError | null;
   readOnly: boolean;
@@ -16,7 +17,7 @@ type MindMapOutlineEditorProps = {
   onRestore: () => void;
 };
 
-export const MindMapOutlineEditor = ({ value, error, readOnly, onChange, onUndo, onRedo, pendingRemovalCount, onApplyRemoval, onRestore }: MindMapOutlineEditorProps) => {
+export const MindMapOutlineEditor = ({ hasSummaries, value, error, readOnly, onChange, onUndo, onRedo, pendingRemovalCount, onApplyRemoval, onRestore }: MindMapOutlineEditorProps) => {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -85,20 +86,21 @@ export const MindMapOutlineEditor = ({ value, error, readOnly, onChange, onUndo,
     );
   };
 
-  const visibleError = error?.reason === "empty" ? null : error;
+  const visibleError = error?.reason === "empty" && !hasSummaries ? null : error;
   const errorKey = visibleError ? ({
     empty: "diagram.outlineErrorEmpty",
     indent: "diagram.outlineErrorIndent",
     root: "diagram.outlineErrorRoot",
     depth: "diagram.outlineErrorDepth",
     label: "diagram.outlineErrorLabel",
+    summary: "diagram.outlineErrorSummary",
   } as const)[visibleError.reason] : null;
 
   return (
     <section className="absolute inset-0 z-40 flex min-h-0 flex-col bg-card" aria-label={t("diagram.outlineView")}>
       <div className="shrink-0 border-b border-slate-200 px-4 py-3">
         <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{t("diagram.outlineView")}</p>
-        <p className="mt-0.5 text-xs text-slate-500">{t("diagram.outlineHint")}</p>
+        <p className="mt-0.5 text-xs text-slate-500">{t(hasSummaries ? "diagram.outlineErrorSummary" : "diagram.outlineHint")}</p>
       </div>
       <div className="min-h-0 flex-1 p-3 sm:p-5">
         <Textarea
@@ -118,6 +120,9 @@ export const MindMapOutlineEditor = ({ value, error, readOnly, onChange, onUndo,
       {visibleError && errorKey ? (
         <div id="mind-map-outline-error" className="shrink-0 border-t border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700" role="alert">
           {t(errorKey, { line: visibleError.line })}
+          {hasSummaries ? (
+            <Button className="ml-2" size="sm" variant="outline" onClick={onRestore}>{t("diagram.outlineRestore")}</Button>
+          ) : null}
         </div>
       ) : null}
       {pendingRemovalCount > 0 ? (

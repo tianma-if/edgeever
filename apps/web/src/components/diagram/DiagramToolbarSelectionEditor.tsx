@@ -11,6 +11,7 @@ import {
   AlignVerticalDistributeCenter,
   ArrowLeftRight,
   Box,
+  Braces,
   Check,
   ChevronDown,
   Group,
@@ -31,6 +32,8 @@ import {
   type ArchitectureComponentShape,
   type ArchitectureResourceIcon,
   type DiagramDocument,
+  type DiagramSummary,
+  supportsMindMapSummaries,
   type DiagramEdgeKind,
 } from "@edgeever/shared";
 import type { DiagramImage } from "@/components/DiagramImagePreview";
@@ -49,6 +52,7 @@ import type { DiagramNodeAlign, DiagramNodeDistribute } from "@/lib/diagram-layo
 import { ArchitectureIconPicker } from "./architecture-library";
 import type { EdgeData, NodeData } from "./diagram-types";
 import { resolveDiagramNodeImageHref } from "./diagram-viewport";
+import { summarySelection } from "./mind-map-summary";
 
 const ARCHITECTURE_EDGE_KIND_ITEMS: Array<{ kind: DiagramEdgeKind; labelKey: string }> = [
   { kind: "dependency", labelKey: "diagram.edgeKindDependency" },
@@ -133,6 +137,9 @@ const ArchitectureColorPicker = ({
 );
 
 type DiagramToolbarSelectionEditorProps = {
+  canvasDocument: DiagramDocument;
+  onAddSummary: (range: Pick<DiagramSummary, "parentId" | "startNodeId" | "endNodeId">) => void;
+  onChangeSummary: (nodeId: string, summary?: DiagramSummary) => void;
   documentKind: DiagramDocument["kind"];
   readOnly: boolean;
   selectedNodeId: string | null;
@@ -162,7 +169,72 @@ type DiagramToolbarSelectionEditorProps = {
   t: (key: string) => string;
 };
 
+function MindMapSummaryControls({
+  canvasDocument, selectedNodeIds, onAddSummary, onChangeSummary, t,
+}: Pick<DiagramToolbarSelectionEditorProps, "canvasDocument" | "selectedNodeIds" | "onAddSummary" | "onChangeSummary" | "t">) {
+  if (!selectedNodeIds.length || !supportsMindMapSummaries(canvasDocument.structure)) return null;
+  const selection = summarySelection(canvasDocument, selectedNodeIds);
+  if (!selection?.summary) {
+    return (
+      <IconTooltip label={t(selection ? "diagram.addSummary" : "diagram.summaryRangeRequired")}>
+        <span className="inline-flex">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1 px-2 text-xs"
+            disabled={!selection}
+            aria-label={t("diagram.addSummary")}
+            onClick={() => selection && onAddSummary(selection.range)}
+          >
+            <Braces className="h-4 w-4" />
+            <span className="hidden sm:inline">{t("diagram.addSummary")}</span>
+          </Button>
+        </span>
+      </IconTooltip>
+    );
+  }
+  const { summary, available, range } = selection;
+  const labels = new Map(canvasDocument.nodes.map(node => [node.id, node.label]));
+  return (
+    <div className="flex items-center gap-1">
+      {(["startNodeId", "endNodeId"] as const).map(field => {
+        const start = field === "startNodeId";
+        const label = t(start ? "diagram.summaryStart" : "diagram.summaryEnd");
+        const limit = available.indexOf(start ? range.endNodeId : range.startNodeId);
+        return (
+          <label key={field} className="flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="hidden lg:inline">{label}</span>
+            <select
+              className="h-8 max-w-24 rounded-md border bg-background px-1 text-xs text-foreground"
+              aria-label={label}
+              value={range[field]}
+              onChange={event => onChangeSummary(summary.summaryNodeId, {
+                ...summary, ...range, [field]: event.currentTarget.value,
+              })}
+            >
+              {available.map((id, index) => (
+                <option key={id} value={id} disabled={start ? index > limit : index < limit}>
+                  {index + 1}. {labels.get(id) || t("diagram.newTopic")}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+      })}
+      <IconTooltip label={t("diagram.detachSummary")}>
+        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("diagram.detachSummary")}
+          onClick={() => onChangeSummary(summary.summaryNodeId)}>
+          <Unlink className="h-4 w-4" />
+        </Button>
+      </IconTooltip>
+    </div>
+  );
+}
+
 export const DiagramToolbarSelectionEditor = ({
+  canvasDocument,
+  onAddSummary,
+  onChangeSummary,
   documentKind,
   readOnly,
   selectedNodeId,
@@ -206,6 +278,15 @@ export const DiagramToolbarSelectionEditor = ({
 
   return (
   <>
+    {!readOnly && documentKind === "mind-map" && (
+      <MindMapSummaryControls
+        canvasDocument={canvasDocument}
+        selectedNodeIds={selectedNodeIds}
+        onAddSummary={onAddSummary}
+        onChangeSummary={onChangeSummary}
+        t={t}
+      />
+    )}
     {selectedNodeId && !readOnly && documentKind === "mind-map" && (() => {
       const selectedNode = graphRef.current?.getCellById(selectedNodeId);
       const selectedData = selectedNode?.isNode() ? selectedNode.getData<NodeData>() : undefined;

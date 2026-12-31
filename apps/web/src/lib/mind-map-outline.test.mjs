@@ -166,3 +166,43 @@ describe("mind map outline", () => {
     expect(result.document.nodes.map((node) => node.id).sort()).toEqual(document.nodes.map((node) => node.id).sort());
   });
 });
+
+describe("mind map outline with summaries", () => {
+  const fixture = () => {
+    const source = createDefaultDiagramDocument("mind-map");
+    const topic = (id, parentId, y) => ({ ...source.nodes[0], id, label: id, parentId, y });
+    const nodes = [
+      topic("Root", undefined, 0), topic("A", "Root", 10), topic("B", "Root", 100),
+      topic("Summary", "Root", 55), topic("Child", "Summary", 55),
+    ];
+    const edges = nodes.slice(1).map(({ id, parentId }) => ({ id: "edge-" + id, source: parentId, target: id }));
+    const summaries = [{ id: "group", parentId: "Root", startNodeId: "A", endNodeId: "B", summaryNodeId: "Summary" }];
+    return { ...source, nodes, edges, summaries };
+  };
+
+  test("entering, editing and reopening preserves the original sibling order, ranges and descendants", () => {
+    const source = fixture();
+    const draft = formatMindMapOutline(source);
+    expect(draft.hasSummaries).toBe(true);
+    expect(project(source, draft).document).toEqual(source);
+    const result = project(source, updateMindMapOutlineDraft(draft, draft.text.replace("Summary", "Result")));
+    expect(result.structureChanged).toBe(false);
+    const expected = fixture();
+    expected.nodes[3].label = "Result";
+    expect(result.document).toEqual(expected);
+    expect(formatMindMapOutline(result.document).text).toContain("- Result\n  - Child");
+  });
+
+  test("removing an endpoint, reparenting a child or removing a summary requires a canvas edit", () => {
+    const source = fixture();
+    const draft = formatMindMapOutline(source);
+    for (const text of [
+      draft.text.replace("- A\n", ""), draft.text.replace("  - Child", "- Child"),
+      draft.text.replace("- Summary\n  - Child\n", ""), draft.text + "\n- New",
+    ]) {
+      const invalid = updateMindMapOutlineDraft(draft, text);
+      expect(project(source, invalid)).toMatchObject({ ok: false, error: { reason: "summary" } });
+      expect(project(source, updateMindMapOutlineDraft(invalid, draft.text)).document).toEqual(source);
+    }
+  });
+});
