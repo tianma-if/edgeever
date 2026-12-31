@@ -21,8 +21,11 @@
 /manifest.webmanifest
   Cache-Control: no-cache, no-store, must-revalidate
 
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# Do NOT attach `immutable` to `/assets/*` via `_headers`: Cloudflare Workers Static Assets
+# and Pages apply `_headers` rules to 404 responses too, which poisons browser/CDN caches for
+# a year when a client requests a new or old hashed chunk during a rollout window.
+# Static assets still receive ETag + Cloudflare edge caching by default; apply `immutable`
+# only via status-aware Response Header Transform Rules (`http.response.code eq 200`).
 
 # Anonymous share and form links: the token in the URL is the only secret.
 /share/*

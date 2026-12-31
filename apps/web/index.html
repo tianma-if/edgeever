@@ -47,6 +47,31 @@
           font-weight: 600;
           letter-spacing: -0.01em;
         }
+        .edgeever-boot-loader__recovery {
+          display: none;
+          flex-direction: column;
+          align-items: center;
+          gap: 0.625rem;
+          margin-top: 0.5rem;
+          max-width: 20rem;
+          font-size: 0.75rem;
+          line-height: 1.5;
+          color: #737373;
+        }
+        .edgeever-boot-loader__btn {
+          height: 2rem;
+          padding: 0 0.875rem;
+          border: 1px solid #d4d8dd;
+          border-radius: 0.5rem;
+          background: #2a3037;
+          color: #ffffff;
+          font-size: 0.75rem;
+          font-weight: 500;
+          cursor: pointer;
+        }
+        .edgeever-boot-loader__btn:hover {
+          background: #363c44;
+        }
         @keyframes edgeever-boot-spin {
           to {
             transform: rotate(360deg);
@@ -57,8 +82,17 @@
             background: #121315;
             color: #dedede;
           }
-          .edgeever-boot-loader__spinner {
+          .edgeever-boot-loader__spinner,
+          .edgeever-boot-loader__recovery {
             color: #a3a3a3;
+          }
+          .edgeever-boot-loader__btn {
+            border-color: #3a3d42;
+            background: #e8eaed;
+            color: #141619;
+          }
+          .edgeever-boot-loader__btn:hover {
+            background: #ffffff;
           }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -82,9 +116,103 @@
             <path d="M21 12a9 9 0 0 0-9-9" />
           </svg>
           <div class="edgeever-boot-loader__title">EdgeEver</div>
+          <div id="edgeever-boot-recovery" class="edgeever-boot-loader__recovery">
+            <div id="edgeever-boot-recovery-msg"></div>
+            <button id="edgeever-boot-recovery-btn" type="button" class="edgeever-boot-loader__btn"></button>
+          </div>
         </div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      (function () {
+        var KEY = "edgeever.boot-recovery:v1";
+        var failedSet = Object.create(null);
+        var recovering = false;
+        function isStillBooting() {
+          return Boolean(document.querySelector(".edgeever-boot-loader"));
+        }
+        function collectFailedAssets() {
+          var out = [];
+          try {
+            var entries = performance.getEntriesByType ? performance.getEntriesByType("resource") : [];
+            for (var i = 0; i < entries.length; i++) {
+              var e = entries[i];
+              if (e && typeof e.name === "string" && e.name.indexOf("/assets/") !== -1 && e.responseStatus >= 400) {
+                failedSet[e.name] = 1;
+              }
+            }
+          } catch (_) {}
+          for (var k in failedSet) {
+            if (Object.prototype.hasOwnProperty.call(failedSet, k)) out.push(k);
+          }
+          return out;
+        }
+        function bustAndReload(urls) {
+          if (recovering) return;
+          recovering = true;
+          var list = urls && urls.length ? urls : [];
+          if (!list.length) {
+            var scripts = document.querySelectorAll('script[type="module"][src],link[rel="modulepreload"][href]');
+            for (var i = 0; i < scripts.length; i++) {
+              var u = scripts[i].src || scripts[i].href;
+              if (u && u.indexOf("/assets/") !== -1) list.push(u);
+            }
+          }
+          var tasks = list.slice(0, 40).map(function (u) {
+            return fetch(u, { cache: "reload", credentials: "same-origin" }).catch(function () {});
+          });
+          Promise.all(tasks).finally(function () {
+            window.location.reload();
+          });
+        }
+        function showFallbackUi() {
+          if (!isStillBooting()) return;
+          var box = document.getElementById("edgeever-boot-recovery");
+          var msg = document.getElementById("edgeever-boot-recovery-msg");
+          var btn = document.getElementById("edgeever-boot-recovery-btn");
+          if (!box || !msg || !btn) return;
+          var isZh = ((navigator.language || "").toLowerCase().indexOf("zh") === 0);
+          msg.textContent = isZh
+            ? "页面静态资源加载异常，可能是版本刚更新导致的浏览器缓存过期。"
+            : "Failed to load application assets. Your browser cache may be stale after an update.";
+          btn.textContent = isZh ? "刷新并修复缓存" : "Reload & Repair Cache";
+          btn.onclick = function () {
+            btn.disabled = true;
+            bustAndReload(collectFailedAssets());
+          };
+          box.style.display = "flex";
+        }
+        function tryAutoRecover() {
+          if (!isStillBooting() || recovering) return;
+          if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+          var failed = collectFailedAssets();
+          if (!failed.length) return;
+          var now = Date.now();
+          var last = 0;
+          try { last = Number(sessionStorage.getItem(KEY) || "0") || 0; } catch (_) {}
+          if (now - last < 30000) {
+            showFallbackUi();
+            return;
+          }
+          try { sessionStorage.setItem(KEY, String(now)); } catch (_) {}
+          bustAndReload(failed);
+        }
+        window.addEventListener("error", function (ev) {
+          var t = ev && ev.target;
+          var u = t && (t.src || t.href);
+          if (typeof u === "string" && u.indexOf("/assets/") !== -1) {
+            failedSet[u] = 1;
+            setTimeout(tryAutoRecover, 300);
+          }
+        }, true);
+        setTimeout(tryAutoRecover, 1500);
+        setTimeout(function () {
+          if (!isStillBooting()) return;
+          tryAutoRecover();
+          if (!recovering) showFallbackUi();
+        }, 8000);
+      })();
+    </script>
   </body>
 </html>

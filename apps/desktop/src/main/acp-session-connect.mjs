@@ -36,6 +36,7 @@ export function createAcpConnector({
     onAuthUrl = null,
     desiredConfig = null,
     onConfigUpdate = null,
+    sessionMeta = null,
   ) => {
     const sink = emit && typeof emit === "object" && typeof emit.emit === "function"
       ? emit
@@ -132,7 +133,10 @@ export function createAcpConnector({
         authenticationPending = false;
       }
       if (authStatusKind === "none") throw RequestError.authRequired();
-      const session = await connection.newSession({ cwd, mcpServers });
+      const newSessionParams = sessionMeta && typeof sessionMeta === "object"
+        ? { cwd, mcpServers, _meta: sessionMeta }
+        : { cwd, mcpServers };
+      const session = await connection.newSession(newSessionParams);
       // The extension is pushed asynchronously after initialize. Only agents
       // advertising it must answer; older ACP adapters keep their existing path.
       if (initialized?.agentCapabilities?._meta?.authStatus != null && authStatusKind === undefined) {
