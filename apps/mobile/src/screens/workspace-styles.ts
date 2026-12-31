@@ -56,7 +56,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     justifyContent: "flex-start",
   },
   updateDot: {
-    backgroundColor: "#64748b",
+    backgroundColor: "#12c578",
     borderColor: "#ffffff",
     borderRadius: 5,
     borderWidth: 1,
@@ -107,7 +107,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     width: 32,
   },
   settingsMenuText: {
-    color: "#1e293b",
+    color: "#2a3037",
     fontSize: 14,
     fontWeight: "700",
   },
@@ -494,7 +494,7 @@ const baseWorkspaceStyles = StyleSheet.create({
   },
   mobileSearchStatusPill: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 999,
     flexDirection: "row",
     gap: 4,
@@ -558,7 +558,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     gap: 6,
   },
   clipboardPromptButton: {
-    backgroundColor: "#334155",
+    backgroundColor: "#525252",
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -591,8 +591,8 @@ const baseWorkspaceStyles = StyleSheet.create({
     width: MOBILE_UI_METRICS.compactControlHeight,
   },
   mobileFilterButtonActive: {
-    backgroundColor: "#334155",
-    borderColor: "#334155",
+    backgroundColor: "#525252",
+    borderColor: "#525252",
   },
   searchBox: {
     alignItems: "center",
@@ -751,7 +751,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     width: "100%",
   },
   memoSyncProgressFill: {
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 999,
     height: "100%",
   },
@@ -887,8 +887,8 @@ const baseWorkspaceStyles = StyleSheet.create({
     width: 24,
   },
   selectionIndicatorActive: {
-    backgroundColor: "#2a3037",
-    borderColor: "#2a3037",
+    backgroundColor: "#525252",
+    borderColor: "#525252",
   },
   memoTitle: {
     color: "#2a3037",
@@ -1006,7 +1006,7 @@ const baseWorkspaceStyles = StyleSheet.create({
   },
   emptyActionButton: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 8,
     flexDirection: "row",
     gap: 8,
@@ -1337,7 +1337,7 @@ const baseWorkspaceStyles = StyleSheet.create({
   },
   createMemoDoneButton: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 999,
     justifyContent: "center",
     minHeight: 36,
@@ -1813,7 +1813,7 @@ const baseWorkspaceStyles = StyleSheet.create({
   },
   notebookCreateSubmit: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 8,
     justifyContent: "center",
     minHeight: 40,
@@ -1967,7 +1967,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     fontWeight: "600",
   },
   notebookAppearanceSaveButton: {
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -2146,8 +2146,8 @@ const baseWorkspaceStyles = StyleSheet.create({
     width: 22,
   },
   tagPickerCheckboxSelected: {
-    backgroundColor: "#2a3037",
-    borderColor: "#2a3037",
+    backgroundColor: "#525252",
+    borderColor: "#525252",
   },
   tagPickerRowText: {
     color: "#2a3037",
@@ -2297,7 +2297,7 @@ const baseWorkspaceStyles = StyleSheet.create({
   },
   sheetOptionCheck: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#525252",
     borderRadius: 9,
     height: 18,
     justifyContent: "center",
@@ -2522,7 +2522,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     width: 48,
   },
   detailMarkdown: {
-    color: "#1f2937",
+    color: "#2a3037",
     fontSize: MEMO_CONTENT_STYLE.body.fontSize,
     lineHeight: MEMO_CONTENT_STYLE.body.lineHeight,
     marginTop: 20,
@@ -2890,7 +2890,7 @@ const baseWorkspaceStyles = StyleSheet.create({
     color: "#12c578",
   },
   bottomNavBadge: {
-    backgroundColor: "#64748b",
+    backgroundColor: "#12c578",
     borderColor: "#ffffff",
     borderRadius: 5,
     borderWidth: 1,

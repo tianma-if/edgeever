@@ -34,6 +34,58 @@ export type WhiteboardLocalDraft = {
   updatedAt: string;
 };
 
+export type CompletedWhiteboardSave = {
+  memo: MemoDetail;
+  document: WhiteboardDocument;
+  sceneJson?: string;
+};
+
+type PendingWhiteboardSaveEntry = {
+  memoId: string;
+  promise: Promise<CompletedWhiteboardSave | null>;
+};
+
+const pendingWhiteboardSaves = new Map<string, PendingWhiteboardSaveEntry>();
+
+export const registerPendingWhiteboardSave = (
+  memoId: string,
+  promise: Promise<CompletedWhiteboardSave | null>,
+) => {
+  const entry: PendingWhiteboardSaveEntry = { memoId, promise };
+  pendingWhiteboardSaves.set(memoId, entry);
+  void promise.finally(() => {
+    if (pendingWhiteboardSaves.get(entry.memoId) === entry) {
+      pendingWhiteboardSaves.delete(entry.memoId);
+    }
+  });
+  return entry;
+};
+
+export const getPendingWhiteboardSave = (
+  memoId: string,
+): Promise<CompletedWhiteboardSave | null> | null =>
+  pendingWhiteboardSaves.get(memoId)?.promise ?? null;
+
+export const remapPendingWhiteboardSave = (
+  previousMemoId: string,
+  nextMemoId: string,
+) => {
+  if (!previousMemoId || !nextMemoId || previousMemoId === nextMemoId) return;
+  const entry = pendingWhiteboardSaves.get(previousMemoId);
+  if (!entry) return;
+  pendingWhiteboardSaves.delete(previousMemoId);
+  entry.memoId = nextMemoId;
+  pendingWhiteboardSaves.set(nextMemoId, entry);
+};
+
+export const getWhiteboardDraftStorage = () => {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+};
+
 const WHITEBOARD_DRAFT_PREFIX = "edgeever:whiteboard-draft:";
 
 export const whiteboardDraftStorageKey = (memoId: string) => `${WHITEBOARD_DRAFT_PREFIX}${memoId}`;

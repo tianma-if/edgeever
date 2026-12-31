@@ -69,6 +69,16 @@ describe("desktop create-note wiring", () => {
     }
   });
 
+  test("keeps desktop narrow viewports and whiteboards out of the standalone mobile web editor", () => {
+    const mutationsSource = readFileSync(new URL("../hooks/useWorkspaceMutations.ts", import.meta.url), "utf8");
+    const standaloneHookSource = readFileSync(new URL("../hooks/useStandaloneMobileEditor.ts", import.meta.url), "utf8");
+    expect(mutationsSource).toContain("parseWhiteboardDocument(contentMarkdown)");
+    expect(mutationsSource).toContain("shouldUseStandaloneMobileEditor({");
+    expect(mutationsSource).not.toMatch(/if \(!isDesktopViewport\(\)(?: && !isStructuredNote)?\)\s*(?:\{\s*)?openStandaloneMobileEditor/);
+    expect(standaloneHookSource).toContain("shouldUseStandaloneMobileEditor({");
+    expect(standaloneHookSource).toContain("requestEdit: desktopRuntime ? undefined : requestEdit");
+  });
+
   test("ignores a second new-note request while the first create is still in flight", () => {
     expect(workspaceSource).toContain("createMemoInFlightRef");
     expect(workspaceSource).toContain("createMemoInFlightRef.current || createMemoMutation.isPending");
