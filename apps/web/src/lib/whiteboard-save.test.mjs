@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import {
   createWhiteboardDocument,
@@ -9,8 +10,11 @@ import {
 import {
   classifyWhiteboardUpdate,
   clearWhiteboardDraft,
+  getPendingWhiteboardSave,
   migrateWhiteboardDraft,
   readWhiteboardDraft,
+  registerPendingWhiteboardSave,
+  remapPendingWhiteboardSave,
   saveWhiteboardMemo,
   shouldRestoreWhiteboardDraft,
   shouldScheduleWhiteboardAutoSave,
@@ -284,5 +288,60 @@ describe("whiteboard save helpers", () => {
       hasConflict: false,
       hasError: true,
     })).toBe(false);
+  });
+
+  test("tracks, remaps, and cleans up in-flight whiteboard saves across note switches", async () => {
+    let resolveFirst;
+    const firstPromise = new Promise((resolve) => {
+      resolveFirst = resolve;
+    });
+    const completed = {
+      memo: makeMemo({ ...createWhiteboardDocument(), sceneResourceId: "res_scene_1" }, { id: "memo_remote_1", revision: 2, contentHash: "hash_2" }),
+      document: { ...createWhiteboardDocument(), sceneResourceId: "res_scene_1" },
+      sceneJson: '{"type":"excalidraw","elements":[{"id":"stroke_1"}]}',
+    };
+
+    registerPendingWhiteboardSave("memo_local_1", firstPromise);
+    expect(getPendingWhiteboardSave("memo_local_1")).toBe(firstPromise);
+
+    remapPendingWhiteboardSave("memo_local_1", "memo_remote_1");
+    expect(getPendingWhiteboardSave("memo_local_1")).toBeNull();
+    expect(getPendingWhiteboardSave("memo_remote_1")).toBe(firstPromise);
+
+    resolveFirst(completed);
+    expect(await getPendingWhiteboardSave("memo_remote_1")).toEqual(completed);
+    await Promise.resolve();
+    expect(getPendingWhiteboardSave("memo_remote_1")).toBeNull();
+
+    // A later registered save must not be cleared when an older entry settles.
+    let resolveOlder;
+    let resolveNewer;
+    const olderPromise = new Promise((resolve) => { resolveOlder = resolve; });
+    const newerPromise = new Promise((resolve) => { resolveNewer = resolve; });
+    registerPendingWhiteboardSave("memo_race", olderPromise);
+    registerPendingWhiteboardSave("memo_race", newerPromise);
+    resolveOlder(null);
+    await olderPromise;
+    await Promise.resolve();
+    expect(getPendingWhiteboardSave("memo_race")).toBe(newerPromise);
+    resolveNewer(null);
+    await newerPromise;
+    await Promise.resolve();
+    expect(getPendingWhiteboardSave("memo_race")).toBeNull();
+  });
+
+  test("guards whiteboard unmount snapshot, awaits pending saves on remount, and keeps identity across local ID remaps", () => {
+    const paneSource = readFileSync(new URL("../components/WhiteboardEditorPane.tsx", import.meta.url), "utf8");
+    const surfaceSource = readFileSync(new URL("../components/workspace/WorkspaceEditorSurface.tsx", import.meta.url), "utf8");
+    const queuedSyncSource = readFileSync(new URL("../hooks/useWorkspaceQueuedSync.ts", import.meta.url), "utf8");
+
+    expect(paneSource).toContain("createEditorInstanceMemoIdentity");
+    expect(paneSource).toContain("remapEditorInstanceMemoIdentity");
+    expect(paneSource).toContain("const instance = mountedRef.current ? excalidrawApiRef.current : null;");
+    expect(paneSource).toContain("const pendingSave = getPendingWhiteboardSave(currentMemoRef.current.id);");
+    expect(paneSource).toContain("registerPendingWhiteboardSave(currentMemoRef.current.id, saveOperation);");
+    expect(surfaceSource).not.toMatch(/<WhiteboardEditorPane\s+key=\{selectedMemo\.id\}/);
+    expect(queuedSyncSource).toContain("migrateWhiteboardDraft(");
+    expect(queuedSyncSource).toContain("remapPendingWhiteboardSave(");
   });
 });

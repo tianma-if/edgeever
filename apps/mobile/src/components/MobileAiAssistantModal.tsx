@@ -258,7 +258,7 @@ export const MobileAiAssistantModal = ({
   const border = dark ? "#383a3d" : "#e4e7ec";
   const foreground = dark ? "#f2f2f2" : "#2a3037";
   const muted = dark ? "#949598" : "#525b66";
-  const primaryBg = dark ? "#3a3e45" : "#2a3037";
+  const primaryBg = dark ? "#3a3e45" : "#45494e";
   const errorColor = dark ? "#fda4af" : "#be123c";
   const warningColor = dark ? "#fbbf24" : "#b45309";
   const actionDisabled = applying || (!selectedPrompt && action === "custom" && !customInstruction.trim());
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
   resultText: { fontSize: 15, lineHeight: 23 },
   refineRow: { flexDirection: "row", gap: 8, alignItems: "center" },
   refineInput: { flex: 1, height: 44, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, fontSize: 14 },
-  refineButton: { height: 44, paddingHorizontal: 14, borderRadius: 9, backgroundColor: "#2a3037", alignItems: "center", justifyContent: "center" },
+  refineButton: { height: 44, paddingHorizontal: 14, borderRadius: 9, backgroundColor: "#45494e", alignItems: "center", justifyContent: "center" },
   refineButtonText: { color: "#ffffff", fontSize: 14, fontWeight: "700" },
   error: { color: "#be123c", fontSize: 13, lineHeight: 19 },
   warning: { color: "#b45309", fontSize: 13, lineHeight: 19 },
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
   footerRow: { flexDirection: "row", gap: 8 },
   secondaryButton: { minHeight: 40, flex: 1, flexDirection: "row", gap: 6, borderWidth: 1, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   secondaryText: { fontSize: 13, fontWeight: "600" },
-  primaryButton: { height: 44, borderRadius: 9, backgroundColor: "#2a3037", flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center" },
+  primaryButton: { height: 44, borderRadius: 9, backgroundColor: "#45494e", flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center" },
   primaryText: { color: "#ffffff", fontSize: 15, fontWeight: "700" },
   disabled: { opacity: 0.45 },
   pickerBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(15,23,42,0.38)" },

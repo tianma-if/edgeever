@@ -336,7 +336,7 @@ export const AttachmentCell = ({
           const image = isImageAttachment(item);
           const openLabel = t("structuredTable.openAttachment", { name: item.filename });
           return (
-            <div key={item.resourceId} className="attachment-row group/attachment flex items-center gap-1">
+            <div key={item.resourceId} className="attachment-row group/attachment flex min-h-8 items-center gap-1">
               {image ? (
                 <Tooltip>
                   <TooltipTrigger asChild>

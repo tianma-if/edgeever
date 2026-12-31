@@ -84,9 +84,9 @@ struct StructuredTableGridView: View {
     private let rowHeight: CGFloat = 42
     private let groupHeight: CGFloat = 32
 
-    private var headerBg: Color { Color(light: 0xF4F6F8, dark: 0x18202C) }
-    private var groupBg: Color { Color(light: 0xF1F5F9, dark: 0x1A2230) }
-    private var rowAltBg: Color { Color(light: 0xFAFBFC, dark: 0x16181C) }
+    private var headerBg: Color { Color(light: 0xF4F6F8, dark: 0x222325) }
+    private var groupBg: Color { Color(light: 0xF1F5F9, dark: 0x202225) }
+    private var rowAltBg: Color { Color(light: 0xFAFBFC, dark: 0x1A1B1D) }
 
     private var rowEntries: (entries: [StructuredTableGridRowEntry], remaining: Int) {
         var entries: [StructuredTableGridRowEntry] = []
@@ -467,7 +467,7 @@ struct StructuredTableCompactListView: View {
     @State private var collapsedGroups: Set<String> = []
     @State private var rowLimit = 100
 
-    private var groupBg: Color { Color(light: 0xF1F5F9, dark: 0x1A2230) }
+    private var groupBg: Color { Color(light: 0xF1F5F9, dark: 0x202225) }
 
     private var slicedSections: [(section: StructuredTableRecordSection, visibleRecords: [StructuredTableRecord])] {
         guard let sections, !sections.isEmpty else { return [] }
@@ -650,7 +650,7 @@ struct StructuredTableBoardView: View {
     let onSelectRecord: (String) -> Void
     let onAddInLane: ([String: JSONValue]) -> Void
 
-    private var laneBg: Color { Color(light: 0xF1F5F9, dark: 0x1A2230) }
+    private var laneBg: Color { Color(light: 0xF1F5F9, dark: 0x202225) }
 
     var body: some View {
         if let board = document.boardLanes(for: view, records: records) {

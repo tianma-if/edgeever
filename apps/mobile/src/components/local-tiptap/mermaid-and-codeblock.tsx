@@ -18,8 +18,8 @@ Graph.registerConnector(MIND_MAP_CONNECTOR_NAME, mindMapConnector, true);
 let mermaidRenderSequence = 0;
 
 const getMobileMermaidThemeVariables = (theme: "light" | "dark") => {
-  const ink = theme === "dark" ? "#cbd5e1" : "#26384a";
-  const surface = theme === "dark" ? "#0f172a" : "#ffffff";
+  const ink = theme === "dark" ? "#dddddf" : "#2a3037";
+  const surface = theme === "dark" ? "#1d1e20" : "#ffffff";
   return {
     background: "transparent",
     primaryColor: surface,
