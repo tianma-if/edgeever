@@ -3,14 +3,19 @@ import { POSTER_RENDER_AVAILABLE } from "@edgeever/shared/poster-render-events";
 const INITIAL_RECONNECT_MS = 1_000;
 const MAX_RECONNECT_MS = 60_000;
 const STABLE_CONNECTION_MS = 30_000;
+const MAX_CONSECUTIVE_HANDSHAKE_FAILURES = 3;
 
 export function subscribeToPosterRenders(openSocket: () => WebSocket, drain: () => Promise<void>) {
   let socket: WebSocket | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectDelay = INITIAL_RECONNECT_MS;
+  let consecutiveHandshakeFailures = 0;
   let stopped = false;
   let draining = false;
   let wakePending = false;
+
+  const isDocumentHidden = () =>
+    typeof document !== "undefined" && document.visibilityState === "hidden";
 
   const wake = async () => {
     // A notification received during an empty claim must trigger another check.
@@ -31,7 +36,15 @@ export function subscribeToPosterRenders(openSocket: () => WebSocket, drain: () 
   };
 
   const reconnect = () => {
-    if (stopped || reconnectTimer !== undefined || navigator.onLine === false) return;
+    if (
+      stopped
+      || reconnectTimer !== undefined
+      || navigator.onLine === false
+      || isDocumentHidden()
+      || consecutiveHandshakeFailures >= MAX_CONSECUTIVE_HANDSHAKE_FAILURES
+    ) {
+      return;
+    }
     const delay = reconnectDelay * (0.75 + Math.random() * 0.25);
     reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_MS);
     reconnectTimer = setTimeout(() => {
@@ -41,11 +54,20 @@ export function subscribeToPosterRenders(openSocket: () => WebSocket, drain: () 
   };
 
   const connect = () => {
-    if (stopped || socket || navigator.onLine === false) return;
+    if (
+      stopped
+      || socket
+      || navigator.onLine === false
+      || isDocumentHidden()
+      || consecutiveHandshakeFailures >= MAX_CONSECUTIVE_HANDSHAKE_FAILURES
+    ) {
+      return;
+    }
     let connection: WebSocket;
     try {
       connection = openSocket();
     } catch {
+      consecutiveHandshakeFailures += 1;
       reconnect();
       return;
     }
@@ -54,6 +76,7 @@ export function subscribeToPosterRenders(openSocket: () => WebSocket, drain: () 
     connection.addEventListener("open", () => {
       if (socket !== connection || stopped) return;
       openedAt = Date.now();
+      consecutiveHandshakeFailures = 0;
       void wake();
     });
     connection.addEventListener("message", (event) => {
@@ -62,7 +85,11 @@ export function subscribeToPosterRenders(openSocket: () => WebSocket, drain: () 
     connection.addEventListener("close", () => {
       if (socket !== connection) return;
       socket = undefined;
-      if (openedAt && Date.now() - openedAt >= STABLE_CONNECTION_MS) reconnectDelay = INITIAL_RECONNECT_MS;
+      if (openedAt === 0) {
+        consecutiveHandshakeFailures += 1;
+      } else if (Date.now() - openedAt >= STABLE_CONNECTION_MS) {
+        reconnectDelay = INITIAL_RECONNECT_MS;
+      }
       reconnect();
     });
   };
@@ -78,15 +105,31 @@ export function subscribeToPosterRenders(openSocket: () => WebSocket, drain: () 
   const online = () => {
     cancelReconnect();
     reconnectDelay = INITIAL_RECONNECT_MS;
+    consecutiveHandshakeFailures = 0;
     connect();
+  };
+  const visibilityChange = () => {
+    if (isDocumentHidden()) {
+      cancelReconnect();
+      return;
+    }
+    if (!socket && consecutiveHandshakeFailures < MAX_CONSECUTIVE_HANDSHAKE_FAILURES) {
+      connect();
+    }
   };
   window.addEventListener("offline", offline);
   window.addEventListener("online", online);
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", visibilityChange);
+  }
   connect();
   return () => {
     stopped = true;
     window.removeEventListener("offline", offline);
     window.removeEventListener("online", online);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", visibilityChange);
+    }
     cancelReconnect();
     socket?.close();
   };

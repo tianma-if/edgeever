@@ -13,14 +13,18 @@ import {
 
 type RefreshWorkspace = (mode: WorkspaceRefreshMode) => Promise<unknown>;
 
+export const FAILED_SYNC_RETRY_DELAYS_MS = [30_000, 60_000, 120_000, 300_000] as const;
+
 export const useWorkspaceSyncLifecycle = ({
   failedSyncCount,
+  autoRetryFailedSync = true,
   backgroundRefreshKey,
   refreshWorkspace,
   runQueuedSync,
   setOnline,
 }: {
   failedSyncCount: number;
+  autoRetryFailedSync?: boolean;
   backgroundRefreshKey: string;
   refreshWorkspace: RefreshWorkspace;
   runQueuedSync: () => Promise<void>;
@@ -152,8 +156,43 @@ export const useWorkspaceSyncLifecycle = ({
   }, [backgroundRefreshKey]);
 
   useEffect(() => {
-    if (failedSyncCount === 0) return;
-    const timer = window.setInterval(() => void runQueuedSync(), 15_000);
-    return () => window.clearInterval(timer);
-  }, [failedSyncCount, runQueuedSync]);
+    if (failedSyncCount === 0 || !autoRetryFailedSync) return;
+    let cancelled = false;
+    let attempt = 0;
+    let timerId: number | null = null;
+
+    const scheduleNext = () => {
+      if (cancelled || attempt >= FAILED_SYNC_RETRY_DELAYS_MS.length) return;
+      const delay = FAILED_SYNC_RETRY_DELAYS_MS[attempt]!;
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        if (cancelled) return;
+        if (document.visibilityState === "hidden" || isBrowserOffline()) {
+          // Pause automatic retries while hidden or offline; resume on next focus/online/visibility.
+          return;
+        }
+        attempt += 1;
+        void runQueuedSyncRef.current().finally(() => {
+          scheduleNext();
+        });
+      }, delay);
+    };
+
+    const resumeWhenVisible = () => {
+      if (cancelled || document.visibilityState === "hidden" || isBrowserOffline()) return;
+      if (timerId === null && attempt < FAILED_SYNC_RETRY_DELAYS_MS.length) {
+        scheduleNext();
+      }
+    };
+
+    scheduleNext();
+    document.addEventListener("visibilitychange", resumeWhenVisible);
+    window.addEventListener("online", resumeWhenVisible);
+    return () => {
+      cancelled = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+      document.removeEventListener("visibilitychange", resumeWhenVisible);
+      window.removeEventListener("online", resumeWhenVisible);
+    };
+  }, [failedSyncCount, autoRetryFailedSync]);
 };

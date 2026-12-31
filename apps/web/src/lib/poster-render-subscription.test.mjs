@@ -61,3 +61,42 @@ test("checks once on reconnection even without a new notification", async () => 
   second.notify();
   expect(drain).toHaveBeenCalledTimes(2);
 });
+
+test("stops automatic reconnect after consecutive handshake failures without ever opening", async () => {
+  const originalSetTimeout = globalThis.setTimeout;
+  const scheduled = [];
+  globalThis.setTimeout = (fn) => {
+    scheduled.push(fn);
+    return scheduled.length;
+  };
+  try {
+    const sockets = [];
+    const openSocket = mock(() => {
+      const socket = new TestSocket();
+      sockets.push(socket);
+      return socket;
+    });
+    const drain = mock(async () => {});
+    unsubscribe = subscribeToPosterRenders(openSocket, drain);
+    expect(openSocket).toHaveBeenCalledTimes(1);
+
+    // 1st failure -> schedules retry #1
+    sockets[0].close();
+    expect(scheduled.length).toBe(1);
+    scheduled.shift()();
+    expect(openSocket).toHaveBeenCalledTimes(2);
+
+    // 2nd failure -> schedules retry #2
+    sockets[1].close();
+    expect(scheduled.length).toBe(1);
+    scheduled.shift()();
+    expect(openSocket).toHaveBeenCalledTimes(3);
+
+    // 3rd consecutive failure without ever opening -> stops reconnecting
+    sockets[2].close();
+    expect(scheduled.length).toBe(0);
+    expect(openSocket).toHaveBeenCalledTimes(3);
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});

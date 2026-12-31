@@ -503,7 +503,7 @@ export const PluginManagerCard = ({
     ),
     enabled: snapshot.extensions.length > 0 && !marketplaceQuery.isLoading,
     staleTime: 5 * 60_000,
-    refetchInterval: 30 * 60_000,
+    refetchInterval: (query) => guardedPollInterval(30 * 60_000, query.state.error),
     refetchOnWindowFocus: true,
   });
   const catalogItems = buildPluginCatalogItems(marketplaceQuery.data?.entries ?? [], snapshot.extensions);

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { runConnectorBindingNow } from "@/lib/connector-runner";
+import { guardedPollInterval } from "@/lib/poll-guard";
 
 export const useDesktopConnectorScheduler = ({
   enabled,
@@ -26,7 +27,7 @@ export const useDesktopConnectorScheduler = ({
     queryFn: () => api.listConnectors(),
     enabled: enabled && Boolean(deviceId),
     staleTime: 60 * 1_000,
-    refetchInterval: 5 * 60 * 1_000,
+    refetchInterval: (query) => guardedPollInterval(5 * 60 * 1_000, query.state.error),
     retry: false,
   });
 

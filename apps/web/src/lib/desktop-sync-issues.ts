@@ -35,6 +35,30 @@ export const toDesktopGlobalSyncIssue = (phase: DesktopSyncPhase, error: unknown
   occurredAt: new Date().toISOString(),
 });
 
+export const NON_RETRYABLE_SYNC_ERROR_CODES = new Set([
+  "api_daily_limit_exceeded",
+  "sql_daily_write_limit_exceeded",
+  "db_storage_quota_exceeded",
+  "storage_quota_exceeded",
+  "paid_plan_required",
+  "instance_read_only",
+  "tenant_suspended",
+  "tenant_deleted",
+  "unauthorized",
+  "mfa_rebind_required",
+  "http_401",
+  "http_402",
+  "http_403",
+  "http_410",
+  "http_507",
+]);
+
+export const isDesktopGlobalSyncIssueAutoRetryable = (issue: DesktopGlobalSyncIssue | null): boolean => {
+  if (!issue) return true;
+  if (!issue.errorCode) return true;
+  return !NON_RETRYABLE_SYNC_ERROR_CODES.has(issue.errorCode);
+};
+
 export const createDesktopSyncSummary = (
   status: Pick<DesktopRpcResponses["sync.status"], "pending" | "syncing" | "conflict" | "error">,
   globalIssue: DesktopGlobalSyncIssue | null,

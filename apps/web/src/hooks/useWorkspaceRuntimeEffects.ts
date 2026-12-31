@@ -71,6 +71,7 @@ type UseWorkspaceRuntimeEffectsParams = {
   pendingQuickSwitcherMemoIdRef: MutableRefObject<string | null>;
   syncSummaryTotal: number;
   syncSummaryError: number;
+  syncAutoRetryBlocked?: boolean;
   runQueuedSync: ReturnType<typeof useWorkspaceQueuedSync>["runQueuedSync"];
   setSyncSummary: ReturnType<typeof useWorkspaceQueuedSync>["setSyncSummary"];
   setIsOnline: Dispatch<SetStateAction<boolean>>;
@@ -108,6 +109,7 @@ export function useWorkspaceRuntimeEffects({
   pendingQuickSwitcherMemoIdRef,
   syncSummaryTotal,
   syncSummaryError,
+  syncAutoRetryBlocked = false,
   runQueuedSync,
   setSyncSummary,
   setIsOnline,
@@ -434,6 +436,7 @@ export function useWorkspaceRuntimeEffects({
 
   useWorkspaceSyncLifecycle({
     failedSyncCount: syncSummaryError,
+    autoRetryFailedSync: !syncAutoRetryBlocked,
     backgroundRefreshKey: localDataScope,
     refreshWorkspace: refreshWorkspaceFromServer,
     runQueuedSync,
