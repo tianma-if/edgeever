@@ -6,14 +6,12 @@ on:
     paths-ignore:
       - "**/*.md"
       - "docs/**"
-      - "marketing/video/**"
   push:
     branches:
       - main
     paths-ignore:
       - "**/*.md"
       - "docs/**"
-      - "marketing/video/**"
   workflow_dispatch:
 
 permissions:
