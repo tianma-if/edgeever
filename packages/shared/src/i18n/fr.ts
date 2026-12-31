@@ -4613,7 +4613,6 @@ export const fr = {
     sidebarOtherDownloads: "Autres téléchargements de clients",
     sidebarAndroid: "Android",
     sidebarAndroidGooglePlay: "Google Play",
-    sidebarAndroidApk: "APK direct",
     sidebarAndroidTitle: "Télécharger EdgeEver pour Android sur Google Play",
     sidebarIos: "iOS",
     sidebarIosBadge: "App Store",

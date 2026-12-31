@@ -4413,7 +4413,6 @@ export const ja = {
     sidebarOtherDownloads: "その他のクライアントダウンロード",
     sidebarAndroid: "Android",
     sidebarAndroidGooglePlay: "Google Play",
-    sidebarAndroidApk: "APK 直接ダウンロード",
     sidebarAndroidTitle: "Google Play から Android 向け EdgeEver をダウンロード",
     sidebarIos: "iOS",
     sidebarIosBadge: "App Store",

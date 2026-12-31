@@ -4413,7 +4413,6 @@ export const pl = {
     sidebarOtherDownloads: "Pobierz inne aplikacje",
     sidebarAndroid: "Android",
     sidebarAndroidGooglePlay: "Google Play",
-    sidebarAndroidApk: "Plik APK",
     sidebarAndroidTitle: "Pobierz EdgeEver na Androida z Google Play",
     sidebarIos: "iOS",
     sidebarIosBadge: "App Store",

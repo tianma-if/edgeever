@@ -4423,7 +4423,6 @@ export const zhCN = {
     sidebarOtherDownloads: "其他客户端下载",
     sidebarAndroid: "Android",
     sidebarAndroidGooglePlay: "Google Play",
-    sidebarAndroidApk: "APK 下载",
     sidebarAndroidTitle: "在 Google Play 下载 EdgeEver 安卓端",
     sidebarIos: "iOS",
     sidebarIosBadge: "App Store",

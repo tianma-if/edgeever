@@ -1,13 +1,12 @@
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Download, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
 const DESKTOP_DOWNLOAD_URL = "https://github.com/tianma-if/edgeever/releases/latest";
 const ANDROID_PLAY_URL = "https://play.google.com/store/apps/details?id=org.edgeever.mobile";
-const ANDROID_APK_URL = "https://github.com/tianma-if/edgeever/releases/latest";
 const IOS_DOWNLOAD_URL = "https://apps.apple.com/us/app/edgeever/id6792625631";
 const CHROMIUM_CLIPPER_URL = "https://chromewebstore.google.com/detail/edgeever-web-clipper/gjadpfmanienmlofajibkfkkpfdkclgo";
 const FIREFOX_CLIPPER_URL = "https://addons.mozilla.org/firefox/addon/edgeever-web-clipper/";
@@ -163,25 +162,6 @@ export const ClientDownloadLinks = () => {
           </div>
           <div className="flex shrink-0 items-center gap-1 text-slate-400 group-hover:text-slate-600 ">
             <span className="text-xs">{t("pwa.sidebarAndroidGooglePlay") || "Google Play"}</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </div>
-        </a>
-      </DropdownMenuItem>
-      <DropdownMenuItem asChild>
-        <a
-          href={ANDROID_APK_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="group flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2 py-1.5 text-sm text-slate-700 outline-none transition-colors hover:bg-slate-100 hover:text-slate-900 focus:bg-slate-100 focus:text-slate-900   "
-        >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <BrandIconContainer>
-              <Download className="h-3.5 w-3.5 text-slate-700" />
-            </BrandIconContainer>
-            <span className="truncate font-medium">{t("pwa.sidebarAndroidApk") || "APK 下载"}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1 text-slate-400 group-hover:text-slate-600 ">
-            <span className="text-xs">Releases</span>
             <ExternalLink className="h-3.5 w-3.5" />
           </div>
         </a>

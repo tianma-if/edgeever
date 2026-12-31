@@ -224,6 +224,13 @@ describe("NotebookPane client downloads", () => {
     expect(downloads).toContain("<ChromeIcon />");
     expect(downloads).not.toContain('src="/icons/platforms/');
   });
+
+  test("directs Android downloads to Google Play without a separate APK menu item", () => {
+    expect(downloads).toContain("ANDROID_PLAY_URL");
+    expect(downloads).toContain('t("pwa.sidebarAndroidGooglePlay")');
+    expect(downloads).not.toContain("ANDROID_APK_URL");
+    expect(downloads).not.toContain("sidebarAndroidApk");
+  });
 });
 
 const CLICK_GUARD = `                      aria-disabled="true"

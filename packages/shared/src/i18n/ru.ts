@@ -4424,7 +4424,6 @@ export const ru = {
     sidebarOtherDownloads: "Другие загрузки клиентов",
     sidebarAndroid: "Android",
     sidebarAndroidGooglePlay: "Google Play",
-    sidebarAndroidApk: "Прямой APK",
     sidebarAndroidTitle: "Скачать EdgeEver для Android из Google Play",
     sidebarIos: "iOS",
     sidebarIosBadge: "App Store",
