@@ -104,7 +104,7 @@ export const McpFeedbackBanner = ({
       className={cn(
         "flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs leading-5",
         isError
-          ? "border-rose-200/90 bg-rose-50/80 text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/35 dark:text-rose-200"
+          ? "border-rose-200/90 bg-rose-50/80 text-rose-700"
           : "border-slate-200 bg-card text-slate-600",
         className,
       )}

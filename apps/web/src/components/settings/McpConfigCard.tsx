@@ -345,7 +345,7 @@ const TokenEditDialog = ({ token, availableScopes, notebooks, error, isSaving, o
             <NotebookGrantEditor notebooks={notebooks} draft={draft} onChange={setDraft} idPrefix="token-edit" />
           ) : null}
           {error ? (
-            <p className="flex items-start gap-1.5 text-xs leading-5 text-rose-600 dark:text-rose-300" role="alert">
+            <p className="flex items-start gap-1.5 text-xs leading-5 text-rose-600" role="alert">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span className="break-words">{error}</span>
             </p>

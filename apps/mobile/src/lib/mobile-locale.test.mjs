@@ -71,6 +71,7 @@ describe("mobile locale translation", () => {
   test("prefers specific shared templates over broader mobile-only templates", () => {
     expect(translateMobileText("永久删除 3 条笔记", "en-US")).toBe("Delete 3 notes permanently");
     expect(translateMobileText("当前：Inbox，3 条笔记", "en-US")).toBe("Current: Inbox, 3 notes");
+    expect(translateMobileText("未匹配文案（括号详情）", "en-US")).toBe("未匹配文案（括号详情）");
   });
 
   test("translates the mixed English explanations from the Android locale report", () => {
