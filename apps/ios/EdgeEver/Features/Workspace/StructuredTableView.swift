@@ -675,7 +675,7 @@ struct StructuredTableRecordEditorSheet: View {
                         ForEach(attachments) { item in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.filename)
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(AppTheme.title)
                                 if let raw = item.sourceModifiedAt,
                                    let parsed = StructuredTableDocument.parseISO8601Date(raw)
                                 {

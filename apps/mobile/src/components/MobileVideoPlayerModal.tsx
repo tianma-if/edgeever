@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
   },
   primaryButtonText: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 14,
     fontWeight: "700",
   },

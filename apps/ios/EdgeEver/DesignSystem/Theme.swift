@@ -25,8 +25,9 @@ enum AppTheme {
     static let meta = Color(light: 0x334155, dark: 0xDDDDDF)
     static let muted = Color(light: 0x94A3B8, dark: 0x949598)
     static let slate = Color(light: 0x475569, dark: 0xDDDDDF)
-    static let filterActive = Color(light: 0x334155, dark: 0x484A4C)
-    static let switchTint = Color(light: 0x334155, dark: 0x64748B)
+    static let filterActive = Color(light: 0x525252, dark: 0x484A4C)
+    static let switchTint = Color(light: 0x525252, dark: 0x64748B)
+    static let avatarSurface = Color(light: 0xE8ECF0, dark: 0x323437)
 
     // Brand & Actions
     /// Desktop create-memo button gradient (`linear-gradient(135deg, #36d98e, #12c578)`).
@@ -41,8 +42,8 @@ enum AppTheme {
     static let newNoteAction = Color(light: 0x12C578, dark: 0x36D98E)
     static let bottomTabActive = Color(light: 0x12C578, dark: 0x36D98E)
     static let newNoteFabShadow = Color(light: 0x2A3037, dark: 0x000000).opacity(0.18)
-    /// Neutral charcoal primary action fill for non-brand controls.
-    static let charcoalAction = Color(light: 0x2A3037, dark: 0xE8EAED)
+    /// Neutral charcoal primary action fill for non-brand controls (aligned with Web `bg-primary/85`).
+    static let charcoalAction = Color(light: 0x45494E, dark: 0xE8EAED)
 
     static let accent = Color(light: 0x2A3037, dark: 0xE8EAED)
     static let accentStrong = Color(light: 0x2A3037, dark: 0xDDDDDF)
@@ -52,8 +53,8 @@ enum AppTheme {
     static let accentText = Color(light: 0x2A3037, dark: 0xDDDDDF)
     static let danger = Color(light: 0xDC2626, dark: 0xFCA5A5)
     static let dangerStrong = Color(light: 0x9F1239, dark: 0xFDA4AF)
-    static let accentAction = Color(light: 0x2A3037, dark: 0xE8EAED)
-    static let signInAction = Color(light: 0x2A3037, dark: 0xE8EAED)
+    static let accentAction = Color(light: 0x45494E, dark: 0xE8EAED)
+    static let signInAction = Color(light: 0x45494E, dark: 0xE8EAED)
     static let dangerAction = Color(light: 0xBE123C, dark: 0x9F1239)
     static let dangerSurface = Color(light: 0xFFF1F2, dark: 0x4C0519)
     static let dangerBorder = Color(light: 0xFECDD3, dark: 0x9F1239)
@@ -65,7 +66,7 @@ enum AppTheme {
 
     // First-sync progress / error (Android memoSync* + memoListLoading* / memoListError*)
     static let syncProgressTrack = Color(light: 0xE2E8F0, dark: 0x27282A)
-    static let syncProgressFill = Color(light: 0x2A3037, dark: 0xE8EAED)
+    static let syncProgressFill = Color(light: 0x45494E, dark: 0xE8EAED)
     static let syncErrorBackground = Color(light: 0xFFFBEB, dark: 0x451A03)
     static let syncErrorBorder = Color(light: 0xFCD34D, dark: 0x92400E)
     static let syncErrorTitle = Color(light: 0x451A03, dark: 0xFEF3C7)

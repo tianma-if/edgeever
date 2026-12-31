@@ -718,7 +718,7 @@ const baseLoginStyles = StyleSheet.create({
   },
   button: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 12,
     justifyContent: "center",
     minHeight: 48,

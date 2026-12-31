@@ -351,7 +351,7 @@ struct ResourceVideoPlayerHost: View {
                             } label: {
                                 Text(env.preferences.t("重试", en: "Retry", pl: "Ponów"))
                                     .font(.system(size: 14, weight: .bold))
-                                    .foregroundStyle(.black)
+                                    .foregroundStyle(Color(hex: 0x2A3037))
                                     .frame(minWidth: 96, minHeight: 40)
                                     .background(Color.white, in: RoundedRectangle(cornerRadius: 10))
                             }
