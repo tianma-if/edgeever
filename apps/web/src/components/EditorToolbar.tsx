@@ -62,6 +62,7 @@ import {
   rememberCodeBlockLanguage,
 } from "@/lib/code-block";
 import { EditorTableMenu } from "@/components/EditorTableMenu";
+import { EditorTextStyleControls } from "@/components/editor/EditorTextStyleControls";
 import { wrapIndentedParagraphInList } from "@/lib/editor-shortcuts";
 import {
   MARKDOWN_THEME_PREFERENCES,
@@ -557,6 +558,7 @@ export const EditorToolbar = ({
           >
             <Code2 className="h-4 w-4" />
           </EditorToolbarButton>
+          <EditorTextStyleControls editor={editor} disabled={disabled} />
 
           <MemoEditorToolbarDivider className="hidden sm:block" />
           <EditorToolbarButton

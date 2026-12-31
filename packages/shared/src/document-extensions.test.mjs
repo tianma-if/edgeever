@@ -44,6 +44,57 @@ describe("shared document extensions", () => {
     expect(names).toContain(BOOKMARK_CARD_NODE_TYPE);
     expect(names).toContain(EMBEDDED_CANVAS_NODE_TYPE);
     expect(names).toContain("markdown");
+    expect(names).toContain("textStyle");
+    expect(names).toContain("fontSize");
+    expect(names).toContain("color");
+    expect(names).toContain("backgroundColor");
+  });
+
+  test("keeps text styles in JSON but out of the Markdown copy", () => {
+    const doc = {
+      type: "doc",
+      content: [{
+        type: "paragraph",
+        content: [
+          { type: "text", text: "plain " },
+          { type: "text", text: "red", marks: [{ type: "textStyle", attrs: { color: "#dc2626", fontSize: "1.25em" } }] },
+          { type: "text", text: " bold", marks: [{ type: "bold" }] },
+        ],
+      }],
+    };
+
+    expect(docToMarkdown(doc)).toBe("plain red **bold**");
+  });
+
+  test("keeps the marks around styled text intact across a Markdown round trip", () => {
+    // The #444 review boundary: plain text right before red, bold text must not turn
+    // "**" into literal text the way an inline <span> inside Markdown did.
+    const styled = {
+      type: "doc",
+      content: [{
+        type: "paragraph",
+        content: [
+          { type: "text", text: "aaa" },
+          { type: "text", text: "bbb", marks: [{ type: "bold" }, { type: "textStyle", attrs: { color: "#dc2626" } }] },
+          { type: "text", text: "ccc", marks: [{ type: "italic" }, { type: "textStyle", attrs: { backgroundColor: "rgba(250, 204, 21, 0.25)" } }] },
+        ],
+      }],
+    };
+
+    const markdown = docToMarkdown(styled);
+    expect(markdown).toBe("aaa**bbb***ccc*");
+    // Only the JSON document carries the style; the Markdown copy keeps every other mark.
+    expect(markdownToDoc(markdown)).toEqual({
+      type: "doc",
+      content: [{
+        type: "paragraph",
+        content: [
+          { type: "text", text: "aaa" },
+          { type: "text", text: "bbb", marks: [{ type: "bold" }] },
+          { type: "text", text: "ccc", marks: [{ type: "italic" }] },
+        ],
+      }],
+    });
   });
 
   test("round-trips merge dividers and formulas through the codec factory", () => {

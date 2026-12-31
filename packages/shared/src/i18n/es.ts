@@ -4040,7 +4040,15 @@ export const es = {
     "noteLink": "Vincular nota",
     "externalLink": "Insertar enlace",
     "externalLinkEdit": "Editar enlace",
-    "externalLinkShortcut": "Insertar enlace (Ctrl/⌘K)"
+    "externalLinkShortcut": "Insertar enlace (Ctrl/⌘K)",
+    "textStyle": "Estilo del texto",
+    "increaseFontSize": "Aumentar el tamaño de la letra",
+    "decreaseFontSize": "Reducir el tamaño de la letra",
+    "textColor": "Color del texto",
+    "textBackgroundColor": "Color de fondo",
+    "textStyleSelectionHint": "Selecciona primero el texto al que aplicar el formato",
+    "textStyleDefault": "Predeterminado",
+    "textStyleCustomColor": "Color personalizado"
   },
   "externalLinkDialog": {
     "title": "Insertar enlace",

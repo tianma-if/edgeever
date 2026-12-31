@@ -7,6 +7,7 @@ import { VIDEO_EMBED_NODE_TYPE } from "./video-embed";
 import { EMBEDDED_CANVAS_NODE_TYPE } from "./embedded-canvas";
 import { BOOKMARK_CARD_NODE_TYPE } from "./bookmark-card";
 import { EMPTY_EXTERNAL_LINK_NODE_TYPE } from "./empty-external-link";
+import { TEXT_STYLE_MARK_TYPE } from "./editor-text-style";
 import type { SupportedLocale } from "./i18n/locales";
 
 export const UNSUPPORTED_BLOCK_NODE_TYPE = "edgeeverUnsupportedBlock" as const;
@@ -58,8 +59,13 @@ export const NATIVE_EDITOR_MARK_TYPES = new Set<string>([
   "underline",
   "code",
   "link",
+  // Font size and colors come from the web toolbar; native editors render them read-only.
+  TEXT_STYLE_MARK_TYPE,
   UNSUPPORTED_MARK_TYPE,
 ]);
+
+/** Rendered natively, but font size and colors have no Markdown form. */
+const MARKDOWN_PROJECTION_DROPPED_MARK_TYPES = new Set<string>([TEXT_STYLE_MARK_TYPE]);
 
 const MARKDOWN_EDITOR_NODE_TYPES = new Set<string>([
   ...NATIVE_EDITOR_NODE_TYPES,
@@ -317,7 +323,9 @@ export const projectNativeUnknownContentForMarkdown = (doc: TiptapDoc): TiptapDo
       const textNode = node;
       return {
         ...textNode,
-        marks: textNode.marks?.filter((mark) => NATIVE_EDITOR_MARK_TYPES.has(mark.type) && mark.type !== UNSUPPORTED_MARK_TYPE),
+        marks: textNode.marks?.filter((mark) => NATIVE_EDITOR_MARK_TYPES.has(mark.type)
+          && mark.type !== UNSUPPORTED_MARK_TYPE
+          && !MARKDOWN_PROJECTION_DROPPED_MARK_TYPES.has(mark.type)),
       };
     }
     if (!MARKDOWN_EDITOR_NODE_TYPES.has(node.type) || FALLBACK_NODE_TYPES.has(node.type)) {
