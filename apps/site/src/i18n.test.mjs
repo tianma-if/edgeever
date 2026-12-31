@@ -105,7 +105,52 @@ describe("site locale routing", () => {
       "SoftwareApplication",
     ]);
     const appNode = homeGraph[2];
-    expect(appNode.offers).toEqual({ "@type": "Offer", price: "0", priceCurrency: "USD" });
+    expect(appNode.offers).toEqual([
+      {
+        "@type": "Offer",
+        name: "Open-Source Self-Hosted (AGPL-3.0)",
+        price: "0",
+        priceCurrency: "USD",
+        url: "https://edgeever.org/en/",
+      },
+      {
+        "@type": "Offer",
+        name: "EdgeEver Cloud Pro",
+        price: "48",
+        priceCurrency: "USD",
+        url: "https://edgeever.org/en/pricing/",
+      },
+      {
+        "@type": "Offer",
+        name: "EdgeEver Cloud Ultra",
+        price: "96",
+        priceCurrency: "USD",
+        url: "https://edgeever.org/en/pricing/",
+      },
+    ]);
+    expect(buildHomeJsonLd("zh-CN")[2].offers).toEqual([
+      {
+        "@type": "Offer",
+        name: "开源自托管（AGPL-3.0）",
+        price: "0",
+        priceCurrency: "USD",
+        url: "https://edgeever.org/",
+      },
+      {
+        "@type": "Offer",
+        name: "EdgeEver Cloud Pro",
+        price: "128",
+        priceCurrency: "CNY",
+        url: "https://edgeever.org/pricing/",
+      },
+      {
+        "@type": "Offer",
+        name: "EdgeEver Cloud Ultra",
+        price: "258",
+        priceCurrency: "CNY",
+        url: "https://edgeever.org/pricing/",
+      },
+    ]);
     expect(appNode.license).toBe("https://www.gnu.org/licenses/agpl-3.0.en.html");
 
     const breadcrumb = buildBreadcrumbList("en-US", [{ name: "Blog", path: "/en/blog/" }]);

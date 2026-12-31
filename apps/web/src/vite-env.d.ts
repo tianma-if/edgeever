@@ -384,6 +384,7 @@ interface EdgeEverDesktopBridge {
     attachments?: Array<{ filename: string; mediaType: string; dataBase64: string }>;
     noteAccess?: boolean;
     allowPermissions?: boolean;
+    ephemeral?: boolean;
     configValues?: DesktopAcpConfigValues;
   }): Promise<{ requestId: string; rejectedAttachments?: Array<{ filename: string; reason: string }> }>;
   cancelAcp?(requestId: string): Promise<{ ok: true }>;
