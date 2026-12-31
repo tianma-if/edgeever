@@ -4159,6 +4159,13 @@ export const enUS = {
   mcp: {
     copyToken: "Copy token",
     copyConfig: "Copy MCP config",
+    rotateToken: "Rotate token",
+    rotateTokenDisabled: "Expired or revoked tokens cannot be rotated",
+    rotateConfirmTitle: "Rotate token “{{name}}”?",
+    rotateConfirmDescription: "The old token stops working immediately. Update every integration that uses it. This action cannot be undone.",
+    rotateConfirmLabel: "Rotate token",
+    rotateTokenSuccess: "Token rotated. Copy the new token or MCP config now.",
+    rotateTokenError: "Could not rotate the token. Try again.",
     bearerPlaceholder: "Bearer my-created-token",
     title: "API tokens & MCP configuration",
     example: "Example config",

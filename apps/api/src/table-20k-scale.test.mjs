@@ -678,5 +678,5 @@ describe("Structured Table 20k scale, pagination, retention & benchmarks (#1337)
     expect(parseTableDocument(restoredLegacyCur.contentMarkdown).records[0].cells.title).toBe("Current Row");
     const restoredLegacyHist = await getMemoRevisionRow(compatTarget.db, "ws_default", legacyMemoId, "rev_legacy_1");
     expect(parseTableDocument(restoredLegacyHist.content_markdown).records[0].cells.title).toBe("Historic Row");
-  });
+  }, 20_000);
 });

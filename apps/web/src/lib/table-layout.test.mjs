@@ -6,6 +6,10 @@ const globals = readGlobalsCss();
 const mobileEditor = readFileSync(new URL("../styles/mobile-markdown-editor.css", import.meta.url), "utf8");
 const iosEditor = readFileSync(new URL("../../../ios/EditorSource/src/styles.css", import.meta.url), "utf8");
 const htmlExport = readFileSync(new URL("../styles/note-html-export.css", import.meta.url), "utf8");
+const noteProse = readFileSync(new URL("../styles/note-prose.css", import.meta.url), "utf8");
+const editorThemeBase = readFileSync(new URL("../styles/editor-themes/base.css", import.meta.url), "utf8");
+const publishLayout = readFileSync(new URL("../styles/publish-layout.css", import.meta.url), "utf8");
+const androidEditor = readFileSync(new URL("../../../mobile/src/components/LocalTiptapEditor.tsx", import.meta.url), "utf8");
 
 describe("responsive table layout contracts", () => {
   test("globals.css sizes tables with up to 8 columns by content on wide containers without per-cell :has()", () => {
@@ -87,5 +91,16 @@ describe("responsive table layout contracts", () => {
     expect(globals).toContain("overflow-wrap: break-word;\n  word-break: normal;");
     expect(globals).not.toContain("overflow-wrap: anywhere;");
     expect(globals).toMatch(/\.ProseMirror th,\s*\.markdown-content th\s*\{[\s\S]*?word-break:\s*keep-all;/);
+  });
+
+  test("markdown tables omit row hover highlighting and align zebra striping below header rows", () => {
+    for (const css of [globals, noteProse, editorThemeBase, publishLayout, mobileEditor, iosEditor, androidEditor]) {
+      expect(css).not.toContain("tbody tr:hover");
+    }
+
+    expect(globals).toContain(".ProseMirror tbody:where(:has(> tr:first-child > th)) > tr:nth-child(2n+3) > td");
+    expect(globals).toContain("background: #fafafa;");
+    expect(globals).not.toContain("background: #f1f5f9;");
+    expect(globals).toContain("background: rgb(255 255 255 / 0.03);");
   });
 });

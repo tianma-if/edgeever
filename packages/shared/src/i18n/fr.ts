@@ -4372,6 +4372,13 @@ export const fr = {
   mcp: {
     copyToken: "Copier le jeton",
     copyConfig: "Copier la configuration MCP",
+    rotateToken: "Renouveler le jeton",
+    rotateTokenDisabled: "Les jetons expirés ou révoqués ne peuvent pas être renouvelés",
+    rotateConfirmTitle: "Renouveler le jeton « {{name}} » ?",
+    rotateConfirmDescription: "L'ancien jeton cesse de fonctionner immédiatement. Mettez à jour toutes les intégrations qui l'utilisent. Cette action est irréversible.",
+    rotateConfirmLabel: "Renouveler le jeton",
+    rotateTokenSuccess: "Jeton renouvelé. Copiez maintenant le nouveau jeton ou la configuration MCP.",
+    rotateTokenError: "Impossible de renouveler le jeton. Réessayez.",
     bearerPlaceholder: "Bearer my-created-token",
     title: "Jetons d'API et configuration MCP",
     example: "Exemple de configuration",

@@ -198,6 +198,62 @@ export const registerApiTokenRoutes = (
     },
   );
 
+  app.post("/api/v1/api-tokens/:id/rotate", async (context) => {
+    const userOnly = requireUser(context);
+    if (userOnly) return userOnly;
+
+    const id = context.req.param("id");
+    const workspaceId = getWorkspaceId(context);
+    const current = await getApiTokenRow(context.env.storage.db, id, workspaceId);
+    if (!current) return notFound(context, "API token not found");
+    if (!current.token_hash) {
+      return apiError(context, "api_token_conflict", "API token is no longer active.", 409);
+    }
+
+    const token = `${API_TOKEN_PREFIX}_${randomToken(API_TOKEN_BYTES)}`;
+    const tokenHash = await dependencies.sha256(token);
+    const encryptedToken = await encryptApiTokenValue(token, id, context.env);
+    const now = isoNow();
+    const actor = getAuditActor(context);
+    const results = await context.env.storage.db.batch([
+      context.env.storage.db.prepare(
+        `UPDATE api_tokens
+         SET token_hash = ?, token_value = NULL, token_value_encrypted = ?, last_used_at = NULL
+         WHERE id = ? AND workspace_id = ? AND token_hash = ? AND is_revoked = 0
+           AND (expires_at IS NULL OR expires_at > ?)`,
+      ).bind(tokenHash, encryptedToken, id, workspaceId, current.token_hash, now),
+      context.env.storage.db.prepare(
+        `INSERT INTO audit_events (id, actor_type, actor_id, action, entity_type, entity_id, metadata_json, created_at)
+         SELECT ?, ?, ?, 'api_token.rotate', 'api_token', ?, ?, ? WHERE changes() > 0`,
+      ).bind(
+        createId("audit"),
+        actor.actorType,
+        actor.actorId,
+        id,
+        JSON.stringify({}),
+        now,
+      ),
+    ]);
+    if (!(Number(results.at(-1)?.meta.changes) > 0)) {
+      return apiError(context, "api_token_conflict", "API token is expired, revoked, or changed.", 409);
+    }
+
+    const row = await getApiTokenRow(context.env.storage.db, id, workspaceId);
+    if (!row) return notFound(context, "API token not found");
+    if (
+      !row.token_hash
+      || row.token_hash !== tokenHash
+      || Boolean(row.is_revoked)
+      || (row.expires_at !== null && row.expires_at <= now)
+    ) {
+      return apiError(context, "api_token_conflict", "API token is expired, revoked, or changed.", 409);
+    }
+    return context.json(
+      { token, apiToken: mapApiToken(row, encryptedToken ? token : null) } satisfies CreatedApiToken,
+      200,
+    );
+  });
+
   app.patch(
     "/api/v1/api-tokens/:id",
     zValidator("json", ApiTokenUpdateSchema),

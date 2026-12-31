@@ -17,19 +17,25 @@ afterEach(async () => {
 const fixture = async ({ legacyPublication = false } = {}) => {
   const sqlite = new Database(":memory:");
   // Start from the previous schema with real private resources, then upgrade.
-  for (const path of globSync("migrations/*.sql").sort()) {
-    if (path < "migrations/0094") sqlite.exec(readFileSync(path, "utf8"));
+  const migrationPaths = globSync("migrations/*.sql").sort();
+  const publishImagesMigration = "migrations/0094_publish_images.sql";
+  const animatedImagesMigration = "migrations/0095_publish_animated_images.sql";
+  for (const path of migrationPaths) {
+    if (path < publishImagesMigration) sqlite.exec(readFileSync(path, "utf8"));
   }
   sqlite.exec(`INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_publish', 'Publish', 1), ('ws_other', 'Other', 1);
     INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_publish', 'ws_publish', 'Private');
     INSERT INTO memos (id, workspace_id, notebook_id, title) VALUES ('memo_private', 'ws_publish', 'nb_publish', 'Private');
     INSERT INTO resources (id, memo_id, object_key, kind, mime_type) VALUES ('res_private', 'memo_private', 'private/image.png', 'image', 'image/png');`);
-  sqlite.exec(readFileSync("migrations/0094_publish_images.sql", "utf8"));
+  sqlite.exec(readFileSync(publishImagesMigration, "utf8"));
   if (legacyPublication) sqlite.query(`INSERT INTO publish_images
     (token, workspace_id, sha256, object_key, storage_config_id, mime_type, byte_size, created_at)
     VALUES (?, 'ws_publish', 'legacy-hash', 'legacy/published.png', 'builtin', 'image/png', ?, '2026-11-15')`)
     .run('L'.repeat(43), png.byteLength);
-  sqlite.exec(readFileSync("migrations/0095_publish_animated_images.sql", "utf8"));
+  sqlite.exec(readFileSync(animatedImagesMigration, "utf8"));
+  for (const path of migrationPaths) {
+    if (path > animatedImagesMigration) sqlite.exec(readFileSync(path, "utf8"));
+  }
   const directory = await mkdtemp(`${tmpdir()}/edgeever-publish-`);
   fixtures.push({ sqlite, directory });
   const storage = createSelfHostedStorageAdapter(sqlite, directory);

@@ -4372,6 +4372,13 @@ export const es = {
   "mcp": {
     "copyToken": "Copiar token",
     "copyConfig": "Copiar configuración de MCP",
+    "rotateToken": "Rotar token",
+    "rotateTokenDisabled": "Los tokens caducados o revocados no se pueden rotar",
+    "rotateConfirmTitle": "¿Rotar el token “{{name}}”?",
+    "rotateConfirmDescription": "El token anterior dejará de funcionar de inmediato. Actualiza todas las integraciones que lo usen. Esta acción no se puede deshacer.",
+    "rotateConfirmLabel": "Rotar token",
+    "rotateTokenSuccess": "Token rotado. Ahora puedes copiar el nuevo token o la configuración de MCP.",
+    "rotateTokenError": "No se pudo rotar el token. Inténtalo de nuevo.",
     "bearerPlaceholder": "Bearer mi-token-creado",
     "title": "Tokens de API y configuración de MCP",
     "example": "Configuración de ejemplo",

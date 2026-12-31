@@ -4183,6 +4183,13 @@ export const ru = {
   mcp: {
     copyToken: "Копировать токен",
     copyConfig: "Копировать конфигурацию MCP",
+    rotateToken: "Обновить токен",
+    rotateTokenDisabled: "Просроченные или отозванные токены нельзя обновить",
+    rotateConfirmTitle: "Обновить токен «{{name}}»?",
+    rotateConfirmDescription: "Старый токен сразу перестанет работать. Обновите все интеграции, которые его используют. Это действие нельзя отменить.",
+    rotateConfirmLabel: "Обновить токен",
+    rotateTokenSuccess: "Токен обновлён. Теперь можно скопировать новый токен или конфигурацию MCP.",
+    rotateTokenError: "Не удалось обновить токен. Попробуйте ещё раз.",
     bearerPlaceholder: "Bearer мой-токен",
     title: "API-токены и конфигурация MCP",
     example: "Пример конфигурации",
