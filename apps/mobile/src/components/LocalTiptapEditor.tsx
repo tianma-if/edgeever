@@ -836,14 +836,13 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     overflow-wrap: break-word;
     word-break: normal;
     line-height: 1.45;
-    transition: background-color 120ms ease;
   }
   .edgeever-editor-content th { background: ${theme === "dark" ? "#1d1e20" : "#f7f8fa"}; color: ${theme === "dark" ? "#f2f2f2" : "#2a3037"}; font-size: 1em; font-weight: 600; word-break: keep-all; }
   .edgeever-editor-content table:not(:has([rowspan])) th:last-child, .edgeever-editor-content table:not(:has([rowspan])) td:last-child { border-right: 0; }
   .edgeever-editor-content table:not(:has([rowspan])) tr:last-child th, .edgeever-editor-content table:not(:has([rowspan])) tr:last-child td { border-bottom: 0; }
   .edgeever-editor-content table:has([rowspan]) { margin-bottom: -1px; }
-  .edgeever-editor-content tbody tr:nth-child(even) td { background: ${theme === "dark" ? "rgba(255, 255, 255, 0.025)" : "#fafafa"}; }
-  .edgeever-editor-content tbody tr:hover td { background: ${theme === "dark" ? "#1d1e20" : "#f3f5f8"}; }
+  .edgeever-editor-content tbody:where(:has(> tr:first-child > th)) > tr:nth-child(2n+3) > td,
+  .edgeever-editor-content tbody:where(:not(:has(> tr:first-child > th))) > tr:nth-child(even) > td { background: ${theme === "dark" ? "rgba(255, 255, 255, 0.025)" : "#fafafa"}; }
   .edgeever-editor-content th p, .edgeever-editor-content td p { margin: 0; }
   ${PHONE_IMAGE_FILL_CSS}
 `;

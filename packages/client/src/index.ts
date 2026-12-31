@@ -402,6 +402,11 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         body: JSON.stringify(payload),
       }),
 
+    rotateApiToken: (tokenId: string) =>
+      request<CreatedApiToken>(`/api/v1/api-tokens/${encodeURIComponent(tokenId)}/rotate`, {
+        method: "POST",
+      }),
+
     revokeApiToken: (tokenId: string) =>
       request<{ ok: true }>(`/api/v1/api-tokens/${encodeURIComponent(tokenId)}`, {
         method: "DELETE",

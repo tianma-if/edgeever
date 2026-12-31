@@ -229,9 +229,14 @@ try {
   for (const { fixture, memo } of notes) {
     assert.equal(fixture.value(await context[fixture.api].get(memo.id)), "Desktop offline");
     const history = (await client.listMemoRevisions(memo.id)).revisions;
-    // Server history uses an existing five-minute snapshot interval. Verify
-    // the original recoverable snapshot, without requiring every intermediate save.
-    assert.ok(history.some(revision => revision.contentMarkdown === memo.contentMarkdown));
+    // Structured tables omit legacy memo_revisions snapshots (#1337) to keep
+    // large tables lightweight; other structured note types keep the original
+    // recoverable snapshot without requiring every intermediate save.
+    if (fixture.api === "tables") {
+      assert.equal(history.length, 0);
+    } else {
+      assert.ok(history.some(revision => revision.contentMarkdown === memo.contentMarkdown));
+    }
   }
   checked.push("native desktop offline persistence + restart + real API upload + Web download + history");
 
