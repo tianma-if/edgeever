@@ -13,7 +13,11 @@ assert.match(serviceWorker, /caches\.delete/, "Cleanup service worker must clear
 assert.match(serviceWorker, /self\.registration\.unregister\(\)/, "Cleanup service worker must unregister itself");
 assert.doesNotMatch(serviceWorker, /precacheAndRoute|workbox|NavigationRoute|PrecacheFallbackPlugin/, "Retired PWA must not ship Workbox precaching or navigation routing");
 assert.match(staticHeaders, /\/sw\.js\s+Cache-Control: no-cache, no-store, must-revalidate/, "Service worker cleanup script must not use stale browser cache");
-assert.match(staticHeaders, /\/assets\/\*\s+Cache-Control: public, max-age=31536000, immutable/, "Fingerprinted assets must use immutable browser caching");
+assert.doesNotMatch(
+  staticHeaders,
+  /\/assets\/\*\s+Cache-Control:[^\n]*immutable/,
+  "Static _headers must not mark /assets/* immutable so 404 responses cannot poison browser/CDN caches",
+);
 const modulePreloads = indexHtml.match(/<link rel="modulepreload"[^>]+>/g)?.join("\n") ?? "";
 const initialOptionalPattern = /vendor-code-highlight|vendor-D3|beautiful-mermaid|vendor-(?:mermaid|tiptap|prosemirror|floating|codemirror|x6|infographic|excalidraw|streamdown)|vendor~(?:wasm|emacs-lisp)-|ui-primitives|mermaid\.core|[^"']*Diagram(?:EditorPane)?-/;
 assert.doesNotMatch(modulePreloads, initialOptionalPattern, "Optional editor and diagram chunks must remain out of the initial HTML modulepreload list");
