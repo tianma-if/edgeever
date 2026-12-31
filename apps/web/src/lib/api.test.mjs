@@ -319,13 +319,20 @@ describe("desktop instance setup", () => {
     expect(storage.get(DESKTOP_API_BASE_URL_STORAGE_KEY)).toBe("https://notes.example.com");
   });
 
-  test("maps the App Review demo alias to the public instance", async () => {
+  test("treats demo as a normal hostname without the retired App Review alias", async () => {
     calls.length = 0;
     const saving = saveDesktopApiBaseUrl("demo");
     await Promise.resolve();
-    expect(calls).toEqual([["bridge:start", "https://demo.edgeever.org"]]);
+    expect(calls).toEqual([["bridge:start", "https://demo"]]);
     completeSave();
-    await expect(saving).resolves.toBe("https://demo.edgeever.org");
+    await expect(saving).resolves.toBe("https://demo");
+    expect(calls).toEqual([
+      ["bridge:start", "https://demo"],
+      ["bridge:complete", "https://demo"],
+      ["storage", "https://demo"],
+    ]);
+    expect(storage.get(DESKTOP_API_BASE_URL_STORAGE_KEY)).toBe("https://demo");
+    expect(getConfiguredDesktopApiBaseUrl()).toBe("https://demo");
   });
 
   test("prefixes https when the instance host has no protocol", async () => {
