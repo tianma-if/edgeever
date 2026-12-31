@@ -14,7 +14,7 @@ import {
 } from "./workspace-refresh.ts";
 
 describe("refreshWorkspaceData", () => {
-  it("uses a fixed 30-second delay for uploading memo edits", () => {
+  it("retains the 30-second interval for repeated visible uploads", () => {
     assert.equal(DEFERRED_MEMO_SYNC_DELAY_MS, 30_000);
   });
 

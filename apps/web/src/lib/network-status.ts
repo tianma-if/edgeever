@@ -12,7 +12,7 @@ export const isBrowserOffline = () =>
 
 export const isBrowserOnline = () => !isBrowserOffline();
 
-export const verifyBrowserConnectivity = async () => {
+export const verifyBrowserConnectivity = async (signal?: AbortSignal) => {
   if (typeof window === "undefined" || typeof navigator === "undefined") {
     return true;
   }
@@ -26,11 +26,12 @@ export const verifyBrowserConnectivity = async () => {
     await fetch(new URL("/api/v1/auth/session", window.location.origin), {
       cache: "no-store",
       credentials: "include",
+      signal,
     });
-    browserConnectivityConfirmed = true;
+    if (!signal?.aborted) browserConnectivityConfirmed = true;
     return true;
   } catch {
-    browserConnectivityConfirmed = false;
+    if (!signal?.aborted) browserConnectivityConfirmed = false;
     return false;
   }
 };
