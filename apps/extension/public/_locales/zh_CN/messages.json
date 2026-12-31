@@ -905,16 +905,16 @@
     "message": "当前"
   },
   "quickSignInDescription": {
-    "message": "使用 EdgeEver Cloud 账号快捷登录，授权后自动完成连接，无需手动复制 API Token。"
+    "message": "使用 EdgeEver 账号快捷登录，授权后自动完成连接，无需手动复制 API Token。"
   },
   "selfHostedDescription": {
     "message": "连接你自己部署的 EdgeEver 实例，需填写实例地址与 API Token。"
   },
   "switchToCloudHint": {
-    "message": "当前正在使用自托管实例。登录 EdgeEver Cloud 后将替换当前连接。"
+    "message": "当前正在使用自托管实例。登录 EdgeEver 账号后将替换当前连接。"
   },
   "switchToSelfHostedHint": {
-    "message": "当前已连接 EdgeEver Cloud。保存自托管配置后将切换为自托管实例。"
+    "message": "当前已连接 EdgeEver。保存自托管配置后将切换为自托管实例。"
   },
   "switchAndSave": {
     "message": "保存并切换"
@@ -941,13 +941,13 @@
     "message": "登录未完成，请稍后重试。"
   },
   "cloudConnected": {
-    "message": "已连接 EdgeEver Cloud"
+    "message": "已连接 EdgeEver"
   },
   "disconnectCloud": {
     "message": "退出登录"
   },
   "cloudDisconnected": {
-    "message": "已退出 EdgeEver Cloud。"
+    "message": "已退出 EdgeEver 登录。"
   },
   "openSettingsToSignIn": {
     "message": "前往设置登录"
@@ -956,12 +956,12 @@
     "message": "登录状态已失效，请前往设置重新登录。"
   },
   "workspaceSuspendedError": {
-    "message": "当前工作区已暂停，请检查 EdgeEver Cloud 账号状态。"
+    "message": "当前工作区已暂停，请检查 EdgeEver 账号状态。"
   },
   "workspaceReadOnlyError": {
     "message": "当前工作区处于只读模式，暂不可保存新剪藏。"
   },
   "storageQuotaExceededError": {
-    "message": "云端存储空间已达上限，请清理回收站或升级方案。"
+    "message": "存储空间已达上限，请清理回收站或升级方案。"
   }
 }

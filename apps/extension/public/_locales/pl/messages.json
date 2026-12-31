@@ -896,7 +896,7 @@
     "message": "Połączenie"
   },
   "connectionModeCloud": {
-    "message": "EdgeEver Cloud"
+    "message": "EdgeEver"
   },
   "connectionModeSelfHosted": {
     "message": "Self-hosted"
@@ -905,16 +905,16 @@
     "message": "Aktywne"
   },
   "quickSignInDescription": {
-    "message": "Zaloguj się kontem EdgeEver Cloud, aby połączyć się automatycznie — bez ręcznego kopiowania tokenu API."
+    "message": "Zaloguj się kontem EdgeEver, aby połączyć się automatycznie — bez ręcznego kopiowania tokenu API."
   },
   "selfHostedDescription": {
     "message": "Połącz się z własną instancją EdgeEver za pomocą jej adresu URL i tokenu API."
   },
   "switchToCloudHint": {
-    "message": "Obecnie połączono z własną instancją. Zalogowanie się do EdgeEver Cloud zastąpi to połączenie."
+    "message": "Obecnie połączono z własną instancją. Zalogowanie się do EdgeEver zastąpi to połączenie."
   },
   "switchToSelfHostedHint": {
-    "message": "Obecnie połączono z EdgeEver Cloud. Zapisanie tych ustawień przełączy na własną instancję."
+    "message": "Obecnie połączono z EdgeEver. Zapisanie tych ustawień przełączy na własną instancję."
   },
   "switchAndSave": {
     "message": "Zapisz i przełącz"
@@ -941,13 +941,13 @@
     "message": "Logowanie nie zostało ukończone. Spróbuj ponownie."
   },
   "cloudConnected": {
-    "message": "Połączono z EdgeEver Cloud"
+    "message": "Połączono z EdgeEver"
   },
   "disconnectCloud": {
     "message": "Wyloguj się"
   },
   "cloudDisconnected": {
-    "message": "Wylogowano z EdgeEver Cloud."
+    "message": "Wylogowano z EdgeEver."
   },
   "openSettingsToSignIn": {
     "message": "Otwórz ustawienia, aby się zalogować"
@@ -956,12 +956,12 @@
     "message": "Sesja wygasła. Otwórz ustawienia i zaloguj się ponownie."
   },
   "workspaceSuspendedError": {
-    "message": "Przestrzeń robocza jest wstrzymana. Sprawdź status konta EdgeEver Cloud."
+    "message": "Przestrzeń robocza jest wstrzymana. Sprawdź status konta EdgeEver."
   },
   "workspaceReadOnlyError": {
     "message": "Przestrzeń robocza działa w trybie tylko do odczytu. Nie można zapisać nowych wycinków."
   },
   "storageQuotaExceededError": {
-    "message": "Osiągnięto limit miejsca w chmurze. Zwolnij miejsce lub ulepsz plan."
+    "message": "Osiągnięto limit miejsca. Zwolnij miejsce lub ulepsz plan."
   }
 }

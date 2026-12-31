@@ -896,7 +896,7 @@
     "message": "Connection"
   },
   "connectionModeCloud": {
-    "message": "EdgeEver Cloud"
+    "message": "EdgeEver"
   },
   "connectionModeSelfHosted": {
     "message": "Self-hosted"
@@ -905,16 +905,16 @@
     "message": "Active"
   },
   "quickSignInDescription": {
-    "message": "Sign in with your EdgeEver Cloud account to connect automatically — no API token required."
+    "message": "Sign in with your EdgeEver account to connect automatically — no API token required."
   },
   "selfHostedDescription": {
     "message": "Connect to your own EdgeEver instance using its URL and an API token."
   },
   "switchToCloudHint": {
-    "message": "Currently connected to a self-hosted instance. Signing in to EdgeEver Cloud will replace it."
+    "message": "Currently connected to a self-hosted instance. Signing in to EdgeEver will replace it."
   },
   "switchToSelfHostedHint": {
-    "message": "Currently connected to EdgeEver Cloud. Saving these settings will switch to your self-hosted instance."
+    "message": "Currently connected to EdgeEver. Saving these settings will switch to your self-hosted instance."
   },
   "switchAndSave": {
     "message": "Save & switch"
@@ -941,13 +941,13 @@
     "message": "Sign-in did not complete. Please try again."
   },
   "cloudConnected": {
-    "message": "Connected to EdgeEver Cloud"
+    "message": "Connected to EdgeEver"
   },
   "disconnectCloud": {
     "message": "Sign out"
   },
   "cloudDisconnected": {
-    "message": "Signed out of EdgeEver Cloud."
+    "message": "Signed out of EdgeEver."
   },
   "openSettingsToSignIn": {
     "message": "Open settings to sign in"
@@ -956,12 +956,12 @@
     "message": "Session expired. Open settings to sign in again."
   },
   "workspaceSuspendedError": {
-    "message": "Workspace is paused. Check your EdgeEver Cloud account status."
+    "message": "Workspace is paused. Check your EdgeEver account status."
   },
   "workspaceReadOnlyError": {
     "message": "Workspace is in read-only mode. New clips cannot be saved right now."
   },
   "storageQuotaExceededError": {
-    "message": "Cloud storage quota reached. Free up space or upgrade your plan."
+    "message": "Storage quota reached. Free up space or upgrade your plan."
   }
 }
