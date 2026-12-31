@@ -486,7 +486,7 @@ const baseImageShareStyles = StyleSheet.create({
   },
   shareButton: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 10,
     flexDirection: "row",
     gap: 8,
@@ -571,7 +571,7 @@ const baseImageShareStyles = StyleSheet.create({
   },
   previewPrimaryButton: {
     alignItems: "center",
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 9,
     flex: 1,
     flexDirection: "row",
@@ -592,7 +592,7 @@ const baseImageShareStyles = StyleSheet.create({
     right: 16,
   },
   savedImageTip: {
-    backgroundColor: "#2a3037",
+    backgroundColor: "#45494e",
     borderRadius: 12,
     maxWidth: 520,
     paddingHorizontal: 16,

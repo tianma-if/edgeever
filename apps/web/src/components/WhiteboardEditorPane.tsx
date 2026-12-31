@@ -16,10 +16,15 @@ import {
   type WhiteboardDocument,
 } from "@edgeever/shared";
 import { LoaderCircle, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useAppearanceTheme } from "@/components/ThemeProvider";
+import {
+  createEditorInstanceMemoIdentity,
+  reconcileEditorInstanceMemoIdentity,
+  remapEditorInstanceMemoIdentity,
+} from "@/components/editor/editor-instance-identity";
 import { api } from "@/lib/api";
 import { getNotebookMoveOptions } from "@/lib/app-helpers";
 import { isLocalMemoId } from "@/lib/local-mirror";
@@ -37,14 +42,18 @@ import { parseTagsText } from "@/lib/utils";
 import {
   classifyWhiteboardUpdate,
   clearWhiteboardDraft,
+  getPendingWhiteboardSave,
   migrateWhiteboardDraft,
   readWhiteboardDraft,
+  registerPendingWhiteboardSave,
+  remapPendingWhiteboardSave,
   saveWhiteboardMemo,
   shouldRestoreWhiteboardDraft,
   shouldScheduleWhiteboardAutoSave,
   shouldUploadWhiteboardScene,
   validateWhiteboardSceneBlob,
   writeWhiteboardDraft,
+  type CompletedWhiteboardSave,
 } from "@/lib/whiteboard-save";
 import {
   createLocalEditSession,
@@ -53,11 +62,13 @@ import {
 import { useWhiteboardImportExport } from "./whiteboard/useWhiteboardImportExport";
 import { WhiteboardEditorHeader } from "./whiteboard/WhiteboardEditorHeader";
 import {
+  buildWhiteboardSceneSnapshot,
   computeSceneFingerprint,
   DRAFT_UNSAVED_FINGERPRINT,
   extractWhiteboardTexts,
   resolveExcalidrawLangCode,
   safeLocalStorage,
+  toExcalidrawInitialScene,
   type ExcalidrawApi,
   type ExcalidrawChangeHandler,
   type ExcalidrawInitialData,
@@ -77,7 +88,27 @@ type Props = {
   onToggleDesktopFocusMode?: () => void;
 };
 
-export default function WhiteboardEditorPane({
+export default function WhiteboardEditorPane(props: Props) {
+  const identity = useRef(createEditorInstanceMemoIdentity(props.memo.id));
+  identity.current = reconcileEditorInstanceMemoIdentity(
+    identity.current,
+    props.memo.id,
+  );
+  useLayoutEffect(() => {
+    const remap = (event: Event) => {
+      identity.current = remapEditorInstanceMemoIdentity(
+        identity.current,
+        (event as CustomEvent<ReadonlyMap<string, string>>).detail,
+      );
+    };
+    window.addEventListener(MEMO_ID_REMAPPED_EVENT, remap);
+    return () => window.removeEventListener(MEMO_ID_REMAPPED_EVENT, remap);
+  }, []);
+  // A real note switch resets state; a temporary ID receiving its durable ID does not.
+  return <WhiteboardEditorSession key={identity.current.instanceKey} {...props} />;
+}
+
+function WhiteboardEditorSession({
   memo,
   repository,
   readOnly,
@@ -104,10 +135,16 @@ export default function WhiteboardEditorPane({
   const [tagsText, setTagsText] = useState(memo.tags.join(", "));
   const [saving, setSaving] = useState(false);
   const [sceneDirty, setSceneDirty] = useState(false);
-  const [sceneLoading, setSceneLoading] = useState(Boolean(initialDoc?.sceneResourceId));
+  const [sceneLoading, setSceneLoading] = useState(
+    () =>
+      Boolean(initialDoc?.sceneResourceId) ||
+      Boolean(getPendingWhiteboardSave(memo.id)) ||
+      Boolean(!readOnly && initialDoc && readWhiteboardDraft(safeLocalStorage(), memo.id)),
+  );
   const [sceneLoadError, setSceneLoadError] = useState<string | null>(null);
   const [initialScene, setInitialScene] = useState<ExcalidrawInitialData>(null);
   const [canvasKey, setCanvasKey] = useState(0);
+  const [pendingSaveSettledTick, setPendingSaveSettledTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [conflictMemo, setConflictMemo] = useState<MemoDetail | null>(null);
   const [toast, setToast] = useState("");
@@ -122,6 +159,7 @@ export default function WhiteboardEditorPane({
   const previousSaveBaseRef = useRef<MemoDetail | null>(null);
   const editSessionRef = useRef<MemoEditSession | null>(null);
   const savingRef = useRef(false);
+  const awaitingPendingSaveRef = useRef(false);
   const activeSavePromiseRef = useRef<Promise<boolean> | null>(null);
   const loadRequestIdRef = useRef(0);
   const remapWaitersRef = useRef<Array<(memoId: string) => void>>([]);
@@ -143,11 +181,9 @@ export default function WhiteboardEditorPane({
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
 
-  const metadataDirty = useMemo(() => {
-    const baseTitle = currentMemoRef.current.title ?? "";
-    const baseTags = currentMemoRef.current.tags.join(", ");
-    return title !== baseTitle || tagsText !== baseTags;
-  }, [title, tagsText]);
+  const metadataDirty =
+    title !== (currentMemoRef.current.title ?? "") ||
+    tagsText !== currentMemoRef.current.tags.join(", ");
   const dirty = sceneDirty || metadataDirty;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -163,17 +199,16 @@ export default function WhiteboardEditorPane({
   }, [toast]);
 
   const getCurrentScene = useCallback((): WhiteboardSceneSnapshot | null => {
-    const instance = excalidrawApiRef.current;
+    // Excalidraw's class component wipes `this.scene` and `this.files` inside
+    // `componentWillUnmount` before passive `useEffect` cleanups run, so never
+    // read from `excalidrawApiRef` once unmounting has begun.
+    const instance = mountedRef.current ? excalidrawApiRef.current : null;
     if (instance) {
-      const elements = instance.getSceneElements();
-      const appState = instance.getAppState();
-      const files = instance.getFiles();
-      return {
-        elements,
-        appState,
-        files,
-        fingerprint: computeSceneFingerprint(elements, appState, files),
-      };
+      return buildWhiteboardSceneSnapshot(
+        instance.getSceneElements(),
+        instance.getAppState(),
+        instance.getFiles(),
+      );
     }
     return latestSceneRef.current;
   }, []);
@@ -204,40 +239,104 @@ export default function WhiteboardEditorPane({
       latestSceneRef.current = null;
       setSceneDirty(false);
       setSceneLoadError(null);
-      const effectiveDoc = targetDocument ?? documentRef.current;
+      let effectiveSceneResourceId = sceneResourceId;
+      let effectiveDoc = targetDocument ?? documentRef.current;
+
+      const restoreDraftToCanvas = async (
+        draft: NonNullable<ReturnType<typeof readWhiteboardDraft>>,
+        options?: { stopLoading?: boolean; errorMessage?: string },
+      ): Promise<"restored" | "stale" | "failed"> => {
+        try {
+          const restored = await loadFromBlob(
+            new Blob([draft.sceneJson], { type: "application/vnd.excalidraw+json" }),
+            null,
+            null,
+          );
+          if (requestId !== loadRequestIdRef.current) return "stale";
+          const files = restored.files ?? {};
+          savedFingerprintRef.current = DRAFT_UNSAVED_FINGERPRINT;
+          latestSceneRef.current = buildWhiteboardSceneSnapshot(restored.elements, restored.appState, files);
+          setTitle(draft.title);
+          setTagsText(draft.tagsText);
+          setInitialScene(toExcalidrawInitialScene(restored.elements, restored.appState, files));
+          setSceneDirty(true);
+          if (options?.errorMessage) setError(options.errorMessage);
+          if (options?.stopLoading) setSceneLoading(false);
+          setCanvasKey((value) => value + 1);
+          return "restored";
+        } catch {
+          clearWhiteboardDraft(safeLocalStorage(), currentMemoRef.current.id);
+          return "failed";
+        }
+      };
+
+      const pendingSave = getPendingWhiteboardSave(currentMemoRef.current.id);
+      if (pendingSave) {
+        awaitingPendingSaveRef.current = true;
+        setSceneLoading(true);
+        let completed: CompletedWhiteboardSave | null = null;
+        try {
+          completed = await pendingSave;
+        } catch {
+          completed = null;
+        } finally {
+          awaitingPendingSaveRef.current = false;
+          if (mountedRef.current) {
+            setPendingSaveSettledTick((value) => value + 1);
+          }
+        }
+        if (requestId !== loadRequestIdRef.current) return;
+        if (completed) {
+          previousSaveBaseRef.current = currentMemoRef.current;
+          const merged = retainNewerStructuredMemoSyncBase(completed.memo, currentMemoRef.current);
+          currentMemoRef.current = !isLocalMemoId(completed.memo.id)
+            ? { ...merged, id: completed.memo.id }
+            : merged;
+          documentRef.current = completed.document;
+          effectiveDoc = completed.document;
+          effectiveSceneResourceId = completed.document.sceneResourceId;
+          setDocument(completed.document);
+          setConflictMemo(null);
+          setTitle(currentMemoRef.current.title ?? "");
+          setTagsText(currentMemoRef.current.tags.join(", "));
+          if (completed.sceneJson !== undefined) {
+            try {
+              const restored = await loadFromBlob(
+                new Blob([completed.sceneJson], { type: "application/vnd.excalidraw+json" }),
+                null,
+                null,
+              );
+              if (requestId !== loadRequestIdRef.current) return;
+              const files = restored.files ?? {};
+              lastSavedSceneJsonRef.current = completed.sceneJson;
+              latestSceneRef.current = buildWhiteboardSceneSnapshot(restored.elements, restored.appState, files);
+              setInitialScene(toExcalidrawInitialScene(restored.elements, restored.appState, files));
+              setSceneLoading(false);
+              setCanvasKey((value) => value + 1);
+              return;
+            } catch {
+              // Fall back to loading the persisted resource below.
+            }
+          }
+        }
+      }
+
       const candidateDraft = editableRef.current
         ? readWhiteboardDraft(safeLocalStorage(), currentMemoRef.current.id)
         : null;
       const matchingDraft =
-        candidateDraft && shouldRestoreWhiteboardDraft(candidateDraft, { ...effectiveDoc, sceneResourceId })
+        candidateDraft &&
+        shouldRestoreWhiteboardDraft(candidateDraft, {
+          ...effectiveDoc,
+          sceneResourceId: effectiveSceneResourceId,
+        })
           ? candidateDraft
           : null;
 
-      if (!sceneResourceId) {
+      if (!effectiveSceneResourceId) {
         if (matchingDraft) {
-          try {
-            const draftRestored = await loadFromBlob(
-              new Blob([matchingDraft.sceneJson], { type: "application/vnd.excalidraw+json" }),
-              null,
-              null,
-            );
-            if (requestId !== loadRequestIdRef.current) return;
-            savedFingerprintRef.current = DRAFT_UNSAVED_FINGERPRINT;
-            setTitle(matchingDraft.title);
-            setTagsText(matchingDraft.tagsText);
-            setInitialScene({
-              elements: draftRestored.elements,
-              appState: { ...draftRestored.appState, theme: undefined },
-              files: draftRestored.files ?? {},
-              scrollToContent: true,
-            });
-            setSceneDirty(true);
-            setSceneLoading(false);
-            setCanvasKey((value) => value + 1);
-            return;
-          } catch {
-            clearWhiteboardDraft(safeLocalStorage(), currentMemoRef.current.id);
-          }
+          const outcome = await restoreDraftToCanvas(matchingDraft, { stopLoading: true });
+          if (outcome !== "failed") return;
         }
         setInitialScene({
           elements: [],
@@ -252,7 +351,7 @@ export default function WhiteboardEditorPane({
       setSceneLoading(true);
       try {
         const blob = await validateWhiteboardSceneBlob(
-          await repository.readResource(sceneResourceId),
+          await repository.readResource(effectiveSceneResourceId),
           t("whiteboard.loadError"),
         );
         const persistedSceneJson = await blob.text();
@@ -261,70 +360,24 @@ export default function WhiteboardEditorPane({
         lastSavedSceneJsonRef.current = persistedSceneJson;
 
         if (matchingDraft) {
-          try {
-            const draftRestored = await loadFromBlob(
-              new Blob([matchingDraft.sceneJson], { type: "application/vnd.excalidraw+json" }),
-              null,
-              null,
-            );
-            if (requestId !== loadRequestIdRef.current) return;
-            savedFingerprintRef.current = DRAFT_UNSAVED_FINGERPRINT;
-            setTitle(matchingDraft.title);
-            setTagsText(matchingDraft.tagsText);
-            setInitialScene({
-              elements: draftRestored.elements,
-              appState: { ...draftRestored.appState, theme: undefined },
-              files: draftRestored.files ?? {},
-              scrollToContent: true,
-            });
-            setSceneDirty(true);
-            setCanvasKey((value) => value + 1);
-            return;
-          } catch {
-            clearWhiteboardDraft(safeLocalStorage(), currentMemoRef.current.id);
-          }
+          const outcome = await restoreDraftToCanvas(matchingDraft);
+          if (outcome !== "failed") return;
         } else if (candidateDraft) {
           clearWhiteboardDraft(safeLocalStorage(), currentMemoRef.current.id);
         }
 
-        setInitialScene({
-          elements: restored.elements,
-          appState: {
-            ...restored.appState,
-            theme: undefined,
-          },
-          files: restored.files ?? {},
-          scrollToContent: true,
-        });
+        const files = restored.files ?? {};
+        latestSceneRef.current = buildWhiteboardSceneSnapshot(restored.elements, restored.appState, files);
+        setInitialScene(toExcalidrawInitialScene(restored.elements, restored.appState, files));
         setCanvasKey((value) => value + 1);
       } catch (caught) {
         if (requestId !== loadRequestIdRef.current) return;
+        const message = caught instanceof Error ? caught.message : t("whiteboard.loadError");
         if (matchingDraft) {
-          try {
-            const draftRestored = await loadFromBlob(
-              new Blob([matchingDraft.sceneJson], { type: "application/vnd.excalidraw+json" }),
-              null,
-              null,
-            );
-            if (requestId !== loadRequestIdRef.current) return;
-            savedFingerprintRef.current = DRAFT_UNSAVED_FINGERPRINT;
-            setTitle(matchingDraft.title);
-            setTagsText(matchingDraft.tagsText);
-            setInitialScene({
-              elements: draftRestored.elements,
-              appState: { ...draftRestored.appState, theme: undefined },
-              files: draftRestored.files ?? {},
-              scrollToContent: true,
-            });
-            setSceneDirty(true);
-            setError(caught instanceof Error ? caught.message : t("whiteboard.loadError"));
-            setCanvasKey((value) => value + 1);
-            return;
-          } catch {
-            clearWhiteboardDraft(safeLocalStorage(), currentMemoRef.current.id);
-          }
+          const outcome = await restoreDraftToCanvas(matchingDraft, { errorMessage: message });
+          if (outcome !== "failed") return;
         }
-        setSceneLoadError(caught instanceof Error ? caught.message : t("whiteboard.loadError"));
+        setSceneLoadError(message);
       } finally {
         if (requestId === loadRequestIdRef.current) {
           setSceneLoading(false);
@@ -357,6 +410,7 @@ export default function WhiteboardEditorPane({
       const nextId = mappings.get(currentMemoRef.current.id);
       if (!nextId) return;
       migrateWhiteboardDraft(safeLocalStorage(), currentMemoRef.current.id, nextId);
+      remapPendingWhiteboardSave(currentMemoRef.current.id, nextId);
       currentMemoRef.current = { ...currentMemoRef.current, id: nextId };
       if (editSessionRef.current?.memoId && mappings.has(editSessionRef.current.memoId)) {
         editSessionRef.current = null;
@@ -368,7 +422,6 @@ export default function WhiteboardEditorPane({
     return () => {
       window.removeEventListener(MEMO_SYNC_ACKNOWLEDGED_EVENT, handleMemoSyncAcknowledged);
       window.removeEventListener(MEMO_ID_REMAPPED_EVENT, handleMemoIdRemapped);
-      remapWaitersRef.current.splice(0).forEach((resolve) => resolve(currentMemoRef.current.id));
     };
   }, []);
 
@@ -378,12 +431,13 @@ export default function WhiteboardEditorPane({
       memo,
       currentMemoRef.current,
       dirtyRef.current,
-      savingRef.current,
+      savingRef.current || awaitingPendingSaveRef.current,
       previousSaveBaseRef.current,
     );
     if (decision === "ignore" || decision === "defer") return;
     if (decision === "rebase") {
-      currentMemoRef.current = retainNewerStructuredMemoSyncBase(memo, currentMemoRef.current);
+      const merged = retainNewerStructuredMemoSyncBase(memo, currentMemoRef.current);
+      currentMemoRef.current = !isLocalMemoId(memo.id) ? { ...merged, id: memo.id } : merged;
       const parsed = parseWhiteboardDocument(memo.contentMarkdown);
       if (parsed) setDocument(parsed);
       return;
@@ -399,7 +453,7 @@ export default function WhiteboardEditorPane({
     const parsed = parseWhiteboardDocument(memo.contentMarkdown) ?? createWhiteboardDocument();
     setDocument(parsed);
     void loadSceneResource(parsed.sceneResourceId, parsed);
-  }, [memo, loadSceneResource]);
+  }, [memo, loadSceneResource, pendingSaveSettledTick]);
 
   const ensureEditSession = useCallback(async (targetMemo: MemoDetail) => {
     const existing = editSessionRef.current;
@@ -432,22 +486,41 @@ export default function WhiteboardEditorPane({
     if (typeof navigator !== "undefined" && navigator.onLine === false) return currentMemoRef.current.id;
     notifySyncQueueChanged();
     await new Promise<string>((resolve) => {
-      const timer = window.setTimeout(() => {
-        const index = remapWaitersRef.current.indexOf(onMapped);
-        if (index >= 0) remapWaitersRef.current.splice(index, 1);
-        resolve(currentMemoRef.current.id);
-      }, 5000);
-      const onMapped = (nextId: string) => {
+      let settled = false;
+      const finish = (nextId: string) => {
+        if (settled) return;
+        settled = true;
         window.clearTimeout(timer);
+        window.removeEventListener(MEMO_ID_REMAPPED_EVENT, onRemapEvent);
+        const index = remapWaitersRef.current.indexOf(finish);
+        if (index >= 0) remapWaitersRef.current.splice(index, 1);
         resolve(nextId);
       };
-      remapWaitersRef.current.push(onMapped);
+      const onRemapEvent = (event: Event) => {
+        const mappings = (event as CustomEvent<ReadonlyMap<string, string>>).detail;
+        if (!(mappings instanceof Map)) return;
+        const mapped = mappings.get(currentMemoRef.current.id);
+        if (!mapped) return;
+        migrateWhiteboardDraft(safeLocalStorage(), currentMemoRef.current.id, mapped);
+        remapPendingWhiteboardSave(currentMemoRef.current.id, mapped);
+        currentMemoRef.current = { ...currentMemoRef.current, id: mapped };
+        if (editSessionRef.current?.memoId && mappings.has(editSessionRef.current.memoId)) {
+          editSessionRef.current = null;
+        }
+        finish(mapped);
+      };
+      const timer = window.setTimeout(() => finish(currentMemoRef.current.id), 5000);
+      remapWaitersRef.current.push(finish);
+      window.addEventListener(MEMO_ID_REMAPPED_EVENT, onRemapEvent);
     });
     return currentMemoRef.current.id;
   }, []);
 
-  const runSingleSavePass = useCallback(async (options?: { flushSync?: boolean }): Promise<boolean> => {
-    if (!editableRef.current) return false;
+  const runSingleSavePass = useCallback(
+    async (options?: {
+      flushSync?: boolean;
+    }): Promise<{ ok: boolean; completed: CompletedWhiteboardSave | null }> => {
+    if (!editableRef.current) return { ok: false, completed: null };
     flushDraftToStorage();
     const rawTitleBeforeSave = titleRef.current;
     const rawTagsBeforeSave = tagsTextRef.current;
@@ -480,11 +553,13 @@ export default function WhiteboardEditorPane({
     if (!hasMetaChange && !shouldUploadScene) {
       if (hasSceneChange && liveScene) {
         savedFingerprintRef.current = liveScene.fingerprint;
+        sceneDirtyRef.current = false;
+        dirtyRef.current = false;
         if (mountedRef.current) {
           setSceneDirty(false);
         }
       }
-      return true;
+      return { ok: true, completed: null };
     }
 
     if (shouldUploadScene && isLocalMemoId(currentMemoRef.current.id)) {
@@ -493,7 +568,7 @@ export default function WhiteboardEditorPane({
         if (mountedRef.current) {
           setError(t("whiteboard.offline"));
         }
-        return false;
+        return { ok: false, completed: null };
       }
     }
 
@@ -589,10 +664,14 @@ export default function WhiteboardEditorPane({
           tagsText: tagsTextRef.current,
         });
       }
+      if ((savedFingerprint !== null || hasSceneChange) && sceneStillMatches) {
+        sceneDirtyRef.current = false;
+      }
+      dirtyRef.current = sceneDirtyRef.current || !metaStillMatches;
       if (mountedRef.current) {
         setDocument(result.document);
         setConflictMemo(null);
-        if ((savedFingerprint !== null || hasSceneChange) && sceneStillMatches) {
+        if (!sceneDirtyRef.current) {
           setSceneDirty(false);
         }
       }
@@ -600,12 +679,19 @@ export default function WhiteboardEditorPane({
       if (options?.flushSync) {
         notifySyncQueueChanged();
       }
-      return true;
+      return {
+        ok: true,
+        completed: {
+          memo: mergedMemo,
+          document: result.document,
+          ...(sceneJson !== undefined ? { sceneJson } : {}),
+        },
+      };
     } catch (caught) {
       if (mountedRef.current) {
         setError(caught instanceof Error ? caught.message : t("whiteboard.error"));
       }
-      return false;
+      return { ok: false, completed: null };
     } finally {
       savingRef.current = false;
       if (mountedRef.current) {
@@ -618,22 +704,45 @@ export default function WhiteboardEditorPane({
     if (!editableRef.current) return false;
     if (activeSavePromiseRef.current) {
       await activeSavePromiseRef.current.catch(() => false);
-      if (!dirtyRef.current) return true;
-    }
-    let overallSuccess = true;
-    for (let pass = 0; pass < 3; pass += 1) {
-      const promise = runSingleSavePass(options);
-      activeSavePromiseRef.current = promise;
-      try {
-        overallSuccess = await promise;
-      } finally {
-        if (activeSavePromiseRef.current === promise) {
-          activeSavePromiseRef.current = null;
-        }
+      if (!dirtyRef.current) {
+        if (options?.flushSync) notifySyncQueueChanged();
+        return true;
       }
-      if (!overallSuccess || !dirtyRef.current) break;
     }
-    return overallSuccess;
+    const existingPending = getPendingWhiteboardSave(currentMemoRef.current.id);
+    if (existingPending) {
+      await existingPending.catch(() => null);
+      if (!dirtyRef.current) {
+        if (options?.flushSync) notifySyncQueueChanged();
+        return true;
+      }
+    }
+    let lastCompleted: CompletedWhiteboardSave | null = null;
+    let overallSuccess = true;
+    const saveOperation = (async (): Promise<CompletedWhiteboardSave | null> => {
+      for (let pass = 0; pass < 3; pass += 1) {
+        const result = await runSingleSavePass(options);
+        if (!result.ok) {
+          overallSuccess = false;
+          break;
+        }
+        if (result.completed) {
+          lastCompleted = result.completed;
+        }
+        if (!dirtyRef.current) break;
+      }
+      return lastCompleted;
+    })();
+    const trackedPromise = saveOperation.then(() => overallSuccess);
+    activeSavePromiseRef.current = trackedPromise;
+    registerPendingWhiteboardSave(currentMemoRef.current.id, saveOperation);
+    try {
+      return await trackedPromise;
+    } finally {
+      if (activeSavePromiseRef.current === trackedPromise) {
+        activeSavePromiseRef.current = null;
+      }
+    }
   }, [runSingleSavePass]);
 
   const saveRef = useRef(save);
@@ -669,11 +778,19 @@ export default function WhiteboardEditorPane({
     };
   }, [dirty, saving, flushDraftToStorage]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     mountedRef.current = true;
     return () => {
-      flushDraftToStorage();
       mountedRef.current = false;
+      excalidrawApiRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      mountedRef.current = false;
+      excalidrawApiRef.current = null;
+      flushDraftToStorage();
       if (
         editableRef.current &&
         dirtyRef.current &&

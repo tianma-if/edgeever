@@ -243,16 +243,20 @@ struct SettingsView: View {
             HStack(spacing: 14) {
                 ZStack {
                     Circle()
-                        .fill(AppTheme.charcoalAction)
+                        .fill(AppTheme.avatarSurface)
                         .frame(width: 48, height: 48)
+                        .overlay(
+                            Circle()
+                                .stroke(AppTheme.border, lineWidth: 1)
+                        )
                     if let initials = accountInitials {
                         Text(initials)
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(AppTheme.primaryActionText)
+                            .foregroundStyle(AppTheme.title)
                     } else {
                         Image(systemName: "person")
                             .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(AppTheme.primaryActionText)
+                            .foregroundStyle(AppTheme.title)
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
@@ -675,20 +679,20 @@ struct SettingsView: View {
             HStack(spacing: 14) {
                 ZStack {
                     Circle()
-                        .fill(AppTheme.searchFill)
+                        .fill(AppTheme.avatarSurface)
                         .frame(width: 48, height: 48)
                         .overlay(
                             Circle()
-                                .stroke(AppTheme.border, lineWidth: 0.5)
+                                .stroke(AppTheme.border, lineWidth: 1)
                         )
                     if let initials = accountInitials {
                         Text(initials)
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(AppTheme.meta)
+                            .foregroundStyle(AppTheme.title)
                     } else {
                         Image(systemName: "person")
                             .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(AppTheme.meta)
+                            .foregroundStyle(AppTheme.title)
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {

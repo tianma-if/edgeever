@@ -89,7 +89,7 @@ export const GeneralSettingsPanel = ({
   const chevronColor = "#94a3b8";
   const switchTrackColor = resolvedTheme === "dark"
     ? { false: "#383a3d", true: "#64748b" }
-    : { false: "#cbd5e1", true: "#363c44" };
+    : { false: "#cbd5e1", true: "#525252" };
   const switchThumbColor = resolvedTheme === "dark" ? "#f2f2f2" : "#ffffff";
   const switchIosBg = resolvedTheme === "dark" ? "#383a3d" : "#cbd5e1";
 

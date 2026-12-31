@@ -15,7 +15,7 @@ import {
 import { ActivityIndicator, AlertTriangle, Check, CheckSquare, Copy, ExternalLink, Share2, Square } from "./icons";
 import { Pressable, Text, TextInput } from "./LocalizedText";
 
-export const TOTP_PRIMARY_COLOR = "#2a3037";
+export const TOTP_PRIMARY_COLOR = "#45494e";
 
 /**
  * Primary buttons follow the surrounding flow: the sign-in flow (including the

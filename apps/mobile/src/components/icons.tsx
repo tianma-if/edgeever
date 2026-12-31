@@ -41,7 +41,7 @@ export const ChevronRight = createIcon("chevron-right");
 export const Clipboard = createIcon("clipboard");
 export const ChevronsDownUp = ({ color, size = 20, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
-  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  const stroke = resolveMobileThemeColor(color ?? "#2a3037", resolvedTheme) ?? "#2a3037";
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
       <Path d="M7 20L12 15L17 20" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -51,7 +51,7 @@ export const ChevronsDownUp = ({ color, size = 20, ...props }: VectorIconProps) 
 };
 export const ChevronsUpDown = ({ color, size = 20, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
-  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  const stroke = resolveMobileThemeColor(color ?? "#2a3037", resolvedTheme) ?? "#2a3037";
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
       <Path d="M7 15L12 20L17 15" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -61,7 +61,7 @@ export const ChevronsUpDown = ({ color, size = 20, ...props }: VectorIconProps) 
 };
 export const ListTree = ({ color, size = 20, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
-  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  const stroke = resolveMobileThemeColor(color ?? "#2a3037", resolvedTheme) ?? "#2a3037";
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
       <Path d="M21 12H13" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -86,7 +86,7 @@ export const GitBranch = createIcon("git-branch");
 export const Grid = createIcon("grid");
 export const GitHub = ({ color, size = 20, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
-  const fill = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  const fill = resolveMobileThemeColor(color ?? "#2a3037", resolvedTheme) ?? "#2a3037";
   return (
     <Svg width={size} height={size} viewBox="1.8 1.8 20.4 20.4" {...props}>
       <Path
@@ -100,7 +100,7 @@ export const GitHub = ({ color, size = 20, ...props }: VectorIconProps) => {
 };
 export const GooglePlay = ({ color, size = 24, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
-  const fill = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  const fill = resolveMobileThemeColor(color ?? "#2a3037", resolvedTheme) ?? "#2a3037";
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" {...props}>
       <Path
@@ -153,7 +153,7 @@ export const ShieldCheck = createIcon("shield");
 export const SlidersHorizontal = createIcon("sliders");
 export const Sparkles = ({ color, size = 20, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
-  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#2a3037";
+  const stroke = resolveMobileThemeColor(color ?? "#2a3037", resolvedTheme) ?? "#2a3037";
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
       <Path
@@ -174,7 +174,7 @@ export const Table2 = createIcon("grid");
 export const Tag = createIcon("tag");
 export const TagPlus = ({ color, size = 24, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
-  const fill = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  const fill = resolveMobileThemeColor(color ?? "#2a3037", resolvedTheme) ?? "#2a3037";
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" {...props}>
       <Path
@@ -191,7 +191,7 @@ export const Users = createIcon("users");
 export const Video = createIcon("video");
 export const Workflow = ({ color, size = 20, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
-  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  const stroke = resolveMobileThemeColor(color ?? "#2a3037", resolvedTheme) ?? "#2a3037";
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
       <Path d="M3 5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Z" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />

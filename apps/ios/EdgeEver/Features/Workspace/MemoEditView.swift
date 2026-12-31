@@ -119,8 +119,7 @@ struct MemoEditView: View {
                         .foregroundStyle(.white)
                 }
                 .padding(24)
-                .background(.ultraThinMaterial.opacity(0.9))
-                .background(Color.black.opacity(0.55))
+                .background(Color(hex: 0x2A3037, opacity: 0.84))
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .accessibilityIdentifier("createMemoUploadOverlay")
             }
