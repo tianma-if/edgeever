@@ -44,34 +44,6 @@ describe("loadMobileVideoThumbnailDataUrl", () => {
     expect(extractCalls).toBe(0);
   });
 
-  test("does not open remote videos to prefetch posters for sibling attachments", async () => {
-    const opened = [];
-    const deps = {
-      diskCache: {
-        readBase64: async () => null,
-        writeBase64: async () => { throw new Error("unexpected write"); },
-      },
-      resolveSource: async (_, target) => ({
-        uri: "https://notes.example.com" + target.href,
-        fromCache: false,
-      }),
-      extractBase64: async (source) => {
-        opened.push(source.uri);
-        return null;
-      },
-    };
-    const posters = await Promise.all(["res_a", "res_b"].map((resourceId) =>
-      loadMobileVideoThumbnailDataUrl(null, {
-        resourceId,
-        kind: "attachment",
-        filename: "demo.mp4",
-        href: "/api/v1/resources/" + resourceId + "/blob",
-      }, { baseUrl: "https://notes.example.com" }, deps)
-    ));
-    expect(posters).toEqual([null, null]);
-    expect(opened).toEqual([]);
-  });
-
   test("extracts, caches to disk, and deduplicates concurrent requests for the same resource", async () => {
     const written = new Map();
     let extractCalls = 0;
@@ -96,8 +68,9 @@ describe("loadMobileVideoThumbnailDataUrl", () => {
         },
       },
       resolveSource: async () => ({
-        uri: "file:///cache/res_vid_1.mp4",
-        fromCache: true,
+        uri: "https://notes.example.com/api/v1/resources/res_vid_1/blob",
+        headers: { Authorization: "Bearer tok" },
+        fromCache: false,
       }),
       extractBase64: async () => {
         extractCalls += 1;
@@ -135,8 +108,8 @@ describe("loadMobileVideoThumbnailDataUrl", () => {
           writeBase64: async () => undefined,
         },
         resolveSource: async () => ({
-          uri: "file:///cache/res_vid_err.mp4",
-          fromCache: true,
+          uri: "https://notes.example.com/api/v1/resources/res_vid_err/blob",
+          fromCache: false,
         }),
         extractBase64: async () => {
           throw new Error("Unsupported codec");

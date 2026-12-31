@@ -259,9 +259,6 @@ export const loadMobileVideoThumbnailDataUrl = async (
       }
       try {
         const source = await resolveSource(client, target, options);
-        // Cards request posters automatically. A remote Expo player would start
-        // buffering each sibling video before the user chooses one to play.
-        if (!source.fromCache) return null;
         const base64 = await extractBase64(source);
         if (!base64) return null;
         await diskCache.writeBase64(cacheKey, base64);
