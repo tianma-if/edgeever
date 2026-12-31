@@ -11,7 +11,6 @@
   --editor-theme-code-bg: var(--publish-code-bg);
   --editor-theme-code-text: var(--publish-code-text);
   --editor-theme-table-stripe: color-mix(in srgb, var(--publish-accent-soft) 72%, var(--publish-bg));
-  --editor-theme-table-hover: var(--publish-accent-soft);
   --brand-green: var(--publish-accent);
   --brand-green-hover: var(--publish-link);
   --brand-green-muted: var(--publish-accent-soft);
@@ -123,12 +122,9 @@
   color: var(--publish-text);
 }
 
-.edgeever-editor[data-paper-theme][data-editor-theme]:not([data-editor-theme="default"]) .ProseMirror tbody tr:nth-child(even) td {
+.edgeever-editor[data-paper-theme][data-editor-theme]:not([data-editor-theme="default"]) .ProseMirror tbody:where(:has(> tr:first-child > th)) > tr:nth-child(2n+3) > td,
+.edgeever-editor[data-paper-theme][data-editor-theme]:not([data-editor-theme="default"]) .ProseMirror tbody:where(:not(:has(> tr:first-child > th))) > tr:nth-child(even) > td {
   background: color-mix(in srgb, var(--publish-accent-soft) 72%, var(--publish-bg));
-}
-
-.edgeever-editor[data-paper-theme][data-editor-theme]:not([data-editor-theme="default"]) .ProseMirror tbody tr:hover td {
-  background: var(--publish-accent-soft);
 }
 
 .edgeever-editor[data-paper-theme]:not([data-editor-theme="default"]) .ProseMirror .edgeever-mermaid-preview {
