@@ -73,6 +73,7 @@
     "./connectors": "./src/connectors.ts",
     "./legal-notice": "./src/legal-notice.ts",
     "./search-segmentation": "./src/search-segmentation.ts",
+    "./resource-timestamps": "./src/resource-timestamps.ts",
     "./telemetry": "./src/telemetry.ts"
   },
   "types": "./src/index.ts",

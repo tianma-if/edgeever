@@ -1,12 +1,16 @@
 ---
 import PricingPage from "@/components/pricing-page.astro";
+import { buildPricingMetaDescription, getCloudPricingSnapshot } from "@/data/cloud-pricing";
 import { CANONICAL_CONTENT_LOCALES } from "@/data/seo";
 import Layout from "@/layouts/Layout.astro";
+
+const pricingSnapshot = await getCloudPricingSnapshot();
+const description = buildPricingMetaDescription("en-US", pricingSnapshot);
 ---
 
 <Layout
   title="Pricing"
-  description="Transparent pricing for EdgeEver Cloud managed hosting: 30-day free trial, New Year Early-Bird 25% off (through Jan 15, 2027)—Pro $36/year (reg. $48) and Ultra $72/year (reg. $96), one-time annual pass with no auto-renewal, 14-day full refund guarantee, and 100% free open-source self-hosting."
+  description={description}
   alternateLocales={CANONICAL_CONTENT_LOCALES}
 >
   <PricingPage locale="en-US" />

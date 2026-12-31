@@ -15,6 +15,7 @@ import { executeNoteImport } from "../apps/web/src/lib/note-import/execute.ts";
 import { convertImportEnml } from "../apps/web/src/lib/note-import/enml.ts";
 import { invalidImportResourceSize } from "../packages/shared/src/note-import/metadata.ts";
 import { scanYuque } from "../apps/web/src/lib/note-import/yuque.ts";
+import { TABLE_FIELD_LIMIT, TABLE_RECORD_LIMIT } from "@edgeever/shared/table";
 import { lakebookFixture } from "./fixtures/note-import/yuque.mjs";
 
 const directories = [];
@@ -97,7 +98,7 @@ test("Yuque keeps conflicting directory names separate and resolves only the int
 test("Yuque previews sparse values at the table boundary and skips oversized siblings", async () => {
   const { summary } = await previewYuque(await lakebookFixture("limits"));
   expect(summary.yuque.sheets).toHaveLength(1);
-  expect(summary.yuque.sheets[0]).toMatchObject({ rows: 2000, columns: 40, selected: false });
+  expect(summary.yuque.sheets[0]).toMatchObject({ rows: TABLE_RECORD_LIMIT, columns: TABLE_FIELD_LIMIT, selected: false });
   expect(summary.yuque.skipped).toBe(3);
 });
 

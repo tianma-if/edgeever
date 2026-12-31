@@ -4,7 +4,7 @@ import { globSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hono } from "hono";
-import { applyTableView, getTableViews, saveTableViews, parseTableDocument, serializeTableDocument } from "@edgeever/shared";
+import { applyTableView, getTableViews, saveTableViews, parseTableDocument, serializeTableDocument, TABLE_RECORD_LIMIT } from "@edgeever/shared";
 import { AppError } from "./app-error.ts";
 import { apiError } from "./http-errors.ts";
 import { createMemoEditSession, createMemoRecord, getMemoDetail, updateMemoRecord } from "./memo-service.ts";
@@ -650,14 +650,17 @@ describe("public table form submissions", () => {
     expect(env.formRow(memoId).submit_count).toBe(1);
 
     const full = await env.createTable({
-      markdown: tableMarkdown(Array.from({ length: 2000 }, (_, index) => ({ id: `rec_${index}`, cells: { fld_name: `Row ${index}` } }))),
+      markdown: tableMarkdown(
+        Array.from({ length: TABLE_RECORD_LIMIT }, (_, index) => ({ id: `rec_${index}`, cells: { fld_name: `Row ${index}` } })),
+        [FIELDS[0]],
+      ),
     });
     const fullForm = await env.configure(full);
     expect((await env.request(`/api/public/forms/${fullForm.token}`)).body.form.full).toBe(true);
     const rejected = await env.submit(fullForm.token, { fld_name: "One more" });
     expect(rejected.status).toBe(409);
     expect(rejected.body.error.code).toBe("table_record_limit");
-    expect((await env.document(full)).records).toHaveLength(2000);
+    expect((await env.document(full)).records).toHaveLength(TABLE_RECORD_LIMIT);
   });
 });
 
