@@ -63,17 +63,6 @@ export const getInstancePermissionPattern = (instanceUrl: string) => {
 
 export const bookmarkPermissionInBackground = () => Boolean(chrome.runtime.getManifest().background.service_worker);
 
-export const isManagedCloudInstanceUrl = (value: string) => {
-  const normalized = normalizeInstanceUrl(value);
-  if (!normalized) return false;
-  try {
-    const host = new URL(normalized).hostname.toLowerCase();
-    return host === "app.edgeever.app" || host.endsWith(".edgeever.app");
-  } catch {
-    return false;
-  }
-};
-
 export const requestInstancePermission = async (instanceUrl: string) => {
   const pattern = getInstancePermissionPattern(instanceUrl);
   if (typeof chrome.permissions?.contains === "function") {
@@ -99,7 +88,7 @@ const resolveExtensionHttpErrorMessage = (
       ? body.error
       : "";
   if (status === 401 || code === "unauthorized") {
-    return t("sessionExpiredSignInAgain");
+    return t("authTokenInvalid");
   }
   if (status === 402 || code === "tenant_suspended") {
     return t("workspaceSuspendedError");

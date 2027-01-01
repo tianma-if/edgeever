@@ -1,31 +1,21 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ChevronRight, Cloud, Server } from "lucide-react";
-import {
-  beginExtensionCloudOAuth,
-  completeExtensionCloudOAuthCallback,
-  EXTENSION_CLOUD_ORIGIN,
-  type ExtensionCloudOAuthProvider,
-} from "../cloud-oauth";
+import { useEffect, useState, type FormEvent } from "react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import {
   DEFAULT_SETTINGS,
   getInstancePermissionPattern,
   getSettings,
-  isManagedCloudInstanceUrl,
   listNotebooks,
   normalizeInstanceUrl,
-  requestInstancePermission,
   saveSettings,
   testConnection,
   type ExtensionSettings,
   type Notebook,
 } from "../extension";
 import {
-  getActiveConnectionMode,
-  getInitialConnectionMode,
-  getInitialSelfHostedDraft,
+  getApiTokensUrl,
+  OFFICIAL_INSTANCE_URL,
   resolveNotebookIdOnConnectionChange,
-  type ConnectionMode,
-  type SelfHostedDraft,
+  type ConnectionDraft,
 } from "../options-state";
 import { getDiagnosticInfo, diagnosticText, type DiagnosticInfo } from "../diagnostics";
 import { t } from "../i18n";
@@ -37,27 +27,6 @@ const diagnosticFields = [
   ["systemVersion", "system"], ["extensionId", "extensionId"], ["instanceOrigin", "instanceOrigin"], ["instancePermission", "instancePermission"],
 ] as const;
 const selectStyle = "h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-50";
-
-const GoogleIcon = () => (
-  <svg className="block size-[17px]" viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z" />
-    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.29v3.1A12 12 0 0 0 12 24Z" />
-    <path fill="#FBBC05" d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.1Z" />
-    <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.1C6.23 6.87 8.88 4.76 12 4.76Z" />
-  </svg>
-);
-
-const AppleIcon = () => (
-  <svg className="block size-[18px] -translate-y-[1px]" viewBox="3 2.8 18 18.2" fill="currentColor" aria-hidden="true">
-    <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
-  </svg>
-);
-
-const GitHubIcon = () => (
-  <svg className="block size-[17px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M12 2C6.477 2 2 6.59 2 12.253c0 4.53 2.865 8.372 6.839 9.728.5.094.683-.222.683-.494 0-.244-.009-.89-.014-1.747-2.782.619-3.369-1.375-3.369-1.375-.455-1.183-1.11-1.498-1.11-1.498-.908-.636.069-.623.069-.623 1.004.072 1.532 1.057 1.532 1.057.892 1.568 2.341 1.115 2.91.852.091-.663.349-1.115.635-1.371-2.221-.259-4.555-1.139-4.555-5.068 0-1.12.39-2.035 1.03-2.752-.103-.26-.446-1.302.098-2.714 0 0 .84-.276 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.327 2.748-1.051 2.748-1.051.546 1.412.203 2.454.1 2.714.64.717 1.028 1.632 1.028 2.752 0 3.939-2.338 4.806-4.566 5.06.359.317.679.944.679 1.903 0 1.374-.012 2.482-.012 2.819 0 .275.18.594.688.493C19.138 20.621 22 16.78 22 12.253 22 6.59 17.523 2 12 2Z" />
-  </svg>
-);
 
 async function preloadNotebooksIfPermitted(settings: ExtensionSettings): Promise<Notebook[] | null> {
   if (!settings.instanceUrl.trim() || !settings.token.trim()) return null;
@@ -81,8 +50,7 @@ export function Options() {
   const [modelFeedback, setModelFeedback] = useState<Feedback>({ message: "" });
 
   const [savedSettings, setSavedSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
-  const [selectedMode, setSelectedMode] = useState<ConnectionMode>("cloud");
-  const [selfHostedDraft, setSelfHostedDraft] = useState<SelfHostedDraft>({ instanceUrl: "", token: "" });
+  const [draft, setDraft] = useState<ConnectionDraft>({ instanceUrl: "", token: "" });
 
   const [ready, setReady] = useState(false);
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
@@ -94,90 +62,27 @@ export function Options() {
   const [prefFeedback, setPrefFeedback] = useState<Feedback>({ message: "" });
   const [copyFeedback, setCopyFeedback] = useState<Feedback>({ message: "" });
 
-  const oauthStackRef = useRef<HTMLDivElement | null>(null);
-  const [oauthLabelWidth, setOauthLabelWidth] = useState<number | null>(null);
-
-  const activeMode = getActiveConnectionMode(savedSettings);
-  const connectedToCloud = activeMode === "cloud";
-
-  useLayoutEffect(() => {
-    if (selectedMode !== "cloud" || connectedToCloud) return;
-    const container = oauthStackRef.current;
-    if (!container) return;
-    const labels = Array.from(container.querySelectorAll<HTMLElement>("[data-oauth-label]"));
-    for (const el of labels) el.style.minWidth = "";
-    let maxWidth = 0;
-    for (const el of labels) {
-      const w = el.getBoundingClientRect().width;
-      if (w > maxWidth) maxWidth = w;
-    }
-    setOauthLabelWidth(maxWidth > 0 ? Math.ceil(maxWidth) : null);
-  }, [selectedMode, connectedToCloud, ready]);
+  const isConnected = Boolean(savedSettings.instanceUrl.trim() && savedSettings.token.trim());
+  const isOfficialDraft = normalizeInstanceUrl(draft.instanceUrl) === OFFICIAL_INSTANCE_URL;
+  const tokenSettingsUrl = getApiTokensUrl(draft.instanceUrl);
 
   useEffect(() => {
     let active = true;
     void getSettings().then(async value => {
       if (!active) return;
-      let nextValue = value;
-      let loadedFromOAuth = false;
-      const oauthResult = await completeExtensionCloudOAuthCallback({ search: window.location.search });
-      if (oauthResult) {
-        window.history.replaceState({}, document.title, window.location.pathname);
-        if (oauthResult.ok) {
-          const sameOrigin = normalizeInstanceUrl(value.instanceUrl) === normalizeInstanceUrl(oauthResult.instanceUrl);
-          nextValue = {
-            ...value,
-            instanceUrl: oauthResult.instanceUrl,
-            token: oauthResult.sessionToken,
-            notebookId: sameOrigin ? value.notebookId : "",
-          };
-          await saveSettings(nextValue);
-          if (active) {
-            setSavedSettings(nextValue);
-            setSelectedMode("cloud");
-            setSelfHostedDraft({ instanceUrl: "", token: "" });
-            setReady(true);
-          }
-          try {
-            const found = await testConnection(nextValue);
-            loadedFromOAuth = true;
-            if (active) {
-              setNotebooks(found);
-              setNotebooksInstanceUrl(normalizeInstanceUrl(nextValue.instanceUrl));
-              setFeedback({
-                message: t(found.length === 1 ? "connectionSuccessOne" : "connectionSuccessMany", String(found.length)),
-                kind: "success",
-              });
-            }
-          } catch {
-            if (active) setFeedback({ message: t("settingsSaved"), kind: "success" });
-          }
-        } else if (active) {
-          setSavedSettings(value);
-          setSelectedMode(getInitialConnectionMode(value));
-          setSelfHostedDraft(getInitialSelfHostedDraft(value));
-          setReady(true);
-          if (oauthResult.code !== "oauth_cancelled") {
-            setSelectedMode("cloud");
-            setFeedback({ message: t("quickSignInFailed"), kind: "error" });
-          }
-        }
-      } else {
-        setSavedSettings(value);
-        setSelectedMode(getInitialConnectionMode(value));
-        setSelfHostedDraft(getInitialSelfHostedDraft(value));
-        setReady(true);
-      }
+      setSavedSettings(value);
+      setDraft({ instanceUrl: value.instanceUrl, token: value.token });
+      setReady(true);
 
       const [info, preloaded] = await Promise.all([
-        getDiagnosticInfo(nextValue),
-        loadedFromOAuth ? Promise.resolve(null) : preloadNotebooksIfPermitted(nextValue),
+        getDiagnosticInfo(value),
+        preloadNotebooksIfPermitted(value),
       ]);
       if (!active) return;
       setDiagnostics(info);
       if (preloaded) {
         setNotebooks(preloaded);
-        setNotebooksInstanceUrl(normalizeInstanceUrl(nextValue.instanceUrl));
+        setNotebooksInstanceUrl(normalizeInstanceUrl(value.instanceUrl));
       }
     }).catch(error => {
       if (active) {
@@ -188,40 +93,21 @@ export function Options() {
     return () => { active = false; };
   }, []);
 
-  function switchMode(mode: ConnectionMode) {
-    if (mode === selectedMode) return;
-    setSelectedMode(mode);
+  function fillOfficialInstance() {
+    if (!ready || busy) return;
+    setDraft(current => ({ ...current, instanceUrl: OFFICIAL_INSTANCE_URL }));
     setFeedback({ message: "" });
   }
 
-  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, mode: ConnectionMode) {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    const next: ConnectionMode = mode === "cloud" ? "self-hosted" : "cloud";
-    switchMode(next);
-    document.getElementById(next === "cloud" ? "tab-cloud" : "tab-self-hosted")?.focus();
-  }
-
-  async function quickSignIn(provider: ExtensionCloudOAuthProvider) {
+  async function testCurrent() {
     if (busy || !ready) return;
     setBusy(true);
     setFeedback({ message: t("connecting") });
-    try {
-      await requestInstancePermission(EXTENSION_CLOUD_ORIGIN);
-      const redirectUri = chrome.runtime.getURL("options.html");
-      const locale = chrome.i18n.getUILanguage?.() || navigator.language;
-      const authUrl = await beginExtensionCloudOAuth({ provider, redirectUri, locale });
-      window.location.assign(authUrl);
-    } catch (error) {
-      setFeedback({ message: error instanceof Error ? error.message : t("quickSignInFailed"), kind: "error" });
-      setBusy(false);
-    }
-  }
-
-  async function runConnectionTest(target: ExtensionSettings) {
-    if (busy || !ready) return;
-    setBusy(true);
-    setFeedback({ message: t("connecting") });
+    const target: ExtensionSettings = {
+      ...savedSettings,
+      instanceUrl: draft.instanceUrl.trim(),
+      token: draft.token.trim(),
+    };
     try {
       const found = await testConnection(target);
       setNotebooks(found);
@@ -235,25 +121,13 @@ export function Options() {
     }
   }
 
-  async function testCloud() {
-    await runConnectionTest(savedSettings);
-  }
-
-  async function testSelfHosted() {
-    await runConnectionTest({
-      ...savedSettings,
-      instanceUrl: selfHostedDraft.instanceUrl.trim(),
-      token: selfHostedDraft.token.trim(),
-    });
-  }
-
-  async function saveSelfHosted(event: FormEvent) {
+  async function saveConnection(event: FormEvent) {
     event.preventDefault();
     if (!ready || busy) return;
     setBusy(true);
     try {
-      const nextInstanceUrl = selfHostedDraft.instanceUrl.trim();
-      const nextToken = selfHostedDraft.token.trim();
+      const nextInstanceUrl = draft.instanceUrl.trim();
+      const nextToken = draft.token.trim();
       const nextNotebookId = resolveNotebookIdOnConnectionChange({
         currentInstanceUrl: savedSettings.instanceUrl,
         nextInstanceUrl,
@@ -269,14 +143,11 @@ export function Options() {
       };
       await saveSettings(next);
       setSavedSettings(next);
+      setDraft({ instanceUrl: nextInstanceUrl, token: nextToken });
       const nextNormalized = normalizeInstanceUrl(nextInstanceUrl);
       if (notebooksInstanceUrl && notebooksInstanceUrl !== nextNormalized) {
         setNotebooks([]);
         setNotebooksInstanceUrl("");
-      }
-      if (isManagedCloudInstanceUrl(nextInstanceUrl)) {
-        setSelectedMode("cloud");
-        setSelfHostedDraft({ instanceUrl: "", token: "" });
       }
       setFeedback({ message: t("settingsSaved"), kind: "success" });
       setDiagnostics(await getDiagnosticInfo(next));
@@ -287,20 +158,17 @@ export function Options() {
     }
   }
 
-  async function disconnect(source: ConnectionMode) {
+  async function disconnect() {
     if (busy || !ready) return;
     setBusy(true);
     try {
       const next: ExtensionSettings = { ...savedSettings, instanceUrl: "", token: "", notebookId: "" };
       await saveSettings(next);
       setSavedSettings(next);
-      setSelfHostedDraft({ instanceUrl: "", token: "" });
+      setDraft({ instanceUrl: "", token: "" });
       setNotebooks([]);
       setNotebooksInstanceUrl("");
-      setFeedback({
-        message: t(source === "cloud" ? "cloudDisconnected" : "instanceDisconnected"),
-        kind: "success",
-      });
+      setFeedback({ message: t("instanceDisconnected"), kind: "success" });
       setDiagnostics(await getDiagnosticInfo(next));
     } catch (error) {
       setFeedback({ message: error instanceof Error ? error.message : t("settingsSaveFailed"), kind: "error" });
@@ -335,19 +203,6 @@ export function Options() {
     }
   }
 
-  const oauthLabelStyle = oauthLabelWidth ? { minWidth: `${oauthLabelWidth}px` } : undefined;
-  const tabClass = (mode: ConnectionMode) =>
-    `flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] transition ${
-      selectedMode === mode
-        ? "bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(42,48,55,0.08)]"
-        : "font-medium text-muted-foreground hover:text-foreground"
-    }`;
-
-  const activeBadgeClass = (mode: ConnectionMode) =>
-    `shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground ${
-      selectedMode === mode ? "bg-muted" : "bg-card/80 ring-1 ring-border/70"
-    }`;
-
   return <main className="mx-auto max-w-[640px] px-6 py-8">
     <h1 className="text-[22px] font-semibold">{t("extensionName")}</h1>
     {modelOrigin && <section className="mt-4 rounded-xl border border-border bg-card p-4">
@@ -365,158 +220,83 @@ export function Options() {
 
     <section aria-labelledby="connection-title" className="mt-6 rounded-xl border border-border bg-card p-4 sm:p-[22px]">
       <h2 id="connection-title" className="text-sm font-semibold text-foreground">{t("connectionTitle")}</h2>
-      <div
-        role="tablist"
-        aria-label={t("connectionTitle")}
-        className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
-      >
-        <button
-          id="tab-cloud"
-          type="button"
-          role="tab"
-          aria-selected={selectedMode === "cloud"}
-          aria-controls="panel-cloud"
-          onClick={() => switchMode("cloud")}
-          onKeyDown={event => handleTabKeyDown(event, "cloud")}
-          className={tabClass("cloud")}
-        >
-          <Cloud aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">{t("connectionModeCloud")}</span>
-          {activeMode === "cloud" && (
-            <span className={activeBadgeClass("cloud")}>
-              {t("connectionModeActive")}
-            </span>
-          )}
-        </button>
-        <button
-          id="tab-self-hosted"
-          type="button"
-          role="tab"
-          aria-selected={selectedMode === "self-hosted"}
-          aria-controls="panel-self-hosted"
-          onClick={() => switchMode("self-hosted")}
-          onKeyDown={event => handleTabKeyDown(event, "self-hosted")}
-          className={tabClass("self-hosted")}
-        >
-          <Server aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">{t("connectionModeSelfHosted")}</span>
-          {activeMode === "self-hosted" && (
-            <span className={activeBadgeClass("self-hosted")}>
-              {t("connectionModeActive")}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {selectedMode === "cloud" ? (
-        <div id="panel-cloud" role="tabpanel" aria-labelledby="tab-cloud" className="mt-4">
-          {connectedToCloud ? (
-            <div className="rounded-lg border border-border bg-muted/50 px-3.5 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-foreground">{t("cloudConnected")}</p>
-                  <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">{savedSettings.instanceUrl}</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button id="test" type="button" size="sm" variant="outline" disabled={!ready || busy} onClick={() => void testCloud()}>
-                    {t("testConnection")}
-                  </Button>
-                  <Button id="disconnect-cloud" type="button" size="sm" variant="outline" disabled={!ready || busy} onClick={() => void disconnect("cloud")}>
-                    {t("disconnectCloud")}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <>
-              <p className="text-xs leading-5 text-muted-foreground">{t("quickSignInDescription")}</p>
-              {activeMode === "self-hosted" && (
-                <p className="mt-3 rounded-lg border border-border bg-muted/60 px-3 py-2 text-xs leading-5 text-muted-foreground">
-                  {t("switchToCloudHint")}
-                </p>
-              )}
-              <div ref={oauthStackRef} className="mt-3.5 grid gap-2">
-                {(
-                  [
-                    { id: "google" as const, label: t("continueWithGoogle"), icon: <GoogleIcon /> },
-                    { id: "apple" as const, label: t("continueWithApple"), icon: <AppleIcon /> },
-                    { id: "github" as const, label: t("continueWithGitHub"), icon: <GitHubIcon /> },
-                  ]
-                ).map(item => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={!ready || busy}
-                    onClick={() => void quickSignIn(item.id)}
-                    className="flex h-10 w-full cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <span className="inline-flex size-5 shrink-0 items-center justify-center">{item.icon}</span>
-                    <span data-oauth-label style={oauthLabelStyle} className="whitespace-nowrap text-left">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      ) : (
-        <div id="panel-self-hosted" role="tabpanel" aria-labelledby="tab-self-hosted" className="mt-4">
-          <p className="text-xs leading-5 text-muted-foreground">{t("selfHostedDescription")}</p>
-          {activeMode === "cloud" && (
-            <p className="mt-3 rounded-lg border border-border bg-muted/60 px-3 py-2 text-xs leading-5 text-muted-foreground">
-              {t("switchToSelfHostedHint")}
-            </p>
-          )}
-          <form id="settings-form" onSubmit={event => void saveSelfHosted(event)} className="mt-4">
-            <fieldset disabled={!ready || busy} className="space-y-4">
-              <label className="grid gap-2 text-[13px] font-semibold" htmlFor="instance-url">
+      <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{t("connectionDescription")}</p>
+      <form id="settings-form" onSubmit={event => void saveConnection(event)} className="mt-4">
+        <fieldset disabled={!ready || busy} className="space-y-4">
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[13px] font-semibold" htmlFor="instance-url">
                 {t("instanceAddress")}
-                <Input
-                  id="instance-url"
-                  type="url"
-                  placeholder="https://notes.example.com"
-                  required
-                  value={selfHostedDraft.instanceUrl}
-                  onChange={event => setSelfHostedDraft(current => ({ ...current, instanceUrl: event.target.value }))}
-                />
               </label>
-              <label className="grid gap-2 text-[13px] font-semibold" htmlFor="token">
+              <button
+                id="fill-official-instance"
+                type="button"
+                disabled={!ready || busy || isOfficialDraft}
+                onClick={fillOfficialInstance}
+                className="cursor-pointer text-xs font-medium text-muted-foreground underline decoration-border underline-offset-4 transition hover:text-foreground disabled:cursor-default disabled:no-underline disabled:opacity-50"
+              >
+                {t("fillOfficialInstance")}
+              </button>
+            </div>
+            <Input
+              id="instance-url"
+              type="url"
+              placeholder={OFFICIAL_INSTANCE_URL}
+              required
+              value={draft.instanceUrl}
+              onChange={event => setDraft(current => ({ ...current, instanceUrl: event.target.value }))}
+            />
+          </div>
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[13px] font-semibold" htmlFor="token">
                 API Token
-                <Input
-                  id="token"
-                  type="password"
-                  placeholder={t("tokenPlaceholder")}
-                  required
-                  value={selfHostedDraft.token}
-                  onChange={event => setSelfHostedDraft(current => ({ ...current, token: event.target.value }))}
-                />
               </label>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <div>
-                  {activeMode === "self-hosted" && (
-                    <Button
-                      id="disconnect-self-hosted"
-                      type="button"
-                      variant="ghost"
-                      className="h-auto min-h-9 whitespace-normal"
-                      onClick={() => void disconnect("self-hosted")}
-                    >
-                      {t("disconnectInstance")}
-                    </Button>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <Button id="test" type="button" className="h-auto min-h-9 whitespace-normal" variant="outline" onClick={() => void testSelfHosted()}>
-                    {t("testConnection")}
-                  </Button>
-                  <Button id="save" type="submit" className="h-auto min-h-9 whitespace-normal">
-                    {t(activeMode === "cloud" ? "switchAndSave" : "saveSettings")}
-                  </Button>
-                </div>
-              </div>
-            </fieldset>
-          </form>
-        </div>
-      )}
+              <a
+                id="get-api-token"
+                href={tokenSettingsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline decoration-border underline-offset-4 transition hover:text-foreground"
+              >
+                <span>{t("getApiToken")}</span>
+                <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+              </a>
+            </div>
+            <Input
+              id="token"
+              type="password"
+              placeholder={t("tokenPlaceholder")}
+              required
+              value={draft.token}
+              onChange={event => setDraft(current => ({ ...current, token: event.target.value }))}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div>
+              {isConnected && (
+                <Button
+                  id="disconnect"
+                  type="button"
+                  variant="ghost"
+                  className="h-auto min-h-9 whitespace-normal"
+                  onClick={() => void disconnect()}
+                >
+                  {t("disconnectInstance")}
+                </Button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button id="test" type="button" className="h-auto min-h-9 whitespace-normal" variant="outline" onClick={() => void testCurrent()}>
+                {t("testConnection")}
+              </Button>
+              <Button id="save" type="submit" className="h-auto min-h-9 whitespace-normal">
+                {t("saveSettings")}
+              </Button>
+            </div>
+          </div>
+        </fieldset>
+      </form>
       <Status {...feedback} busy={busy} />
     </section>
 

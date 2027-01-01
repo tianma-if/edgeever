@@ -21,12 +21,6 @@
     "default_popup": "popup.html"
   },
   "options_page": "options.html",
-  "web_accessible_resources": [
-    {
-      "resources": ["options.html"],
-      "matches": ["https://*/*"]
-    }
-  ],
   "content_scripts": [
     {
       "matches": [
