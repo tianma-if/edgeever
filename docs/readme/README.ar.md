@@ -173,7 +173,7 @@ Deploy EdgeEver entirely through GitHub and Cloudflare:
 
 > **النطاق المخصص والوصول**: بعد النشر، يمكنك استخدام نطاق &lrm;`*.workers.dev` الافتراضي الذي تخصصه Cloudflare مباشرة، أو ربط نطاقك المخصص من إعدادات Worker ضمن **Settings → Domains & Routes**.
 >
-> **تفعيل Cloudflare R2**: مع أن Cloudflare R2 يقدّم [حصة تخزين مجانية](https://developers.cloudflare.com/r2/pricing/#free-tier) سخية تبقى أعباء الملاحظات ضمنها بالكامل، عليك أولًا تفعيل اشتراك R2 وإضافة وسيلة دفع. تدعم Cloudflare [رسميًا](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods) بطاقات UnionPay و Visa و Mastercard وغيرها، إضافة إلى PayPal و Apple Pay و Google Pay وغيرها من وسائل الدفع.
+> **تفعيل Cloudflare R2**: مع أن Cloudflare R2 يقدّم [حصة تخزين مجانية](https://developers.cloudflare.com/r2/pricing/#free-tier) سخية تبقى أعباء الملاحظات ضمنها بالكامل، عليك أولًا تفعيل اشتراك R2 وإضافة وسيلة دفع. يُنصح باستخدام بطاقة **Visa / Mastercard** (مع تفعيل المدفوعات الدولية عبر الإنترنت) أو **PayPal** (راجع [وسائل الدفع المدعومة من Cloudflare](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods)).
 
 </details>
 

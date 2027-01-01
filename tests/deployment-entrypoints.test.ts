@@ -883,8 +883,10 @@ describe("Cloudflare deployment entrypoints", () => {
     expect(siteDeploymentComponent).toContain('deploymentPrompts["zh-CN"]');
     expect(siteDeploymentComponent).toContain('manualDeploymentCopy["en-US"]');
     expect(siteDeploymentComponent).toContain('manualDeploymentCopy["zh-CN"]');
-    expect(siteDeploymentComponent).toContain("UnionPay");
-    expect(siteDeploymentComponent).toContain("银联（UnionPay）");
+    expect(siteDeploymentComponent).toContain("Visa / Mastercard");
+    expect(siteDeploymentComponent).toContain("PayPal");
+    expect(siteDeploymentComponent).not.toContain("UnionPay");
+    expect(siteDeploymentComponent).not.toContain("银联");
     expect(siteDeploymentComponent).toContain("free storage allowance");
     expect(siteDeploymentComponent).toContain("免费存储额度");
     expect(siteDeploymentComponent).not.toContain("dual-currency credit card");

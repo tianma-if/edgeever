@@ -174,7 +174,7 @@ Cloudflare — это рекомендуемый вариант бессерве
 
 > **Собственный домен и доступ**: После развертывания вы можете использовать стандартный домен `*.workers.dev`, назначенный Cloudflare, либо подключить собственный домен в настройках Worker: **Settings → Domains & Routes**.
 >
-> **Активация Cloudflare R2**: Хотя Cloudflare R2 предоставляет щедрый [бесплатный лимит хранилища](https://developers.cloudflare.com/r2/pricing/#free-tier), объема которого полностью хватает для задач ведения заметок, вам потребуется предварительно активировать подписку R2 и привязать способ оплаты. Cloudflare [официально поддерживает](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods) карты UnionPay, Visa, Mastercard и другие, а также PayPal, Apple Pay, Google Pay и прочие платежные методы.
+> **Активация Cloudflare R2**: Хотя Cloudflare R2 предоставляет щедрый [бесплатный лимит хранилища](https://developers.cloudflare.com/r2/pricing/#free-tier), объема которого полностью хватает для задач ведения заметок, вам потребуется предварительно активировать подписку R2 и привязать способ оплаты. Рекомендуется использовать карту **Visa / Mastercard** (с включенными международными онлайн-платежами) или **PayPal** (подробнее см. [поддерживаемые способы оплаты Cloudflare](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods)).
 
 </details>
 

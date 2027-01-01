@@ -173,7 +173,7 @@ Thực hiện lần lượt đúng theo 7 bước sau trên giao diện web:
 
 > **Tên miền tùy chỉnh & Truy cập**: Sau khi triển khai, bạn có thể dùng ngay tên miền mặc định `*.workers.dev` do Cloudflare cấp, hoặc gắn tên miền riêng trong cài đặt Worker tại **Settings → Domains & Routes**.
 >
-> **Kích hoạt Cloudflare R2**: Mặc dù Cloudflare R2 cung cấp [hạn mức lưu trữ miễn phí](https://developers.cloudflare.com/r2/pricing/#free-tier) rất rộng rãi mà nhu cầu ghi chú thông thường hoàn toàn nằm gọn bên trong, bạn vẫn cần kích hoạt gói R2 và thêm phương thức thanh toán trước. Cloudflare [chính thức hỗ trợ](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods) thẻ UnionPay, Visa, Mastercard và các loại thẻ khác, cũng như PayPal, Apple Pay, Google Pay, v.v.
+> **Kích hoạt Cloudflare R2**: Mặc dù Cloudflare R2 cung cấp [hạn mức lưu trữ miễn phí](https://developers.cloudflare.com/r2/pricing/#free-tier) rất rộng rãi mà nhu cầu ghi chú thông thường hoàn toàn nằm gọn bên trong, bạn vẫn cần kích hoạt gói R2 và thêm phương thức thanh toán trước. Khuyến nghị dùng thẻ **Visa / Mastercard** (đã bật thanh toán trực tuyến quốc tế) hoặc **PayPal** (xem danh sách đầy đủ tại [phương thức thanh toán được Cloudflare hỗ trợ](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods)).
 
 </details>
 

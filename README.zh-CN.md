@@ -175,7 +175,7 @@ Cloudflare 在线部署可以选择以下两种方式之一：
 
 > **域名与访问**：实例部署完成后，可以直接使用 Cloudflare 默认分配的 `*.workers.dev` 域名访问，也可以在 Worker 的 **Settings → Domains & Routes** 中绑定自己的自定义域名（强烈建议绑定自定义域名以保障国内直连稳定性并提升访问速度）。中国大陆用户若希望进一步免代理加速访问，可参考社区实践整理的 [中国大陆免代理访问加速指南](docs/china-access-acceleration.zh-CN.md)。
 >
-> **Cloudflare R2 开通**：虽然 Cloudflare R2 存储提供了足够慷慨、在笔记场景中完全不会超量的[免费存储额度](https://developers.cloudflare.com/r2/pricing/#free-tier)，但需先开通 R2 subscription 并绑定付款方式。Cloudflare [官方支持](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods) 银联（UnionPay）、Visa、Mastercard 等银行卡，以及 PayPal、Apple Pay、Google Pay 等付款方式。
+> **Cloudflare R2 开通**：虽然 Cloudflare R2 存储提供了足够慷慨、在笔记场景中完全不会超量的[免费存储额度](https://developers.cloudflare.com/r2/pricing/#free-tier)，但需先开通 R2 subscription 并绑定付款方式。建议优先使用支持境外线上支付的 **Visa / Mastercard** 银行卡或 **PayPal**（完整列表见 [Cloudflare 官方付款方式文档](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods)）。
 
 </details>
 

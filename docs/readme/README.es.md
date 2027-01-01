@@ -174,7 +174,7 @@ Completa los siguientes 7 pasos en la web estrictamente en orden:
 
 > **Dominio personalizado y acceso**: Tras el despliegue, puedes utilizar directamente el dominio predeterminado `*.workers.dev` asignado por Cloudflare, o vincular tu propio dominio personalizado en la configuración del Worker en **Settings → Domains & Routes**.
 >
-> **Activación de Cloudflare R2**: Aunque Cloudflare R2 ofrece una generosa [cuota de almacenamiento gratuita](https://developers.cloudflare.com/r2/pricing/#free-tier) en la que las cargas de trabajo de toma de notas se mantienen por completo, primero debes activar una suscripción a R2 y añadir un método de pago. Cloudflare [admite oficialmente](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods) tarjetas UnionPay, Visa y Mastercard, así como PayPal, Apple Pay, Google Pay y otros métodos de pago.
+> **Activación de Cloudflare R2**: Aunque Cloudflare R2 ofrece una generosa [cuota de almacenamiento gratuita](https://developers.cloudflare.com/r2/pricing/#free-tier) en la que las cargas de trabajo de toma de notas se mantienen por completo, primero debes activar una suscripción a R2 y añadir un método de pago. Se recomienda usar una tarjeta **Visa / Mastercard** (con pagos internacionales en línea habilitados) o **PayPal** (consulta los [métodos de pago admitidos por Cloudflare](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods)).
 
 </details>
 

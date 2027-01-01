@@ -173,7 +173,7 @@ Führe die folgenden 7 Schritte im Webbrowser exakt in dieser Reihenfolge durch:
 
 > **Eigene Domain & Zugriff**: Nach der Bereitstellung kannst du direkt die von Cloudflare zugewiesene Standard-Domain `*.workers.dev` nutzen oder in den Worker-Einstellungen unter **Settings → Domains & Routes** eine eigene Domain einbinden.
 >
-> **Cloudflare R2-Aktivierung**: Obwohl Cloudflare R2 ein großzügiges [kostenloses Speicherkontingent](https://developers.cloudflare.com/r2/pricing/#free-tier) bietet, innerhalb dessen typische Notiz-Workloads vollständig verbleiben, musst du zunächst ein R2-Abonnement aktivieren und eine Zahlungsmethode hinterlegen. Cloudflare [unterstützt offiziell](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods) UnionPay, Visa, Mastercard und weitere Karten sowie PayPal, Apple Pay, Google Pay und andere Zahlungsmethoden.
+> **Cloudflare R2-Aktivierung**: Obwohl Cloudflare R2 ein großzügiges [kostenloses Speicherkontingent](https://developers.cloudflare.com/r2/pricing/#free-tier) bietet, innerhalb dessen typische Notiz-Workloads vollständig verbleiben, musst du zunächst ein R2-Abonnement aktivieren und eine Zahlungsmethode hinterlegen. Empfohlen werden **Visa / Mastercard** (mit freigeschalteten internationalen Online-Zahlungen) oder **PayPal** (siehe [unterstützte Zahlungsmethoden von Cloudflare](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods)).
 
 </details>
 
