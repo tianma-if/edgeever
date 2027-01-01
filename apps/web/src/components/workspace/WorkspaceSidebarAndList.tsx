@@ -195,6 +195,7 @@ export const WorkspaceSidebarAndList = ({
       >
         {(runtime.isDesktop || visibleActivePane === "notebooks") && (
           <div className="flex h-full min-h-0 flex-col overflow-hidden">
+            <div className="edgeever-mac-traffic-light-spacer" aria-hidden="true" />
             {plugin.sidebarViews.length > 0 ? (
               <PluginSidebarMobileSwitcher
                 views={plugin.sidebarViews}

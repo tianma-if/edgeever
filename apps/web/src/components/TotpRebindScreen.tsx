@@ -101,7 +101,7 @@ export const TotpRebindScreen = ({
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-[var(--workspace-canvas)] text-slate-900">
-      <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-6 py-3 text-xs leading-5 text-amber-900">
+      <div data-mac-top-banner="true" role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-6 py-3 text-xs leading-5 text-amber-900">
         <span>{t("twoFactor.rebindBanner", { count: statusQuery.data?.recoveryCodesRemaining ?? 0 })}</span>
         <Button size="sm" variant="outline" disabled={isLoggingOut} onClick={onLogout}>
           {t("twoFactor.signOut")}

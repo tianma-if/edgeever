@@ -137,7 +137,7 @@ export const DiagramEditorHeader = ({
   onCloseSearch,
   t,
 }: DiagramEditorHeaderProps) => (
-  <header className="shrink-0 border-b border-slate-200 bg-card">
+  <header data-mac-window-header="pane" className="shrink-0 border-b border-slate-200 bg-card">
     <div className={cn(MEMO_EDITOR_TOP_ROW_CLASS_NAME, "border-b-0")}>
       <div
         ref={setHeaderTitleSlot}

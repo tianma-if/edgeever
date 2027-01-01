@@ -8,6 +8,7 @@
 @import "./code-highlight-dark.css";
 @import "./globals/theme-tokens.css";
 @import "./globals/workspace-shell.css";
+@import "./globals/mac-titlebar.css";
 @import "./globals/editor-prose.css";
 @import "./globals/editor-code-mermaid.css";
 @import "./globals/editor-media.css";

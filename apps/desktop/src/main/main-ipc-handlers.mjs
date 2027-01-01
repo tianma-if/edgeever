@@ -37,6 +37,7 @@ import { registerStagedResourceIpc } from "./staged-resource-ipc.mjs";
 import { resolveDesktopBilibiliShortUrl } from "./video-short-url.mjs";
 import { registerWeChatShareIpc } from "./wechat-share-ipc.mjs";
 import { isAllowedAppNavigation, isAllowedPrintPreviewUrl } from "./window-open-policy.mjs";
+import { isWindowFullScreen } from "./window-titlebar.mjs";
 import { showWindow } from "./window-visibility.mjs";
 
 export const registerDesktopMainIpc = async ({
@@ -132,6 +133,14 @@ export const registerDesktopMainIpc = async ({
 
   ipcMain.on("desktop:local-data-reset-available-sync", (event) => {
     event.returnValue = process.platform === "darwin" && app.isPackaged && !requestedUserDataDirectory;
+  });
+  ipcMain.on("desktop:window-fullscreen-sync", (event) => {
+    if (!isAppRendererSender(event)) {
+      event.returnValue = false;
+      return;
+    }
+    const senderWindow = BrowserWindow.fromWebContents?.(event.sender);
+    event.returnValue = isWindowFullScreen(senderWindow, false);
   });
   ipcMain.handle("desktop:print-pdf", async (event) => {
     const appUrl = getMainWindow()?.webContents.getURL();

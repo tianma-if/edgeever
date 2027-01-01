@@ -221,7 +221,8 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
 
   if (unavailable) {
     return (
-      <main className="flex h-[100dvh] items-center justify-center bg-background px-6 text-center">
+      <main data-mac-window-root="standalone" className="flex h-[100dvh] items-center justify-center bg-background px-6 text-center">
+        <div className="edgeever-mac-floating-drag-strip" aria-hidden="true" />
         <div className="flex max-w-sm flex-col items-center gap-3">
           <p className="text-sm leading-6 text-slate-600">{t("editor.noteWindowUnavailable")}</p>
           <Button variant="outline" size="sm" onClick={() => {
@@ -236,10 +237,10 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
   }
 
   return (
-    <main className="flex h-[100dvh] min-h-0 flex-col bg-background">
+    <main data-mac-window-root="standalone" className="flex h-[100dvh] min-h-0 flex-col bg-background">
       <DesktopAttachmentWritebacks scope={localDataScope} />
       {closeError && (
-        <div role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs leading-5 text-rose-800">
+        <div data-mac-top-banner="true" role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs leading-5 text-rose-800">
           {t("editor.noteWindowCloseSaveFailed")}
         </div>
       )}

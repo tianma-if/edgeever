@@ -449,7 +449,7 @@ export const TableEditorPane = ({
   return (
     <div className="relative flex h-full min-h-0 min-w-0 overflow-clip bg-transparent">
       <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
-        <header className="shrink-0 bg-transparent">
+        <header data-mac-window-header="pane" className="shrink-0 bg-transparent">
           <div className={MEMO_EDITOR_TOP_ROW_CLASS_NAME}>
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 px-4 sm:flex-nowrap">
               <MemoEditorTopRowLeading

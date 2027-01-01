@@ -157,7 +157,7 @@ export function PosterEditorHeader({
   const { t } = useTranslation();
   return (
     <>
-      <header className="shrink-0 border-b border-slate-200 bg-card">
+      <header data-mac-window-header="pane" className="shrink-0 border-b border-slate-200 bg-card">
         <div className={MEMO_EDITOR_TOP_ROW_CLASS_NAME}>
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 px-4 sm:flex-nowrap">
             <MemoEditorTopRowLeading

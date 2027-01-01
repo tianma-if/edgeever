@@ -23,7 +23,7 @@ export const NotebookSiteManagementPage = () => {
   });
   const share = query.isError ? null : query.data?.share;
   return <div className="flex h-[100dvh] flex-col bg-background text-foreground">
-    <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3 sm:px-6">
+    <header data-mac-window-header="standalone-page" className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3 sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
         <Button asChild size="sm" variant="ghost"><Link to="/"><ArrowLeft className="size-4" />{t("notebookSite.backToNotes")}</Link></Button>
         <div className="min-w-0"><h1 className="text-base font-semibold">{t("notebookSite.manage")}</h1><p className="max-w-[45vw] truncate text-xs text-muted-foreground">{share?.notebookName}</p></div>

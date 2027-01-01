@@ -71,6 +71,7 @@ export const AuthLoadingScreen = ({ title = "EdgeEver", detail }: { title?: stri
 
   return (
     <div className="flex h-[100dvh] items-center justify-center bg-workspace-canvas px-6 text-center text-foreground">
+      <div className="edgeever-mac-floating-drag-strip" aria-hidden="true" />
       <div role="status" aria-live="polite" className="flex flex-col items-center">
         <Loader2 aria-hidden="true" className="mb-3 h-5 w-5 animate-spin text-muted-foreground motion-reduce:animate-none" />
         <div className="text-sm font-semibold tracking-tight">{title}</div>
@@ -398,6 +399,7 @@ const AuthenticatedWorkspace = ({
     if (desktopScopeError) {
       return (
         <main className="flex h-[100dvh] items-center justify-center bg-slate-50 px-4 text-slate-900">
+          <div className="edgeever-mac-floating-drag-strip" aria-hidden="true" />
           <section className="w-full max-w-md rounded-xl border border-rose-200 bg-card p-6 shadow-sm">
             <p className="text-sm leading-6 text-rose-800">{t("login.desktopScopeUnavailable")}</p>
             <Button className="mt-4" variant="outline" onClick={() => setDesktopScopeAttempt((value) => value + 1)}>

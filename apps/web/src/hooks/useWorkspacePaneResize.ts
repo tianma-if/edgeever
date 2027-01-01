@@ -11,6 +11,7 @@ import {
   MIN_MEMO_LIST_WIDTH_PX,
   MIN_NOTEBOOK_SIDEBAR_WIDTH_PX,
 } from "@/lib/app-helpers";
+import { getCollapsedSidebarWidthPx, useMacTitleBarState } from "@/lib/mac-titlebar";
 import { isDesktopViewport } from "@/lib/workspace-shell";
 
 type UseWorkspacePaneResizeOptions = {
@@ -34,9 +35,11 @@ export const useWorkspacePaneResize = ({
   setMemoListWidth,
   resetMemoListWidth,
 }: UseWorkspacePaneResizeOptions) => {
+  const macTitleBarState = useMacTitleBarState();
+  const collapsedSidebarWidth = getCollapsedSidebarWidthPx(macTitleBarState);
   const editorPaneWidths = getEditorPaneWidths(
     viewportWidth,
-    desktopNotebookSidebarCollapsed ? 56 : notebookSidebarWidth,
+    desktopNotebookSidebarCollapsed ? collapsedSidebarWidth : notebookSidebarWidth,
     memoListWidth,
   );
 

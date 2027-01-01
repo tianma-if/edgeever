@@ -253,6 +253,7 @@ export const LoginScreen = ({
 
   return (
     <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--workspace-canvas)] px-4 py-8 text-[#2a3037] dark:text-[#eceff3]">
+      <div className="edgeever-mac-floating-drag-strip" aria-hidden="true" />
       <section className="relative w-full max-w-[404px] rounded-2xl border border-slate-200/90 bg-card/95 p-7 shadow-[0_20px_50px_rgb(42_48_55/0.08)] backdrop-blur-md sm:p-8 dark:border-white/10 dark:shadow-[0_24px_60px_rgb(0_0_0/0.45)]">
         <div className="mb-7 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">

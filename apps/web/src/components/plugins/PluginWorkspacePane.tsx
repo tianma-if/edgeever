@@ -81,7 +81,7 @@ export const PluginWorkspacePane = ({
     <>
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-transparent" data-plugin-workspace-panel={`${panelPluginId}:${panelId}`}>
         {chromeEnabled ? (
-          <header className="flex shrink-0 flex-col gap-3 border-b border-slate-200/80 px-4 py-3 sm:px-6">
+          <header data-mac-window-header="page" className="flex shrink-0 flex-col gap-3 border-b border-slate-200/80 px-4 py-3 sm:px-6">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-2">
                 <Button

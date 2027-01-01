@@ -376,7 +376,7 @@ export const EditorPaneHeader = ({
   const { t } = useTranslation();
 
   return (
-    <header className="relative shrink-0 border-b border-[var(--workspace-divider)] bg-transparent">
+    <header data-mac-window-header="pane" className="relative shrink-0 border-b border-[var(--workspace-divider)] bg-transparent">
       <div className={MEMO_EDITOR_TOP_ROW_CLASS_NAME}>
         <div
           className={cn(
