@@ -4613,6 +4613,7 @@ export const ja = {
       productionBuild: "リリース版",
       updateAvailableDescription: "新しいバージョンがあります。タップして詳細を表示します。",
       updateAvailableTitle: "アップデートがあります",
+      webViewEngine: "WebView エンジン",
     },
     update: {
       available: "アップデートがあります",

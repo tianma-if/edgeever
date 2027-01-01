@@ -4814,7 +4814,8 @@ export const de = {
       "platformVersion": "Systemversion",
       "productionBuild": "Produktion",
       "updateAvailableDescription": "Eine neue Version ist verfügbar. Tippen Sie für Details.",
-      "updateAvailableTitle": "Update verfügbar"
+      "updateAvailableTitle": "Update verfügbar",
+      "webViewEngine": "WebView-Engine"
     },
     "update": {
       "available": "Update verfügbar",

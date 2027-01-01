@@ -4613,6 +4613,7 @@ export const pl = {
       productionBuild: "Produkcyjna",
       updateAvailableDescription: "Dostępna jest nowa wersja. Stuknij, aby zobaczyć szczegóły.",
       updateAvailableTitle: "Dostępna aktualizacja",
+      webViewEngine: "Silnik WebView",
     },
     update: {
       available: "Dostępna aktualizacja",

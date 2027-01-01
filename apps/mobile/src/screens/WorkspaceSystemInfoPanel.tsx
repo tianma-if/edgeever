@@ -24,8 +24,10 @@ import { Pressable, Text } from "../components/LocalizedText";
 import { getMobileCatalog, useMobileLocale, type MobileLocale } from "../lib/mobile-locale";
 import { resolveMobileThemeStyles, useMobileTheme, type MobileResolvedTheme } from "../lib/mobile-theme";
 import { useMobileUpdate } from "../lib/mobile-update";
+import { formatMobileWebViewEngine } from "../lib/mobile-webview-info";
 import type { MobileLocalePreference } from "../lib/preferences";
 import type { loadMobileSyncQueueSummary } from "../lib/sync-queue";
+import { getEdgeEverAndroidWebViewPackageInfo } from "../../modules/edgeever-keyboard";
 import { getResolvedMobileLocale, isEnglishMobileLocale } from "./workspace-utils";
 
 const MOBILE_APP_VERSION = Constants.expoConfig?.version ?? "0.1.2";
@@ -260,6 +262,19 @@ export const getMobileSystemInfoGroups = (
         { label: copy.platformVersion, mono: true, value: Platform.OS === "android" ? `${Platform.constants.Release} (API ${Platform.Version})` : String(Platform.Version), wide: true },
         { label: copy.deviceModel, value: readMobileDeviceModel() || copy.unknown, wide: true },
         { label: copy.installMode, value: formatExecutionEnvironment(Constants.executionEnvironment, localePreference) },
+        {
+          fullWidth: true,
+          label: copy.webViewEngine,
+          mono: true,
+          value: formatMobileWebViewEngine(
+            Platform.OS === "android" ? getEdgeEverAndroidWebViewPackageInfo() : null,
+            {
+              followSystemLabel: copy.followSystem,
+              platform: Platform.OS,
+              unknownLabel: copy.unknown,
+            },
+          ),
+        },
         {
           fullWidth: true,
           mono: true,

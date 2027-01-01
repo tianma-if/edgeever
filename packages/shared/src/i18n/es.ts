@@ -4814,7 +4814,8 @@ export const es = {
       "platformVersion": "Versión del sistema",
       "productionBuild": "Producción",
       "updateAvailableDescription": "Hay una nueva versión disponible. Toca para ver detalles.",
-      "updateAvailableTitle": "Actualización disponible"
+      "updateAvailableTitle": "Actualización disponible",
+      "webViewEngine": "Motor WebView"
     },
     "update": {
       "available": "Actualización disponible",

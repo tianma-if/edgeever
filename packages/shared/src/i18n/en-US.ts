@@ -4600,6 +4600,7 @@ export const enUS = {
       productionBuild: "Production",
       updateAvailableDescription: "A new version is available. Tap for details.",
       updateAvailableTitle: "Update available",
+      webViewEngine: "WebView engine",
     },
     update: {
       available: "Update available",

@@ -4623,6 +4623,7 @@ export const zhTW = {
       productionBuild: "正式版",
       updateAvailableDescription: "發現新版本，點按檢視詳情。",
       updateAvailableTitle: "發現新版本",
+      webViewEngine: "WebView 核心",
     },
     update: {
       available: "發現新版本",

@@ -4623,6 +4623,7 @@ export const zhCN = {
       productionBuild: "正式版",
       updateAvailableDescription: "发现新版本，点按查看详情。",
       updateAvailableTitle: "发现新版本",
+      webViewEngine: "WebView 内核",
     },
     update: {
       available: "发现新版本",

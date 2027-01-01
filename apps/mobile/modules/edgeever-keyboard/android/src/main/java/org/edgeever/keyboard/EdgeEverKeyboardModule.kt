@@ -66,6 +66,26 @@ class EdgeEverKeyboardModule : Module() {
       }
       true
     }
+
+    Function("getWebViewPackageInfo") {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        return@Function null
+      }
+      try {
+        val packageInfo = WebView.getCurrentWebViewPackage() ?: return@Function null
+        val packageName = packageInfo.packageName?.trim().orEmpty()
+        val versionName = packageInfo.versionName?.trim().orEmpty()
+        if (packageName.isEmpty() && versionName.isEmpty()) {
+          return@Function null
+        }
+        mapOf(
+          "packageName" to packageName,
+          "versionName" to versionName
+        )
+      } catch (_: Throwable) {
+        null
+      }
+    }
   }
 
   private fun findLargestVisibleWebView(root: View): WebView? {

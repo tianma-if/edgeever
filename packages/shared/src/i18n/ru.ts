@@ -4624,6 +4624,7 @@ export const ru = {
       productionBuild: "Релиз",
       updateAvailableDescription: "Доступна новая версия. Нажмите, чтобы узнать подробности.",
       updateAvailableTitle: "Доступно обновление",
+      webViewEngine: "Движок WebView",
     },
     update: {
       available: "Доступно обновление",

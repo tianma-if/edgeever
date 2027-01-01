@@ -182,6 +182,10 @@ extension SettingsView {
                 value: currentDeviceModel
             ),
             SystemInfoItem(
+                label: env.preferences.t("WebView 内核", en: "WebView engine", ja: "WebView エンジン", pl: "Silnik WebView"),
+                value: "WKWebView (\(env.preferences.t("跟随系统", en: "Follow system", pl: "Zgodnie z systemem")))"
+            ),
+            SystemInfoItem(
                 label: env.preferences.t("屏幕分辨率", en: "Screen resolution", ja: "画面解像度", pl: "Rozdzielczość ekranu"),
                 value: currentClientDisplaySize
             ),
