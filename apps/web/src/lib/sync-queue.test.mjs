@@ -682,3 +682,84 @@ test("syncs template.create with null description through the server contract", 
     if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: previousOnline });
   }
 });
+
+test("runs a follow-up sync pass when changes are queued while a sync run is in flight", async () => {
+  const previousOnline = globalThis.navigator?.onLine;
+  if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: true });
+  const scope = createLocalDataScope("https://demo.edgeever.org", "reentrant-user");
+  const original = api.deleteNotebook;
+  const deleted = [];
+  let firstStarted;
+  let releaseFirst;
+  const firstStartedPromise = new Promise((resolve) => { firstStarted = resolve; });
+  const releaseFirstPromise = new Promise((resolve) => { releaseFirst = resolve; });
+
+  api.deleteNotebook = async (notebookId) => {
+    deleted.push(notebookId);
+    if (notebookId === "nb-first") {
+      firstStarted();
+      await releaseFirstPromise;
+    }
+    return { ok: true };
+  };
+
+  try {
+    await queueLocalAction(scope, "notebook.delete", "nb-first", { notebookId: "nb-first" });
+    const first = syncQueuedChanges({ scope });
+    await firstStartedPromise;
+
+    await queueLocalAction(scope, "notebook.delete", "nb-second", { notebookId: "nb-second" });
+    const second = syncQueuedChanges({ scope });
+    expect(second).not.toBe(first);
+
+    releaseFirst();
+    const [firstResult, secondResult] = await Promise.all([first, second]);
+    expect(firstResult).toMatchObject({ synced: 1, failed: 0 });
+    expect(secondResult).toMatchObject({ synced: 1, failed: 0 });
+    expect(deleted).toEqual(["nb-first", "nb-second"]);
+    expect(await localDb.syncQueue.toArray()).toEqual([]);
+  } finally {
+    api.deleteNotebook = original;
+    if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: previousOnline });
+  }
+});
+
+test("chains concurrent syncQueuedChanges calls across distinct scopes without dropping either", async () => {
+  const previousOnline = globalThis.navigator?.onLine;
+  if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: true });
+  const scopeA = createLocalDataScope("https://demo.edgeever.org", "user-a");
+  const scopeB = createLocalDataScope("https://demo.edgeever.org", "user-b");
+  const original = api.deleteNotebook;
+  const deleted = [];
+  let firstStarted;
+  let releaseFirst;
+  const firstStartedPromise = new Promise((resolve) => { firstStarted = resolve; });
+  const releaseFirstPromise = new Promise((resolve) => { releaseFirst = resolve; });
+
+  api.deleteNotebook = async (notebookId) => {
+    deleted.push(notebookId);
+    if (notebookId === "nb-a") {
+      firstStarted();
+      await releaseFirstPromise;
+    }
+    return { ok: true };
+  };
+
+  try {
+    await queueLocalAction(scopeA, "notebook.delete", "nb-a", { notebookId: "nb-a" });
+    await queueLocalAction(scopeB, "notebook.delete", "nb-b", { notebookId: "nb-b" });
+    const first = syncQueuedChanges({ scope: scopeA });
+    await firstStartedPromise;
+    const second = syncQueuedChanges({ scope: scopeB });
+
+    releaseFirst();
+    const [firstResult, secondResult] = await Promise.all([first, second]);
+    expect(firstResult).toMatchObject({ synced: 1, failed: 0 });
+    expect(secondResult).toMatchObject({ synced: 1, failed: 0 });
+    expect(deleted).toEqual(["nb-a", "nb-b"]);
+    expect(await localDb.syncQueue.toArray()).toEqual([]);
+  } finally {
+    api.deleteNotebook = original;
+    if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: previousOnline });
+  }
+});
