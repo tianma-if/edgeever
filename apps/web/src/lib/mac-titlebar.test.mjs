@@ -139,4 +139,27 @@ describe("mac-titlebar", () => {
     expect(macTitleBarCss).toContain(".edgeever-win-caption-spacer");
     expect(macTitleBarCss).toContain('[data-desktop-ai-sidebar="open"][data-ai-sidebar-docked="true"]');
   });
+
+  test("aligns all desktop secondary page headers with the 36px integrated title bar", () => {
+    const workspaceUiSource = readFileSync(new URL("./workspace-ui.ts", import.meta.url), "utf8");
+    expect(workspaceUiSource).toContain("lg:h-9");
+
+    const pageHeaderFiles = [
+      "../components/SettingsPane.tsx",
+      "../components/PluginMarketplacePane.tsx",
+      "../components/TemplatesPane.tsx",
+      "../components/TagsPane.tsx",
+      "../components/AssetsPane.tsx",
+      "../components/AiPromptsPane.tsx",
+      "../components/EvernoteImportGuidePane.tsx",
+      "../components/execution/ExecutionCenterPane.tsx",
+    ];
+
+    for (const relativePath of pageHeaderFiles) {
+      const source = readFileSync(new URL(relativePath, import.meta.url), "utf8");
+      expect(source).toContain('data-mac-window-header="page"');
+      expect(source).toContain("WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME");
+      expect(source).not.toContain("lg:h-16");
+    }
+  });
 });

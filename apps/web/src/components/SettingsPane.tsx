@@ -30,7 +30,12 @@ import { Button } from "@/components/ui/button";
 
 import type { ShortcutSettings } from "@/lib/app-helpers";
 import type { NoteProsePatch, ResolvedNoteProse } from "@edgeever/shared";
-import { BETA_BADGE_CLASSNAME, WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
+import {
+  BETA_BADGE_CLASSNAME,
+  WORKSPACE_PAGE_BACK_BUTTON_CLASSNAME,
+  WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME,
+  WORKSPACE_PAGE_TITLE_CLASSNAME,
+} from "@/lib/workspace-ui";
 import { cn } from "@/lib/utils";
 import type { NoteImportController } from "@/lib/note-import/controller";
 import { AuthorXSettingsLink } from "./settings/AuthorXSettingsLink";
@@ -433,17 +438,17 @@ export const SettingsPane = ({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col overflow-x-hidden bg-workspace-canvas">
-      <header data-mac-window-header="page" className="flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-end justify-between border-b border-slate-200 bg-card px-4 pb-3 pt-[env(safe-area-inset-top)] lg:h-16 lg:items-center lg:px-6 lg:pb-0 lg:pt-0">
-        <div className="flex min-w-0 items-center gap-3">
+      <header data-mac-window-header="page" className={`flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-end justify-between gap-2 border-b border-slate-200 bg-card px-4 pb-3 pt-[env(safe-area-inset-top)] ${WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME}`}>
+        <div className="flex min-w-0 items-center gap-3 lg:gap-2">
           <Button
             size="icon"
             variant="ghost"
             title={t("common.back")}
             aria-label={t("common.back")}
             onClick={handleBack}
-            className="h-9 w-9 rounded-lg hover:bg-slate-100"
+            className={WORKSPACE_PAGE_BACK_BUTTON_CLASSNAME}
           >
-            <ChevronLeft className="h-5 w-5 text-slate-500" />
+            <ChevronLeft className="h-5 w-5 text-slate-500 lg:h-4 lg:w-4" />
           </Button>
           <div className="min-w-0">
             <h1 className={`flex items-center gap-2 ${WORKSPACE_PAGE_TITLE_CLASSNAME}`}>
@@ -454,7 +459,7 @@ export const SettingsPane = ({
         </div>
         <div className="flex items-center gap-1">
           <ExecutionCenterButton onClick={onOpenExecutionCenter} />
-          <ThemeToggle className="inline-flex" showLabel />
+          <ThemeToggle className="inline-flex lg:h-7 lg:w-7" showLabel />
         </div>
       </header>
 
@@ -463,7 +468,7 @@ export const SettingsPane = ({
         <div className="hidden lg:block flex-1 min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable]">
           <div className="mx-auto flex w-full max-w-5xl items-start gap-6 px-6 py-6">
             {/* 左侧垂直 Tab 栏 */}
-            <aside className="sticky top-6 max-h-[calc(100dvh-7rem)] w-52 shrink-0 flex flex-col gap-1 overflow-y-auto">
+            <aside className="sticky top-6 max-h-[calc(100dvh-5.25rem)] w-52 shrink-0 flex flex-col gap-1 overflow-y-auto">
               {tabItems.map((item) => {
                 const Icon = item.icon;
                 const isSelected = activeTab === item.key;

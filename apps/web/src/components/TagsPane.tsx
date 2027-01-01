@@ -6,7 +6,11 @@ import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Input } from "@/components/ui/input";
 import { cn, formatDateTime } from "@/lib/utils";
-import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
+import {
+  WORKSPACE_PAGE_BACK_BUTTON_CLASSNAME,
+  WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME,
+  WORKSPACE_PAGE_TITLE_CLASSNAME,
+} from "@/lib/workspace-ui";
 import type { TagSummary } from "@edgeever/shared";
 import { AppConfirmDialog } from "./dialogs/ConfirmDialogs";
 import type { EdgeEverRepository } from "@/lib/repository";
@@ -57,16 +61,16 @@ export const TagsPane = ({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-card">
-      <header data-mac-window-header="page" className="flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-end justify-between border-b border-slate-200 px-6 pb-3 pt-[env(safe-area-inset-top)] lg:h-16 lg:items-center lg:pb-0 lg:pt-0">
-        <div className="flex min-w-0 items-center gap-3">
+      <header data-mac-window-header="page" className={`flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-end justify-between gap-2 border-b border-slate-200 px-6 pb-3 pt-[env(safe-area-inset-top)] ${WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME}`}>
+        <div className="flex min-w-0 items-center gap-3 lg:gap-2">
           <ButtonTooltip title={t("common.back")}>
-            <Button size="icon" variant="ghost" aria-label={t("common.back")} onClick={onClose} className="h-9 w-9 rounded-lg hover:bg-slate-100">
-              <ChevronLeft className="h-5 w-5 text-slate-500" />
+            <Button size="icon" variant="ghost" aria-label={t("common.back")} onClick={onClose} className={WORKSPACE_PAGE_BACK_BUTTON_CLASSNAME}>
+              <ChevronLeft className="h-5 w-5 text-slate-500 lg:h-4 lg:w-4" />
             </Button>
           </ButtonTooltip>
-          <div className="min-w-0">
-            <h1 className={`flex items-center gap-2 ${WORKSPACE_PAGE_TITLE_CLASSNAME}`}><Tag className="h-4 w-4 text-slate-900" />{t("tagsDialog.title")}</h1>
-            <p className="mt-0.5 text-xs text-slate-500">{t("tagsDialog.count", { count: tags.length })}</p>
+          <div className="min-w-0 lg:flex lg:items-center lg:gap-2.5">
+            <h1 className={`flex shrink-0 items-center gap-2 ${WORKSPACE_PAGE_TITLE_CLASSNAME}`}><Tag className="h-4 w-4 shrink-0 text-slate-900" />{t("tagsDialog.title")}</h1>
+            <p className="mt-0.5 truncate text-xs text-slate-500 lg:mt-0">{t("tagsDialog.count", { count: tags.length })}</p>
           </div>
         </div>
         <ExecutionCenterButton onClick={onOpenExecutionCenter} />

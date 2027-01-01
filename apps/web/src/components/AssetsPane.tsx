@@ -24,7 +24,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { formatDateTime } from "@/lib/utils";
-import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
+import {
+  WORKSPACE_PAGE_BACK_BUTTON_CLASSNAME,
+  WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME,
+  WORKSPACE_PAGE_TITLE_CLASSNAME,
+} from "@/lib/workspace-ui";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { isPdfAttachment, type ResourceListItem } from "@edgeever/shared";
 
@@ -384,37 +388,37 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
     <div className="relative flex h-full min-h-0 flex-col bg-card select-none outline-none">
 
       {/* Header */}
-      <header data-mac-window-header="page" className="flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-end justify-between border-b border-slate-200 px-6 pb-3 pt-[env(safe-area-inset-top)] lg:h-16 lg:items-center lg:pb-0 lg:pt-0">
-        <div className="flex items-center gap-3">
+      <header data-mac-window-header="page" className={`flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-end justify-between gap-2 border-b border-slate-200 px-6 pb-3 pt-[env(safe-area-inset-top)] ${WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME}`}>
+        <div className="flex min-w-0 items-center gap-3 lg:gap-2">
           <ButtonTooltip title={t("common.back")}>
             <Button
               size="icon"
               variant="ghost"
               aria-label={t("common.back")}
               onClick={onClose}
-              className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-100"
+              className={`flex items-center justify-center ${WORKSPACE_PAGE_BACK_BUTTON_CLASSNAME}`}
             >
-              <ChevronLeft className="h-5 w-5 text-slate-500" />
+              <ChevronLeft className="h-5 w-5 text-slate-500 lg:h-4 lg:w-4" />
             </Button>
           </ButtonTooltip>
-          <div className="min-w-0">
-            <h1 className={`flex items-center gap-2 ${WORKSPACE_PAGE_TITLE_CLASSNAME}`}>
-              <Paperclip className="h-4 w-4 text-slate-900" />
+          <div className="min-w-0 lg:flex lg:items-center lg:gap-3">
+            <h1 className={`flex shrink-0 items-center gap-2 ${WORKSPACE_PAGE_TITLE_CLASSNAME}`}>
+              <Paperclip className="h-4 w-4 shrink-0 text-slate-900" />
               {t("assets.title")}
             </h1>
-            <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <span className="inline-flex items-center gap-1">
+            <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 lg:mt-0 lg:min-w-0 lg:flex-nowrap lg:overflow-hidden lg:whitespace-nowrap">
+              <span className="inline-flex shrink-0 items-center gap-1">
                 <HardDrive className="h-3 w-3" />
                 {formatBytes(summary.totalBytes)}
               </span>
-              <span>•</span>
-              <span>{t("assets.fileCount", { count: summary.totalCount })}</span>
-              <span>•</span>
-              <span>{t("assets.imageCount", { count: summary.imageCount })}</span>
+              <span className="shrink-0">•</span>
+              <span className="shrink-0">{t("assets.fileCount", { count: summary.totalCount })}</span>
+              <span className="shrink-0">•</span>
+              <span className="shrink-0">{t("assets.imageCount", { count: summary.imageCount })}</span>
               {summary.totalCount > resources.length ? (
                 <>
-                  <span>•</span>
-                  <span>{t("assets.showingRecentCount", { count: resources.length })}</span>
+                  <span className="shrink-0">•</span>
+                  <span className="truncate">{t("assets.showingRecentCount", { count: resources.length })}</span>
                 </>
               ) : null}
             </p>

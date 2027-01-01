@@ -38,7 +38,11 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, ApiRequestError } from "@/lib/api";
-import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
+import {
+  WORKSPACE_PAGE_BACK_BUTTON_CLASSNAME,
+  WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME,
+  WORKSPACE_PAGE_TITLE_CLASSNAME,
+} from "@/lib/workspace-ui";
 import { formatDateTime } from "@/lib/utils";
 import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterButton";
 
@@ -169,24 +173,24 @@ export const AiPromptsPane = ({ onClose, onOpenExecutionCenter }: { onClose: () 
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-workspace-canvas">
-      <header data-mac-window-header="page" className="flex h-[calc(3.75rem+env(safe-area-inset-top))] shrink-0 items-end justify-between border-b border-slate-200/80 bg-card px-6 pb-3 pt-[env(safe-area-inset-top)] shadow-2xs lg:h-16 lg:items-center lg:pb-0 lg:pt-0">
-        <div className="flex min-w-0 items-center gap-3">
+      <header data-mac-window-header="page" className={`flex h-[calc(3.75rem+env(safe-area-inset-top))] shrink-0 items-end justify-between gap-2 border-b border-slate-200/80 bg-card px-6 pb-3 pt-[env(safe-area-inset-top)] shadow-2xs ${WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME}`}>
+        <div className="flex min-w-0 items-center gap-3 lg:gap-2">
           <TooltipProvider delayDuration={0}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="icon" variant="ghost" aria-label={t("common.back")} onClick={onClose}>
-                  <ChevronLeft className="h-5 w-5 text-slate-500" />
+                <Button size="icon" variant="ghost" aria-label={t("common.back")} onClick={onClose} className={WORKSPACE_PAGE_BACK_BUTTON_CLASSNAME}>
+                  <ChevronLeft className="h-5 w-5 text-slate-500 lg:h-4 lg:w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{t("common.back")}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
-          <div className="min-w-0">
-            <h1 className={`flex items-center gap-2 text-slate-900 ${WORKSPACE_PAGE_TITLE_CLASSNAME}`}>
-              <Sparkles className="h-4 w-4 text-slate-900" />
+          <div className="min-w-0 lg:flex lg:items-center lg:gap-2.5">
+            <h1 className={`flex shrink-0 items-center gap-2 text-slate-900 ${WORKSPACE_PAGE_TITLE_CLASSNAME}`}>
+              <Sparkles className="h-4 w-4 shrink-0 text-slate-900" />
               {t("aiPrompts.title")}
             </h1>
-            <p className="mt-0.5 text-xs text-slate-500">{t("aiPrompts.description")}</p>
+            <p className="mt-0.5 truncate text-xs text-slate-500 lg:mt-0">{t("aiPrompts.description")}</p>
           </div>
         </div>
         <ExecutionCenterButton onClick={onOpenExecutionCenter} />

@@ -27,7 +27,7 @@ export const ExecutionCenterButton = ({ onClick, className }: ExecutionCenterBut
             variant="ghost"
             aria-label={t("executionHistory.openCenter")}
             className={cn(
-              "h-9 w-9 shrink-0 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-2 focus-visible:ring-slate-900/20",
+              "h-9 w-9 shrink-0 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-2 focus-visible:ring-slate-900/20 lg:h-7 lg:w-7",
               className,
             )}
             onClick={onClick}

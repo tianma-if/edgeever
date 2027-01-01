@@ -21,7 +21,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
+import {
+  WORKSPACE_PAGE_BACK_BUTTON_CLASSNAME,
+  WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME,
+  WORKSPACE_PAGE_TITLE_CLASSNAME,
+} from "@/lib/workspace-ui";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { createTemplateCards, createTemplateDraft, templateDraftToPayload } from "@/lib/template-center";
 import { listMemoTemplateGallery, type MemoTemplateGalleryEntry } from "@edgeever/shared/memo-template-gallery";
@@ -194,19 +198,19 @@ export const TemplatesPane = ({
     <TooltipProvider>
       <div className="flex h-full min-h-0 min-w-0 flex-col bg-workspace-canvas">
       {/* Header */}
-      <header data-mac-window-header="page" className="flex h-[calc(3.75rem+env(safe-area-inset-top))] shrink-0 items-end justify-between border-b border-slate-200/80 bg-card px-6 pb-3 pt-[env(safe-area-inset-top)] lg:h-16 lg:items-center lg:pb-0 lg:pt-0 shadow-2xs">
-        <div className="flex min-w-0 items-center gap-3">
+      <header data-mac-window-header="page" className={`flex h-[calc(3.75rem+env(safe-area-inset-top))] shrink-0 items-end justify-between gap-2 border-b border-slate-200/80 bg-card px-6 pb-3 pt-[env(safe-area-inset-top)] shadow-2xs ${WORKSPACE_PAGE_HEADER_DESKTOP_CLASSNAME}`}>
+        <div className="flex min-w-0 items-center gap-3 lg:gap-2">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="icon" variant="ghost" aria-label={t("common.back")} onClick={onClose}>
-                <ChevronLeft className="h-5 w-5 text-slate-500" />
+              <Button size="icon" variant="ghost" aria-label={t("common.back")} onClick={onClose} className={WORKSPACE_PAGE_BACK_BUTTON_CLASSNAME}>
+                <ChevronLeft className="h-5 w-5 text-slate-500 lg:h-4 lg:w-4" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{t("common.back")}</TooltipContent>
           </Tooltip>
           <div className="min-w-0">
             <h1 className={`flex items-center gap-2 text-slate-900 ${WORKSPACE_PAGE_TITLE_CLASSNAME}`}>
-              <LayoutList className="h-4 w-4 text-slate-900" />
+              <LayoutList className="h-4 w-4 shrink-0 text-slate-900" />
               {t("templates.title")}
             </h1>
           </div>
