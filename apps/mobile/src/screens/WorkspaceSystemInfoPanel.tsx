@@ -574,7 +574,7 @@ const baseSystemInfoStyles = StyleSheet.create({
     color: "#525b66",
     flexShrink: 0,
     fontSize: 13,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   sysKvValue: {
     color: "#2a3037",
