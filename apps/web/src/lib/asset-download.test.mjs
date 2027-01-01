@@ -132,11 +132,11 @@ describe("asset downloads", () => {
     const entries = await reader.getEntries();
     expect(entries.map((entry) => entry.filename)).toEqual([
       "notes.txt",
-      "notes.txt (2)",
+      "notes (2).txt",
       "bad-name-.txt",
     ]);
     const first = entries.find((entry) => entry.filename === "notes.txt");
-    const second = entries.find((entry) => entry.filename === "notes.txt (2)");
+    const second = entries.find((entry) => entry.filename === "notes (2).txt");
     expect(await (await first.getData(new BlobWriter("text/plain"))).text()).toBe("first");
     expect(await (await second.getData(new BlobWriter("text/plain"))).text()).toBe("second");
     await reader.close();

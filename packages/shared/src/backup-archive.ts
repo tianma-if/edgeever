@@ -303,7 +303,7 @@ export const createEdgeEverZipStream = async (
           const currentTable = chunked && memo.sharedTableRevision != null;
           for (const resource of page.resources.filter((item) => item.memoId === memo.id)) {
             const fallback = `${resource.kind}-${resource.id}.${getExportResourceExtension(resource)}`;
-            const filename = uniqueExportName(sanitizeExportPathSegment(resource.filename || fallback, fallback), resourceNames);
+            const filename = uniqueExportName(sanitizeExportPathSegment(resource.filename || fallback, fallback), resourceNames, true);
             const relative = `${assets}/${filename}`;
             const archivePath = `${directory}/${relative}`;
             const response = source.getResourceResponse
