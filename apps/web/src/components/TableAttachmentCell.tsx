@@ -1,6 +1,6 @@
 import { TableMatch } from "./TableMatch";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, Paperclip, Plus, X } from "lucide-react";
+import { Check, Copy, Download, Loader2, Paperclip, Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   readFileSourceModifiedAt,
@@ -24,6 +24,7 @@ import {
   loadMissingAttachmentTimestamps,
   resolveAttachmentTimestamp,
 } from "@/lib/table-attachment-time";
+import { buildTableAttachmentsZipBlob, downloadTableAttachmentsZip } from "@/lib/table-attachment-zip";
 import type { EdgeEverRepository } from "@/lib/repository";
 
 export type AttachmentUploadState = "uploading" | { error: string };
@@ -191,6 +192,8 @@ export const AttachmentCell = ({
   const uploadError = typeof uploadState === "object" ? uploadState.error : null;
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [downloadingAll, setDownloadingAll] = useState(false);
+  const [downloadAllError, setDownloadAllError] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<TableImagePreviewTarget | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [, setTimestampVersion] = useState(0);
@@ -233,6 +236,35 @@ export const AttachmentCell = ({
 
   const openImagePreview = (item: TableAttachment) => {
     setPreviewImage(buildTableImagePreviewTarget(items, item));
+  };
+
+  const readAttachmentBlob = async (item: TableAttachment): Promise<Blob> => {
+    if (!item.resourceId.startsWith("staged_") && repository.readResource) {
+      return repository.readResource(item.resourceId);
+    }
+    const response = await fetch(toDesktopResourceUrl(tableAttachmentUrl(item.resourceId)), { cache: "no-store" });
+    if (!response.ok) throw new Error(response.statusText || t("structuredTable.downloadAllAttachmentsFailed"));
+    return response.blob();
+  };
+
+  const handleDownloadAll = async () => {
+    if (items.length === 0 || downloadingAll) return;
+    setDownloadingAll(true);
+    setDownloadAllError(null);
+    try {
+      await loadMissingAttachmentTimestamps(items, repository);
+      const blob = await buildTableAttachmentsZipBlob({
+        items,
+        readBlob: readAttachmentBlob,
+      });
+      downloadTableAttachmentsZip(blob, field.name);
+    } catch (error) {
+      setDownloadAllError(
+        error instanceof Error && error.message ? error.message : t("structuredTable.downloadAllAttachmentsFailed"),
+      );
+    } finally {
+      setDownloadingAll(false);
+    }
   };
 
   const uploadFiles = async (files: FileList | null) => {
@@ -426,7 +458,10 @@ export const AttachmentCell = ({
           <TooltipContent>{viewAllLabel}</TooltipContent>
         </Tooltip>
       ) : null}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={dialogOpen} onOpenChange={(open) => {
+        setDialogOpen(open);
+        if (!open) setDownloadAllError(null);
+      }}>
         <DialogContent
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
@@ -534,18 +569,35 @@ export const AttachmentCell = ({
           ) : null}
           {uploadError ? <p className="text-xs text-rose-600">{uploadError}</p> : null}
           {copyError ? <p className="text-xs text-rose-600" role="alert">{copyError}</p> : null}
-          {!readOnly && (
-            <div className="flex items-center justify-between pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={uploading || limitReached}
-                onClick={() => inputRef.current?.click()}
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-                {uploading ? t("structuredTable.uploading") : limitReached ? t("structuredTable.attachmentLimit") : t("structuredTable.addAttachment")}
-              </Button>
+          {downloadAllError ? <p className="text-xs text-rose-600" role="alert">{downloadAllError}</p> : null}
+          {items.length > 0 && (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="flex items-center gap-2">
+                {!readOnly && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploading || limitReached}
+                    onClick={() => inputRef.current?.click()}
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    {uploading ? t("structuredTable.uploading") : limitReached ? t("structuredTable.attachmentLimit") : t("structuredTable.addAttachment")}
+                  </Button>
+                )}
+                {items.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={downloadingAll}
+                    onClick={() => { void handleDownloadAll(); }}
+                  >
+                    {downloadingAll ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />}
+                    {downloadingAll ? t("structuredTable.downloadingAllAttachments") : t("structuredTable.downloadAllAttachments")}
+                  </Button>
+                )}
+              </div>
               <span className="text-[11px] tabular-nums text-muted-foreground">
                 {items.length}/{TABLE_ATTACHMENT_LIMIT}
               </span>
