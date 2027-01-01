@@ -32,6 +32,9 @@
   "readingAndSaving": {
     "message": "Reading and saving the webpage…"
   },
+  "readingAndCopying": {
+    "message": "Reading and copying Markdown…"
+  },
   "completePluginConfiguration": {
     "message": "Please complete the extension setup"
   },
@@ -835,6 +838,15 @@
   },
   "regionReselect": {
     "message": "Reselect"
+  },
+  "regionCopyMarkdown": {
+    "message": "Copy Markdown"
+  },
+  "regionMarkdownCopied": {
+    "message": "Copied Markdown."
+  },
+  "regionCopyFailed": {
+    "message": "Copy failed. Check the browser clipboard permission."
   },
   "regionSave": {
     "message": "Save to EdgeEver"

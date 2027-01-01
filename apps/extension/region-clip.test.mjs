@@ -93,3 +93,18 @@ test("control-only overlays are skipped so page content beneath them can be sele
   window.document.elementsFromPoint = () => [overlay];
   expect(smallestSelectableRegion(window.document, 100, 20)).toBeNull();
 });
+
+test("region picker toolbar uses zoom icons for expand/shrink and adds a Copy Markdown action", async () => {
+  const { readFileSync } = await import("node:fs");
+  const picker = readFileSync(new URL("./src/ui/region-picker.tsx", import.meta.url), "utf8");
+  expect(picker).toContain("ZoomIn");
+  expect(picker).toContain("ZoomOut");
+  expect(picker).not.toContain('>{t("regionExpand")}<');
+  expect(picker).not.toContain('>{t("regionShrink")}<');
+  expect(picker).toContain('aria-label={t("regionExpand")}');
+  expect(picker).toContain('aria-label={t("regionShrink")}');
+  expect(picker).toContain('id="region-copy-markdown"');
+  expect(picker).toContain('t("regionCopyMarkdown")');
+  expect(picker).toContain('document.execCommand("copy")');
+  expect(picker).not.toMatch(/\btitle=/);
+});

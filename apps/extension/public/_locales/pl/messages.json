@@ -32,6 +32,9 @@
   "readingAndSaving": {
     "message": "Odczytywanie i zapisywanie strony…"
   },
+  "readingAndCopying": {
+    "message": "Odczytywanie i kopiowanie Markdown…"
+  },
   "completePluginConfiguration": {
     "message": "Dokończ konfigurację rozszerzenia"
   },
@@ -835,6 +838,15 @@
   },
   "regionReselect": {
     "message": "Wybierz ponownie"
+  },
+  "regionCopyMarkdown": {
+    "message": "Kopiuj Markdown"
+  },
+  "regionMarkdownCopied": {
+    "message": "Skopiowano Markdown."
+  },
+  "regionCopyFailed": {
+    "message": "Nie udało się skopiować. Sprawdź uprawnienie przeglądarki do schowka."
   },
   "regionSave": {
     "message": "Zapisz w EdgeEver"

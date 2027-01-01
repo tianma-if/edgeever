@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { ArrowLeft, ArrowRight, MousePointer2, Save, X } from "lucide-react";
+import { Check, Copy, MousePointer2, Save, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Button, Status } from "./primitives";
 import { t } from "../i18n";
 import { isFeishuDocument } from "../feishu-document-url";
@@ -32,10 +32,12 @@ export function startRegionPicker() {
   const root = createRoot(mount);
   let hovered: HTMLElement | null = null;
   let selection: RegionSelection | null = null;
-  let busy = false;
+  let busyAction: "save" | "copy" | null = null;
   let error = "";
+  let notice = "";
   let disposed = false;
   const abort = new AbortController();
+  const isBusy = () => busyAction !== null;
 
   const dispose = () => {
     if (disposed) return;
@@ -46,7 +48,7 @@ export function startRegionPicker() {
     if (scope.__edgeeverRegionPicker === service) delete scope.__edgeeverRegionPicker;
     if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
   };
-  const service: PickerService = { dispose, busy: () => busy };
+  const service: PickerService = { dispose, busy: isBusy };
   scope.__edgeeverRegionPicker = service;
   const target = () => selection?.element ?? hovered;
   const draw = () => {
@@ -63,25 +65,60 @@ export function startRegionPicker() {
   };
   const focusSave = () => shadow.querySelector<HTMLButtonElement>("#region-save")?.focus({ preventScroll: true });
   const adjust = (direction: "parent" | "child" | "previousElementSibling" | "nextElementSibling") => {
-    if (!selection || busy) return;
+    if (!selection || isBusy()) return;
     if (direction === "parent" || direction === "child") selection[direction]();
     else selection.sibling(direction);
-    error = "";
+    error = ""; notice = "";
     draw(); render();
   };
-  const reselect = () => { selection = null; hovered = null; error = ""; draw(); render(); };
-  const save = async () => {
-    if (!selection || busy || disposed) return;
-    busy = true; error = ""; render();
+  const reselect = () => { selection = null; hovered = null; error = ""; notice = ""; draw(); render(); };
+  const extractMarkdown = async () => {
+    if (!selection || disposed) return "";
+    if (location.href !== pageUrl) throw new Error(t("platformPageChanged"));
+    const adapted = isFeishuDocument(pageUrl)
+      ? await readFeishuDocument(document, pageUrl, t("feishuEmbeddedMedia"), selection.element)
+        .catch(() => { throw new Error(t("platformUnreadable")); })
+      : null;
+    if (disposed || location.href !== pageUrl) throw new Error(t("platformPageChanged"));
+    const markdown = adapted ?? regionMarkdown(selection.element, pageUrl);
+    if (!markdown) throw new Error(t("regionEmpty"));
+    return markdown;
+  };
+  const copyToClipboard = async (text: string) => {
     try {
-      if (location.href !== pageUrl) throw new Error(t("platformPageChanged"));
-      const adapted = isFeishuDocument(pageUrl)
-        ? await readFeishuDocument(document, pageUrl, t("feishuEmbeddedMedia"), selection.element)
-          .catch(() => { throw new Error(t("platformUnreadable")); })
-        : null;
-      if (disposed || location.href !== pageUrl) throw new Error(t("platformPageChanged"));
-      const markdown = adapted ?? regionMarkdown(selection.element, pageUrl);
-      if (!markdown) throw new Error(t("regionEmpty"));
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0";
+      shadow.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand("copy");
+      textarea.remove();
+      if (!copied) throw new Error(t("regionCopyFailed"));
+    }
+  };
+  const copyMarkdown = async () => {
+    if (!selection || isBusy() || disposed) return;
+    busyAction = "copy"; error = ""; notice = ""; render();
+    try {
+      const markdown = await extractMarkdown();
+      await copyToClipboard(markdown);
+      if (!disposed) notice = t("regionMarkdownCopied");
+    } catch (failure) {
+      error = failure instanceof Error ? failure.message : t("regionCopyFailed");
+    } finally {
+      busyAction = null;
+      if (!disposed) render();
+    }
+  };
+  const save = async () => {
+    if (!selection || isBusy() || disposed) return;
+    busyAction = "save"; error = ""; notice = ""; render();
+    try {
+      const markdown = await extractMarkdown();
       const response = await chrome.runtime.sendMessage({ type: "saveRegionClip", page: {
         title: document.title.trim() || location.hostname, url: pageUrl, markdown, kind: "region",
       } });
@@ -90,11 +127,13 @@ export function startRegionPicker() {
     } catch (failure) {
       error = failure instanceof Error ? failure.message : t("saveFailed");
     } finally {
-      busy = false;
+      busyAction = null;
       if (!disposed) render();
     }
   };
   function render() {
+    const busy = isBusy();
+    const busyMessage = busyAction === "copy" ? t("readingAndCopying") : t("readingAndSaving");
     flushSync(() => root.render(<section role="region" aria-label={t("regionPickerTitle")} lang={(chrome.i18n.getMessage("@@ui_locale") || "en").replace("_", "-")}
       onClick={event => event.stopPropagation()}
       className="fixed bottom-5 left-1/2 rounded-xl border border-border bg-card p-4 font-sans text-foreground"
@@ -103,14 +142,18 @@ export function startRegionPicker() {
       <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{t(selection ? "regionAdjustHint" : "regionPickHint")}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2" role="toolbar" aria-label={t("regionPickerTitle")}>
         {selection && <>
-          <Button size="sm" disabled={busy || !selection.canExpand} onClick={() => adjust("parent")}><ArrowLeft className="size-3.5" aria-hidden="true" />{t("regionExpand")}</Button>
-          <Button size="sm" disabled={busy || !selection.canShrink} onClick={() => adjust("child")}><ArrowRight className="size-3.5" aria-hidden="true" />{t("regionShrink")}</Button>
+          <Button id="region-expand" size="icon" disabled={busy || !selection.canExpand} aria-label={t("regionExpand")} onClick={() => adjust("parent")}><ZoomIn className="size-3.5" aria-hidden="true" /></Button>
+          <Button id="region-shrink" size="icon" disabled={busy || !selection.canShrink} aria-label={t("regionShrink")} onClick={() => adjust("child")}><ZoomOut className="size-3.5" aria-hidden="true" /></Button>
           <Button size="sm" variant="ghost" disabled={busy} onClick={reselect}>{t("regionReselect")}</Button>
+          <Button id="region-copy-markdown" size="sm" variant="outline" disabled={busy} onClick={() => void copyMarkdown()}>
+            {notice ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+            {t("regionCopyMarkdown")}
+          </Button>
         </>}
         <Button id="region-save" size="sm" className="ms-auto" disabled={!selection || busy} onClick={() => void save()}><Save className="size-3.5" aria-hidden="true" />{t("regionSave")}</Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={dispose}><X className="size-3.5" aria-hidden="true" />{t("regionCancel")}</Button>
       </div>
-      <Status message={busy ? t("readingAndSaving") : error} busy={busy} kind={error ? "error" : "normal"} />
+      <Status message={busy ? busyMessage : error || notice} busy={busy} kind={error ? "error" : notice ? "success" : "normal"} />
     </section>));
   }
   const ours = (event: Event) => event.composedPath().includes(host);
@@ -129,14 +172,14 @@ export function startRegionPicker() {
     return fallback ? regionWrapper(fallback) : null;
   };
   window.addEventListener("pointermove", event => {
-    if (ours(event) || selection || busy) return;
+    if (ours(event) || selection || isBusy()) return;
     hovered = regionAt(event);
     draw();
   }, { capture: true, signal: abort.signal });
   const intercept = (event: Event) => {
     if (ours(event)) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    if (event.type === "click" && !selection && !busy) {
+    if (event.type === "click" && !selection && !isBusy()) {
       hovered = regionAt(event);
       if (hovered?.isConnected) { selection = new RegionSelection(hovered); draw(); render(); focusSave(); }
     }
@@ -146,8 +189,8 @@ export function startRegionPicker() {
   }
   window.addEventListener("keydown", event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); if (!busy) dispose(); return; }
-    if (!selection || busy) return;
+    if (event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); if (!isBusy()) dispose(); return; }
+    if (!selection || isBusy()) return;
     const directions = { ArrowLeft: "parent", ArrowRight: "child", ArrowUp: "previousElementSibling", ArrowDown: "nextElementSibling" } as const;
     if (event.key in directions) {
       event.preventDefault(); event.stopImmediatePropagation(); adjust(directions[event.key as keyof typeof directions]);

@@ -32,6 +32,9 @@
   "readingAndSaving": {
     "message": "ページを読み取り、保存しています…"
   },
+  "readingAndCopying": {
+    "message": "Markdown を読み取ってコピーしています…"
+  },
   "completePluginConfiguration": {
     "message": "先に拡張機能の設定を完了してください"
   },
@@ -835,6 +838,15 @@
   },
   "regionReselect": {
     "message": "選び直す"
+  },
+  "regionCopyMarkdown": {
+    "message": "Markdown をコピー"
+  },
+  "regionMarkdownCopied": {
+    "message": "Markdown をコピーしました。"
+  },
+  "regionCopyFailed": {
+    "message": "コピーに失敗しました。ブラウザのクリップボード権限を確認してください。"
   },
   "regionSave": {
     "message": "EdgeEver に保存"

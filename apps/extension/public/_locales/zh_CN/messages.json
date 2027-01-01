@@ -32,6 +32,9 @@
   "readingAndSaving": {
     "message": "正在读取网页并保存……"
   },
+  "readingAndCopying": {
+    "message": "正在读取并复制 Markdown……"
+  },
   "completePluginConfiguration": {
     "message": "请先完成插件配置"
   },
@@ -835,6 +838,15 @@
   },
   "regionReselect": {
     "message": "重新选择"
+  },
+  "regionCopyMarkdown": {
+    "message": "复制 Markdown"
+  },
+  "regionMarkdownCopied": {
+    "message": "已复制 Markdown。"
+  },
+  "regionCopyFailed": {
+    "message": "复制失败，请检查浏览器剪贴板权限。"
   },
   "regionSave": {
     "message": "保存到 EdgeEver"
