@@ -70,6 +70,11 @@ test("groups create-menu entries consistently across desktop and mobile without 
   expect(source).toContain("<CreateMemoTypeItems");
   expect(mobileChrome).toContain('import { CreateMemoTypeItems } from "./CreateMemoTypeItems";');
   expect(mobileChrome).toContain("<CreateMemoTypeItems onCreateMemo={onCreateMemo} />");
+  expect(mobileChrome).toContain("edgeever-create-memo-icon");
+  expect(mobileChrome).toContain("h-mobile-fab w-mobile-fab");
+  expect(mobileChrome).toContain("border-4 border-card");
+  expect(mobileChrome).not.toContain('<span>{t("nav.createMemo")}</span>');
+  expect(mobileChrome).not.toContain("text-emerald-700");
 
   const docsGroupIndex = createTypeMenu.indexOf('t("diagram.createGroups.docsAndData")');
   const diagramsGroupIndex = createTypeMenu.indexOf('t("diagram.createGroups.diagramsAndWhiteboard")');

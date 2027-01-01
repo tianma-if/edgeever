@@ -88,6 +88,7 @@ export const MobileBottomNav = ({
 }) => {
   const { t } = useTranslation();
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
+  const createDisabled = !canCreateMemo || isCreating;
   const createMemoLabel = !canCreateMemo ? t("nav.createDisabled") : isCreating ? t("nav.creating") : t("nav.createMemo");
 
   return (
@@ -100,13 +101,17 @@ export const MobileBottomNav = ({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className="flex h-mobile-touch flex-col items-center justify-center gap-0.5 rounded-md text-xs font-medium text-emerald-700 transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-50"
+              className={cn(
+                "mx-auto -mt-4 flex h-mobile-fab w-mobile-fab items-center justify-center rounded-full border-4 border-card bg-clip-padding transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20",
+                createDisabled
+                  ? "cursor-not-allowed bg-slate-200 text-slate-400"
+                  : "edgeever-create-memo-icon shadow-[0_6px_14px_rgb(var(--edgeever-theme-create-memo-button-rgb,var(--brand-green-rgb))/0.24)] hover:scale-[1.03] active:scale-[0.97]"
+              )}
               type="button"
               aria-label={createMemoLabel}
-              disabled={!canCreateMemo || isCreating}
+              disabled={createDisabled}
             >
-              <Plus className="h-5 w-5" />
-              <span>{t("nav.createMemo")}</span>
+              <Plus className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="center" side="top" sideOffset={8} className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-60 overflow-y-auto">
