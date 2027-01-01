@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import { formatMcpActionError } from "./mcp-error.ts";
 import { McpConfigCard } from "./McpConfigCard.tsx";
 
-const globals = ["window", "document", "localStorage", "Event", "Node", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"];
+const globals = ["window", "document", "localStorage", "location", "edgeeverDesktop", "Event", "Node", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"];
 const originals = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 const originalApiMethods = {
   listApiTokens: api.listApiTokens,
@@ -54,6 +54,7 @@ const mountCard = async ({ props = {}, lng = "zh-CN" } = {}) => {
   const storage = new Map();
   Object.defineProperty(window, "localStorage", {
     configurable: true,
+    writable: true,
     value: {
       getItem: (key) => (storage.has(key) ? storage.get(key) : null),
       setItem: (key, value) => { storage.set(key, String(value)); },
@@ -63,10 +64,12 @@ const mountCard = async ({ props = {}, lng = "zh-CN" } = {}) => {
   });
   Object.defineProperty(window, "location", {
     configurable: true,
+    writable: true,
     value: { origin: "https://app.edgeever.app", href: "https://app.edgeever.app/settings?tab=mcp" },
   });
   Object.defineProperty(window, "edgeeverDesktop", {
     configurable: true,
+    writable: true,
     value: { isAvailable: false },
   });
   for (const [key, value] of [
