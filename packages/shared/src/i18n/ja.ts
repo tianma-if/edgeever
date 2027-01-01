@@ -1303,6 +1303,9 @@ export const ja = {
     editorBodyCssReset: "初期値に戻す",
     editorBodyCssPlaceholder: "p { text-indent: 2em; } h1 { letter-spacing: 0.04em; }",
     editorBodyFontTitle: "ノート本文のフォント",
+    editorMonoFontTitle: "ノートの等幅フォント",
+    editorMonoFontFollowBody: "本文と同じフォント",
+    editorMonoFontSystem: "システムの等幅フォント",
     editorBodyFonts: {
       system: "システム",
       wenkai: "霞鹜文楷",

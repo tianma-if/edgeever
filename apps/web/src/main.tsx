@@ -11,7 +11,7 @@ import { initializeTheme, ThemeProvider } from "./components/ThemeProvider";
 import { installPhoneImageFillStyle } from "@edgeever/shared/image-display";
 import { installDesktopClipboardBridge } from "./lib/clipboard";
 import { installMacTitleBarSync } from "./lib/mac-titlebar";
-import { applyEditorBodyFontPreference } from "./lib/editor-body-font";
+import { applyEditorBodyFontPreference, applyEditorMonoFontPreference } from "./lib/editor-body-font";
 import { installEditorBodyFontFaces } from "./lib/editor-body-font-faces";
 import { applyUiFontPreference } from "./lib/ui-font";
 import { DesktopRendererErrorBoundary } from "./components/DesktopRendererErrorBoundary";
@@ -100,6 +100,7 @@ const mountApp = (queryClient: QueryClient) => {
   installDesktopClipboardBridge();
   installEditorBodyFontFaces();
   applyEditorBodyFontPreference();
+  applyEditorMonoFontPreference();
   applyUiFontPreference();
   const Router = isDesktopRenderer ? HashRouter : BrowserRouter;
 

@@ -67,9 +67,13 @@ import {
 } from "@/i18n";
 import {
   applyEditorBodyFontPreference,
+  applyEditorMonoFontPreference,
   readEditorBodyFontPreference,
+  readEditorMonoFontPreference,
   writeEditorBodyFontPreference,
+  writeEditorMonoFontPreference,
   type EditorBodyFontPreference,
+  type EditorMonoFontPreference,
 } from "@/lib/editor-body-font";
 import { applyUiFontPreference, readUiFontPreference, writeUiFontPreference } from "@/lib/ui-font";
 import { syncPublishedNoteBodyFont } from "@/lib/published-note-body-font";
@@ -152,6 +156,7 @@ export const PreferenceCard = ({
   const [spellcheckEnabled, setSpellcheckEnabled] = useState(readEditorSpellcheckPreference);
   const noteProseStyle = useNoteProseStylePreference();
   const [editorBodyFont, setEditorBodyFont] = useState(readEditorBodyFontPreference);
+  const [editorMonoFont, setEditorMonoFont] = useState(readEditorMonoFontPreference);
   const [uiFont, setUiFont] = useState(readUiFontPreference);
 
   useEffect(() => {
@@ -235,6 +240,12 @@ export const PreferenceCard = ({
     writeEditorBodyFontPreference(preference);
     applyEditorBodyFontPreference(preference);
     if (!demoMode) void syncPublishedNoteBodyFont();
+  };
+
+  const updateEditorMonoFont = (preference: EditorMonoFontPreference) => {
+    setEditorMonoFont(preference);
+    writeEditorMonoFontPreference(preference);
+    applyEditorMonoFontPreference(preference);
   };
 
   const updateUiFont = (preference: EditorBodyFontPreference) => {
@@ -412,6 +423,19 @@ export const PreferenceCard = ({
                 preference={editorBodyFont}
                 scope="editor"
                 onChange={updateEditorBodyFont}
+              />
+            </div>
+
+            <div className="flex min-h-16 flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <Code2 className="h-4 w-4 shrink-0 text-slate-500" />
+                <div className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("settings.editorMonoFontTitle")}</div>
+              </div>
+              <FontChoiceFields
+                label={t("settings.editorMonoFontTitle")}
+                preference={editorMonoFont}
+                scope="mono"
+                onChange={updateEditorMonoFont}
               />
             </div>
 

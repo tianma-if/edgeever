@@ -21,7 +21,13 @@ import {
 } from "@/lib/app-helpers";
 import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 import { writeDesktopWorkspaceRestoreState } from "@/lib/desktop-workspace-restore";
-import { applyEditorBodyFontPreference, writeEditorBodyFontPreference } from "@/lib/editor-body-font";
+import {
+  DEFAULT_EDITOR_MONO_FONT,
+  applyEditorBodyFontPreference,
+  applyEditorMonoFontPreference,
+  writeEditorBodyFontPreference,
+  writeEditorMonoFontPreference,
+} from "@/lib/editor-body-font";
 import { clearLocalScope } from "@/lib/local-mirror";
 import {
   clearMobileEditorReturnPreview,
@@ -181,6 +187,8 @@ export function useWorkspaceRuntimeEffects({
       const defaultBodyFont = { choice: "system" as const, customFamily: "" };
       writeEditorBodyFontPreference(defaultBodyFont);
       applyEditorBodyFontPreference(defaultBodyFont);
+      writeEditorMonoFontPreference(DEFAULT_EDITOR_MONO_FONT);
+      applyEditorMonoFontPreference(DEFAULT_EDITOR_MONO_FONT);
       setDemoResetConfirmationOpen(false);
       queryClient.removeQueries({ queryKey: ["memo"] });
       await Promise.all([

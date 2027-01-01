@@ -1314,6 +1314,9 @@ export const zhCN = {
     editorBodyCssReset: "恢复预置",
     editorBodyCssPlaceholder: "例如 p { text-indent: 2em; } h1 { letter-spacing: 0.04em; }",
     editorBodyFontTitle: "笔记正文字体",
+    editorMonoFontTitle: "笔记等宽字体",
+    editorMonoFontFollowBody: "跟随正文字体",
+    editorMonoFontSystem: "系统等宽字体",
     editorBodyFonts: {
       system: "跟随系统",
       wenkai: "霞鹜文楷",

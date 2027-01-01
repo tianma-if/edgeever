@@ -34,7 +34,7 @@ import { isPrimaryModifierPressed } from "@/lib/app-helpers";
 import { getAiSlashCommandStart } from "@/lib/editor-shortcuts";
 import { lightMarkdownHighlightStyles } from "@/lib/markdown-source-highlight";
 import { cn } from "@/lib/utils";
-import { editorFontLoadState } from "@/lib/editor-catalog-fonts";
+import { fontLoaders } from "@/lib/editor-catalog-fonts";
 import { resolveMarkdownClipboardTablePaste } from "@/lib/markdown-text-paste";
 import { getResourceFilesFromDataTransfer } from "./editor-pane-helpers";
 
@@ -97,8 +97,7 @@ const baseEditorTheme = EditorView.theme({
     height: "100%",
     width: "100%",
     fontSize: "var(--editor-body-font-size, 16px)",
-    fontFamily:
-      'var(--editor-code-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace)',
+    fontFamily: "var(--editor-mono-font-family)",
   },
   ".cm-scroller": {
     overflow: "auto",
@@ -167,10 +166,15 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
       const observer = new MutationObserver(measure);
       observer.observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ["style", "data-editor-code-font"],
+        attributeFilter: ["style", "data-editor-body-font"],
       });
-      const unsubscribe = editorFontLoadState.subscribe(measure);
-      return () => { observer.disconnect(); unsubscribe(); };
+      const unsubscribeBody = fontLoaders.editor.state.subscribe(measure);
+      const unsubscribeMono = fontLoaders.mono.state.subscribe(measure);
+      return () => {
+        observer.disconnect();
+        unsubscribeBody();
+        unsubscribeMono();
+      };
     }, []);
 
     useEffect(() => {

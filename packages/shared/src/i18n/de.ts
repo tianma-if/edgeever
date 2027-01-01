@@ -1456,6 +1456,9 @@ export const de = {
     "editorBodyCssReset": "Zurücksetzen",
     "editorBodyCssPlaceholder": "p { text-indent: 2em; } h1 { letter-spacing: 0.04em; }",
     "editorBodyFontTitle": "Schriftart für Notiztext",
+    "editorMonoFontTitle": "Festbreitenschrift für Notizen",
+    "editorMonoFontFollowBody": "Wie im Notiztext",
+    "editorMonoFontSystem": "Festbreitenschrift des Systems",
     "editorBodyFonts": {
       "system": "Systemschrift",
       "wenkai": "LXGW WenKai",

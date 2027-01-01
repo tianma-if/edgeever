@@ -3,12 +3,18 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
   EDITOR_BODY_FONT_CUSTOM_STORAGE_KEY,
   EDITOR_BODY_FONT_STORAGE_KEY,
+  EDITOR_MONO_FONT_IDS,
+  EDITOR_MONO_FONT_STORAGE_KEY,
   applyEditorBodyFontPreference,
+  applyEditorMonoFontPreference,
   getFontChoicePreviewStack,
   readEditorBodyFontPreference,
+  readEditorMonoFontPreference,
   resolveEditorBodyFontStack,
+  resolveEditorMonoFontStack,
   sanitizeEditorBodyFontFamily,
   writeEditorBodyFontPreference,
+  writeEditorMonoFontPreference,
 } from "./editor-body-font.ts";
 
 const installLocalStorage = () => {
@@ -120,7 +126,7 @@ describe("editor body font preference", () => {
     expect(style.has("--editor-body-font-family")).toBe(false);
   });
 
-  test("only known monospace fonts follow the body choice into code, and switching restores the fallback", () => {
+  test("only catalog monospace faces override the separate attachment and published code font", () => {
     const style = new Map();
     const dataset = {};
     globalThis.document = {
@@ -140,6 +146,53 @@ describe("editor body font preference", () => {
         expect(style.has("--editor-code-font-family")).toBe(false);
       }
     }
+  });
+
+  test("monospace defaults to following the body and remembers a separate custom family", () => {
+    const values = installLocalStorage();
+    const body = { choice: "custom", customFamily: "Arial" };
+    writeEditorBodyFontPreference(body);
+    expect(readEditorMonoFontPreference()).toEqual({ choice: "body", customFamily: "" });
+    expect(EDITOR_MONO_FONT_IDS).toEqual(["maple-mono-cn", "jetbrains"]);
+    for (const choice of ["custom", "system", ...EDITOR_MONO_FONT_IDS, "body"]) {
+      const preference = { choice, customFamily: "Sarasa Mono SC" };
+      writeEditorMonoFontPreference(preference);
+      expect(readEditorMonoFontPreference()).toEqual(preference);
+      expect(readEditorBodyFontPreference()).toEqual(body);
+    }
+    values.set(EDITOR_MONO_FONT_STORAGE_KEY, "wenkai");
+    expect(readEditorMonoFontPreference().choice).toBe("body");
+  });
+
+  test("accepts user-supplied font names without requiring a monospace catalog entry", () => {
+    const system = resolveEditorMonoFontStack({ choice: "system", customFamily: "" });
+    expect(system).toEndWith("monospace");
+    for (const choice of EDITOR_MONO_FONT_IDS) {
+      expect(resolveEditorMonoFontStack({ choice, customFamily: "" })).toStartWith(`"${FONT_CATALOG[choice].family}"`);
+    }
+    for (const family of ["Sarasa Mono SC", "Arial", "霞鹜文楷"]) {
+      expect(resolveEditorMonoFontStack({ choice: "custom", customFamily: family })).toBe(`${family}, ${system}`);
+    }
+    for (const customFamily of ["", "bad; color: red", "a".repeat(201)]) {
+      expect(resolveEditorMonoFontStack({ choice: "custom", customFamily })).toBeNull();
+    }
+  });
+
+  test("switching back to follow removes only the local monospace override", () => {
+    const style = new Map();
+    globalThis.document = {
+      documentElement: { dataset: {}, style: {
+        setProperty: (key, value) => style.set(key, value),
+        removeProperty: key => style.delete(key),
+      } },
+    };
+    applyEditorMonoFontPreference({ choice: "custom", customFamily: "Sarasa Mono SC" });
+    applyEditorBodyFontPreference({ choice: "jetbrains", customFamily: "" });
+    expect(style.get("--editor-mono-font-family")).toStartWith("Sarasa Mono SC,");
+    applyEditorMonoFontPreference({ choice: "body", customFamily: "Sarasa Mono SC" });
+    expect(style.has("--editor-mono-font-family")).toBe(false);
+    expect(style.get("--editor-body-font-family")).toContain(FONT_CATALOG.jetbrains.family);
+    expect(style.get("--editor-code-font-family")).toContain(FONT_CATALOG.jetbrains.family);
   });
 
   test("returns font preview stacks for bundled choices", () => {

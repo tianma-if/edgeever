@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { MobileStandaloneTiptapEditor } from "@/components/MobileStandaloneTiptapEditor";
 import { initializeTheme } from "@/components/ThemeProvider";
-import { applyEditorBodyFontPreference } from "@/lib/editor-body-font";
+import { applyEditorBodyFontPreference, applyEditorMonoFontPreference } from "@/lib/editor-body-font";
 import { installEditorBodyFontFaces } from "@/lib/editor-body-font-faces";
 import { applyUiFontPreference } from "@/lib/ui-font";
 import { installPhoneImageFillStyle } from "@edgeever/shared/image-display";
@@ -80,6 +80,7 @@ if (!root) {
 initializeTheme();
 installEditorBodyFontFaces();
 applyEditorBodyFontPreference();
+applyEditorMonoFontPreference();
 applyUiFontPreference();
 
 const queryClient = new QueryClient({

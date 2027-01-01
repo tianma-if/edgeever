@@ -1303,6 +1303,9 @@ export const pl = {
     editorBodyCssReset: "Resetuj",
     editorBodyCssPlaceholder: "p { text-indent: 2em; } h1 { letter-spacing: 0.04em; }",
     editorBodyFontTitle: "Czcionka tekstu notatek",
+    editorMonoFontTitle: "Czcionka o stałej szerokości w notatkach",
+    editorMonoFontFollowBody: "Jak w tekście notatki",
+    editorMonoFontSystem: "Systemowa o stałej szerokości",
     editorBodyFonts: {
       system: "Systemowa",
       wenkai: "LXGW WenKai",
