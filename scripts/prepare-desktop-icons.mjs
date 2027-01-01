@@ -25,7 +25,6 @@ import { assertMacIcnsComplete } from "./desktop-icns.mjs";
 
 const projectRoot = resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 const brandIconPath = join(projectRoot, "assets/brand/edgeever-icon.svg");
-const brandMarkPath = join(projectRoot, "assets/brand/edgeever-mark.svg");
 const assetsDir = join(projectRoot, "apps/desktop/assets");
 
 /** iconutil expects these exact basenames inside a .iconset directory. */
@@ -67,24 +66,28 @@ const renderIconPng = async (sourceBuffer, size, destination) => {
     .toFile(destination);
 };
 
-const TRAY_MARK_CENTER = { x: 627, y: 580 };
-// 22pt matches other macOS menu-bar extras. A round stroke adds ink so the
-// open cat face keeps up with filled marks like Notion and WeChat.
-export const TRAY_MARK_SCALE = 1.1;
-export const TRAY_MARK_STROKE_WIDTH = 36;
+// Optical-size macOS menu-bar template glyph (22pt canvas, ~17pt visual height
+// with 2.5pt breathing room): solid EdgeEver cat silhouette with large
+// negative-space almond eyes and vertical slit pupils so the mark stays crisp
+// and balanced alongside native macOS status icons on both light and dark bars.
 export const TRAY_TEMPLATE_SIZE = 22;
 export const TRAY_TEMPLATE_SIZE_2X = 44;
 
-export const buildMacTrayTemplateSvg = (markSvg) => {
-  const pathMatch = markSvg.match(/<path\b[^>]*\sd="([^"]+)"/);
-  if (!pathMatch) throw new Error("Brand mark is missing a path");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="EdgeEver">
-  <g transform="translate(512 512) scale(${TRAY_MARK_SCALE}) translate(-${TRAY_MARK_CENTER.x} -${TRAY_MARK_CENTER.y})">
-    <path fill="#000000" stroke="#000000" stroke-width="${TRAY_MARK_STROKE_WIDTH}" stroke-linejoin="round" paint-order="stroke fill" fill-rule="evenodd" d="${pathMatch[1]}" />
-  </g>
+const MAC_TRAY_TEMPLATE_PATH = [
+  // Solid EdgeEver cat head silhouette (y=122..896, x=134..890 -> ~17pt on 22pt canvas)
+  "M 512 288 C 454 288 416 244 352 174 C 314 134 274 118 242 128 C 202 140 184 198 184 298 C 184 356 190 404 196 436 C 156 488 134 552 134 624 C 134 786 292 896 512 896 C 732 896 890 786 890 624 C 890 552 868 488 828 436 C 834 404 840 356 840 298 C 840 198 822 140 782 128 C 750 118 710 134 672 174 C 608 244 570 288 512 288 Z",
+  // Negative-space almond eyes
+  "M 218 588 C 268 524 378 528 450 614 C 454 620 452 630 444 634 C 378 692 268 682 218 606 C 214 600 214 594 218 588 Z",
+  "M 806 588 C 756 524 646 528 574 614 C 570 620 572 630 580 634 C 646 692 756 682 806 606 C 810 600 810 594 806 588 Z",
+  // Vertical slit pupils (solid islands inside the eye cutouts via evenodd)
+  "M 336 540 C 358 540 368 568 368 608 C 368 648 358 676 336 676 C 314 676 304 648 304 608 C 304 568 314 540 336 540 Z",
+  "M 688 540 C 710 540 720 568 720 608 C 720 648 710 676 688 676 C 666 676 656 648 656 608 C 656 568 666 540 688 540 Z",
+].join(" ");
+
+export const buildMacTrayTemplateSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="EdgeEver">
+  <path fill="#000000" fill-rule="evenodd" d="${MAC_TRAY_TEMPLATE_PATH}" />
 </svg>
 `;
-};
 
 // Windows 11 taskbar and Linux Dock expect rounded-square app icons to fill
 // ~94% of the canvas (32px inset on 1024 = exact 1px inset at 32px), whereas
@@ -127,13 +130,11 @@ export const buildReframedIconSvg = (iconSvg, targetOccupancy) => {
 };
 
 export const prepareTrayIcons = async ({
-  markPath = brandMarkPath,
   iconPath = brandIconPath,
   assetsDirectory = assetsDir,
 } = {}) => {
   await mkdir(assetsDirectory, { recursive: true });
-  const markSvg = await readFile(markPath, "utf8");
-  const templateSvg = buildMacTrayTemplateSvg(markSvg);
+  const templateSvg = buildMacTrayTemplateSvg();
   await writeFile(join(assetsDirectory, "trayTemplate.svg"), templateSvg);
 
   const sourceBuffer = Buffer.from(templateSvg);

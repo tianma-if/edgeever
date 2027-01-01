@@ -38,21 +38,20 @@ describe("trayIconPath", () => {
     })).toBe("/project/apps/desktop/assets/tray.png");
   });
 
-  test("uses a heavier 22pt menu-bar cat instead of the padded brand mark", () => {
+  test("uses a dedicated solid-silhouette 22pt menu-bar cat without stroke collapse", () => {
     const svg = readFileSync(new URL("../../assets/trayTemplate.svg", import.meta.url), "utf8");
     expect(svg).not.toContain("M9 2h14a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6H9");
     expect(svg).not.toContain("scale(0.74234234)");
-    expect(svg).toContain("viewBox=\"0 0 1024 1024\"");
-    expect(svg).toContain("fill=\"#000000\"");
-    expect(svg).toContain("stroke=\"#000000\"");
-    expect(svg).toContain("stroke-width=\"36\"");
-    expect(svg).toContain("scale(1.1)");
+    expect(svg).not.toContain("stroke-width=");
+    expect(svg).toContain('viewBox="0 0 1024 1024"');
+    expect(svg).toContain('fill="#000000"');
+    expect(svg).toContain('fill-rule="evenodd"');
   });
 
   test.each([
-    ["trayTemplate.png", 22, 72],
-    ["trayTemplate@2x.png", 44, 144],
-  ])("%s is an anti-aliased black template glyph", async (name, size, density) => {
+    ["trayTemplate.png", 22, 72, 16, 18],
+    ["trayTemplate@2x.png", 44, 144, 32, 36],
+  ])("%s is an optically sized anti-aliased black template glyph", async (name, size, density, minSpan, maxSpan) => {
     const path = fileURLToPath(new URL(`../../assets/${name}`, import.meta.url));
     const image = sharp(path);
     const metadata = await image.metadata();
@@ -61,14 +60,29 @@ describe("trayIconPath", () => {
     let soft = 0;
     let alphaSum = 0;
     let nonZeroRgb = 0;
-    for (let offset = 0; offset < data.length; offset += 4) {
-      if (data[offset] !== 0 || data[offset + 1] !== 0 || data[offset + 2] !== 0) nonZeroRgb += 1;
-      const alpha = data[offset + 3];
-      alphaSum += alpha;
-      if (alpha >= 250) opaque += 1;
-      else if (alpha > 0) soft += 1;
+    let minX = size;
+    let maxX = -1;
+    let minY = size;
+    let maxY = -1;
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        const offset = (y * size + x) * 4;
+        if (data[offset] !== 0 || data[offset + 1] !== 0 || data[offset + 2] !== 0) nonZeroRgb += 1;
+        const alpha = data[offset + 3];
+        alphaSum += alpha;
+        if (alpha >= 250) opaque += 1;
+        else if (alpha > 0) soft += 1;
+        if (alpha > 16) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
     }
     const alphaCoverage = alphaSum / (255 * size * size);
+    const spanX = maxX - minX + 1;
+    const spanY = maxY - minY + 1;
 
     expect(metadata).toMatchObject({
       width: size,
@@ -80,8 +94,12 @@ describe("trayIconPath", () => {
     expect(nonZeroRgb).toBe(0);
     expect(opaque).toBeGreaterThan(0);
     expect(soft).toBeGreaterThan(0);
-    expect(alphaCoverage).toBeGreaterThan(0.22);
-    expect(alphaCoverage).toBeLessThan(0.4);
+    expect(spanX).toBeGreaterThanOrEqual(minSpan);
+    expect(spanX).toBeLessThanOrEqual(maxSpan);
+    expect(spanY).toBeGreaterThanOrEqual(minSpan);
+    expect(spanY).toBeLessThanOrEqual(maxSpan);
+    expect(alphaCoverage).toBeGreaterThan(0.35);
+    expect(alphaCoverage).toBeLessThan(0.5);
   });
 
   test.each([
