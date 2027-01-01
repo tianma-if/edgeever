@@ -357,6 +357,189 @@ describe("web repository offline boundaries", () => {
     }
   });
 
+  // The server copy is newer by its own clock, so only the queued change marks it as stale.
+  const changeNoteWhileAcceptingRemote = async (change, { remoteFirst = false } = {}) => {
+    const restoreWindow = installTestWindow();
+    const scope = "https://demo.edgeever.org|user-1";
+    const memo = { ...await createLocalMemo(scope, { notebookId: "nb-1" }), id: "memo-change-during-accept", revision: 3 };
+    await putLocalMemo(scope, memo);
+    const repository = createWebRepository(scope);
+    const originalGetMemo = api.getMemo;
+    const originalQueueGet = localDb.syncQueue.get;
+    const originalLocalGet = localDb.memos.get;
+    if (remoteFirst) {
+      localDb.memos.get = async (...args) => {
+        localDb.memos.get = originalLocalGet;
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        return originalLocalGet.apply(localDb.memos, args);
+      };
+    }
+    api.getMemo = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return { memo: { ...memo, updatedAt: "2999-01-01T00:00:00.000Z" } };
+    };
+    let refreshEvents = 0;
+    window.addEventListener("edgeever:memo-detail-refreshed", () => { refreshEvents += 1; });
+    let changed = false;
+    // Lands the change after the first check has read the queue and before the remote copy is written.
+    localDb.syncQueue.get = async (id) => {
+      const item = await originalQueueGet.call(localDb.syncQueue, id);
+      if (change && !changed && id === `memo.update:${memo.id}`) {
+        changed = true;
+        localDb.syncQueue.get = originalQueueGet;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        await change(repository, memo);
+      }
+      return item;
+    };
+    try {
+      const shown = (await repository.getMemo(memo.id)).memo;
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(changed).toBe(Boolean(change));
+      return { shown, stored: await localDb.memos.get([scope, memo.id]), refreshEvents };
+    } finally {
+      localDb.syncQueue.get = originalQueueGet;
+      localDb.memos.get = originalLocalGet;
+      api.getMemo = originalGetMemo;
+      restoreWindow();
+    }
+  };
+
+  test("accepts a newer remote detail when nothing changed locally meanwhile", async () => {
+    const { stored, refreshEvents } = await changeNoteWhileAcceptingRemote(null);
+    expect(stored.updatedAt).toBe("2999-01-01T00:00:00.000Z");
+    expect(refreshEvents).toBe(1);
+  });
+
+  const saveTag = (repository, memo) => repository.updateMemo(memo, {
+    expectedRevision: memo.revision,
+    expectedContentHash: memo.contentHash,
+    editSessionId: "edit-1",
+    title: "",
+    contentJson: memo.contentJson,
+    contentMarkdown: memo.contentMarkdown,
+    tags: ["snippet"],
+  });
+
+  test("keeps a local save that lands while a remote detail is being accepted", async () => {
+    const { stored, refreshEvents } = await changeNoteWhileAcceptingRemote(saveTag);
+    expect(stored.tags).toEqual(["snippet"]);
+    expect(refreshEvents).toBe(0);
+  });
+
+  test("shows the local save, not the remote detail it replaced, when the server answers first", async () => {
+    const { shown, stored } = await changeNoteWhileAcceptingRemote(saveTag, { remoteFirst: true });
+    expect(stored.tags).toEqual(["snippet"]);
+    expect(shown.tags).toEqual(["snippet"]);
+  });
+
+  test("shows the newer copy that sync stores while an uncached note is being fetched", async () => {
+    const scope = "https://demo.edgeever.org|user-1";
+    const memo = { ...await createLocalMemo(scope, { notebookId: "nb-1", title: "Old" }), id: "memo-uncached", revision: 3 };
+    const originalGetMemo = api.getMemo;
+    api.getMemo = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await putLocalMemo(scope, { ...memo, title: "Newer", revision: 4 });
+      return { memo };
+    };
+    try {
+      expect((await createWebRepository(scope).getMemo(memo.id)).memo.title).toBe("Newer");
+      expect((await getLocalMemo(scope, memo.id)).title).toBe("Newer");
+    } finally {
+      api.getMemo = originalGetMemo;
+    }
+  });
+
+  test("keeps an unsent edit when a link to the note is checked on the server", async () => {
+    const restoreWindow = installTestWindow();
+    const scope = "https://demo.edgeever.org|user-1";
+    const memo = { ...await createLocalMemo(scope, { notebookId: "nb-1" }), id: "memo-linked", revision: 3 };
+    await putLocalMemo(scope, memo);
+    const repository = createWebRepository(scope);
+    const originalGetMemo = api.getMemo;
+    api.getMemo = async () => ({ memo });
+    try {
+      await saveTag(repository, memo);
+      await repository.resolveMemoLinks([memo.id], { fresh: true });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect((await getLocalMemo(scope, memo.id)).tags).toEqual(["snippet"]);
+    } finally {
+      api.getMemo = originalGetMemo;
+      restoreWindow();
+    }
+  });
+
+  const checkLinkAfter = async (change) => {
+    const restoreWindow = installTestWindow();
+    const scope = "https://demo.edgeever.org|user-1";
+    const base = { ...await createLocalMemo(scope, { notebookId: "nb-1", title: "Linked" }), revision: 3, updatedAt: "2026-01-01T00:00:00.000Z" };
+    const memo = { ...base, id: "memo-linked" };
+    await putLocalMemo(scope, memo);
+    await putLocalMemo(scope, { ...base, id: "memo-other" });
+    const repository = createWebRepository(scope);
+    const originalGetMemo = api.getMemo;
+    api.getMemo = async () => ({ memo });
+    try {
+      await change(repository, memo);
+      await repository.resolveMemoLinks([memo.id], { fresh: true });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return await getLocalMemo(scope, memo.id);
+    } finally {
+      api.getMemo = originalGetMemo;
+      restoreWindow();
+    }
+  };
+
+  test("keeps an unsent move when a link to the note is checked on the server", async () => {
+    const stored = await checkLinkAfter((repository, memo) => repository.moveMemos({ memoIds: [memo.id], notebookId: "nb-2" }));
+    expect(stored.notebookId).toBe("nb-2");
+  });
+
+  test("keeps an unsent pin when a link to the note is checked on the server", async () => {
+    const stored = await checkLinkAfter((repository, memo) => repository.pinMemos({ memoIds: [memo.id], isPinned: true }));
+    expect(stored.isPinned).toBe(true);
+  });
+
+  test("does not bring back a note merged into another when a link to it is checked", async () => {
+    const stored = await checkLinkAfter((repository, memo) => repository.mergeMemos({ memoIds: [memo.id, "memo-other"] }));
+    expect(stored.isDeleted).toBe(true);
+    expect(stored.mergedIntoMemoId).toBeTruthy();
+  });
+
+  test("does not overwrite a trashed note when the queued deletion cannot be read", async () => {
+    const restoreWindow = installTestWindow();
+    const scope = "https://demo.edgeever.org|user-1";
+    const memo = { ...await createLocalMemo(scope, { notebookId: "nb-1" }), id: "memo-unreadable-queue", revision: 3 };
+    await putLocalMemo(scope, memo);
+    const repository = createWebRepository(scope);
+    const originalGetMemo = api.getMemo;
+    const originalWhere = localDb.syncQueue.where;
+    api.getMemo = async () => ({ memo });
+    try {
+      await repository.deleteMemo(memo.id);
+      localDb.syncQueue.where = () => { throw new Error("read failed"); };
+      expect((await repository.getMemo(memo.id)).memo.id).toBe(memo.id);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect((await getLocalMemo(scope, memo.id)).isDeleted).toBe(true);
+    } finally {
+      localDb.syncQueue.where = originalWhere;
+      api.getMemo = originalGetMemo;
+      restoreWindow();
+    }
+  });
+
+  test("keeps a note in the trash when it is deleted while a remote detail is being accepted", async () => {
+    const { stored, refreshEvents } = await changeNoteWhileAcceptingRemote((repository, memo) => repository.deleteMemo(memo.id));
+    expect(stored.isDeleted).toBe(true);
+    expect(refreshEvents).toBe(0);
+  });
+
+  test("does not bring back a note deleted for good while a remote detail is being accepted", async () => {
+    const { stored, refreshEvents } = await changeNoteWhileAcceptingRemote((repository, memo) => repository.deleteMemo(memo.id, true));
+    expect(stored).toBeUndefined();
+    expect(refreshEvents).toBe(0);
+  });
+
   test("does not prefer a stale remote that wins the local/remote race", async () => {
     const previousOnline = globalThis.navigator?.onLine;
     if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: true });

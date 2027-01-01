@@ -137,18 +137,12 @@ const getLocalMemoWithoutBlocking = (scope: string, memoId: string) =>
     }),
   ]);
 
-const cacheMemoWithoutBlocking = (scope: string, memo: MemoDetail) => {
-  void putLocalMemo(scope, memo).catch(() => {
-    // Cache persistence must never prevent a remote detail from rendering.
-  });
-};
-
 const hasActiveLocalMemoUpdate = async (memoId: string) => {
   const item = await localDb.syncQueue.get(getMemoUpdateQueueId(memoId));
   return isActiveLocalMemoUpdateStatus(item?.status);
 };
 
-const hasActiveLocalMemoDelete = async (scope: string, memoId: string) => {
+const hasActiveLocalMemoDelete = async (scope: string, memoId: string, { inTransaction = false } = {}) => {
   const check = async () => {
     const [singleDelete, restoration, activeItems] = await Promise.all([
       localDb.syncQueue.get(getMemoDeleteQueueId(memoId)),
@@ -171,6 +165,8 @@ const hasActiveLocalMemoDelete = async (scope: string, memoId: string) => {
       return Array.isArray(ids) && ids.includes(memoId) && isNewerThanRestore(item.createdAt);
     });
   };
+  // A transaction must not write on a guess, so there a slow or failed check is not "no".
+  if (inTransaction) return check();
   return Promise.race([
     check().catch(() => false),
     new Promise<boolean>((resolve) => {
@@ -218,6 +214,37 @@ const reconcileLocalTemplates = async (
 };
 
 /**
+ * Stores a fetched memo. Checks inside the write transaction, so an unsent save or
+ * deletion is not overwritten, whenever it landed. `baseline` is the local copy
+ * read before. Resolves to false when the remote is stale, and to null when the
+ * write failed, so nobody knows which copy is newer.
+ */
+const cacheRemoteMemo = (scope: string, remote: MemoDetail, baseline: MemoDetail | null | undefined): Promise<boolean | null> =>
+  localDb.transaction("rw", [localDb.memos, localDb.syncQueue], async () => {
+    const [current, hasPendingLocalUpdate, hasPendingLocalDelete] = await Promise.all([
+      getLocalMemo(scope, remote.id),
+      hasActiveLocalMemoUpdate(remote.id),
+      hasActiveLocalMemoDelete(scope, remote.id, { inTransaction: true }),
+    ]);
+    const deletedForGood = Boolean(baseline && !current);
+    if (deletedForGood || (hasPendingLocalDelete && !remote.isDeleted)) return false;
+    if (current && hasPendingLocalUpdate) return false;
+    // Queued moves, pins and merges have no update item: only the age check protects them.
+    if (!shouldAcceptRemoteMemoDetail(current, remote)) return false;
+    await putLocalMemo(scope, remote);
+    return true;
+  }).catch(() => null);
+
+/** Cache persistence must never prevent a remote detail from rendering, so a failed or stuck write counts as accepted. */
+const withoutBlocking = (stored: Promise<boolean | null>) =>
+  Promise.race([
+    stored.then((result) => result !== false),
+    new Promise<boolean>((resolve) => {
+      globalThis.setTimeout(() => resolve(true), LOCAL_MEMO_READ_TIMEOUT_MS);
+    }),
+  ]);
+
+/**
  * Persist and surface a remote detail only when it is strictly fresher than the
  * local mirror (and no memo.update is still waiting to push). Returns whether
  * the remote snapshot was accepted.
@@ -243,11 +270,13 @@ const acceptRemoteMemoDetail = async (
     return false;
   }
 
-  cacheMemoWithoutBlocking(scope, remote);
+  const stored = cacheRemoteMemo(scope, remote, baseline);
   if (options.emitRefreshEvent) {
-    window.dispatchEvent(new CustomEvent("edgeever:memo-detail-refreshed", { detail: remote }));
+    void stored.then((isCurrent) => {
+      if (isCurrent) window.dispatchEvent(new CustomEvent("edgeever:memo-detail-refreshed", { detail: remote }));
+    });
   }
-  return true;
+  return withoutBlocking(stored);
 };
 
 const notebookListGeneration = new Map<string, number>();
@@ -653,6 +682,11 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
       memoId = mapping?.remoteId ?? memoId;
     }
     const localPromise = getLocalMemoWithoutBlocking(scope, memoId);
+    // The local copy can change while the remote one is on its way, so read it again.
+    const getNewerLocal = async (id: string) => {
+      const current = await getLocalMemoWithoutBlocking(scope, id);
+      return current && (includeDeleted || !current.isDeleted) ? current : null;
+    };
 
     const remotePromise = api.getMemo(memoId, { includeDeleted });
     const firstResult = await Promise.race([
@@ -670,14 +704,11 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
       if (accepted) {
         return firstResult.remote;
       }
-      if (usableLocal) {
-        return { memo: usableLocal };
+      const newerLocal = await getNewerLocal(firstResult.remote.memo.id) ?? usableLocal;
+      if (newerLocal) {
+        return { memo: newerLocal };
       }
-      // Do not overwrite a pending local deletion in IndexedDB with a stale
-      // non-deleted server copy.
-      if (includeDeleted || !(await hasActiveLocalMemoDelete(scope, firstResult.remote.memo.id))) {
-        cacheMemoWithoutBlocking(scope, firstResult.remote.memo);
-      }
+      void cacheRemoteMemo(scope, firstResult.remote.memo, local);
       return firstResult.remote;
     }
 
@@ -702,10 +733,11 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     }
 
     const remote = await remotePromise;
-    if (includeDeleted || !(await hasActiveLocalMemoDelete(scope, remote.memo.id))) {
-      cacheMemoWithoutBlocking(scope, remote.memo);
+    if (await withoutBlocking(cacheRemoteMemo(scope, remote.memo, local))) {
+      return remote;
     }
-    return remote;
+    const newerLocal = await getNewerLocal(remote.memo.id);
+    return newerLocal ? { memo: newerLocal } : remote;
   },
 
   async resolveMemoLinks(memoIds, options) {
@@ -776,7 +808,7 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
       await mapWithConcurrency(remoteQueue, 3, async ({ originalId, resolvedId, localMemo }) => {
         try {
           const remote = await api.getMemo(resolvedId, { includeDeleted: true });
-          cacheMemoWithoutBlocking(scope, remote.memo);
+          void cacheRemoteMemo(scope, remote.memo, localMemo);
           const resolution = resolutionFromMemo(remote.memo);
           setCachedNoteLinkResolution(scope, resolvedId, resolution);
           results[originalId] = resolution;
