@@ -33,7 +33,7 @@ import {
 import { CreateMemoTypeItems } from "./CreateMemoTypeItems";
 import { ClipboardCopyNotice } from "./ClipboardCopyNotice";
 import { SidebarStarMilestoneCard } from "./SidebarStarMilestoneCard";
-import { copyTextToClipboard } from "@/lib/clipboard";
+import { useIdCopyNotice } from "./useIdCopyNotice";
 import { NotebookTreeItem } from "./NotebookTreeItem";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -275,18 +275,7 @@ export const NotebookPane = ({
   const [collapsedNotebookIds, setCollapsedNotebookIds] = useState<Set<string>>(readNotebookTreeCollapsedIdsPreference);
   const [notebookSectionCollapsed, setNotebookSectionCollapsed] = useState(readNotebookSectionCollapsedPreference);
 
-  const [idCopyNotice, setIdCopyNotice] = useState<{ id: string; status: "copied" | "error" } | null>(null);
-
-  const handleCopyNotebookId = async (id: string) => {
-    const copied = await copyTextToClipboard(id).catch(() => false);
-    setIdCopyNotice({ id, status: copied ? "copied" : "error" });
-  };
-
-  useEffect(() => {
-    if (!idCopyNotice) return;
-    const timer = window.setTimeout(() => setIdCopyNotice(null), idCopyNotice.status === "copied" ? 2200 : 3000);
-    return () => window.clearTimeout(timer);
-  }, [idCopyNotice]);
+  const { notice: idCopyNotice, copyId, clearNotice } = useIdCopyNotice();
 
   const handleMoveNotebook = useCallback((notebookId: string, targetNotebookId: string, position: NotebookDropPosition) => {
     const currentSortMode = notebookSortMode;
@@ -698,7 +687,9 @@ export const NotebookPane = ({
                 selectedNotebookId={isPluginPanelActive ? null : selectedNotebookId}
                 onSelect={onSelect}
                 onCreateNotebook={onCreateNotebook}
-                onCopyNotebookId={handleCopyNotebookId}
+                copiedNotebookId={idCopyNotice?.status === "copied" ? idCopyNotice.id : null}
+                onNotebookMenuOpen={clearNotice}
+                onCopyNotebookId={copyId}
                 onRenameNotebook={onRenameNotebook}
                 onImportMarkdown={onImportMarkdown}
                 onEditNotebookAppearance={onEditNotebookAppearance}
@@ -924,8 +915,8 @@ export const NotebookPane = ({
       </>
       )}
       {idCopyNotice && (
-        <ClipboardCopyNotice status={idCopyNotice.status}>
-          {t(idCopyNotice.status === "copied" ? "notebookTree.idCopied" : "notebookTree.idCopyFailed", { id: idCopyNotice.id })}
+        <ClipboardCopyNotice status={idCopyNotice.status} showFullText>
+          {t(idCopyNotice.status === "copied" ? "notebookTree.idCopied" : "notebookTree.idCopyFailed", { name: idCopyNotice.name, id: idCopyNotice.id })}
         </ClipboardCopyNotice>
       )}
     </div>

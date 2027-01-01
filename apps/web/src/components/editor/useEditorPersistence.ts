@@ -7,6 +7,7 @@ import {
   docToMarkdown,
   getFrontMatterSource,
   getMappedNoteProperties,
+  getMemoDisplayTitle,
   markdownToDoc,
   normalizeImageGalleries,
   parseNoteProperties,
@@ -17,9 +18,9 @@ import {
   type MemoEditSession,
   type TiptapDoc,
 } from "@edgeever/shared";
+import { useIdCopyNotice } from "@/components/useIdCopyNotice";
 import { api } from "@/lib/api";
 import { EDITOR_LOCAL_SAVE_DELAY_MS, getEditableMemoTitle } from "@/lib/app-helpers";
-import { copyTextToClipboard } from "@/lib/clipboard";
 import { persistEmergencyDraft, removeEmergencyDraft } from "@/lib/emergency-draft";
 import { LOCAL_DATABASE_INTERRUPTED_EVENT, localDb, type MemoUpdateSyncPayload } from "@/lib/local-db";
 import { isLocalMemoId } from "@/lib/local-mirror";
@@ -146,7 +147,7 @@ export function useEditorPersistence({
   const [storageSaveError, setStorageSaveError] = useState(false);
   const [saveErrorReasonKey, setSaveErrorReasonKey] = useState<string | null>(null);
   const [notebookUpdatePending, setNotebookUpdatePending] = useState(false);
-  const [memoIdCopyNotice, setMemoIdCopyNotice] = useState<{ status: "copied" | "error"; id: string } | null>(null);
+  const { notice: memoIdCopyNotice, copyId } = useIdCopyNotice();
   const revertingUnsafeMarkdownRef = useRef(false);
 
   useEffect(() => {
@@ -435,10 +436,9 @@ export function useEditorPersistence({
     if (!memo || isLocalMemoId(memo.id)) {
       return;
     }
-    const copied = await copyTextToClipboard(memo.id);
-    setMemoIdCopyNotice({ status: copied ? "copied" : "error", id: memo.id });
-    window.setTimeout(() => setMemoIdCopyNotice(null), copied ? 2200 : 3000);
-  }, [memo]);
+    const name = getMemoDisplayTitle(fieldsMemoId === memo.id ? title : memo.title, t("common.untitledMemo"));
+    await copyId(memo.id, name);
+  }, [copyId, fieldsMemoId, memo, t, title]);
 
   useEffect(() => {
     const persistBeforeSuspend = () => {

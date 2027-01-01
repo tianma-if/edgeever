@@ -46,6 +46,19 @@ describe("shared i18n catalogs", () => {
     expect(fr.login.title).toContain("connecter");
   });
 
+  test("identifies the copied item and the size of a batch in every locale", () => {
+    for (const [locale, catalog] of Object.entries(allCatalogs)) {
+      for (const message of [catalog.notebookTree.idCopied, catalog.editor.noteIdCopied]) {
+        expect(message, locale).toContain("{{name}}");
+        expect(message, locale).toContain("{{id}}");
+      }
+      expect(catalog.memoList.idsCopied, locale).toContain("{{count}}");
+      expect(catalog.memoList.copyIds.length, locale).toBeGreaterThan(0);
+      expect(catalog.memoList.idsCopyFailed.length, locale).toBeGreaterThan(0);
+      expect(catalog.memoList.idsUnavailable.length, locale).toBeGreaterThan(0);
+    }
+  });
+
   test("ships custom request header limit messages in all nine catalogs", () => {
     for (const [locale, catalog] of Object.entries(allCatalogs)) {
       expect(typeof catalog.aiModel.customHeadersTooMany, locale).toBe("string");

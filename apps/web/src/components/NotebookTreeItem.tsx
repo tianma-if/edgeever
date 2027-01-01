@@ -38,6 +38,8 @@ export const NotebookTreeItem = ({
   onSelect,
   onCreateNotebook,
   onRenameNotebook,
+  copiedNotebookId,
+  onNotebookMenuOpen,
   onCopyNotebookId,
   onImportMarkdown,
   onEditNotebookAppearance,
@@ -60,7 +62,9 @@ export const NotebookTreeItem = ({
   onSelect: (notebookId: string) => void;
   onCreateNotebook: (parentId?: string | null) => void;
   onRenameNotebook: (notebook: Notebook) => void;
-  onCopyNotebookId: (id: string) => void;
+  copiedNotebookId: string | null;
+  onNotebookMenuOpen: () => void;
+  onCopyNotebookId: (id: string, name: string) => void;
   onImportMarkdown: (notebookId: string) => void;
   onEditNotebookAppearance: (notebook: Notebook) => void;
   onToggleAllNotes: (notebook: Notebook) => void;
@@ -95,6 +99,8 @@ export const NotebookTreeItem = ({
   const copyIdLabel = t(node.pendingCreation ? "notebookTree.copyIdAfterSync" : "notebookTree.copyId");
   const [dropPosition, setDropPosition] = useState<NotebookDropPosition | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [contextMenuOpen, setContextMenuOpen] = useState(false);
+  const copyTarget = contextMenuOpen || actionsOpen || copiedNotebookId === node.id;
   const actionsTriggerRef = useRef<HTMLButtonElement>(null);
   const expandTimerRef = useRef<number | null>(null);
 
@@ -184,10 +190,14 @@ export const NotebookTreeItem = ({
 
   return (
     <div className="relative" data-notebook-subtree={node.id}>
-      <ContextMenu>
+      <ContextMenu onOpenChange={(open) => {
+        if (open) onNotebookMenuOpen();
+        setContextMenuOpen(open);
+      }}>
         <ContextMenuTrigger asChild>
           <div
             data-notebook-id={node.id}
+            data-id-copy-target={copyTarget || undefined}
             data-notebook-row-inverted={node.rowInverted || undefined}
             className={cn(
               "group relative flex h-9 cursor-pointer items-center gap-1 rounded-md px-2 text-xs transition-all duration-200 select-none",
@@ -196,6 +206,7 @@ export const NotebookTreeItem = ({
                 : selected
                 ? "edgeever-workspace-selection font-medium text-slate-950"
                 : "text-slate-700 hover:bg-slate-50",
+              copyTarget && "ring-1 ring-inset ring-slate-500",
               dropPosition === "inside" && "ring-2 ring-slate-300",
               dropPosition === "inside" && hasChildren && !open && "bg-slate-100"
             )}
@@ -305,7 +316,10 @@ export const NotebookTreeItem = ({
                 </span>
               </button>
             <div className="relative shrink-0">
-              <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
+              <Popover open={actionsOpen} onOpenChange={(open) => {
+                if (open) onNotebookMenuOpen();
+                setActionsOpen(open);
+              }}>
                 <TooltipProvider><Tooltip><TooltipTrigger asChild><PopoverTrigger asChild>
                   <button
                     ref={actionsTriggerRef}
@@ -380,7 +394,7 @@ export const NotebookTreeItem = ({
                     onClick={(event) => {
                       event.stopPropagation();
                       setActionsOpen(false);
-                      onCopyNotebookId(node.id);
+                      onCopyNotebookId(node.id, node.name);
                     }}
                   >
                     <Copy className="h-4 w-4 shrink-0" />
@@ -484,7 +498,7 @@ export const NotebookTreeItem = ({
           <ContextMenuItem
             className="flex h-9 items-center gap-2 px-3 text-xs cursor-pointer"
             disabled={node.pendingCreation}
-            onSelect={() => onCopyNotebookId(node.id)}
+            onSelect={() => onCopyNotebookId(node.id, node.name)}
           >
             <Copy className="h-4 w-4 shrink-0" />
             {copyIdLabel}
@@ -547,6 +561,8 @@ export const NotebookTreeItem = ({
               onSelect={onSelect}
               onCreateNotebook={onCreateNotebook}
               onRenameNotebook={onRenameNotebook}
+              copiedNotebookId={copiedNotebookId}
+              onNotebookMenuOpen={onNotebookMenuOpen}
               onCopyNotebookId={onCopyNotebookId}
               onImportMarkdown={onImportMarkdown}
               onEditNotebookAppearance={onEditNotebookAppearance}

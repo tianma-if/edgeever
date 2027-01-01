@@ -358,8 +358,10 @@ export const WorkspaceApp = ({
     t,
   });
 
-  const visibleActivePane: Pane = route.mobileEditorReturnMemoId ? "memos" : activePane;
   const memoSelectionModeActive = selection.memoSelectionMode || selection.selectedMemoIds.size > 0;
+  // The selection toolbar moves from the editor pane to the list below the desktop breakpoint.
+  const showMobileSelection = !runtime.isDesktop && memoSelectionModeActive && rightView === "editor";
+  const visibleActivePane: Pane = route.mobileEditorReturnMemoId || showMobileSelection ? "memos" : activePane;
   const mobileSearchActive = mobileBottomNavActive === "search";
   const workspaceBackTargetActive = Boolean(
     appNoticeDialog ||

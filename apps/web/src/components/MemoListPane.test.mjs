@@ -9,6 +9,8 @@ import { I18nextProvider } from "react-i18next";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { zhCN } from "../../../../packages/shared/src/i18n/zh-CN.ts";
 import { MemoCard } from "./MemoCard.tsx";
+import { useIdCopyNotice } from "./useIdCopyNotice.ts";
+import { selectedMemoIdText } from "../lib/selected-memo-ids.ts";
 
 const domGlobals = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT", "matchMedia"];
 const originalGlobals = new Map(domGlobals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -44,6 +46,67 @@ afterEach(async () => {
 });
 
 describe("memo context menu", () => {
+  test("copies one full title and ID per line in list order, including untitled notes", () => {
+    const title = "项目文档".repeat(20);
+    expect(selectedMemoIdText([
+      { id: "z", title: "  A\r\nB\tC  " },
+      { id: "a", title: null },
+      { id: "d", title: "无标题笔记" },
+      { id: "b", title },
+    ], 4, "Untitled")).toBe(`A B C\tz\nUntitled\ta\nUntitled\td\n${title}\tb`);
+  });
+
+  test("rejects empty, incomplete or unsynced selections instead of copying a partial list", () => {
+    const memo = { id: "saved", title: "A" };
+    expect(selectedMemoIdText([], 0, "-")).toBeNull();
+    expect(selectedMemoIdText([memo], 2, "-")).toBeNull();
+    for (const id of ["local_1", "memo_local_2"]) {
+      expect(selectedMemoIdText([memo, { id, title: "B" }], 2, "-")).toBeNull();
+    }
+  });
+
+  test("an older copy cannot overwrite newer feedback across panes", async () => {
+    const { window } = parseHTML("<html><body><div id='root'></div></body></html>");
+    globalThis.window = window;
+    globalThis.document = window.document;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    const writes = [];
+    const panes = {};
+    const Target = ({ pane }) => {
+      panes[pane] = useIdCopyNotice();
+      return null;
+    };
+    const originalDesktop = window.edgeeverDesktop;
+    window.edgeeverDesktop = {
+      isAvailable: true,
+      copyText: (id) => new Promise((resolve) => writes.push({ id, resolve })),
+    };
+    try {
+      mountedRoot = createRoot(window.document.getElementById("root"));
+      await act(async () => mountedRoot.render(["list", "tree"].map((pane) => createElement(Target, { key: pane, pane }))));
+      await act(async () => {
+        void panes.list.copyId("one", "A");
+        void panes.tree.copyId("two", "B");
+        writes[1].resolve(true);
+      });
+      await act(async () => writes[0].resolve(true));
+      expect(writes.map(({ id }) => id)).toEqual(["one", "two"]);
+      expect(panes.list.notice).toBeNull();
+      expect(panes.tree.notice).toEqual({ id: "two", name: "B", status: "copied" });
+      await act(async () => {
+        void panes.list.copyId("three", "C");
+        writes[2].resolve(false);
+      });
+      expect(panes.tree.notice).toBeNull();
+      expect(panes.list.notice.status).toBe("error");
+      await act(async () => panes.list.clearNotice());
+      expect(panes.list.notice).toBeNull();
+    } finally {
+      if (originalDesktop === undefined) delete window.edgeeverDesktop;
+      else window.edgeeverDesktop = originalDesktop;
+    }
+  });
+
   test("opens link sharing at workspace level without requiring a text editor", () => {
     const source = [
       readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8"),
@@ -218,8 +281,6 @@ describe("desktop memo selection mode and modifier guard", () => {
               onRestore: () => {},
               onDelete: () => {},
               onOpenContextMenu: () => {},
-              onOpenSelectionContextMenu: () => {},
-              onOpenSelectionKeyboardContextMenu: () => {},
               onOpenKeyboardContextMenu: () => {},
               onToggle: () => { toggleCount += 1; },
             }),
@@ -337,8 +398,6 @@ describe("compact memo card hover actions", () => {
               onRestore: () => {},
               onDelete: () => {},
               onOpenContextMenu: () => {},
-              onOpenSelectionContextMenu: () => {},
-              onOpenSelectionKeyboardContextMenu: () => {},
               onOpenKeyboardContextMenu: () => {},
               onToggle: () => {},
             }),

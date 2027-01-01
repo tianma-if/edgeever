@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createInstance } from "i18next";
+import { I18nextProvider } from "react-i18next";
+import { NotebookTreeItem } from "./NotebookTreeItem.tsx";
 import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 
 const source = [
@@ -7,6 +12,7 @@ const source = [
   readFileSync(new URL("./notebook-pane/SyncStatusBar.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./NotebookPane.tsx", import.meta.url), "utf8"),
 ].join("\n");
+const treeItemSource = readFileSync(new URL("./NotebookTreeItem.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("keeps proactive AI out of primary navigation", () => {
   const primaryNav = source.split('aria-label={t("notebookPane.entries")}>')[1]?.split("</nav>")[0];
@@ -165,8 +171,6 @@ describe("NotebookPane sidebar collapse", () => {
 
 describe("NotebookPane tree expansion persistence", () => {
   test("stores collapsed branches outside individual tree items", () => {
-    const treeItemSource = readFileSync(new URL("./NotebookTreeItem.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-
     expect(source).toContain("readNotebookTreeCollapsedIdsPreference");
     expect(source).toContain("writeNotebookTreeCollapsedIdsPreference(collapsedNotebookIds)");
     expect(source).toContain("collapsedNotebookIds={collapsedNotebookIds}");
@@ -233,15 +237,45 @@ describe("NotebookPane client downloads", () => {
   });
 });
 
+describe("Notebook ID feedback (#1405)", () => {
+  test("marks only the copied child without changing the selected parent", async () => {
+    const i18n = createInstance();
+    await i18n.init({ lng: "en-US", resources: {} });
+    const render = (copiedNotebookId) => renderToStaticMarkup(createElement(I18nextProvider, { i18n },
+      createElement(NotebookTreeItem, {
+        node: { id: "parent", name: "Active", children: [{ id: "child", name: "Copied", children: [] }] },
+        depth: 0, selectedNotebookId: "parent", copiedNotebookId, collapsedNotebookIds: new Set(),
+      }),
+    ));
+    const [parent, child] = render("child").split('data-notebook-id="child"');
+    expect(parent).toContain('aria-current="page"');
+    expect(parent).not.toContain("data-id-copy-target");
+    expect(child).toContain('data-id-copy-target="true"');
+    expect(child).not.toContain("aria-current");
+    const cleared = render(null);
+    expect(cleared).not.toContain("data-id-copy-target");
+    expect(cleared).toContain('aria-current="page"');
+  });
+
+  test("disables copying pending notebooks in both menus and passes the name to desktop and mobile notices", () => {
+    const mobile = readFileSync(new URL("./WorkspaceMobileChrome.tsx", import.meta.url), "utf8");
+    expect(treeItemSource.match(/onCopyNotebookId\(node\.id, node\.name\)/g)).toHaveLength(2);
+    expect(treeItemSource.match(/disabled=\{node\.pendingCreation\}/g)).toHaveLength(2);
+    expect(mobile).toContain("onCopyNotebookId(id, node.name)");
+    for (const pane of [source, mobile]) {
+      expect(pane).toContain('idCopyNotice?.status === "copied" ? idCopyNotice.id : null');
+      expect(pane).toContain("name: idCopyNotice.name");
+    }
+  });
+});
+
 const CLICK_GUARD = `                      aria-disabled="true"
                       onClick={(event) => {
                         event.stopPropagation();
                       }}`;
 
-
 describe("NotebookTreeItem inbox delete affordance", () => {
   test("explains why the starter Inbox notebook has no working delete action", () => {
-    const treeItemSource = readFileSync(new URL("./NotebookTreeItem.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const catalogs = ["en-US", "zh-CN", "ja", "pl"].map((locale) =>
       readFileSync(new URL(`../../../../packages/shared/src/i18n/${locale}.ts`, import.meta.url), "utf8"),
     );
@@ -350,13 +384,11 @@ describe("NotebookPane selection scrolling", () => {
 });
 
 describe("NotebookTreeItem drag and drop (#1404)", () => {
-  const treeItem = readFileSync(new URL("./NotebookTreeItem.tsx", import.meta.url), "utf8");
-
   test("expands the target notebook only when dropping inside and draws after indicator below expanded children", () => {
-    expect(treeItem).toContain('if (position === "inside") {\n      onOpenChange(node.id, true);\n    }');
-    expect(treeItem).toContain('<div className="relative" data-notebook-subtree={node.id}>');
-    expect(treeItem).toContain("data-notebook-drop-after={node.id}");
-    expect(treeItem.indexOf("data-notebook-drop-after")).toBeGreaterThan(treeItem.indexOf("node.children.map"));
+    expect(treeItemSource).toContain('if (position === "inside") {\n      onOpenChange(node.id, true);\n    }');
+    expect(treeItemSource).toContain('<div className="relative" data-notebook-subtree={node.id}>');
+    expect(treeItemSource).toContain("data-notebook-drop-after={node.id}");
+    expect(treeItemSource.indexOf("data-notebook-drop-after")).toBeGreaterThan(treeItemSource.indexOf("node.children.map"));
     expect(source).toContain("onMoveNotebook(notebookId, targetNotebookId, position, { fromSortMode: currentSortMode });");
   });
 });

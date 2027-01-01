@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
 import {
   CheckSquare,
+  Copy,
   FileDown,
   Folder,
   LayoutList,
@@ -53,6 +54,7 @@ export const MemoSelectionActionBar = ({
   moveTargetNotebookId,
   moveTitle,
   onClearSelection,
+  onCopyIds,
   onDelete,
   onExport,
   onMerge,
@@ -78,6 +80,7 @@ export const MemoSelectionActionBar = ({
   moveTargetNotebookId: string;
   moveTitle: string;
   onClearSelection: () => void;
+  onCopyIds: () => void;
   onDelete: () => void;
   onExport: () => void;
   onMerge: () => void;
@@ -96,7 +99,7 @@ export const MemoSelectionActionBar = ({
 
   return (
     <div
-      className="hidden h-full min-h-0 flex-1 items-start justify-start bg-card px-6 py-6 lg:flex lg:px-8 lg:py-8 xl:px-10"
+      className="hidden h-full min-h-0 flex-1 items-start justify-start overflow-y-auto bg-card px-6 py-6 lg:flex lg:px-8 lg:py-8 xl:px-10"
       data-memo-selection-action-bar
     >
       <m.div
@@ -164,6 +167,15 @@ export const MemoSelectionActionBar = ({
         <Button
           className="h-11 w-full justify-start rounded-none px-3 text-slate-700 hover:bg-slate-50"
           variant="ghost"
+          onClick={onCopyIds}
+          disabled={selectedCount === 0}
+        >
+          <Copy className="h-4 w-4" />
+          {t("memoList.copyIds")}
+        </Button>
+        <Button
+          className="h-11 w-full justify-start rounded-none px-3 text-slate-700 hover:bg-slate-50"
+          variant="ghost"
           title={exportTitle}
           onClick={onExport}
           disabled={selectedCount === 0 || isExporting || isTrashView}
@@ -201,7 +213,7 @@ const MobileSelectionActionButton = ({
   disabled = false,
   icon,
   label,
-  title = label,
+  title,
   onClick,
 }: {
   disabled?: boolean;
@@ -215,29 +227,33 @@ const MobileSelectionActionButton = ({
     type="button"
     disabled={disabled}
     title={title}
-    aria-label={title}
+    aria-label={title ?? label}
     onClick={onClick}
   >
     {icon}
-    <span>{label}</span>
+    <span className="max-w-full truncate">{label}</span>
   </button>
 );
 
 export const MobileSelectionActionBar = ({
+  canCopyIds,
   canDelete,
   canMove,
   deleteTitle,
   isTrashView,
   moveTitle,
+  onCopyIds,
   onDelete,
   onOpenMore,
   onOpenMove,
 }: {
+  canCopyIds: boolean;
   canDelete: boolean;
   canMove: boolean;
   deleteTitle: string;
   isTrashView: boolean;
   moveTitle: string;
+  onCopyIds: () => void;
   onDelete: () => void;
   onOpenMore: () => void;
   onOpenMove: () => void;
@@ -246,16 +262,22 @@ export const MobileSelectionActionBar = ({
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-card/95 px-8 pb-[max(0.125rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-10px_30px_rgba(15,23,42,0.08)] backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-card/95 px-2 pb-[max(0.125rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-10px_30px_rgba(15,23,42,0.08)] backdrop-blur lg:hidden"
       aria-label={t("mobileSheets.bulkActions")}
     >
-      <div className="grid h-14 grid-cols-3 items-center">
+      <div className="grid h-14 grid-cols-4 items-center">
         <MobileSelectionActionButton
           disabled={!canMove}
           icon={<Folder className="h-5 w-5" />}
           label={t("workspace.selection.move")}
           title={moveTitle}
           onClick={onOpenMove}
+        />
+        <MobileSelectionActionButton
+          disabled={!canCopyIds}
+          icon={<Copy className="h-5 w-5" />}
+          label={t("memoList.copyIds")}
+          onClick={onCopyIds}
         />
         <MobileSelectionActionButton
           disabled={!canDelete}

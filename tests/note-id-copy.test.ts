@@ -11,6 +11,11 @@ const webEditorSource = [
   readSource("../apps/web/src/components/editor/useEditorPersistence.ts"),
 ].join("\n");
 const webMemoListSource = readSource("../apps/web/src/components/MemoListPane.tsx");
+const diagramSource = [
+  readSource("../apps/web/src/components/diagram/useDiagramPersistence.ts"),
+  readSource("../apps/web/src/components/diagram/DiagramEditorDialogs.tsx"),
+].join("\n");
+const idCopySource = readSource("../apps/web/src/components/useIdCopyNotice.ts");
 const webCopyNoticeSource = readSource("../apps/web/src/components/ClipboardCopyNotice.tsx");
 const androidDetailSource = [
   readSource("../apps/mobile/src/screens/WorkspaceMemoDetail.tsx"),
@@ -25,7 +30,13 @@ const iosDetailSource = [
 
 describe("copy current note ID", () => {
   test("copies the raw memo ID from the desktop and web note menu", () => {
-    expect(webEditorSource).toContain("copyTextToClipboard(memo.id)");
+    expect(idCopySource).toContain("copyTextToClipboard(text)");
+    expect(idCopySource).toContain("copy(id, { id, name:");
+    for (const source of [webEditorSource, diagramSource]) {
+      expect(source).toContain("copyId(memo.id,");
+      expect(source).toContain("memoIdCopyNotice?.id === memo.id");
+      expect(source).toContain("name: memoIdCopyNotice.name");
+    }
     expect(webEditorSource).toContain('"editor.copyNoteId"');
   });
 

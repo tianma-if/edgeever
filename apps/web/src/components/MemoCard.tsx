@@ -42,6 +42,7 @@ const formatMemoPreviewDate = (value: string, locale: string, yesterdayLabel: st
 export const MemoCard = ({
   memo,
   selected,
+  idCopyTarget,
   checked,
   dragMemoIds,
   isLast = false,
@@ -58,13 +59,12 @@ export const MemoCard = ({
   onRestore,
   onDelete,
   onOpenContextMenu,
-  onOpenSelectionContextMenu,
-  onOpenSelectionKeyboardContextMenu,
   onOpenKeyboardContextMenu,
   onToggle,
 }: {
   memo: MemoSummary;
   selected: boolean;
+  idCopyTarget?: boolean;
   checked: boolean;
   dragMemoIds: string[];
   isLast?: boolean;
@@ -81,8 +81,6 @@ export const MemoCard = ({
   onRestore: () => void;
   onDelete: () => void;
   onOpenContextMenu: (event: MouseEvent<HTMLElement>) => void;
-  onOpenSelectionContextMenu: (event: MouseEvent<HTMLElement>) => void;
-  onOpenSelectionKeyboardContextMenu: (target: HTMLElement) => void;
   onOpenKeyboardContextMenu: (target: HTMLElement) => void;
   onToggle: (event?: MouseEvent<HTMLElement>) => void;
 }) => {
@@ -305,15 +303,12 @@ export const MemoCard = ({
       return;
     }
 
-    if (selectionMode) {
-      event.preventDefault();
-      event.stopPropagation();
-      onOpenSelectionContextMenu(event);
-      return;
-    }
-
     event.preventDefault();
     event.stopPropagation();
+    if (selectionMode) {
+      if (isDesktopViewport()) onOpenContextMenu(event);
+      return;
+    }
 
     if (handledModifierPointerRef.current) {
       return;
@@ -334,13 +329,6 @@ export const MemoCard = ({
     const opensContextMenu = event.key === "ContextMenu" || (event.shiftKey && event.key === "F10");
 
     if (!opensContextMenu) {
-      return;
-    }
-
-    if (selectionMode) {
-      event.preventDefault();
-      event.stopPropagation();
-      onOpenSelectionKeyboardContextMenu(event.currentTarget);
       return;
     }
 
@@ -444,6 +432,7 @@ export const MemoCard = ({
   return (
     <article
       data-memo-id={memo.id}
+      data-id-copy-target={idCopyTarget || undefined}
       draggable={!isTrashView && !readOnlyShared}
       onDragStart={handleDragStart}
       className={cn(
@@ -454,7 +443,8 @@ export const MemoCard = ({
           ? "edgeever-workspace-selection border-[var(--workspace-divider)] bg-workspace-selection lg:border-[var(--workspace-divider)] lg:bg-workspace-selection"
           : checked
             ? "bg-slate-50 ring-1 ring-slate-200 lg:border-[var(--workspace-divider)] lg:bg-[var(--workspace-selection)] lg:ring-0"
-            : "active:bg-slate-50 lg:hover:bg-workspace-hover"
+            : "active:bg-slate-50 lg:hover:bg-workspace-hover",
+        idCopyTarget && "ring-1 ring-inset ring-slate-500 lg:ring-1"
       )}
     >
       <div
@@ -467,6 +457,8 @@ export const MemoCard = ({
             type="button"
             aria-label={selectionControlLabel}
             aria-pressed={checked}
+            onContextMenu={handleContextMenu}
+            onKeyDown={handleKeyDown}
             onClick={(event) => {
               event.stopPropagation();
               onToggle(event);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetS
 import type { Graph } from "@antv/x6";
 import {
   diagramFallbackMarkdown,
+  getMemoDisplayTitle,
   markdownToDoc,
   parseDiagramDocument,
   resolveDiagramStructure,
@@ -18,9 +19,9 @@ import {
   remapEditorInstanceMemoIdentity,
   type EditorInstanceMemoIdentity,
 } from "@/components/editor/editor-instance-identity";
+import { useIdCopyNotice } from "@/components/useIdCopyNotice";
 import { api } from "@/lib/api";
 import { EDITOR_LOCAL_SAVE_DELAY_MS } from "@/lib/app-helpers";
-import { copyTextToClipboard } from "@/lib/clipboard";
 import { diagramEditorSnapshot } from "@/lib/diagram-editor-snapshot";
 import { isLocalMemoId } from "@/lib/local-mirror";
 import { shouldAcceptRemoteMemoDetail } from "@/lib/memo-detail-freshness";
@@ -79,7 +80,6 @@ type UseDiagramPersistenceOptions = {
   structureRef: MutableRefObject<DiagramStructure>;
   savedSnapshotRef: MutableRefObject<string>;
   deferredMemoBaselineRef: MutableRefObject<{ snapshot: string; tags: string } | null>;
-  memoIdCopyTimerRef: MutableRefObject<number | null>;
   resizeUndoGraphRef: MutableRefObject<Graph | null>;
   flowQuickCreateRef: MutableRefObject<FlowQuickCreateState | null>;
   nodeEditorRef: MutableRefObject<NodeEditorState | null>;
@@ -107,7 +107,6 @@ type UseDiagramPersistenceOptions = {
   setStructure: Dispatch<SetStateAction<DiagramStructure>>;
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
   setShareOpen: Dispatch<SetStateAction<boolean>>;
-  setMemoIdCopyNotice: Dispatch<SetStateAction<"copied" | "error" | null>>;
   setOutlineDraft: Dispatch<SetStateAction<MindMapOutlineDraft | null>>;
   setGraphReloadVersion: Dispatch<SetStateAction<number>>;
   setMemoReconcileVersion: Dispatch<SetStateAction<number>>;
@@ -148,7 +147,6 @@ export const useDiagramPersistence = ({
   structureRef,
   savedSnapshotRef,
   deferredMemoBaselineRef,
-  memoIdCopyTimerRef,
   resizeUndoGraphRef,
   flowQuickCreateRef,
   nodeEditorRef,
@@ -176,7 +174,6 @@ export const useDiagramPersistence = ({
   setStructure,
   setHistoryOpen,
   setShareOpen,
-  setMemoIdCopyNotice,
   setOutlineDraft,
   setGraphReloadVersion,
   setMemoReconcileVersion,
@@ -296,7 +293,6 @@ export const useDiagramPersistence = ({
       structureRef.current = nextStructure;
       setHistoryOpen(false);
       setShareOpen(false);
-      setMemoIdCopyNotice(null);
       if (sameMemo && outlineMode && incomingDocument?.kind === "mind-map") {
         setOutlineDraft(formatMindMapOutline(incomingDocument));
       }
@@ -423,15 +419,10 @@ export const useDiagramPersistence = ({
     return () => window.clearTimeout(timer);
   }, [dirtyVersion, editSessionReady, editorDirty, nodeEditor, outlineError, outlinePendingBulk, readOnly, saveFailed, saving]);
 
+  const { notice: memoIdCopyNotice, copyId } = useIdCopyNotice();
   const handleCopyMemoId = async () => {
     if (isLocalMemoId(memo.id)) return;
-    const copied = await copyTextToClipboard(memo.id);
-    setMemoIdCopyNotice(copied ? "copied" : "error");
-    if (memoIdCopyTimerRef.current !== null) window.clearTimeout(memoIdCopyTimerRef.current);
-    memoIdCopyTimerRef.current = window.setTimeout(() => {
-      setMemoIdCopyNotice(null);
-      memoIdCopyTimerRef.current = null;
-    }, copied ? 2200 : 3000);
+    await copyId(memo.id, getMemoDisplayTitle(titleRef.current, t("common.untitledMemo")));
   };
 
   const handleSaveAsTemplate = () => {
@@ -478,6 +469,7 @@ export const useDiagramPersistence = ({
 
   return {
     save,
+    memoIdCopyNotice,
     handleCopyMemoId,
     handleSaveAsTemplate,
     handleNotebookChange,
