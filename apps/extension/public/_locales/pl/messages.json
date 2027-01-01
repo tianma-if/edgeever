@@ -907,11 +907,8 @@
   "connectionTitle": {
     "message": "Połączenie"
   },
-  "connectionDescription": {
-    "message": "Połącz się z EdgeEver lub własną instancją za pomocą adresu URL i tokenu API."
-  },
-  "fillOfficialInstance": {
-    "message": "Użyj EdgeEver"
+  "useSelfHosted": {
+    "message": "Self-hosted"
   },
   "getApiToken": {
     "message": "Pobierz token API"

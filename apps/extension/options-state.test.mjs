@@ -1,11 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import {
   getApiTokensUrl,
+  isSelfHostedInstanceUrl,
   OFFICIAL_INSTANCE_URL,
+  resolveEffectiveInstanceUrl,
   resolveNotebookIdOnConnectionChange,
 } from "./src/options-state.ts";
 
 describe("extension options connection state", () => {
+  test("defaults to official hosted and enables self-hosted toggle only for custom URLs", () => {
+    expect(isSelfHostedInstanceUrl("")).toBe(false);
+    expect(isSelfHostedInstanceUrl("   ")).toBe(false);
+    expect(isSelfHostedInstanceUrl("https://app.edgeever.app")).toBe(false);
+    expect(isSelfHostedInstanceUrl("https://app.edgeever.app/")).toBe(false);
+    expect(isSelfHostedInstanceUrl("https://tianma.edgeever.org")).toBe(true);
+    expect(isSelfHostedInstanceUrl("http://localhost:3000")).toBe(true);
+  });
+
+  test("resolves the effective instance URL based on the self-hosted toggle", () => {
+    expect(resolveEffectiveInstanceUrl({ useSelfHosted: false, customInstanceUrl: "" })).toBe(OFFICIAL_INSTANCE_URL);
+    expect(resolveEffectiveInstanceUrl({ useSelfHosted: false, customInstanceUrl: "https://tianma.edgeever.org" })).toBe(OFFICIAL_INSTANCE_URL);
+    expect(resolveEffectiveInstanceUrl({ useSelfHosted: true, customInstanceUrl: "  https://tianma.edgeever.org  " })).toBe("https://tianma.edgeever.org");
+  });
+
   test("resolves the API tokens settings URL from the current draft or official instance", () => {
     expect(getApiTokensUrl("")).toBe(`${OFFICIAL_INSTANCE_URL}/settings?tab=mcp`);
     expect(getApiTokensUrl("   ")).toBe(`${OFFICIAL_INSTANCE_URL}/settings?tab=mcp`);

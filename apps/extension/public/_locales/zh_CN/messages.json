@@ -907,11 +907,8 @@
   "connectionTitle": {
     "message": "连接设置"
   },
-  "connectionDescription": {
-    "message": "填写实例地址与 API Token，官方托管与自托管实例通用。"
-  },
-  "fillOfficialInstance": {
-    "message": "填入官方托管"
+  "useSelfHosted": {
+    "message": "自托管实例"
   },
   "getApiToken": {
     "message": "获取 API Token"

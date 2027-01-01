@@ -2,9 +2,20 @@ import { normalizeInstanceUrl } from "./extension";
 
 export const OFFICIAL_INSTANCE_URL = "https://app.edgeever.app";
 
-export type ConnectionDraft = {
-  instanceUrl: string;
-  token: string;
+export const isSelfHostedInstanceUrl = (instanceUrl: string): boolean => {
+  const normalized = normalizeInstanceUrl(instanceUrl);
+  if (!normalized) return false;
+  return normalized.toLowerCase() !== OFFICIAL_INSTANCE_URL;
+};
+
+export const resolveEffectiveInstanceUrl = (input: {
+  useSelfHosted: boolean;
+  customInstanceUrl: string;
+}): string => {
+  if (!input.useSelfHosted) {
+    return OFFICIAL_INSTANCE_URL;
+  }
+  return input.customInstanceUrl.trim();
 };
 
 export const getApiTokensUrl = (instanceUrl: string): string => {

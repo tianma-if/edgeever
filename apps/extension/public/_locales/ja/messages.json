@@ -907,11 +907,8 @@
   "connectionTitle": {
     "message": "接続設定"
   },
-  "connectionDescription": {
-    "message": "EdgeEver またはセルフホストインスタンスの URL と API トークンを入力して接続します。"
-  },
-  "fillOfficialInstance": {
-    "message": "公式ホストを入力"
+  "useSelfHosted": {
+    "message": "セルフホスト"
   },
   "getApiToken": {
     "message": "API トークンを取得"

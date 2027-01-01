@@ -13,9 +13,9 @@ import {
 } from "../extension";
 import {
   getApiTokensUrl,
-  OFFICIAL_INSTANCE_URL,
+  isSelfHostedInstanceUrl,
+  resolveEffectiveInstanceUrl,
   resolveNotebookIdOnConnectionChange,
-  type ConnectionDraft,
 } from "../options-state";
 import { getDiagnosticInfo, diagnosticText, type DiagnosticInfo } from "../diagnostics";
 import { t } from "../i18n";
@@ -50,7 +50,9 @@ export function Options() {
   const [modelFeedback, setModelFeedback] = useState<Feedback>({ message: "" });
 
   const [savedSettings, setSavedSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
-  const [draft, setDraft] = useState<ConnectionDraft>({ instanceUrl: "", token: "" });
+  const [useSelfHosted, setUseSelfHosted] = useState(false);
+  const [customInstanceUrl, setCustomInstanceUrl] = useState("");
+  const [token, setToken] = useState("");
 
   const [ready, setReady] = useState(false);
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
@@ -63,15 +65,18 @@ export function Options() {
   const [copyFeedback, setCopyFeedback] = useState<Feedback>({ message: "" });
 
   const isConnected = Boolean(savedSettings.instanceUrl.trim() && savedSettings.token.trim());
-  const isOfficialDraft = normalizeInstanceUrl(draft.instanceUrl) === OFFICIAL_INSTANCE_URL;
-  const tokenSettingsUrl = getApiTokensUrl(draft.instanceUrl);
+  const effectiveInstanceUrl = resolveEffectiveInstanceUrl({ useSelfHosted, customInstanceUrl });
+  const tokenSettingsUrl = getApiTokensUrl(effectiveInstanceUrl);
 
   useEffect(() => {
     let active = true;
     void getSettings().then(async value => {
       if (!active) return;
+      const selfHosted = isSelfHostedInstanceUrl(value.instanceUrl);
       setSavedSettings(value);
-      setDraft({ instanceUrl: value.instanceUrl, token: value.token });
+      setUseSelfHosted(selfHosted);
+      setCustomInstanceUrl(selfHosted ? value.instanceUrl : "");
+      setToken(value.token);
       setReady(true);
 
       const [info, preloaded] = await Promise.all([
@@ -93,9 +98,9 @@ export function Options() {
     return () => { active = false; };
   }, []);
 
-  function fillOfficialInstance() {
+  function toggleSelfHosted() {
     if (!ready || busy) return;
-    setDraft(current => ({ ...current, instanceUrl: OFFICIAL_INSTANCE_URL }));
+    setUseSelfHosted(current => !current);
     setFeedback({ message: "" });
   }
 
@@ -105,8 +110,8 @@ export function Options() {
     setFeedback({ message: t("connecting") });
     const target: ExtensionSettings = {
       ...savedSettings,
-      instanceUrl: draft.instanceUrl.trim(),
-      token: draft.token.trim(),
+      instanceUrl: effectiveInstanceUrl,
+      token: token.trim(),
     };
     try {
       const found = await testConnection(target);
@@ -126,8 +131,8 @@ export function Options() {
     if (!ready || busy) return;
     setBusy(true);
     try {
-      const nextInstanceUrl = draft.instanceUrl.trim();
-      const nextToken = draft.token.trim();
+      const nextInstanceUrl = effectiveInstanceUrl;
+      const nextToken = token.trim();
       const nextNotebookId = resolveNotebookIdOnConnectionChange({
         currentInstanceUrl: savedSettings.instanceUrl,
         nextInstanceUrl,
@@ -142,8 +147,11 @@ export function Options() {
         notebookId: nextNotebookId,
       };
       await saveSettings(next);
+      const nextSelfHosted = isSelfHostedInstanceUrl(nextInstanceUrl);
       setSavedSettings(next);
-      setDraft({ instanceUrl: nextInstanceUrl, token: nextToken });
+      setUseSelfHosted(nextSelfHosted);
+      setCustomInstanceUrl(nextSelfHosted ? nextInstanceUrl : "");
+      setToken(nextToken);
       const nextNormalized = normalizeInstanceUrl(nextInstanceUrl);
       if (notebooksInstanceUrl && notebooksInstanceUrl !== nextNormalized) {
         setNotebooks([]);
@@ -165,7 +173,9 @@ export function Options() {
       const next: ExtensionSettings = { ...savedSettings, instanceUrl: "", token: "", notebookId: "" };
       await saveSettings(next);
       setSavedSettings(next);
-      setDraft({ instanceUrl: "", token: "" });
+      setUseSelfHosted(false);
+      setCustomInstanceUrl("");
+      setToken("");
       setNotebooks([]);
       setNotebooksInstanceUrl("");
       setFeedback({ message: t("instanceDisconnected"), kind: "success" });
@@ -219,34 +229,49 @@ export function Options() {
     </section>}
 
     <section aria-labelledby="connection-title" className="mt-6 rounded-xl border border-border bg-card p-4 sm:p-[22px]">
-      <h2 id="connection-title" className="text-sm font-semibold text-foreground">{t("connectionTitle")}</h2>
-      <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{t("connectionDescription")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="connection-title" className="text-sm font-semibold text-foreground">{t("connectionTitle")}</h2>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground select-none">
+          <span>{t("useSelfHosted")}</span>
+          <button
+            id="self-hosted-toggle"
+            type="button"
+            role="switch"
+            aria-checked={useSelfHosted}
+            disabled={!ready || busy}
+            onClick={toggleSelfHosted}
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50 ${
+              useSelfHosted
+                ? "border-foreground bg-foreground"
+                : "border-border bg-muted"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none block size-3.5 rounded-full bg-card transition-transform ${
+                useSelfHosted
+                  ? "translate-x-[18px]"
+                  : "translate-x-[2px] ring-1 ring-border/70"
+              }`}
+            />
+          </button>
+        </label>
+      </div>
       <form id="settings-form" onSubmit={event => void saveConnection(event)} className="mt-4">
         <fieldset disabled={!ready || busy} className="space-y-4">
-          <div className="grid gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-[13px] font-semibold" htmlFor="instance-url">
-                {t("instanceAddress")}
-              </label>
-              <button
-                id="fill-official-instance"
-                type="button"
-                disabled={!ready || busy || isOfficialDraft}
-                onClick={fillOfficialInstance}
-                className="cursor-pointer text-xs font-medium text-muted-foreground underline decoration-border underline-offset-4 transition hover:text-foreground disabled:cursor-default disabled:no-underline disabled:opacity-50"
-              >
-                {t("fillOfficialInstance")}
-              </button>
-            </div>
-            <Input
-              id="instance-url"
-              type="url"
-              placeholder={OFFICIAL_INSTANCE_URL}
-              required
-              value={draft.instanceUrl}
-              onChange={event => setDraft(current => ({ ...current, instanceUrl: event.target.value }))}
-            />
-          </div>
+          {useSelfHosted && (
+            <label className="grid gap-2 text-[13px] font-semibold" htmlFor="instance-url">
+              {t("instanceAddress")}
+              <Input
+                id="instance-url"
+                type="url"
+                placeholder="https://notes.example.com"
+                required
+                value={customInstanceUrl}
+                onChange={event => setCustomInstanceUrl(event.target.value)}
+              />
+            </label>
+          )}
           <div className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
               <label className="text-[13px] font-semibold" htmlFor="token">
@@ -268,8 +293,8 @@ export function Options() {
               type="password"
               placeholder={t("tokenPlaceholder")}
               required
-              value={draft.token}
-              onChange={event => setDraft(current => ({ ...current, token: event.target.value }))}
+              value={token}
+              onChange={event => setToken(event.target.value)}
             />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
