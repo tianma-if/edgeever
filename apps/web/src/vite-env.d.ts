@@ -85,9 +85,15 @@ interface EdgeEverDesktopBridge {
   onBackupStatus(callback: (status: import("@edgeever/shared").DesktopBackupStatus | null) => void): () => void;
   isAvailable: boolean;
   platform?: string;
-  titleBarStyle?: "hiddenInset" | "default";
+  titleBarStyle?: "hiddenInset" | "overlay" | "default";
   isFullScreen?(): boolean;
   onFullScreenChange?(callback: (fullscreen: boolean) => void): () => void;
+  setTitleBarOverlay?(options: {
+    dark?: boolean;
+    color?: string;
+    symbolColor?: string;
+    height?: number;
+  }): Promise<boolean>;
   canClearLocalData: boolean;
   recoveredAfterAbnormalExit: boolean;
   apiBaseUrl: string;

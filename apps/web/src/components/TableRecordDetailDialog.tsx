@@ -488,6 +488,7 @@ export function TableRecordDetailDialog({
           }}
           className="fixed inset-y-0 right-0 left-auto top-0 flex h-[100dvh] w-full max-w-lg translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-l border-slate-200 bg-card p-0 shadow-lg focus:outline-none sm:rounded-l-lg"
         >
+        <div className="edgeever-win-caption-spacer" aria-hidden="true" />
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-200/70">
           <div className="flex min-w-0 items-center gap-1">
             <Tooltip>

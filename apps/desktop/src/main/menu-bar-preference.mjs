@@ -114,6 +114,7 @@ export const createMenuBarPreferenceController = ({
   rename,
   unlink,
   getWindows = () => [],
+  onPopupMenuBar = null,
 }) => {
   const supported = menuBarAutoHideSupported({ platform });
   let saved = parseMenuBarPreference(null);
@@ -153,13 +154,20 @@ export const createMenuBarPreferenceController = ({
   };
 
   const handleInput = (window, input, preventDefault) => {
-    if (shortcutSuspended || !supported || !saved.autoHideMenuBar || !window || window.isDestroyed?.()) {
+    if (shortcutSuspended || !supported || !window || window.isDestroyed?.()) {
+      return false;
+    }
+    if (!onPopupMenuBar && !saved.autoHideMenuBar) {
       return false;
     }
     if (!matchesMenuBarToggleShortcut(input, saved.toggleShortcut, platform)) {
       return false;
     }
     preventDefault?.();
+    if (typeof onPopupMenuBar === "function") {
+      onPopupMenuBar(window);
+      return true;
+    }
     const visible = window.isMenuBarVisible?.() === true;
     window.setMenuBarVisibility?.(!visible);
     return true;

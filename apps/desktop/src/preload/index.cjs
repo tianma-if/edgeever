@@ -27,13 +27,14 @@ let rendererReadySent = false;
 contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
   isAvailable: true,
   platform: process.platform,
-  titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+  titleBarStyle: process.platform === "darwin" ? "hiddenInset" : process.platform === "win32" ? "overlay" : "default",
   isFullScreen: () => Boolean(ipcRenderer.sendSync("desktop:window-fullscreen-sync")),
   onFullScreenChange: (callback) => {
     const listener = (_event, fullscreen) => callback(Boolean(fullscreen));
     ipcRenderer.on("desktop:window-fullscreen-changed", listener);
     return () => ipcRenderer.removeListener("desktop:window-fullscreen-changed", listener);
   },
+  setTitleBarOverlay: (options) => ipcRenderer.invoke("desktop:set-title-bar-overlay", options),
   canClearLocalData: ipcRenderer.sendSync("desktop:local-data-reset-available-sync"),
   recoveredAfterAbnormalExit: ipcRenderer.sendSync("desktop:recovered-after-abnormal-exit-sync"),
   backup: (action, input) => ipcRenderer.invoke("desktop:backup", action, input).then((result) => {

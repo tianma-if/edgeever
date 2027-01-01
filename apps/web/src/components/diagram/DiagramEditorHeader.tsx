@@ -185,7 +185,7 @@ export const DiagramEditorHeader = ({
         </div>
       </div>
 
-      <div ref={setHeaderStatusCluster} className="absolute right-1 top-0 flex h-full shrink-0 items-center gap-1 sm:right-2">
+      <div ref={setHeaderStatusCluster} data-desktop-header-right="absolute" className="absolute right-1 top-0 flex h-full shrink-0 items-center gap-1 sm:right-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <m.span
             key={`mobile-${saveStatus}`}

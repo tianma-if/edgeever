@@ -646,7 +646,8 @@ function AiSidebarSession({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-card">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-slate-200 px-2">
+      <div className="edgeever-win-caption-spacer" aria-hidden="true" />
+      <div data-mac-window-header="ai-sidebar" className="flex h-12 shrink-0 items-center gap-2 border-b border-slate-200 px-2">
         <AiSidebarThreadMenu
           threads={menuThreads}
           threadId={graphicOpen ? "" : menuThreadId}
@@ -867,6 +868,8 @@ export function AiSidebar(props: AiSidebarProps) {
         transition={resizing ? { duration: 0 } : sidebarRevealTransition}
         aria-hidden={!open}
         aria-label={t("aiAssistant.sidebar.title")}
+        data-desktop-ai-sidebar={open ? "open" : "closed"}
+        data-ai-sidebar-docked={!narrow ? "true" : "false"}
         inert={open ? undefined : true}
         className={cn(
           "h-full min-h-0 min-w-0 shrink-0 overflow-hidden bg-card",

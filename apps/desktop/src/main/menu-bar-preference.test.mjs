@@ -261,6 +261,34 @@ describe("desktop menu bar auto-hide preference", () => {
       type: "keyDown", key: "0", code: "Digit0", alt: true, control: false, meta: false, shift: false, isComposing: true,
     }, DEFAULT_MENU_BAR_TOGGLE_SHORTCUT, "win32")).toBe(false);
   });
+
+  test("invokes onPopupMenuBar on Windows when the toggle shortcut fires", async () => {
+    const win = createFakeWindow();
+    const popped = [];
+    const controller = createMenuBarPreferenceController({
+      platform: "win32",
+      preferencePath: "/user/menu-bar.json",
+      readFile: async () => { throw new Error("ENOENT"); },
+      writeFile: async () => {},
+      rename: async () => {},
+      unlink: async () => {},
+      getWindows: () => [win],
+      onPopupMenuBar: (target) => {
+        popped.push(target);
+        return true;
+      },
+    });
+    await controller.load();
+    let prevented = false;
+    const handled = controller.handleInput(
+      win,
+      { type: "keyDown", key: "0", code: "Digit0", alt: true, control: false, meta: false, shift: false },
+      () => { prevented = true; },
+    );
+    expect(handled).toBe(true);
+    expect(prevented).toBe(true);
+    expect(popped).toEqual([win]);
+  });
 });
 
 describe("desktop menu bar auto-hide wiring", () => {

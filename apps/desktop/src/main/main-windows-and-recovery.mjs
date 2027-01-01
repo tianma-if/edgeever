@@ -26,6 +26,7 @@ export const createMainWindowsController = ({
   app,
   BrowserWindow,
   Menu,
+  nativeTheme,
   ipcMain,
   dialog,
   shell,
@@ -421,7 +422,7 @@ export const createMainWindowsController = ({
       minWidth: 480,
       minHeight: 400,
       show: false,
-      ...desktopWindowTitleBarOptions(),
+      ...desktopWindowTitleBarOptions(process.platform, { dark: Boolean(nativeTheme?.shouldUseDarkColors) }),
       ...menuBarPreferences?.browserWindowOptions(),
       webPreferences: {
         preload: join(currentDirectory, "../preload/index.cjs"),
@@ -497,7 +498,7 @@ export const createMainWindowsController = ({
       minWidth: 960,
       minHeight: 640,
       show,
-      ...desktopWindowTitleBarOptions(),
+      ...desktopWindowTitleBarOptions(process.platform, { dark: Boolean(nativeTheme?.shouldUseDarkColors) }),
       ...menuBarPreferences?.browserWindowOptions(),
       webPreferences: {
         preload: join(currentDirectory, "../preload/index.cjs"),
