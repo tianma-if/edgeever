@@ -151,7 +151,7 @@ export const NotebookPane = ({
   onEditNotebookAppearance: (notebook: Notebook) => void;
   onToggleAllNotes: (notebook: Notebook) => void;
   onDeleteNotebook: (notebook: Notebook) => void;
-  onMoveNotebook: (notebookId: string, targetNotebookId: string, position: NotebookDropPosition) => void;
+  onMoveNotebook: (notebookId: string, targetNotebookId: string, position: NotebookDropPosition, options?: { fromSortMode?: NotebookSortMode }) => void;
   onMoveMemos: (memoIds: string[], targetNotebookId: string) => void;
   onBackToList: () => void;
   isPluginPanelActive?: boolean;
@@ -289,9 +289,10 @@ export const NotebookPane = ({
   }, [idCopyNotice]);
 
   const handleMoveNotebook = useCallback((notebookId: string, targetNotebookId: string, position: NotebookDropPosition) => {
+    const currentSortMode = notebookSortMode;
     setNotebookSortMode("custom");
-    onMoveNotebook(notebookId, targetNotebookId, position);
-  }, [onMoveNotebook]);
+    onMoveNotebook(notebookId, targetNotebookId, position, { fromSortMode: currentSortMode });
+  }, [notebookSortMode, onMoveNotebook]);
 
   const stopNotebookDragAutoScroll = useCallback(() => {
     if (notebookDragScrollFrameRef.current === null) {

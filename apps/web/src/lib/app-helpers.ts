@@ -1,6 +1,6 @@
 import { compareMemoTitleOrder } from "@edgeever/shared/memo-title";
-import type { MemoSummary, Notebook } from "@edgeever/shared";
-import { DEFAULT_MEMO_TITLE } from "@edgeever/shared";
+import type { MemoSummary, Notebook, NotebookUpdateInput } from "@edgeever/shared";
+import { DEFAULT_MEMO_TITLE, getNotebookDescendantIds } from "@edgeever/shared";
 import { getMobileNotebookSearchVisibleIds } from "@edgeever/shared/mobile-ui";
 import type { MemoFilterMode, MemoSortMode } from "@edgeever/client";
 import { buildNotebookTree, type NotebookNode, type NotebookNodeComparator } from "./utils";
@@ -747,6 +747,92 @@ export const getNotebookDropSortOrder = (
   }
 
   return Math.floor((previous.sortOrder + next.sortOrder) / 2);
+};
+
+export type NotebookMoveUpdate = {
+  notebookId: string;
+  payload: NotebookUpdateInput;
+};
+
+export const planNotebookMoveUpdates = (
+  notebooks: Notebook[],
+  notebookId: string,
+  targetNotebookId: string,
+  position: NotebookDropPosition,
+  fromSortMode: NotebookSortMode = "custom",
+): NotebookMoveUpdate[] => {
+  if (notebookId === targetNotebookId) {
+    return [];
+  }
+
+  const moved = notebooks.find((notebook) => notebook.id === notebookId);
+  const target = notebooks.find((notebook) => notebook.id === targetNotebookId);
+  if (!moved || !target) {
+    return [];
+  }
+
+  if (getNotebookDescendantIds(notebooks, notebookId).includes(targetNotebookId)) {
+    return [];
+  }
+
+  const nextParentId = position === "inside" ? target.id : target.parentId;
+  if (fromSortMode === "custom") {
+    return [{
+      notebookId,
+      payload: {
+        parentId: nextParentId,
+        sortOrder: position === "inside" ? Date.now() : getNotebookDropSortOrder(notebooks, target, position),
+      },
+    }];
+  }
+
+  const notebookById = new Map(notebooks.map((notebook) => [notebook.id, notebook]));
+  const tree = buildNotebookTree(notebooks, getNotebookSortComparator(fromSortMode));
+  const groups: Array<{ parentId: string | null; children: NotebookNode[] }> = [
+    { parentId: null, children: tree },
+  ];
+  const collectGroups = (nodes: NotebookNode[]) => {
+    for (const node of nodes) {
+      groups.push({ parentId: node.id, children: node.children });
+      collectGroups(node.children);
+    }
+  };
+  collectGroups(tree);
+
+  const updates: NotebookMoveUpdate[] = [];
+  for (const group of groups) {
+    const orderedIds = group.children.map((item) => item.id).filter((id) => id !== notebookId);
+    if (group.parentId === nextParentId) {
+      if (position === "inside") {
+        orderedIds.push(notebookId);
+      } else {
+        const targetIndex = orderedIds.indexOf(targetNotebookId);
+        const insertIndex = targetIndex < 0 ? orderedIds.length : position === "before" ? targetIndex : targetIndex + 1;
+        orderedIds.splice(insertIndex, 0, notebookId);
+      }
+    }
+
+    for (let index = 0; index < orderedIds.length; index += 1) {
+      const id = orderedIds[index];
+      const nextSortOrder = (index + 1) * 1000;
+      if (id === notebookId) {
+        updates.push({
+          notebookId: id,
+          payload: { parentId: nextParentId, sortOrder: nextSortOrder },
+        });
+        continue;
+      }
+      const existing = notebookById.get(id);
+      if (existing && existing.sortOrder !== nextSortOrder) {
+        updates.push({
+          notebookId: id,
+          payload: { sortOrder: nextSortOrder },
+        });
+      }
+    }
+  }
+
+  return updates;
 };
 
 export const focusNotebookTreeButton = (

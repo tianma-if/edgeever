@@ -177,11 +177,13 @@ export const NotebookTreeItem = ({
     }
 
     onMoveNotebook(notebookId, node.id, position);
-    onOpenChange(node.id, true);
+    if (position === "inside") {
+      onOpenChange(node.id, true);
+    }
   };
 
   return (
-    <div>
+    <div className="relative" data-notebook-subtree={node.id}>
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div
@@ -448,9 +450,6 @@ export const NotebookTreeItem = ({
             {dropPosition === "before" && (
               <div className="absolute top-0 right-2 h-[3px] bg-slate-400 rounded-full z-30 animate-pulse" style={{ left: `${20 + depth * 14}px` }} />
             )}
-            {dropPosition === "after" && (
-              <div className="absolute bottom-0 right-2 h-[3px] bg-slate-400 rounded-full z-30 animate-pulse" style={{ left: `${20 + depth * 14}px` }} />
-            )}
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent className="w-48 bg-card border border-slate-200 rounded-md py-1 shadow-md">
@@ -567,6 +566,13 @@ export const NotebookTreeItem = ({
           ))}
         </m.div>
       ) : null}
+      {dropPosition === "after" && (
+        <div
+          data-notebook-drop-after={node.id}
+          className="pointer-events-none absolute bottom-0 right-2 h-[3px] bg-slate-400 rounded-full z-30 animate-pulse"
+          style={{ left: `${20 + depth * 14}px` }}
+        />
+      )}
     </div>
   );
 };

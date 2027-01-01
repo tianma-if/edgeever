@@ -33,14 +33,16 @@ import {
 } from "@edgeever/shared";
 import { api, ApiRequestError } from "@/lib/api";
 import {
-  getNotebookDropSortOrder,
+  planNotebookMoveUpdates,
   type AppNoticeDialogState,
   type MemoDeleteConfirmation,
   type MemoFilterMode,
   type MemoView,
   type MobileBottomNavItem,
   type NotebookDropPosition,
+  type NotebookMoveUpdate,
   type NotebookNameDialogState,
+  type NotebookSortMode,
   type Pane,
 } from "@/lib/app-helpers";
 import { prefersChineseContent } from "@/lib/bilingual-content-locale";
@@ -180,6 +182,35 @@ export function useWorkspaceMutations({
             : book)),
         }));
       }
+      await queryClient.invalidateQueries({ queryKey: ["notebooks"] });
+    },
+  });
+
+  const moveNotebooksMutation = useMutation({
+    networkMode: "always",
+    mutationFn: async (updates: readonly NotebookMoveUpdate[]) => {
+      for (const update of updates) {
+        await repository.updateNotebook(update.notebookId, update.payload);
+      }
+    },
+    onMutate: async (updates) => {
+      await queryClient.cancelQueries({ queryKey: ["notebooks"] });
+      const previous = queryClient.getQueryData<{ notebooks: Notebook[] }>(["notebooks"]);
+      const updateById = new Map(updates.map((update) => [update.notebookId, update.payload]));
+      queryClient.setQueryData<{ notebooks: Notebook[] }>(["notebooks"], (current) => current && ({
+        notebooks: current.notebooks.map((book) => {
+          const patch = updateById.get(book.id);
+          return patch ? { ...book, ...patch } : book;
+        }),
+      }));
+      return { previous };
+    },
+    onError: (_error, _updates, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["notebooks"], context.previous);
+      }
+    },
+    onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: ["notebooks"] });
     },
   });
@@ -726,23 +757,20 @@ export function useWorkspaceMutations({
     notebookId: string,
     targetNotebookId: string,
     position: NotebookDropPosition,
+    options?: { fromSortMode?: NotebookSortMode },
   ) => {
-    if (notebookId === targetNotebookId) {
-      return;
-    }
-
-    const target = notebooks.find((notebook) => notebook.id === targetNotebookId);
-    if (!target) {
-      return;
-    }
-
-    updateNotebookMutation.mutate({
+    const updates = planNotebookMoveUpdates(
+      notebooks,
       notebookId,
-      payload: {
-        parentId: position === "inside" ? target.id : target.parentId,
-        sortOrder: position === "inside" ? Date.now() : getNotebookDropSortOrder(notebooks, target, position),
-      },
-    });
+      targetNotebookId,
+      position,
+      options?.fromSortMode ?? "custom",
+    );
+    if (updates.length === 0) {
+      return;
+    }
+
+    moveNotebooksMutation.mutate(updates);
   };
 
   const handleDeleteMemoFromList = (memoId: string) => {

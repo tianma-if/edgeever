@@ -23,6 +23,7 @@ import {
   getNotebookAncestorIds,
   getNotebookDropPosition,
   getNotebookDropSortOrder,
+  planNotebookMoveUpdates,
   getNotebookMoveOptions,
   getNotebookSortOptions,
   hasEdgeEverDragData,
@@ -1612,6 +1613,30 @@ describe("drag and drop helpers", () => {
     const orphan = makeNotebook("orphan", { parentId: "gone", sortOrder: 500 });
     expect(getNotebookDropSortOrder([], orphan, "before")).toBe(-500);
     expect(getNotebookDropSortOrder([], orphan, "after")).toBe(1500);
+  });
+
+  test("freezes visible sibling orders across the tree before switching from non-custom sort to custom (#1404)", () => {
+    const notebooks = [
+      makeNotebook("beta", { name: "Beta", sortOrder: 100 }),
+      makeNotebook("alpha", { name: "Alpha", sortOrder: 200 }),
+      makeNotebook("gamma", { name: "Gamma", sortOrder: 300 }),
+      makeNotebook("child2", { name: "Child B", parentId: "alpha", sortOrder: 50 }),
+      makeNotebook("child1", { name: "Child A", parentId: "alpha", sortOrder: 90 }),
+    ];
+
+    // Under name-asc, visible root order is [alpha, beta, gamma] and children under alpha are [child1, child2].
+    // Dragging gamma before beta should produce root [alpha, gamma, beta] without flipping alpha/beta or child1/child2.
+    const updates = planNotebookMoveUpdates(notebooks, "gamma", "beta", "before", "name-asc");
+    expect(updates).toEqual([
+      { notebookId: "alpha", payload: { sortOrder: 1000 } },
+      { notebookId: "gamma", payload: { parentId: null, sortOrder: 2000 } },
+      { notebookId: "beta", payload: { sortOrder: 3000 } },
+      { notebookId: "child1", payload: { sortOrder: 1000 } },
+      { notebookId: "child2", payload: { sortOrder: 2000 } },
+    ]);
+
+    // Rejects dropping a parent into one of its own descendants.
+    expect(planNotebookMoveUpdates(notebooks, "alpha", "child1", "inside", "name-asc")).toEqual([]);
   });
 });
 
