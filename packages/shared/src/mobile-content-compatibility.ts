@@ -1,5 +1,6 @@
 import { Mark, Node } from "@tiptap/core";
 import type { TiptapDoc, TiptapMark, TiptapNode, TiptapTextNode } from "./content";
+import { CALLOUT_NODE_TYPE } from "./markdown-callout";
 import { FILE_ATTACHMENT_NODE_TYPE } from "./file-attachment";
 import { PDF_ATTACHMENT_NODE_TYPE } from "./pdf-attachment";
 import { PLUGIN_EMBED_NODE_TYPE } from "./plugin-embed";
@@ -63,6 +64,7 @@ export const NATIVE_EDITOR_MARK_TYPES = new Set<string>([
 
 const MARKDOWN_EDITOR_NODE_TYPES = new Set<string>([
   ...NATIVE_EDITOR_NODE_TYPES,
+  CALLOUT_NODE_TYPE,
   FILE_ATTACHMENT_NODE_TYPE,
   PDF_ATTACHMENT_NODE_TYPE,
   PLUGIN_EMBED_NODE_TYPE,

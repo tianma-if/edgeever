@@ -87,6 +87,17 @@ describe("block Markdown detection", () => {
 });
 
 describe("pasting plain-text Markdown in rich text", () => {
+  test("pastes a callout as an editable block", () => {
+    const editor = createEditor();
+    try {
+      expect(paste(editor, { "text/plain": ":::tip\n**keep me**\n:::" })).toBe(true);
+      expect(editor.getJSON().content[0].type).toBe("callout");
+      expect(editor.getText()).toContain("keep me");
+    } finally {
+      editor.destroy();
+    }
+  });
+
   test("renders the issue sample as structured content", () => {
     const editor = createEditor();
     expect(paste(editor, { "text/plain": ISSUE_SAMPLE })).toBe(true);

@@ -1,3 +1,4 @@
+import { CALLOUT_NODE_TYPE } from "./markdown-callout";
 import { MarkdownManager } from "@tiptap/markdown";
 import {
   createEdgeEverDocumentExtensions,
@@ -317,6 +318,7 @@ export const resolveMemoContentDoc = (
     || docContainsNodeType(currentDoc, FILE_ATTACHMENT_NODE_TYPE)
     || docContainsNodeType(currentDoc, EMPTY_EXTERNAL_LINK_NODE_TYPE)
     || docContainsNodeType(currentDoc, "details")
+    || docContainsNodeType(currentDoc, CALLOUT_NODE_TYPE)
   ) {
     return currentDoc;
   }
@@ -340,6 +342,10 @@ export const resolveMemoContentDoc = (
     || docContainsNodeType(markdownDoc, INLINE_MATH_NODE_TYPE)
     || docContainsNodeType(markdownDoc, EMPTY_EXTERNAL_LINK_NODE_TYPE)
     || docContainsNodeType(markdownDoc, "details")
+    // Only recover legacy literal delimiters when Markdown still represents the saved body.
+    || (docContainsNodeType(markdownDoc, CALLOUT_NODE_TYPE)
+      && (isLegacyDesktopLineDocument(currentDoc, contentMarkdown)
+        || docToMarkdown(currentDoc).trim() === contentMarkdown.replace(/\r\n?/g, "\n").trim()))
     || ((docContainsNodeType(markdownDoc, "horizontalRule") || docContainsNodeType(markdownDoc, "image"))
       && isLegacyDesktopLineDocument(currentDoc, contentMarkdown))
     || !docToText(currentDoc)

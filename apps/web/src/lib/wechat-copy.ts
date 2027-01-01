@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/react";
 import {
+  CALLOUT_OPEN,
   DEFAULT_NOTE_PROSE_FONT_SIZE,
   DEFAULT_NOTE_PROSE_LINE_HEIGHT,
   flattenDetailsForLinearHtml,
@@ -21,6 +22,7 @@ import katex from "katex";
 import "katex/contrib/mhchem";
 import { toCanvas } from "html-to-image";
 import { marked } from "marked";
+import { safeMarkdownPreview } from "./safe-markdown-preview";
 import { MERMAID_THEME_PALETTES } from "@/components/ThemeProvider";
 import { renderThemedMermaidSvg } from "@/lib/mermaid-renderer";
 import { normalizeMermaidSvgForViewer } from "@/lib/mermaid-svg";
@@ -763,6 +765,11 @@ export const preparePublishArticle = (
     context.accentOnly,
     context.proseStyle,
   );
+  root.querySelectorAll<HTMLElement>("[data-edgeever-callout]").forEach((block) => {
+    const variant = block.getAttribute("data-edgeever-callout");
+    const color = variant === "warning" ? "#b45309" : variant === "success" ? "#0e7490" : variant === "tip" ? "#7c3aed" : "#2563eb";
+    block.style.cssText = `border-left: 4px solid ${color}; background: #f8fafc; border-radius: 6px; padding: 12px 16px; margin: 16px 0;`;
+  });
   replaceMathNodes(root, metrics);
   convertTaskLists(root, context.colors?.accent ?? null);
   highlightCodeForWeChat(root);
@@ -772,7 +779,10 @@ export const preparePublishArticle = (
 };
 
 export const prepareMarkdownPublishArticle = (markdown: string, from?: HTMLElement | null) => {
-  const html = marked.parse(embedMarkdownMath(markdown), { async: false, gfm: true, breaks: false });
+  const source = embedMarkdownMath(markdown);
+  const html = source.includes(":::") && source.split(/\r?\n/).some((line) => CALLOUT_OPEN.test(line))
+    ? safeMarkdownPreview(source)
+    : marked.parse(source, { async: false, gfm: true, breaks: false });
   if (typeof html !== "string") {
     throw new Error("Markdown parser returned a promise");
   }

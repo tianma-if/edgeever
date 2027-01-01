@@ -19,6 +19,14 @@ describe("safeMarkdownPreview", () => {
       expect(html).toContain("<h2>Heading 2</h2>");
       expect(html).toContain("<hr>");
       expect(html).toContain("<p>&nbsp;</p>");
+
+      const preview = safeMarkdownPreview([
+        ":::tip", "**Body**", "", "```md", ":::warning", ":::", "```", ":::",
+      ].join("\n"));
+      expect(preview).toContain('<div data-edgeever-callout="tip">');
+      expect(preview).toContain("<strong>Body</strong>");
+      expect(preview).toContain(":::warning");
+      expect(preview).not.toContain('data-edgeever-callout="warning"');
     } finally {
       globalThis.window = previousWindow;
       globalThis.document = previousDocument;

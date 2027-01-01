@@ -1,5 +1,6 @@
 import {
   BOOKMARK_CARD_NODE_TYPE,
+  CALLOUT_OPEN,
   VIDEO_EMBED_NODE_TYPE,
   docToMarkdown,
   extractClipboardTable,
@@ -15,6 +16,7 @@ import type { EditorState, Transaction } from "@tiptap/pm/state";
 const HEADING_LINE = /^#{1,6}\s+\S/;
 const BLOCK_MARKDOWN_LINES = [
   HEADING_LINE,
+  CALLOUT_OPEN,
   /^\s*(?:```|~~~)/,
   /^\s*(?:[-*+]|\d{1,9}[.)])\s+\S/,
   /^\s*>/,

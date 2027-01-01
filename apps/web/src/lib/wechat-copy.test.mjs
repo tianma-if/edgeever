@@ -571,6 +571,23 @@ describe("formula snapshots for WeChat", () => {
 });
 
 describe("prepareMarkdownPublishArticle", () => {
+  test("keeps task state when publishing a note with callouts", () => {
+    const root = prepareMarkdownPublishArticle(":::info\n- [x] done\n- [ ] next\n:::");
+    expect(root.querySelectorAll("[data-ee-task=checked]")).toHaveLength(1);
+    expect(root.querySelectorAll("[data-ee-task=open]")).toHaveLength(1);
+  });
+
+  test("inlines callout styling on both rich and Markdown copies", () => {
+    for (const root of [
+      prepareMarkdownPublishArticle(":::warning\n**check**\n:::"),
+      preparePublishArticle('<div data-edgeever-callout="warning"><p><strong>check</strong></p></div>'),
+    ]) {
+      const block = root.querySelector('[data-edgeever-callout="warning"]');
+      expect(css(block)).toContain("border-left:4px solid");
+      expect(block.querySelector("strong").textContent).toBe("check");
+    }
+  });
+
   test("renders formulas, keeps currency, and colors the shell snippet", () => {
     const root = prepareMarkdownPublishArticle(MARKDOWN);
     const html = root.innerHTML;

@@ -1,3 +1,5 @@
+@import "./markdown-callout.css";
+
 * {
   box-sizing: border-box;
 }
