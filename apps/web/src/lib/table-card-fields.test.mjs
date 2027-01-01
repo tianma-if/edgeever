@@ -534,4 +534,14 @@ describe("table view UI contracts", () => {
     expect(history).toContain("<Tooltip>");
     expect(history).not.toContain("<details>");
   });
+
+  test("TableRecordDetailDialog focuses dialog container on open instead of triggering header button tooltips", () => {
+    const detail = readFileSync(new URL("../components/TableRecordDetailDialog.tsx", import.meta.url), "utf8");
+
+    expect(detail).toContain("tabIndex={-1}");
+    expect(detail).toContain("onOpenAutoFocus={(event) => {");
+    expect(detail).toContain("event.preventDefault();");
+    expect(detail).toContain("(event.currentTarget as HTMLElement).focus();");
+    expect(detail).toContain("focus:outline-none");
+  });
 });
