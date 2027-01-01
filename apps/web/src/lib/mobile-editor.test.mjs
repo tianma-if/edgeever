@@ -38,12 +38,13 @@ describe("standalone mobile editor handoff", () => {
   });
 
   test("never navigates the Electron desktop renderer to mobile-edit.html", () => {
-    const previousWindow = globalThis.window;
-    const previousSessionStorage = globalThis.sessionStorage;
+    const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+    const previousSessionStorage = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
     let href = "edgeever-app://app/index.html";
     let storageCalls = 0;
     Object.defineProperty(globalThis, "window", {
       configurable: true,
+      writable: true,
       value: {
         edgeeverDesktop: { isAvailable: true },
         location: {
@@ -58,6 +59,7 @@ describe("standalone mobile editor handoff", () => {
     });
     Object.defineProperty(globalThis, "sessionStorage", {
       configurable: true,
+      writable: true,
       value: {
         setItem: () => { storageCalls += 1; },
         removeItem: () => { storageCalls += 1; },
@@ -68,8 +70,10 @@ describe("standalone mobile editor handoff", () => {
       expect(href).toBe("edgeever-app://app/index.html");
       expect(storageCalls).toBe(0);
     } finally {
-      Object.defineProperty(globalThis, "window", { configurable: true, value: previousWindow });
-      Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: previousSessionStorage });
+      if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+      else delete globalThis.window;
+      if (previousSessionStorage) Object.defineProperty(globalThis, "sessionStorage", previousSessionStorage);
+      else delete globalThis.sessionStorage;
     }
   });
 });
