@@ -68,6 +68,8 @@ struct InstanceStorageDiagnostics: Codable, Equatable, Sendable {
 struct InstanceHealth: Codable, Equatable, Sendable {
     var ok: Bool
     var name: String
+    var edition: String?
+    var cloudName: String?
     var runtime: String?
     var containerImageSource: String?
     var authMode: String?

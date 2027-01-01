@@ -2474,7 +2474,7 @@ export const zhCN = {
     copyFailed: "复制失败，请检查剪贴板权限后重试。",
     copyFieldLabel: "项目",
     copyValueLabel: "信息",
-    clientAheadOfCloudInstance: "当前客户端版本高于云端实例。EdgeEver Cloud 将自动完成服务端更新，请稍后再试。",
+    clientAheadOfCloudInstance: "当前客户端版本高于云端实例。EdgeEver 将自动完成服务端更新，请稍后再试。",
     clientAheadOfInstanceByPlatform: {
       cloudflare: "当前客户端版本高于云端实例。可等待每天自动更新，或手动运行 Update deployed EdgeEver 工作流。",
       docker: "当前客户端版本高于云端实例。可等待每天自动更新，或在安装目录执行 ./update.sh（默认 ~/edgeever）。",

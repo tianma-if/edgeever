@@ -2623,7 +2623,7 @@ export const de = {
     "copyFailed": "Kopieren fehlgeschlagen. Überprüfen Sie die Berechtigungen für die Zwischenablage und versuchen Sie es erneut.",
     "copyFieldLabel": "Feld",
     "copyValueLabel": "Wert",
-    "clientAheadOfCloudInstance": "Dieser Client ist neuer als die verbundene EdgeEver Cloud-Instanz. Server-Updates werden automatisch ausgerollt – bitte versuchen Sie es bald erneut.",
+    "clientAheadOfCloudInstance": "Dieser Client ist neuer als die verbundene EdgeEver-Instanz. Server-Updates werden automatisch ausgerollt – bitte versuchen Sie es bald erneut.",
     "clientAheadOfInstanceByPlatform": {
       "cloudflare": "Dieser Client ist neuer als die verbundene Cloud-Instanz. Sie können auf die tägliche automatische Instanzaktualisierung warten oder den Workflow „Update deployed EdgeEver“ ausführen.",
       "docker": "Dieser Client ist neuer als die verbundene Cloud-Instanz. Sie können auf die tägliche automatische Instanzaktualisierung warten oder ./update.sh im Installationsverzeichnis (Standard: ~/edgeever) ausführen.",

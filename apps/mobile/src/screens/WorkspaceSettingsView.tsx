@@ -220,6 +220,7 @@ export const SettingsView = ({
       connectionState: instanceResult ? "connected" : instanceDiagnosticsQuery.isError ? "failed" : "checking",
       instance: instanceResult,
       instanceUrl: session?.baseUrl,
+      isCloudSession,
       sync: syncResult,
     }));
   };
@@ -257,6 +258,7 @@ export const SettingsView = ({
             connectionState={instanceDiagnosticsQuery.data ? "connected" : instanceDiagnosticsQuery.isError ? "failed" : "checking"}
             instance={instanceDiagnosticsQuery.data}
             instanceUrl={session?.baseUrl}
+            isCloudSession={isCloudSession}
             sync={syncDiagnosticsQuery.data}
           />
           <MobileLegalNoticeCard />

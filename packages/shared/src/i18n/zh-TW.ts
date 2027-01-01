@@ -2474,7 +2474,7 @@ export const zhTW = {
     copyFailed: "複製失敗，請檢查剪貼簿許可權後重試。",
     copyFieldLabel: "專案",
     copyValueLabel: "資訊",
-    clientAheadOfCloudInstance: "當前客戶端版本高於雲端實例。EdgeEver Cloud 將自動完成服務端更新，請稍後再試。",
+    clientAheadOfCloudInstance: "當前客戶端版本高於雲端實例。EdgeEver 將自動完成服務端更新，請稍後再試。",
     clientAheadOfInstanceByPlatform: {
       cloudflare: "當前客戶端版本高於雲端例項。可等待每天自動更新，或手動執行 Update deployed EdgeEver 工作流。",
       docker: "當前客戶端版本高於雲端例項。可等待每天自動更新，或在安裝目錄執行 ./update.sh（預設 ~/edgeever）。",

@@ -86,6 +86,13 @@ extension SettingsView {
         guard let clientVersion, let instanceVersion, Self.isClient(clientVersion, aheadOfInstance: instanceVersion) else {
             return nil
         }
+        if instanceHealth?.edition == "cloud" || env.session.session?.isCloudSession == true {
+            return env.preferences.t(
+                "当前客户端版本高于云端实例。EdgeEver 将自动完成服务端更新，请稍后再试。",
+                en: "This client is newer than the connected EdgeEver instance. Server updates roll out automatically—please check back shortly.",
+                pl: "Ten klient jest nowszy niż połączona instancja EdgeEver. Aktualizacje serwera są wdrażane automatycznie — sprawdź ponownie za chwilę."
+            )
+        }
         switch instanceHealth?.runtime {
         case "cloudflare-workers":
             return env.preferences.t(

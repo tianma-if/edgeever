@@ -2463,7 +2463,7 @@ export const pl = {
     copyFailed: "Nie udało się skopiować. Sprawdź uprawnienia do schowka i spróbuj ponownie.",
     copyFieldLabel: "Pole",
     copyValueLabel: "Wartość",
-    clientAheadOfCloudInstance: "Ten klient jest nowszy niż połączona instancja EdgeEver Cloud. Aktualizacje serwera są wdrażane automatycznie — sprawdź ponownie za chwilę.",
+    clientAheadOfCloudInstance: "Ten klient jest nowszy niż połączona instancja EdgeEver. Aktualizacje serwera są wdrażane automatycznie — sprawdź ponownie za chwilę.",
     clientAheadOfInstanceByPlatform: {
       cloudflare: "Ten klient jest nowszy niż połączona instancja w chmurze. Możesz poczekać na codzienną automatyczną aktualizację instancji lub uruchomić workflow Update deployed EdgeEver.",
       docker: "Ten klient jest nowszy niż połączona instancja w chmurze. Możesz poczekać na codzienną automatyczną aktualizację instancji lub uruchomić ./update.sh w katalogu instalacji (domyślnie ~/edgeever).",

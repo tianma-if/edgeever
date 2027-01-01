@@ -2623,7 +2623,7 @@ export const fr = {
     copyFailed: "Échec de la copie. Vérifiez les autorisations du presse-papiers et réessayez.",
     copyFieldLabel: "Champ",
     copyValueLabel: "Valeur",
-    clientAheadOfCloudInstance: "Ce client est plus récent que l'instance EdgeEver Cloud connectée. Les mises à jour serveur sont déployées automatiquement ; veuillez réessayer sous peu.",
+    clientAheadOfCloudInstance: "Ce client est plus récent que l'instance EdgeEver connectée. Les mises à jour serveur sont déployées automatiquement ; veuillez réessayer sous peu.",
     clientAheadOfInstanceByPlatform: {
       cloudflare: "Ce client est plus récent que l'instance cloud connectée. Vous pouvez attendre la mise à jour automatique quotidienne de l'instance ou exécuter le workflow « Update deployed EdgeEver ».",
       docker: "Ce client est plus récent que l'instance cloud connectée. Vous pouvez attendre la mise à jour automatique quotidienne de l'instance ou exécuter ./update.sh dans le dossier d'installation (par défaut ~/edgeever).",
