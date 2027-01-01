@@ -1,5 +1,5 @@
 {
-  "version": "2.86.0",
+  "version": "2.87.0",
   "changes": {
     "en-US": [
       "Integrate native frameless title bars into desktop main and standalone note windows on macOS (hiddenInset) and Windows (titleBarOverlay).",
