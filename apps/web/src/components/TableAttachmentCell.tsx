@@ -360,6 +360,11 @@ export const AttachmentCell = ({
   };
 
   const viewAllLabel = t("structuredTable.viewAllAttachments", { count: items.length });
+  const addButtonLabel = uploading
+    ? t("structuredTable.uploading")
+    : limitReached
+      ? t("structuredTable.attachmentLimit")
+      : t("structuredTable.addAttachment");
   return (
     <div className="grid-attachments -mx-2 flex min-w-0 items-start">
       <div className="attachment-list flex min-w-0 flex-1 flex-col gap-1 px-2">
@@ -404,59 +409,83 @@ export const AttachmentCell = ({
           disabled={readOnly || uploading || limitReached}
           onChange={(event) => { void uploadFiles(event.target.files); }}
         />
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className={`h-8 justify-start px-0 text-xs font-normal text-slate-400 hover:bg-transparent hover:text-slate-700 ${
-            quietEmpty && items.length > 0 && !uploading
-              ? "transition-opacity md:opacity-0 md:group-hover/cell:opacity-100 md:group-focus-within/cell:opacity-100 focus-visible:opacity-100"
-              : ""
-          }`}
-          disabled={readOnly || uploading || limitReached}
-          aria-label={limitReached ? t("structuredTable.attachmentLimit") : t("structuredTable.addAttachment")}
-          onClick={() => inputRef.current?.click()}
-        >
-          {quietEmpty && items.length === 0 && !uploading && !limitReached ? (
-            <>
-              <span
-                aria-hidden="true"
-                className="text-[13px] text-slate-300 dark:text-slate-400/40 md:group-hover/cell:hidden md:group-focus-within/cell:hidden"
-              >
-                —
-              </span>
-              <span className="inline-flex items-center gap-1 md:hidden md:group-hover/cell:inline-flex md:group-focus-within/cell:inline-flex">
+        {items.length === 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 justify-start px-0 text-xs font-normal text-slate-400 hover:bg-transparent hover:text-slate-700"
+            disabled={readOnly || uploading || limitReached}
+            aria-label={addButtonLabel}
+            onClick={() => inputRef.current?.click()}
+          >
+            {quietEmpty && !uploading && !limitReached ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="text-[13px] text-slate-300 dark:text-slate-400/40 md:group-hover/cell:hidden md:group-focus-within/cell:hidden"
+                >
+                  —
+                </span>
+                <span className="inline-flex items-center gap-1 md:hidden md:group-hover/cell:inline-flex md:group-focus-within/cell:inline-flex">
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("structuredTable.addAttachment")}
+                </span>
+              </>
+            ) : (
+              <>
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("structuredTable.addAttachment")}
-              </span>
-            </>
-          ) : (
-            <>
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="truncate">{uploading ? t("structuredTable.uploading") : limitReached ? t("structuredTable.attachmentLimit") : t("structuredTable.addAttachment")}</span>
-            </>
-          )}
-        </Button>
+                <span className="truncate">{addButtonLabel}</span>
+              </>
+            )}
+          </Button>
+        ) : null}
         {uploadError ? <p className="text-xs text-rose-600">{uploadError}</p> : null}
         {copyError ? <p className="text-xs text-rose-600" role="alert">{copyError}</p> : null}
       </div>
-      {items.length > 1 ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="soft"
-              size="sm"
-              data-attachment-dialog-trigger=""
-              className="mt-1 mr-2 ml-1 h-6 shrink-0 gap-0 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground hover:text-foreground"
-              aria-label={viewAllLabel}
-              onClick={() => setDialogOpen(true)}
-            >
-              +{items.length - 1}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{viewAllLabel}</TooltipContent>
-        </Tooltip>
+      {(items.length > 1 || (items.length > 0 && !readOnly)) ? (
+        <div
+          data-attachment-fixed-actions=""
+          className="mt-1 mr-2 ml-1 flex shrink-0 items-center gap-1"
+        >
+          {items.length > 0 && !readOnly ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  data-attachment-add-trigger=""
+                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                  disabled={uploading || limitReached}
+                  aria-label={addButtonLabel}
+                  onClick={() => inputRef.current?.click()}
+                >
+                  {uploading ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Plus className="size-3.5" aria-hidden="true" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{addButtonLabel}</TooltipContent>
+            </Tooltip>
+          ) : null}
+          {items.length > 1 ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  data-attachment-dialog-trigger=""
+                  className="h-6 shrink-0 gap-0 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground hover:text-foreground"
+                  aria-label={viewAllLabel}
+                  onClick={() => setDialogOpen(true)}
+                >
+                  +{items.length - 1}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{viewAllLabel}</TooltipContent>
+            </Tooltip>
+          ) : null}
+        </div>
       ) : null}
       <Dialog open={dialogOpen} onOpenChange={(open) => {
         setDialogOpen(open);

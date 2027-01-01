@@ -544,4 +544,16 @@ describe("table view UI contracts", () => {
     expect(detail).toContain("(event.currentTarget as HTMLElement).focus();");
     expect(detail).toContain("focus:outline-none");
   });
+
+  test("TableAttachmentCell keeps add-attachment action in the fixed right slot once files exist", () => {
+    const attachment = readFileSync(new URL("../components/TableAttachmentCell.tsx", import.meta.url), "utf8");
+    const rowHeightCss = readFileSync(new URL("../styles/table-row-height.css", import.meta.url), "utf8");
+
+    expect(attachment).toContain("{items.length === 0 ? (");
+    expect(attachment).toContain("data-attachment-fixed-actions");
+    expect(attachment).toContain("data-attachment-add-trigger");
+    expect(attachment).toContain("data-attachment-dialog-trigger");
+    expect(attachment).not.toMatch(/\btitle=/);
+    expect(rowHeightCss).toContain("[data-attachment-fixed-actions]");
+  });
 });

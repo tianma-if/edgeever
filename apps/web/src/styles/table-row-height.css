@@ -118,8 +118,12 @@ table[data-row-height="medium"] .attachment-list > button {
     width: 22px;
   }
 
-  [data-attachment-dialog-trigger] {
+  [data-attachment-fixed-actions] {
     margin-inline: 0 2px;
+    gap: 2px;
+  }
+
+  [data-attachment-dialog-trigger] {
     padding-inline: 2px;
   }
 }
