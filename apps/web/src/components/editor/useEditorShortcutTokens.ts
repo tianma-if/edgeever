@@ -221,20 +221,21 @@ export function useEditorShortcutTokens({
     input.setSelectionRange(input.value.length, input.value.length);
   }, [editorShortcutBlocked, effectiveReadOnly, titleFocusToken, titleInputRef]);
 
-  useEffect(() => {
-    if (handledBodyFocusTokenRef.current === bodyFocusToken) return;
-    handledBodyFocusTokenRef.current = bodyFocusToken;
-    if (editorShortcutBlocked || effectiveReadOnly) return;
+  const focusBody = useCallback(() => {
+    if (editorShortcutBlocked || effectiveReadOnly) return false;
     if (useMobilePlainTextEditor) {
       focusMobileInputTarget();
     } else if (useMarkdownSourceEditor) {
-      markdownSourceEditorRef.current?.focus();
+      if (!markdownSourceEditorRef.current) return false;
+      markdownSourceEditorRef.current.focus();
     } else if (isEditorReady(editorRef.current) && editorRef.current.isEditable) {
       // Without a position Tiptap restores the caret from before the body lost focus.
       editorRef.current.commands.focus();
+    } else {
+      return false;
     }
+    return true;
   }, [
-    bodyFocusToken,
     editorRef,
     editorShortcutBlocked,
     effectiveReadOnly,
@@ -243,6 +244,12 @@ export function useEditorShortcutTokens({
     useMarkdownSourceEditor,
     useMobilePlainTextEditor,
   ]);
+
+  useEffect(() => {
+    if (handledBodyFocusTokenRef.current === bodyFocusToken) return;
+    handledBodyFocusTokenRef.current = bodyFocusToken;
+    focusBody();
+  }, [bodyFocusToken, focusBody]);
 
   useEffect(() => {
     if (handledSaveAndSyncTokenRef.current === saveAndSyncToken || saveMutationPending) {
@@ -286,6 +293,7 @@ export function useEditorShortcutTokens({
   ]);
 
   return {
+    focusBody,
     connectorPushOpen,
     setConnectorPushOpen,
     memoConnectorLinks,

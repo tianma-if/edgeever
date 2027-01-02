@@ -40,6 +40,7 @@ export const useEditorMarkdownMode = ({
   const markdownSourceRef = useRef(markdownSource);
   markdownSourceRef.current = markdownSource;
   const markdownSourceEditorRef = useRef<MarkdownSourceEditorRef | null>(null);
+  const [readyMarkdownEditor, setReadyMarkdownEditor] = useState<MarkdownSourceEditorRef | null>(null);
   const markdownModeSnapshotRef = useRef<MarkdownModeSnapshot | null>(null);
   const pendingSourceSelectionRef = useRef<{ memoId: string; from: number; to: number } | null>(null);
   const pendingRichFocusMemoIdRef = useRef<string | null>(null);
@@ -49,6 +50,7 @@ export const useEditorMarkdownMode = ({
   // Schedule Tiptap's deferred focus after the rich EditorContent has mounted.
   useLayoutEffect(() => {
     if (isMarkdownMode) return;
+    setReadyMarkdownEditor(null);
     const memoId = pendingRichFocusMemoIdRef.current;
     pendingRichFocusMemoIdRef.current = null;
     if (memoId && getMemoIdRef.current() === memoId && isEditorReady(editor)) {
@@ -76,6 +78,7 @@ export const useEditorMarkdownMode = ({
   const handleMarkdownSourceReady = useCallback(() => {
     const sourceEditor = markdownSourceEditorRef.current;
     if (!sourceEditor) return;
+    setReadyMarkdownEditor(sourceEditor);
     const pending = pendingSourceSelectionRef.current;
     pendingSourceSelectionRef.current = null;
     if (pending && pending.memoId === getMemoIdRef.current()) {
@@ -245,6 +248,7 @@ export const useEditorMarkdownMode = ({
     markdownModeSnapshotRef,
     markdownSource,
     markdownSourceEditorRef,
+    readyMarkdownEditor,
     resetMarkdownMode,
     setIsMarkdownMode,
     setMarkdownSource,
