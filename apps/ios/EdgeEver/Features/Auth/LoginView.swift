@@ -424,7 +424,9 @@ struct LoginView: View {
             )
             await env.runSyncCycle()
         } catch {
-            let message = TotpUI.errorMessage(error, prefs: env.preferences)
+            let message = isMissingMobileSession(error)
+                ? signInErrorMessage(error)
+                : TotpUI.errorMessage(error, prefs: env.preferences)
             let api = error as? APIError
             if api?.code == "mfa_challenge_expired" {
                 leaveMfaStep(message: message)
@@ -504,10 +506,23 @@ struct LoginView: View {
             }
         } catch {
             withAnimation(Motion.chip) {
-                self.error = error.localizedDescription
+                self.error = signInErrorMessage(error)
             }
             loginShake += 1
         }
+    }
+
+    private func isMissingMobileSession(_ error: Error) -> Bool {
+        (error as? APIError)?.code == APIError.missingMobileSessionCode
+    }
+
+    private func signInErrorMessage(_ error: Error) -> String {
+        guard isMissingMobileSession(error) else { return error.localizedDescription }
+        return env.preferences.t(
+            "登录成功但服务端没有返回移动端会话。请确认服务端已更新到支持 App 登录的版本。",
+            en: "Signed in, but the server did not return a mobile session. Make sure the server is updated to a version that supports app sign-in.",
+            pl: "Zalogowano, ale serwer nie zwrócił sesji mobilnej. Upewnij się, że serwer ma wersję obsługującą logowanie w aplikacji."
+        )
     }
 
     private func runCloudOAuth(_ provider: CloudOAuthProvider) async {
@@ -529,7 +544,7 @@ struct LoginView: View {
             return
         } catch {
             withAnimation(Motion.chip) {
-                self.error = error.localizedDescription
+                self.error = signInErrorMessage(error)
             }
             loginShake += 1
         }

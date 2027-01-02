@@ -2,7 +2,6 @@ import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateA
 import type { useSession } from "../../lib/session";
 import { docToMarkdown, markdownToDoc, type MemoDetail, type TiptapDoc } from "@edgeever/shared/mobile-native";
 import { Alert } from "../../components/LocalizedText";
-import { formatMobileCopy } from "../../lib/mobile-locale";
 import { uploadMobileResource } from "../../lib/mobile-resource-upload";
 import {
   rehostWeChatClipImages,
@@ -164,10 +163,7 @@ export function useCreateMemoClipRehost({
             result.replacements.size === 0 ? t("图片转存失败") : t("部分图片转存失败"),
             result.replacements.size === 0
               ? t("微信图片未能转存为笔记附件，已保留原图片链接，不影响保存当前剪藏。")
-              : formatMobileCopy(
-                t("有 {count} 张微信图片未能转存为笔记附件，已保留原图片链接，其余图片已保存。"),
-                { count: result.failedUrls.length },
-              ),
+              : t(`有 ${result.failedUrls.length} 张微信图片未能转存为笔记附件，已保留原图片链接，其余图片已保存。`),
           );
         }
       } catch {

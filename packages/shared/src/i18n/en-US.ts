@@ -1303,6 +1303,12 @@ export const enUS = {
     editorBodyFontCustomLabel: "Font name",
     editorBodyFontCustomPlaceholder: "LXGW WenKai",
     editorBodyFontSuggestions: "Common fonts",
+    editorBodyFontSuggestionNames: {
+      harmony: "HarmonyOS Sans SC",
+      hiragino: "Hiragino Sans GB",
+      pingFang: "PingFang SC",
+      yaHei: "Microsoft YaHei",
+    },
     uiFontTitle: "Interface font",
     editorThemes: {
       default: "Native theme",
@@ -2815,6 +2821,7 @@ export const enUS = {
     more: "More",
   },
   memoList: {
+    mergedTitle: "Merged notes {{date}}",
     selectionCount: "{{count}} selected",
     selectMemo: "Select notes",
     copyIds: "Copy IDs",
@@ -3918,6 +3925,9 @@ export const enUS = {
     backToNotes: "Back to notes",
   },
   mobileNotebookPicker: {
+    defaultColor: "Default color",
+    defaultIcon: "Default icon",
+    editAppearance: "Edit appearance of {{name}}",
     title: "Switch notebook",
     current: "Current: {{name}}",
     allMemos: "All notes",
@@ -4483,6 +4493,12 @@ export const enUS = {
       replace: "Replace",
       signedOut: "AI is unavailable while signed out.",
     },
+    clips: {
+      rehostFailed: "Could not save the images",
+      rehostFailedDetail: "The WeChat images could not be saved as note attachments. The original image links were kept, and you can still save this clip.",
+      rehostPartlyFailed: "Some images could not be saved",
+      rehostPartlyFailedDetail: "WeChat images that could not be saved as note attachments: {{count}}. Their original links were kept, and the other images were saved.",
+    },
     common: {
       attachmentPrefix: "Attachment: ",
       downloaded: "Downloaded",
@@ -4533,6 +4549,9 @@ export const enUS = {
       wide: "Wide",
     },
     login: {
+      tagline: "AI-native open-source notes & knowledge base",
+      workspaceSuspended: "This workspace is suspended. Check the notice sent to your registered email for your account status.",
+      workspaceUnavailable: "This workspace is unavailable.",
       apiNotFound: "No EdgeEver API was found at this instance address.",
       authNotConfigured: "Sign-in is not configured for this instance.",
       cleartextNotPermitted: "Insecure HTTP connections are blocked on this device. Switch the instance address to HTTPS and try again.",
@@ -4577,17 +4596,23 @@ export const enUS = {
       rendering: "Rendering diagram…",
     },
     notes: {
+      syncReadOnly: "This workspace is read-only, so changes cannot be saved right now.",
+      syncStorageFull: "Storage is full. Remove some attachments and try again.",
+      syncSuspended: "This workspace is suspended. Check your account status.",
       created: "Created",
       selectHint: "Long press to select this note",
       updated: "Updated",
     },
     resources: {
+      actionFailed: "The resource action failed. Try again.",
+      noAppToOpen: "No app on this device can open this file. Try Share or Download.",
       attachmentActions: "Attachment actions",
       attachmentUnavailable: "The attachment client is unavailable.",
       shareAttachmentHint: "Opens the system share sheet for this attachment",
       waitForSync: "Wait for this note to sync first.",
     },
     settings: {
+      account: "Account",
       expoGo: "Expo Go / development client",
       nativeApp: "Native app",
       standaloneApp: "Standalone app",

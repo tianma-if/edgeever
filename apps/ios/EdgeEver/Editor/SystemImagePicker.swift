@@ -8,9 +8,30 @@ import UniformTypeIdentifiers
 
 enum ImagePickerResult {
     case cancelled
-    case failed(String)
+    case failed(ImagePickerFailure)
     case picked(Data, filename: String)
     case pickedImages([(data: Data, filename: String)])
+}
+
+enum ImagePickerFailure: Error {
+    case cameraPhotoUnreadable
+    case cameraUnavailable
+    case photoUnreadable
+    case system(String)
+
+    @MainActor
+    func message(preferences: PreferencesStore) -> String {
+        switch self {
+        case .cameraPhotoUnreadable:
+            return preferences.t("无法读取拍摄的照片，请重试。", en: "Could not read the photo you took. Try again.", pl: "Nie udało się odczytać zrobionego zdjęcia. Spróbuj ponownie.")
+        case .cameraUnavailable:
+            return preferences.t("此设备没有可用相机。", en: "This device has no available camera.", pl: "To urządzenie nie ma dostępnego aparatu.")
+        case .photoUnreadable:
+            return preferences.t("无法读取所选图片，请换一张重试。", en: "Could not read the selected image. Try another one.", pl: "Nie udało się odczytać wybranego obrazu. Spróbuj użyć innego.")
+        case .system(let message):
+            return message
+        }
+    }
 }
 
 enum CameraCaptureNextStep: Equatable {
@@ -91,7 +112,7 @@ struct SystemImagePicker: UIViewControllerRepresentable {
                     await MainActor.run {
                         guard !self.settled else { return }
                         self.settled = true
-                        self.onFinish(.failed(error.localizedDescription))
+                        self.onFinish(.failed(error as? ImagePickerFailure ?? .system(error.localizedDescription)))
                     }
                 }
             }
@@ -107,7 +128,7 @@ struct SystemImagePicker: UIViewControllerRepresentable {
                         } else {
                             cont.resume(
                                 throwing: error
-                                    ?? APIError(status: 0, code: nil, message: "无法解码图片")
+                                    ?? ImagePickerFailure.photoUnreadable
                             )
                         }
                     }
@@ -133,7 +154,7 @@ struct SystemImagePicker: UIViewControllerRepresentable {
                 }
             }
 
-            throw APIError(status: 0, code: nil, message: "无法读取所选图片，请换一张重试。")
+            throw ImagePickerFailure.photoUnreadable
         }
 
         private static func loadData(_ provider: NSItemProvider, typeIdentifier: String) async throws -> Data {
@@ -144,7 +165,7 @@ struct SystemImagePicker: UIViewControllerRepresentable {
                     } else {
                         cont.resume(
                             throwing: error
-                                ?? APIError(status: 0, code: nil, message: "读取图片数据失败")
+                                ?? ImagePickerFailure.photoUnreadable
                         )
                     }
                 }
@@ -170,7 +191,7 @@ struct SystemCameraPicker: UIViewControllerRepresentable {
         picker.allowsEditing = false
         guard Self.isAvailable else {
             DispatchQueue.main.async {
-                context.coordinator.finish(.failed("此设备没有可用相机。"))
+                context.coordinator.finish(.failed(.cameraUnavailable))
             }
             return picker
         }
@@ -206,7 +227,7 @@ struct SystemCameraPicker: UIViewControllerRepresentable {
                   let data = image.jpegData(compressionQuality: 0.92),
                   !data.isEmpty
             else {
-                finish(.failed("无法读取拍摄的照片，请重试。"))
+                finish(.failed(.cameraPhotoUnreadable))
                 return
             }
             finish(.picked(data, filename: ImagePickerData.cameraFilename()))

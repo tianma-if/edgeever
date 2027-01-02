@@ -49,7 +49,7 @@ describe("splitCoverTitle", () => {
 
   test("does not split short titles and falls back cleanly when empty", () => {
     expect(splitCoverTitle("深度评测文章")).toEqual({ primary: "深度评测文章", highlight: "" });
-    expect(splitCoverTitle("   ")).toEqual({ primary: "深度实测与结构化指南", highlight: "" });
+    expect(splitCoverTitle("   ")).toEqual({ primary: "", highlight: "" });
   });
 });
 

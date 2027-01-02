@@ -18,10 +18,12 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { MOBILE_UI_METRICS } from "@edgeever/shared/mobile-ui";
 import { ActivityIndicator } from "../components/icons";
 import { Alert, Pressable, Text } from "../components/LocalizedText";
-import { DEFAULT_MEMO_TITLE, type MemoDetail } from "@edgeever/shared/mobile-native";
+import { DEFAULT_MEMO_TITLE, hasOnlyUntitledMemos, type MemoDetail } from "@edgeever/shared/mobile-native";
 import { rememberMobileNotebook } from "../lib/preferences";
 import { useMobileClipboardClip } from "../hooks/useMobileClipboardClip";
 import {
+  formatMobileCopy,
+  getMobileCatalog,
   localizeMissingNotebookName,
   toMobileSyncErrorSourceText,
   useMobileLocale,
@@ -931,6 +933,11 @@ export const WorkspaceScreen = ({
           onMergeSelection={() => mutations.mergeMemosMutation.mutate({
             memoIds: selectedMemoIdList,
             notebookId: activeNotebookId !== ALL_NOTES_ID ? activeNotebookId : undefined,
+            title: selectedMemos.length === selectedMemoIdList.length && hasOnlyUntitledMemos(selectedMemos)
+              ? formatMobileCopy(getMobileCatalog(resolvedLocale).memoList.mergedTitle, {
+                date: new Date().toLocaleDateString(resolvedLocale),
+              })
+              : undefined,
           })}
           onMoveSelection={(notebookId) => {
             setMoveSelectionError(null);

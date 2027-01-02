@@ -328,7 +328,7 @@ final class ChromeParityTests: XCTestCase {
         var callbackCount = 0
         let coordinator = SystemCameraPicker.Coordinator { _ in callbackCount += 1 }
         coordinator.finish(.cancelled)
-        coordinator.finish(.failed("late callback"))
+        coordinator.finish(.failed(.system("late callback")))
         XCTAssertEqual(callbackCount, 1)
     }
 

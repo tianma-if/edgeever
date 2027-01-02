@@ -617,7 +617,15 @@ struct ResourceActionSheet: View {
 
     private func fetchResourceFile() async throws -> URL {
         guard let base = env.session.session.flatMap({ URL(string: $0.baseUrl) }) else {
-            throw ResourceActionError.noSession
+            throw APIError(
+                status: 0,
+                code: nil,
+                message: env.preferences.t(
+                    "当前无法读取资源，请检查是否已登录实例。",
+                    en: "The resource cannot be read right now. Check that you are signed in.",
+                    pl: "Nie można teraz odczytać zasobu. Sprawdź, czy jesteś zalogowany."
+                )
+            )
         }
         let token = env.session.session?.token
         let path = "/api/v1/resources/\(target.resourceId)/blob"
@@ -671,6 +679,8 @@ struct ResourceSVGPreview: UIViewRepresentable {
 /// inside the TipTap WKWebView (registered scheme handler). This host resolves blobs to
 /// `UIImage` / `data:` URLs so the black preview sheet never shows a broken `?` icon.
 struct ResourceImagePreviewHost: View {
+    @Environment(AppEnvironment.self) private var env
+
     let source: String
     let alt: String
     let baseURL: URL?
@@ -703,7 +713,7 @@ struct ResourceImagePreviewHost: View {
                         Image(systemName: "photo")
                             .font(.system(size: 36, weight: .light))
                             .foregroundStyle(.white.opacity(0.45))
-                        Text(failedMessage ?? (alt.isEmpty ? "无法加载图片" : alt))
+                        Text(failedMessage ?? (alt.isEmpty ? loadFailedMessage : alt))
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(.white.opacity(0.75))
                             .multilineTextAlignment(.center)
@@ -735,7 +745,7 @@ struct ResourceImagePreviewHost: View {
                                 .background(Circle().fill(Color.white.opacity(0.18)))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text("图片操作"))
+                        .accessibilityLabel(Text(env.preferences.t("图片操作", en: "Image actions", pl: "Działania na obrazie")))
                     }
                     Button(action: onClose) {
                         Image(systemName: "xmark")
@@ -762,6 +772,10 @@ struct ResourceImagePreviewHost: View {
         .task(id: source) { await resolve() }
     }
 
+    private var loadFailedMessage: String {
+        env.preferences.t("无法加载图片", en: "Could not load the image", pl: "Nie udało się wczytać obrazu")
+    }
+
     private func resolve() async {
         failed = false
         failedMessage = nil
@@ -771,7 +785,7 @@ struct ResourceImagePreviewHost: View {
         let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             failed = true
-            failedMessage = "无效图片"
+            failedMessage = env.preferences.t("无效图片", en: "Invalid image", pl: "Nieprawidłowy obraz")
             return
         }
 
@@ -817,7 +831,7 @@ struct ResourceImagePreviewHost: View {
         }
 
         failed = true
-        failedMessage = "无法加载图片"
+        failedMessage = loadFailedMessage
     }
 
     private func applyResolvedDisplay(_ display: String) {
@@ -835,7 +849,7 @@ struct ResourceImagePreviewHost: View {
             return
         }
         failed = true
-        failedMessage = "无法显示图片"
+        failedMessage = env.preferences.t("无法显示图片", en: "Could not display the image", pl: "Nie udało się wyświetlić obrazu")
     }
 
     private func applyImageBytes(_ data: Data, mime: String) {
@@ -882,17 +896,6 @@ struct ResourceImagePreviewHost: View {
 }
 
 // MARK: - Share / export helpers
-
-private enum ResourceActionError: LocalizedError {
-    case noSession
-    case emptyFile
-    var errorDescription: String? {
-        switch self {
-        case .noSession: return "当前无法读取资源，请检查是否已登录实例。"
-        case .emptyFile: return "资源内容为空。"
-        }
-    }
-}
 
 /// In-app QuickLook preview for PDFs and other attachments.
 private struct QuickLookPreviewView: UIViewControllerRepresentable {

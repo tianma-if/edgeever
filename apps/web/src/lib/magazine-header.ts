@@ -9,7 +9,6 @@ export type ChapterCardLabels = {
   subTitle: string;
 };
 
-const DEFAULT_COVER_TITLE = "深度实测与结构化指南";
 
 // Match the first explicit clause delimiter while keeping the original punctuation and trailing space intact.
 // Avoid breaking timestamps (10:30), URLs (http://), or hyphenated words (AI-Native).
@@ -23,7 +22,7 @@ const CHAPTER_CLAUSE_SEPARATOR_RE = /\s*(?:[：，、·]|:\s+|[—–]{1,2}|\s+-
 export const splitCoverTitle = (rawTitle: string): CoverTitleParts => {
   const trimmed = rawTitle.trim();
   if (!trimmed) {
-    return { primary: DEFAULT_COVER_TITLE, highlight: "" };
+    return { primary: "", highlight: "" };
   }
 
   const delimiterMatch = trimmed.match(COVER_DELIMITER_RE);
@@ -113,7 +112,7 @@ const formatSubTitleText = (text: string, fallback: string, maxChars = 24) => {
 export const deriveChapterCardLabels = (raw: string, index: number): ChapterCardLabels => {
   const num = String(index + 1).padStart(2, "0");
   const fallbackSubTitle = `PART ${num}`;
-  const cleaned = cleanChapterHeadingText(raw) || raw.trim() || `章节 ${index + 1}`;
+  const cleaned = cleanChapterHeadingText(raw) || raw.trim() || fallbackSubTitle;
   const parts = cleaned.split(CHAPTER_CLAUSE_SEPARATOR_RE).filter(Boolean);
 
   if (parts.length >= 2) {

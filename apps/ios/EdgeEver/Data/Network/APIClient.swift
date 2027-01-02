@@ -687,6 +687,9 @@ struct APIError: Error, LocalizedError, Equatable, Sendable {
     /// Parsed `Retry-After` header (seconds) for 429 responses.
     var retryAfterSeconds: Int? = nil
 
+    /// The server accepted the sign-in but predates app sessions.
+    static let missingMobileSessionCode = "missing_mobile_session"
+
     var errorDescription: String? { message }
     var isUnauthorized: Bool { status == 401 }
     var isTenantSuspended: Bool { status == 402 || code == "tenant_suspended" }

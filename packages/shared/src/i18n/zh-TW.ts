@@ -1328,6 +1328,12 @@ export const zhTW = {
     editorBodyFontCustomLabel: "字型名稱",
     editorBodyFontCustomPlaceholder: "例如 LXGW WenKai",
     editorBodyFontSuggestions: "常用字型推薦",
+    editorBodyFontSuggestionNames: {
+      harmony: "鴻蒙黑體 (HarmonyOS)",
+      hiragino: "冬青黑體 (Hiragino)",
+      pingFang: "蘋方 (PingFang SC)",
+      yaHei: "微軟雅黑 (Microsoft YaHei)",
+    },
     uiFontTitle: "介面字型",
     editorThemes: {
       default: "原生主題",
@@ -2840,6 +2846,7 @@ export const zhTW = {
     more: "更多",
   },
   memoList: {
+    mergedTitle: "合併筆記 {{date}}",
     selectionCount: "已選擇 {{count}} 條",
     selectMemo: "選擇筆記",
     copyIds: "複製 ID",
@@ -3941,6 +3948,9 @@ export const zhTW = {
     backToNotes: "返回筆記列表",
   },
   mobileNotebookPicker: {
+    defaultColor: "預設顏色",
+    defaultIcon: "預設圖示",
+    editAppearance: "編輯外觀 {{name}}",
     title: "切換筆記本",
     current: "當前：{{name}}",
     allMemos: "全部筆記",
@@ -4506,6 +4516,12 @@ export const zhTW = {
       replace: "替換",
       signedOut: "當前未登入，無法使用 AI。",
     },
+    clips: {
+      rehostFailed: "圖片轉存失敗",
+      rehostFailedDetail: "微信圖片未能轉存為筆記附件，已保留原圖片連結，不影響儲存目前的剪藏。",
+      rehostPartlyFailed: "部分圖片轉存失敗",
+      rehostPartlyFailedDetail: "有 {{count}} 張微信圖片未能轉存為筆記附件，已保留原圖片連結，其餘圖片已儲存。",
+    },
     common: {
       attachmentPrefix: "附件：",
       downloaded: "下載成功",
@@ -4556,6 +4572,9 @@ export const zhTW = {
       wide: "寬屏",
     },
     login: {
+      tagline: "AI 原生開源筆記與個人知識庫",
+      workspaceSuspended: "目前的工作區已暫停，請查看寄至註冊信箱的通知以瞭解帳號狀態。",
+      workspaceUnavailable: "目前的工作區無法使用。",
       apiNotFound: "該例項地址沒有找到 EdgeEver API，請檢查地址。",
       authNotConfigured: "這個例項還沒有配置登入功能。",
       cleartextNotPermitted: "系統阻止了明文 HTTP 連線，請改用 HTTPS 例項地址重試。",
@@ -4600,17 +4619,23 @@ export const zhTW = {
       rendering: "正在渲染圖表…",
     },
     notes: {
+      syncReadOnly: "目前的工作區為唯讀模式，暫時無法儲存變更。",
+      syncStorageFull: "儲存空間已達上限，請清理附件後重試。",
+      syncSuspended: "目前的工作區已暫停，請檢查帳號狀態。",
       created: "建立",
       selectHint: "長按選擇這條筆記",
       updated: "更新",
     },
     resources: {
+      actionFailed: "資源操作失敗，請重試。",
+      noAppToOpen: "找不到可開啟此檔案的應用程式，請嘗試「分享」或「下載」。",
       attachmentActions: "附件操作",
       attachmentUnavailable: "當前無法讀取附件。",
       shareAttachmentHint: "開啟系統分享面板分享此附件",
       waitForSync: "請等待筆記同步完成。",
     },
     settings: {
+      account: "登入設定",
       expoGo: "Expo Go / 開發客戶端",
       nativeApp: "原生應用",
       standaloneApp: "獨立安裝包",

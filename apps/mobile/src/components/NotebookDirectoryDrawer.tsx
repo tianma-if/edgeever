@@ -378,7 +378,7 @@ export const NotebookDirectoryDrawer = ({
             accessibilityLabel={
               !options?.isSearchMatch && hasChildren
                 ? `${translate("打开子目录")} ${notebook.name}`
-                : `${isSelected ? translate("当前") : translate("切换到")} ${notebook.name}`
+                : isSelected ? `当前：${notebook.name}` : `切换到 ${notebook.name}`
             }
             accessibilityRole="button"
             accessibilityState={{ selected: isSelected }}

@@ -260,7 +260,7 @@ export function useWorkspaceMutations({
   });
 
   const mergeMemosMutation = useMutation({
-    mutationFn: async ({ memoIds, notebookId }: { memoIds: string[]; notebookId?: string }) => {
+    mutationFn: async ({ memoIds, notebookId, title }: { memoIds: string[]; notebookId?: string; title?: string }) => {
       if (!client) {
         throw new Error("Client is not ready");
       }
@@ -268,7 +268,7 @@ export function useWorkspaceMutations({
         throw new Error("LOCAL_UNSYNCED");
       }
 
-      return client.mergeMemos({ memoIds, notebookId });
+      return client.mergeMemos({ memoIds, notebookId, title });
     },
     onSuccess: async (data) => {
       await upsertLocalMemo(dataScope, data.memo);

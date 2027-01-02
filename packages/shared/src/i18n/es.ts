@@ -1470,6 +1470,12 @@ export const es = {
     "editorBodyFontCustomLabel": "Nombre de la fuente",
     "editorBodyFontCustomPlaceholder": "LXGW WenKai",
     "editorBodyFontSuggestions": "Fuentes habituales",
+    "editorBodyFontSuggestionNames": {
+      "harmony": "HarmonyOS Sans SC",
+      "hiragino": "Hiragino Sans GB",
+      "pingFang": "PingFang SC",
+      "yaHei": "Microsoft YaHei",
+    },
     "uiFontTitle": "Fuente de la interfaz",
     "editorThemes": {
       "default": "Tema nativo",
@@ -3028,6 +3034,7 @@ export const es = {
     "more": "Más"
   },
   "memoList": {
+    "mergedTitle": "Notas combinadas {{date}}",
     "selectionCount": "{{count}} seleccionadas",
     "selectMemo": "Seleccionar notas",
     "copyIds": "Copiar ID",
@@ -4129,6 +4136,9 @@ export const es = {
     "backToNotes": "Volver a las notas"
   },
   "mobileNotebookPicker": {
+    "defaultColor": "Color predeterminado",
+    "defaultIcon": "Icono predeterminado",
+    "editAppearance": "Editar apariencia de {{name}}",
     "title": "Cambiar de libreta",
     "current": "Actual: {{name}}",
     "allMemos": "Todas las notas",
@@ -4698,6 +4708,12 @@ export const es = {
       "replace": "Sustituir",
       "signedOut": "La IA no está disponible con la sesión cerrada."
     },
+    "clips": {
+      "rehostFailed": "No se pudieron guardar las imágenes",
+      "rehostFailedDetail": "Las imágenes de WeChat no se pudieron guardar como adjuntos de la nota. Se conservaron los enlaces originales y aún puedes guardar este recorte.",
+      "rehostPartlyFailed": "No se pudieron guardar algunas imágenes",
+      "rehostPartlyFailedDetail": "Imágenes de WeChat que no se pudieron guardar como adjuntos de la nota: {{count}}. Se conservaron sus enlaces originales y las demás imágenes se guardaron.",
+    },
     "common": {
       "attachmentPrefix": "Archivo adjunto: ",
       "downloaded": "Descargado",
@@ -4748,6 +4764,9 @@ export const es = {
       "wide": "Ancho"
     },
     "login": {
+      "tagline": "Notas y base de conocimiento de código abierto con IA nativa",
+      "workspaceSuspended": "Este espacio de trabajo está suspendido. Consulta el aviso enviado a tu correo registrado para conocer el estado de tu cuenta.",
+      "workspaceUnavailable": "Este espacio de trabajo no está disponible.",
       "apiNotFound": "No se encontró ninguna API de EdgeEver en esta dirección de instancia.",
       "authNotConfigured": "El inicio de sesión no está configurado para esta instancia.",
       "cleartextNotPermitted": "Las conexiones HTTP no seguras están bloqueadas en este dispositivo. Cambia la dirección de la instancia a HTTPS e inténtalo de nuevo.",
@@ -4792,17 +4811,23 @@ export const es = {
       "rendering": "Renderizando diagrama…"
     },
     "notes": {
+      "syncReadOnly": "Este espacio de trabajo es de solo lectura; por ahora no se pueden guardar los cambios.",
+      "syncStorageFull": "El almacenamiento está lleno. Elimina algunos adjuntos e inténtalo de nuevo.",
+      "syncSuspended": "Este espacio de trabajo está suspendido. Comprueba el estado de tu cuenta.",
       "created": "Creada",
       "selectHint": "Mantén presionado para seleccionar esta nota",
       "updated": "Actualizada"
     },
     "resources": {
+      "actionFailed": "La acción sobre el recurso falló. Inténtalo de nuevo.",
+      "noAppToOpen": "Ninguna app de este dispositivo puede abrir este archivo. Prueba con Compartir o Descargar.",
       "attachmentActions": "Acciones de archivos adjuntos",
       "attachmentUnavailable": "El cliente de archivos adjuntos no está disponible.",
       "shareAttachmentHint": "Abre el menú de compartir del sistema para este archivo adjunto",
       "waitForSync": "Espera a que esta nota se sincronice primero."
     },
     "settings": {
+      "account": "Ajustes de inicio de sesión",
       "expoGo": "Expo Go / cliente de desarrollo",
       "nativeApp": "App nativa",
       "standaloneApp": "App independiente"

@@ -42,6 +42,28 @@ describe("mobile locale translation", () => {
     expect(translateMobileText("确定", "zh-CN")).toBe("确定");
   });
 
+  test("translates settings, sign-in, sync, clip and resource copy in every locale", () => {
+    const copy = [
+      "登录设置", "AI 原生开源笔记与个人知识库", "默认颜色", "默认图标", "编辑外观 Work", "3 条笔记",
+      "当前：Work", "切换到 Work", "展开 Work", "收起 Work",
+      "当前工作区已暂停，请查收发送至注册邮箱的通知以了解账号状态。", "当前工作区不可用。",
+      "当前工作区已暂停，请检查账号状态。", "当前工作区处于只读模式，暂不可保存更改。",
+      "存储空间已达上限，请清理附件后重试。", "图片转存失败", "部分图片转存失败",
+      "微信图片未能转存为笔记附件，已保留原图片链接，不影响保存当前剪藏。",
+      "有 2 张微信图片未能转存为笔记附件，已保留原图片链接，其余图片已保存。",
+      "没有找到可打开此文件的应用，请尝试「分享」或「下载」。", "资源操作失败，请重试。",
+      "页面加载完成，但没有找到可剪藏的正文。",
+    ];
+    for (const locale of ["en-US", "ja", "pl", "ru", "zh-TW", "es", "de", "fr"]) {
+      // Traditional Chinese writes "收起" with the same characters.
+      const untranslated = copy.filter((value) => translateMobileText(value, locale) === value
+        && !(locale === "zh-TW" && value === "收起 Work"));
+      expect({ locale, untranslated }).toEqual({ locale, untranslated: [] });
+    }
+    expect(translateMobileText("登录设置", "en-US")).toBe("Account");
+    expect(translateMobileText("有 2 张微信图片未能转存为笔记附件，已保留原图片链接，其余图片已保存。", "en-US")).toContain(": 2.");
+  });
+
   test("prefers specific mobile-only templates over broader templates", () => {
     expect(translateMobileText("已加载 12 / 40 条笔记", "en-US")).toBe("Loaded 12 of 40 notes");
     expect(translateMobileText("筛选：Pinned · 3 条", "en-US")).toBe("Filter: Pinned · 3 notes");
