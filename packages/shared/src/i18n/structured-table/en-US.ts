@@ -96,7 +96,7 @@ export const structuredTableEnUS = {
   disablePages: "Disable row notes",
   pageNotebook: "Default notebook for new row notes",
   pageNotebookFollow: "Use the table’s notebook",
-  pageNotebookHint: "Existing notes stay where they are.",
+  pageNotebookHint: "A row’s note is created here when you first open it. This doesn’t move existing notes or add them to the table.",
   pageNotebookUnavailable: "Select a writable notebook for new row notes.",
   pageNotebookSaveError: "Could not save the default notebook. Choose it again.",
   pageNotebookLoadError: "Could not load the default notebook. Reopen field settings.",
