@@ -3831,6 +3831,8 @@ export const pl = {
     markdown: "Przełącz na źródło Markdown",
     richText: "Przełącz na tekst sformatowany",
     appearance: "Wygląd i styl",
+    blockActions: "Akcje bloku",
+    duplicateBlock: "Duplikuj blok",
     blockStyle: "Styl akapitu",
     markdownSource: "Źródło Markdown",
     markdownTheme: "Motyw źródła Markdown",

@@ -3818,6 +3818,8 @@ export const enUS = {
     markdown: "Switch to Markdown source",
     richText: "Switch to rich text",
     appearance: "Appearance and style",
+    blockActions: "Block actions",
+    duplicateBlock: "Duplicate block",
     blockStyle: "Paragraph style",
     markdownSource: "Markdown source",
     markdownTheme: "Markdown source theme",

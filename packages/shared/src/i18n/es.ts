@@ -4029,6 +4029,8 @@ export const es = {
     "markdown": "Cambiar a código fuente Markdown",
     "richText": "Cambiar a texto enriquecido",
     "appearance": "Apariencia y estilo",
+    "blockActions": "Acciones de bloque",
+    "duplicateBlock": "Duplicar bloque",
     "blockStyle": "Estilo de párrafo",
     "markdownSource": "Código fuente Markdown",
     "markdownTheme": "Tema de código fuente Markdown",
