@@ -72,7 +72,7 @@ export const createAssetArchive = async (
 
   try {
     for (const resource of resources) {
-      const entryName = uniqueExportName(buildAssetDownloadFilename(resource), usedNames);
+      const entryName = uniqueExportName(buildAssetDownloadFilename(resource), usedNames, true);
       const bytes = await repository.readResource(resource.id);
       const blob = withResourceMimeType(bytes, resource.mimeType);
       await writer.add(entryName, new BlobReader(blob), { level: 0 });
