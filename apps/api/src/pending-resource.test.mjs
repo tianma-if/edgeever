@@ -11,6 +11,8 @@ import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts
 
 const ORIGIN = "https://notes.example.com";
 const MCP_TOKEN = "edgeever_pending_resource_test_token";
+const OAUTH_ACCESS_TOKEN = "eeo_pending_resource_test_access";
+const OAUTH_REFRESH_TOKEN = "eer_pending_resource_test_refresh";
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
   "base64",
@@ -86,11 +88,11 @@ const createInstance = async (scopes = ALL_SCOPES) => {
     executionContext,
   );
   let rpcId = 0;
-  const callTool = async (name, args) => {
+  const callTool = async (name, args, token = MCP_TOKEN) => {
     const response = await fetchApp("/mcp", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${MCP_TOKEN}`,
+        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",
       },
@@ -99,8 +101,8 @@ const createInstance = async (scopes = ALL_SCOPES) => {
     expect(response.status).toBe(200);
     return (await response.json()).result;
   };
-  const issue = async (args = { kind: "image", mimeType: "image/png", byteSize: PNG.byteLength, filename: "pixel.png" }) => {
-    const result = await callTool("create_resource_upload_url", args);
+  const issue = async (args = { kind: "image", mimeType: "image/png", byteSize: PNG.byteLength, filename: "pixel.png" }, token) => {
+    const result = await callTool("create_resource_upload_url", args, token);
     expect(result.isError).toBe(false);
     return result.structuredContent;
   };
@@ -124,6 +126,25 @@ const put = (fetchApp, ticket, body, headers = {}) => fetchApp(ticket.uploadUrl,
   headers: { ...ticket.headers, "Content-Length": String(body.byteLength), ...headers },
   body,
 });
+
+const addOAuthGrant = async (sqlite) => {
+  const later = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  sqlite.query(
+    `INSERT INTO mcp_oauth_grants (
+       id, workspace_id, user_id, client_id, client_name, redirect_uri, scopes_json,
+       access_token_hash, access_token_expires_at, refresh_token_hash, refresh_token_expires_at, created_at, updated_at
+     ) VALUES ('grant_client', 'ws_default', 'usr_owner', 'https://client.example.com/meta.json', 'Client',
+       'https://client.example.com/callback', ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    JSON.stringify(ALL_SCOPES),
+    await sha256(OAUTH_ACCESS_TOKEN),
+    later,
+    await sha256(OAUTH_REFRESH_TOKEN),
+    later,
+    later,
+    later,
+  );
+};
 
 /** A request body that sends its bytes only when release() is called. */
 const pausedBody = (bytes) => {
@@ -376,6 +397,50 @@ describe("pending resource upload requests", () => {
     const ticket = await issue();
     sqlite.query("UPDATE api_tokens SET scopes_json = ? WHERE id = 'tok_agent'").run(JSON.stringify(["read:resources"]));
     expect((await put(fetchApp, ticket, PNG)).status).toBe(401);
+  });
+
+  test("accepts an upload URL issued to an OAuth client, also after its access token expires or is refreshed", async () => {
+    const { sqlite, fetchApp, issue } = await createInstance();
+    await addOAuthGrant(sqlite);
+    const first = await issue(undefined, OAUTH_ACCESS_TOKEN);
+    const second = await issue(undefined, OAUTH_ACCESS_TOKEN);
+    sqlite.query("UPDATE mcp_oauth_grants SET access_token_expires_at = ?").run("2000-01-01T00:00:00.000Z");
+    expect((await put(fetchApp, first, PNG)).status).toBe(201);
+
+    const refreshed = await fetchApp("/api/v1/oauth/token", {
+      method: "POST",
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: OAUTH_REFRESH_TOKEN }),
+    });
+    expect(refreshed.status).toBe(200);
+    expect((await put(fetchApp, second, PNG)).status).toBe(201);
+  });
+
+  test("rejects an OAuth client's upload URL once its grant is revoked, expired or loses write:resources", async () => {
+    const { sqlite, fetchApp, issue } = await createInstance();
+    await addOAuthGrant(sqlite);
+    const ticket = await issue(undefined, OAUTH_ACCESS_TOKEN);
+    const expectRejected = async () => {
+      const response = await put(fetchApp, ticket, PNG);
+      expect(response.status).toBe(401);
+      expect((await response.json()).error.code).toBe("invalid_upload_token");
+    };
+    const { scopes_json, access_token_expires_at, refresh_token_expires_at } = sqlite.query("SELECT * FROM mcp_oauth_grants").get();
+
+    sqlite.query("UPDATE mcp_oauth_grants SET scopes_json = ?").run(JSON.stringify(["read:resources"]));
+    await expectRejected();
+    sqlite.query("UPDATE mcp_oauth_grants SET scopes_json = ?").run(scopes_json);
+
+    sqlite.query("UPDATE mcp_oauth_grants SET access_token_expires_at = ?1, refresh_token_expires_at = ?1").run("2000-01-01T00:00:00.000Z");
+    await expectRejected();
+    sqlite.query("UPDATE mcp_oauth_grants SET access_token_expires_at = ?, refresh_token_expires_at = ?")
+      .run(access_token_expires_at, refresh_token_expires_at);
+
+    const revoked = await fetchApp("/api/v1/oauth/revoke", {
+      method: "POST",
+      body: new URLSearchParams({ token: OAUTH_ACCESS_TOKEN }),
+    });
+    expect(revoked.status).toBe(200);
+    await expectRejected();
   });
 
   test("rejects a pending upload when the token's workspace user is disabled before commit", async () => {
