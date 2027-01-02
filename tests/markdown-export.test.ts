@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { MemoDetail, Notebook, Resource } from "@edgeever/shared";
+import { createEdgeEverZip } from "@edgeever/shared/backup-archive";
 import { strFromU8, unzipSync } from "fflate";
 import {
   buildMarkdownFrontMatter,
   buildNotebookExportPaths,
   createMarkdownExport,
   sanitizeExportPathSegment,
+  uniqueExportName,
 } from "../apps/web/src/lib/markdown-export";
 
 const notebook = (input: Partial<Notebook> & Pick<Notebook, "id" | "name">): Notebook => ({
@@ -67,6 +69,54 @@ describe("Markdown export", () => {
     expect(sanitizeExportPathSegment('<>:"/\\|?*', "fallback")).toBe("---------");
     expect(sanitizeExportPathSegment("...", "fallback")).toBe("fallback");
   });
+
+  test("numbers duplicate dotfiles without treating the leading dot as an extension", () => {
+    const used = new Set<string>();
+    expect(uniqueExportName(".env", used, true)).toBe(".env");
+    expect(uniqueExportName(".env", used, true)).toBe(".env (2)");
+  });
+
+  test("skips an existing numbered filename before the extension", () => {
+    const used = new Set(["name.ext", "name (2).ext"]);
+    expect(uniqueExportName("name.ext", used, true)).toBe("name (3).ext");
+    expect(uniqueExportName("name.ext", used, true)).toBe("name (4).ext");
+  });
+
+  for (const format of ["Markdown", "backup"]) {
+    test(`${format} ZIP keeps both same-name attachments and their links`, async () => {
+      const resources = [
+        { ...resource, filename: "image.png" },
+        { ...resource, filename: "image.png", id: "res_2", url: "/api/v1/resources/res_2/blob" },
+      ];
+      const note = memo({
+        title: "Note",
+        contentMarkdown: resources.map((item) => `![${item.id}](${item.url})`).join("\n"),
+      });
+      const source = {
+        listNotebooks: async () => ({ notebooks: [notebook({ id: "nb_child", name: "Files" })] }),
+        listPrompts: async () => ({ prompts: [] }),
+        getPage: async () => ({ memos: [note], resources, revisions: [], nextOffset: null }),
+        getResourceBlob: async (url: string) => new Blob([url === resource.url ? "one" : "two"]),
+      };
+      const blob = format === "Markdown"
+        ? await createMarkdownExport(source)
+        : await createEdgeEverZip(source, { edgeeverVersion: "2.2.0", buildId: "test" });
+      const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+      const dir = format === "Markdown" ? "Files" : "notes/Files";
+      expect(strFromU8(files[`${dir}/Note.assets/image.png`])).toBe("one");
+      expect(strFromU8(files[`${dir}/Note.assets/image (2).png`])).toBe("two");
+      const markdown = strFromU8(files[`${dir}/Note.md`]);
+      expect(markdown).toContain("![res_1](Note.assets/image.png)");
+      expect(markdown).toContain("![res_2](Note.assets/image%20(2).png)");
+      if (format === "backup") {
+        const metadata = JSON.parse(strFromU8(files[`memos/${note.id}.json`]));
+        expect(metadata.resources.map((item: { archivePath: string }) => item.archivePath)).toEqual([
+          "notes/Files/Note.assets/image.png",
+          "notes/Files/Note.assets/image (2).png",
+        ]);
+      }
+    });
+  }
 
   test("preserves notebook hierarchy and disambiguates sibling names", () => {
     const paths = buildNotebookExportPaths([
