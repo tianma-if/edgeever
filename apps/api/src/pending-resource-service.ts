@@ -259,13 +259,21 @@ const readUploadToken = (authorization: string | undefined) => {
  * SQL condition, on the pending row `p`, that holds while the credential that
  * created it is still valid and allowed to write resources. It is evaluated
  * inside the claiming UPDATE, so expiry and revocation are checked at the same
- * instant as the claim, after the body has been read.
+ * instant as the claim, after the body has been read. For OAuth clients
+ * `api_token_id` holds the grant id, which stays the same when tokens refresh.
  */
 const CREDENTIAL_ACTIVE_SQL = `(
   (p.api_token_id IS NOT NULL AND EXISTS (
     SELECT 1 FROM api_tokens t
     WHERE t.id = p.api_token_id AND t.workspace_id = p.workspace_id AND t.is_revoked = 0
       AND (t.expires_at IS NULL OR t.expires_at > ?3)
+      AND ${API_TOKEN_WORKSPACE_ENABLED_SQL}
+      AND EXISTS (SELECT 1 FROM json_each(t.scopes_json) WHERE json_each.value = 'write:resources')
+  ))
+  OR (p.api_token_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM mcp_oauth_grants t
+    WHERE t.id = p.api_token_id AND t.workspace_id = p.workspace_id AND t.revoked_at IS NULL
+      AND (t.access_token_expires_at > ?3 OR t.refresh_token_expires_at > ?3)
       AND ${API_TOKEN_WORKSPACE_ENABLED_SQL}
       AND EXISTS (SELECT 1 FROM json_each(t.scopes_json) WHERE json_each.value = 'write:resources')
   ))
