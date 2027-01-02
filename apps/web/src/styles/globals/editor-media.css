@@ -209,6 +209,62 @@
   border-radius: 2px;
 }
 
+/* Mirrors a height-fit two-column gallery; the E2E test compares both boxes. */
+.edgeever-image-pair-preview {
+  position: fixed;
+  z-index: 100;
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.65rem;
+  pointer-events: none;
+}
+
+.edgeever-image-pair-preview::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 3px;
+  height: 18rem;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: hsl(var(--foreground));
+}
+
+.edgeever-image-pair-preview__tile {
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.edgeever-image-pair-preview__tile[data-incoming="true"] {
+  background: rgb(var(--slate-500-rgb) / 0.12);
+  box-shadow: inset 0 0 0 2px rgb(var(--slate-500-rgb) / 0.6);
+}
+
+.edgeever-image-pair-preview__tile img {
+  display: block;
+  width: 100%;
+  height: 18rem;
+  object-fit: contain;
+}
+
+/* The delay lets the browser capture the drag image before the source fades. */
+.ProseMirror .edgeever-image-drag-source {
+  animation: edgeever-image-drag-source 120ms 60ms ease-out forwards;
+}
+
+@keyframes edgeever-image-drag-source {
+  to { opacity: 0.35; }
+}
+
+/* Image drags draw their own line, so the generic drop cursor is noise. It is
+   appended to the editor's offset parent, which is some ancestor of the source. */
+:has(.edgeever-image-drag-source) > :is(.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline) {
+  display: none;
+}
+
 .ProseMirror .edgeever-image-node.is-selected img {
   outline: 2px solid rgb(var(--slate-500-rgb) / 0.6);
   outline-offset: 3px;
