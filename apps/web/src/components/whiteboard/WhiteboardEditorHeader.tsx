@@ -4,6 +4,8 @@ import {
   ChevronDown,
   Copy,
   Download,
+  Link2,
+  ArrowUpRight,
   LoaderCircle,
   RefreshCw,
   Save,
@@ -65,6 +67,8 @@ export type WhiteboardEditorHeaderProps = {
   onExportSvg: () => void;
   onExportFile: () => void;
   onRequestImportFile: () => void;
+  onInsertReference?: () => void;
+  onOpenReference?: () => void;
   onReloadFromConflict: () => void;
   onToggleDesktopFocusMode?: () => void;
   onOpenExecutionCenter?: () => void;
@@ -101,6 +105,8 @@ export function WhiteboardEditorHeader({
   onExportSvg,
   onExportFile,
   onRequestImportFile,
+  onInsertReference,
+  onOpenReference,
   onReloadFromConflict,
   onToggleDesktopFocusMode,
   onOpenExecutionCenter,
@@ -169,6 +175,23 @@ export function WhiteboardEditorHeader({
                       : "whiteboard.saved",
               )}
             </span>
+          )}
+          {onOpenReference && (
+            <IconTooltip label={t("memoList.openMemo")}>
+              <Button size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs"
+                aria-label={t("memoList.openMemo")} onClick={onOpenReference} disabled={saving}>
+                <ArrowUpRight className="h-4 w-4" />
+                <span className="hidden sm:inline">{t("memoList.openMemo")}</span>
+              </Button>
+            </IconTooltip>
+          )}
+          {onInsertReference && (
+            <IconTooltip label={t("noteLinkPicker.title")}>
+              <Button size="icon" variant="ghost" className="h-8 w-8"
+                aria-label={t("noteLinkPicker.title")} onClick={onInsertReference}>
+                <Link2 className="h-4 w-4" />
+              </Button>
+            </IconTooltip>
           )}
           <IconTooltip label={t("whiteboard.save")}>
             <Button
