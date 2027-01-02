@@ -31,6 +31,77 @@ const openMemo = async (page: Page, memo: { id: string }) => {
 const languageSelect = (editor: Locator) => editor.getByRole("combobox", { name: "代码语言" });
 const descriptionInput = (editor: Locator) => editor.getByRole("textbox", { name: "代码块描述" });
 
+test("follows the selected note font for code and Markdown source by default", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    localStorage.setItem("edgeever.editorBodyFont", "custom");
+    localStorage.setItem("edgeever.editorBodyFontCustom", "Sarasa Mono SC");
+  });
+  const memo = await createMemo(
+    page,
+    `Note font ${Date.now()}`,
+    '正文 `inline`\n\n```javascript\nconst text = "中文";\n```',
+  );
+
+  try {
+    const editor = await openMemo(page, memo);
+    const font = /^"?Sarasa Mono SC"?,/;
+    await expect(editor.locator("p").first()).toHaveCSS("font-family", font);
+    await expect(editor.locator("p code")).toHaveCSS("font-family", font);
+    await expect(editor.locator(".edgeever-code-source .hljs-string")).toHaveCSS("font-family", font);
+
+    await page.getByRole("button", { name: "切换到 Markdown 源码", exact: true }).click();
+    const lines = page.locator(".edgeever-markdown-source-editor .cm-line");
+    await expect(lines.filter({ hasText: "正文" })).toHaveCSS("font-family", font);
+    await expect(lines.filter({ hasText: "const text" })).toHaveCSS("font-family", font);
+    const source = page.locator(".edgeever-markdown-source-editor .cm-content");
+    await source.press("Control+Home");
+    await source.press("ArrowRight");
+    await source.press("Shift+ArrowRight");
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe("文");
+  } finally {
+    await deleteMemo(page, memo.id);
+  }
+});
+
+test("overrides the selected note font for code and Markdown source independently", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    localStorage.setItem("edgeever.editorBodyFont", "custom");
+    localStorage.setItem("edgeever.editorBodyFontCustom", "Arial");
+  });
+  await page.goto("/settings?tab=reading");
+  const picker = page.getByRole("combobox", { name: "笔记等宽字体" });
+  await expect(picker).toHaveText("跟随正文字体");
+  await picker.click();
+  await expect(page.getByRole("option", { name: /Maple Mono CN/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /JetBrains Mono/ })).toBeVisible();
+  await page.getByRole("option", { name: "系统等宽字体" }).click();
+  await expect(page.locator("html")).toHaveCSS("--editor-mono-font-family", /monospace$/);
+  await picker.click();
+  await page.getByRole("option", { name: "自定义", exact: true }).click();
+  await page.getByRole("textbox", { name: "笔记等宽字体" }).fill("Sarasa Mono SC");
+  await expect(page.getByRole("textbox", { name: "字体名称", exact: true })).toHaveValue("Arial");
+
+  const memo = await createMemo(page, `Mono font ${Date.now()}`, "正文 `inline`\n\n```\nexample\n```");
+  try {
+    const editor = await openMemo(page, memo);
+    const mono = /^"?Sarasa Mono SC"?,/;
+    await expect(editor.locator("p").first()).toHaveCSS("font-family", /^Arial,/);
+    await expect(editor.locator("p code")).toHaveCSS("font-family", mono);
+    await expect(editor.locator(".edgeever-code-source")).toHaveCSS("font-family", mono);
+    await page.getByRole("button", { name: "切换到 Markdown 源码", exact: true }).click();
+    await expect(page.locator(".cm-line").first()).toHaveCSS("font-family", mono);
+
+    await page.goto("/settings?tab=reading");
+    await picker.click();
+    await page.getByRole("option", { name: "跟随正文字体" }).click();
+    await expect(page.locator("html")).toHaveCSS("--editor-mono-font-family", /^Arial,/);
+  } finally {
+    await deleteMemo(page, memo.id);
+  }
+});
+
 test("switches a code block language and saves its description", async ({ page }) => {
   test.setTimeout(90_000);
   const title = `Code block heading ${Date.now()}`;

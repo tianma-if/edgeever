@@ -1,10 +1,12 @@
 /* Font files are registered from editor-body-font-faces.ts so Vite emits
  * desktop-safe asset URLs. These rules only apply the chosen stack.
  * Missing glyphs fall through to the system CJK fonts in that stack.
- * Verified monospace choices also apply to code; formulas retain their own faces.
  */
+:root {
+  --editor-mono-font-family: var(--editor-body-font-family, var(--edgeever-system-font-family, system-ui, sans-serif));
+}
+
 html[data-editor-body-font] .edgeever-editor .ProseMirror,
-html[data-editor-body-font] .edgeever-editor textarea[data-edgeever-mobile-editor="plain-textarea"],
 html[data-editor-body-font] .edgeever-mobile-tiptap-content {
   font-family: var(--editor-body-font-family);
   font-synthesis: weight style;
@@ -15,13 +17,15 @@ html[data-editor-body-font] .edgeever-mobile-tiptap-content :is(h1, h2, h3, h4, 
   font-family: var(--editor-body-font-family);
 }
 
+/* The local monospace preference belongs to note editors, not public shares. */
+:root .edgeever-editor:not(.edgeever-public-share *) .ProseMirror :is(code, pre, .edgeever-code-source),
+:root .edgeever-editor:not(.edgeever-public-share *) .ProseMirror [data-note-properties] [data-node-view-content],
+.edgeever-editor textarea[data-edgeever-mobile-editor="plain-textarea"],
+.edgeever-mobile-tiptap-content :is(code, pre, .edgeever-code-source) {
+  font-family: var(--editor-mono-font-family);
+}
 
-/* Explicit monospace choices win over editor themes without restyling math,
- * diagram labels, toolbar controls, or code in the AI sidebar. */
-html[data-editor-code-font] .edgeever-editor .ProseMirror :is(code, pre, .edgeever-code-source),
-html[data-editor-code-font] .edgeever-editor[data-editor-theme] .ProseMirror :is(code, pre, .edgeever-code-source),
-html[data-editor-code-font] .edgeever-mobile-tiptap-content :is(code, pre, .edgeever-code-source),
-html[data-editor-code-font] .edgeever-editor textarea[data-edgeever-mobile-editor="plain-textarea"] {
+html[data-editor-code-font] .edgeever-public-share .ProseMirror :is(code, pre, .edgeever-code-source) {
   font-family: var(--editor-code-font-family);
 }
 
@@ -37,7 +41,6 @@ html[data-ui-font] body {
 
 html[data-ui-font]:not([data-editor-body-font]) .edgeever-editor[data-editor-theme="default"] .ProseMirror,
 html[data-ui-font]:not([data-editor-body-font]) .edgeever-editor:not([data-editor-theme]) .ProseMirror,
-html[data-ui-font]:not([data-editor-body-font]) .edgeever-editor textarea[data-edgeever-mobile-editor="plain-textarea"],
 html[data-ui-font]:not([data-editor-body-font]) .edgeever-mobile-tiptap-content {
   font-family: var(--edgeever-system-font-family);
 }

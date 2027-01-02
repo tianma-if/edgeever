@@ -20,6 +20,14 @@ import {
   type DesktopFocusWidth,
 } from "@/lib/app-helpers";
 import { noteWindowSyncCompletedDetail } from "@/lib/desktop-note-windows";
+import {
+  EDITOR_BODY_FONT_CUSTOM_STORAGE_KEY,
+  EDITOR_BODY_FONT_STORAGE_KEY,
+  EDITOR_MONO_FONT_CUSTOM_STORAGE_KEY,
+  EDITOR_MONO_FONT_STORAGE_KEY,
+  applyEditorBodyFontPreference,
+  applyEditorMonoFontPreference,
+} from "@/lib/editor-body-font";
 import { createLocalDataScope, putLocalMemo } from "@/lib/local-mirror";
 import { updateMemoSummaryInLists } from "@/lib/memo-list-cache";
 import { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
@@ -106,6 +114,10 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
         setImageCompressionEnabled(readImageCompressionPreference());
       } else if (event.key === DESKTOP_FOCUS_WIDTH_STORAGE_KEY) {
         setFocusWidthState(readDesktopFocusWidthPreference());
+      } else if (event.key === EDITOR_BODY_FONT_STORAGE_KEY || event.key === EDITOR_BODY_FONT_CUSTOM_STORAGE_KEY) {
+        applyEditorBodyFontPreference();
+      } else if (event.key === EDITOR_MONO_FONT_STORAGE_KEY || event.key === EDITOR_MONO_FONT_CUSTOM_STORAGE_KEY) {
+        applyEditorMonoFontPreference();
       }
     };
     window.addEventListener("storage", onStorage);

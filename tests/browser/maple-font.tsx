@@ -7,8 +7,8 @@ import { loadCatalogFont, createRemoteFontResourceLoader } from "../../packages/
 import { FONT_CATALOG, parseRemoteFontCss, remoteFontCssUrl } from "../../packages/shared/src/font-catalog";
 import { fontSubsetContains } from "../../packages/shared/src/font-loader";
 import type { FontLoadStatus } from "../../apps/web/src/lib/font-load-state";
-import { applyEditorBodyFontPreference } from "../../apps/web/src/lib/editor-body-font";
-import { editorFontLoadState } from "../../apps/web/src/lib/editor-catalog-fonts";
+import { applyEditorBodyFontPreference, applyEditorMonoFontPreference } from "../../apps/web/src/lib/editor-body-font";
+import { fontLoaders } from "../../apps/web/src/lib/editor-catalog-fonts";
 import { MarkdownSourceEditor, type MarkdownSourceEditorRef } from "../../apps/web/src/components/editor/MarkdownSourceEditor";
 import "../../apps/web/src/styles/globals.css";
 import "../../apps/web/src/styles/editor-body-fonts.css";
@@ -28,7 +28,7 @@ function Verification() {
   const [markdown, setMarkdown] = useState("iii WWW 中文 => !=\n源码独有字：龘\n| 项目 | Value |\n| ---- | ----- |\n| 字体 | Maple |\n");
   const [selected, setSelected] = useState(false);
   const [status, setStatus] = useState<FontLoadStatus>("idle");
-  const contentStatus = useSyncExternalStore(editorFontLoadState.subscribe, editorFontLoadState.getSnapshot);
+  const contentStatus = useSyncExternalStore(fontLoaders.editor.state.subscribe, fontLoaders.editor.state.getSnapshot);
   const [result, setResult] = useState("正在检查未选中选项…");
   useEffect(() => {
     const timer = setTimeout(() => setResult(requests.length === 0
@@ -79,10 +79,14 @@ function Verification() {
       if (source.current!.sliceText(0, 3) !== "iii") throw new Error("Source selection changed text");
       applyEditorBodyFontPreference({ choice: "custom", customFamily: "Arial" });
       await new Promise(resolve => requestAnimationFrame(resolve));
-      if ([...codeNodes].some(node => getComputedStyle(node).fontFamily.includes(expected))) throw new Error("Switching to proportional body did not restore code fallback");
+      if ([...codeNodes].some(node => !getComputedStyle(node).fontFamily.startsWith("Arial"))) throw new Error("Code did not follow the proportional body font");
+      applyEditorMonoFontPreference({ choice: font, customFamily: "" });
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      if ([...codeNodes].some(node => !getComputedStyle(node).fontFamily.includes(expected))) throw new Error("Code did not use the independent Maple selection");
+      applyEditorMonoFontPreference({ choice: "body", customFamily: "" });
       if (source.current!.sliceText(0, source.current!.getDocumentLength()) !== before) throw new Error("Font switch changed document contents");
       applyEditorBodyFontPreference({ choice: font, customFamily: "" });
-      setResult("PASS：默认及主题代码块、行内代码、Mermaid 源码和真实 CodeMirror 均使用 Maple；光标位置与选区正确；切回比例字体恢复代码等宽回退，文档内容不变。");
+      setResult("PASS：默认及主题代码块、行内代码、Mermaid 源码和 CodeMirror 均能跟随正文或独立选择 Maple，光标位置与选区正确，文档内容不变。");
     } catch (error) { setResult(`FAIL：${String(error)}`); }
   };
 

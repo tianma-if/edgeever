@@ -1314,6 +1314,9 @@ export const ru = {
     editorBodyCssReset: "Сбросить",
     editorBodyCssPlaceholder: "p { text-indent: 2em; } h1 { letter-spacing: 0.04em; }",
     editorBodyFontTitle: "Шрифт текста заметки",
+    editorMonoFontTitle: "Моноширинный шрифт заметки",
+    editorMonoFontFollowBody: "Как в тексте заметки",
+    editorMonoFontSystem: "Системный моноширинный шрифт",
     editorBodyFonts: {
       system: "Сведения о системе",
       wenkai: "LXGW WenKai",

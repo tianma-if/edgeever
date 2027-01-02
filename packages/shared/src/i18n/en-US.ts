@@ -1289,6 +1289,9 @@ export const enUS = {
     editorBodyCssReset: "Reset",
     editorBodyCssPlaceholder: "p { text-indent: 2em; } h1 { letter-spacing: 0.04em; }",
     editorBodyFontTitle: "Note text font",
+    editorMonoFontTitle: "Note monospace font",
+    editorMonoFontFollowBody: "Follow note body font",
+    editorMonoFontSystem: "System monospace",
     editorBodyFonts: {
       system: "System",
       wenkai: "LXGW WenKai",

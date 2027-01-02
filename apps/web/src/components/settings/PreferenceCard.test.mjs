@@ -9,9 +9,12 @@ describe("editor body font preference", () => {
     const fontFaces = readFileSync(new URL("../../lib/editor-body-font-faces.ts", import.meta.url), "utf8");
 
     expect(preferenceCard).toContain('t("settings.editorBodyFontTitle")');
-    expect(preferenceCard.match(/<FontChoiceFields\b/g)).toHaveLength(2);
+    expect(preferenceCard.match(/<FontChoiceFields\b/g)).toHaveLength(3);
     expect(preferenceCard).toContain('scope="ui"');
     expect(preferenceCard).toContain('scope="editor"');
+    expect(preferenceCard).toContain('scope="mono"');
+    expect(preferenceCard.indexOf("editorMonoFontTitle")).toBeGreaterThan(preferenceCard.indexOf("editorBodyFontTitle"));
+    expect(preferenceCard.indexOf("editorMonoFontTitle")).toBeLessThan(preferenceCard.indexOf("editorBodyFontSizeTitle"));
     expect(preferenceCard).toContain("onChange={updateUiFont}");
     expect(preferenceCard).toContain("onChange={updateEditorBodyFont}");
     expect(fontChoices).toContain("NOTE_BODY_FONT_MENU_GROUPS");
@@ -39,20 +42,14 @@ describe("editor body font preference", () => {
     }
   });
 
-  test("scopes code source fonts to the explicit code font preference", () => {
+  test("scopes the local monospace override to note editors and keeps the published code font on shares", () => {
     const editorFonts = readFileSync(new URL("../../styles/editor-body-fonts.css", import.meta.url), "utf8");
-    const rules = [...editorFonts.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-    const codeSourceRules = rules.filter(([, selectors]) => selectors.includes(".edgeever-code-source"));
-
-    expect(codeSourceRules.length).toBeGreaterThan(0);
-    for (const [, selectors, declarations] of codeSourceRules) {
-      // Split between selectors, retaining commas inside :is(...).
-      for (const selector of selectors.trim().split(/,\s*(?=html)/)) {
-        expect(selector).toStartWith("html[data-editor-code-font] ");
-      }
-      expect(declarations).toMatch(/font-family:\s*var\(--editor-code-font-family\)/);
-      expect(declarations).not.toContain("--editor-body-font-family");
-    }
+    expect(editorFonts).toContain("--editor-mono-font-family: var(--editor-body-font-family, var(--edgeever-system-font-family");
+    const localRule = editorFonts.match(/[^{}]+\{\s*font-family: var\(--editor-mono-font-family\);\s*\}/)?.[0];
+    expect(localRule).toContain(".edgeever-editor:not(.edgeever-public-share *) .ProseMirror :is(code, pre, .edgeever-code-source)");
+    expect(localRule).toContain(".edgeever-mobile-tiptap-content");
+    expect(localRule).toContain('textarea[data-edgeever-mobile-editor="plain-textarea"]');
+    expect(editorFonts).toMatch(/html\[data-editor-code-font\] \.edgeever-public-share [^{]+\{\s*font-family: var\(--editor-code-font-family\)/);
   });
 });
 

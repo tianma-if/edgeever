@@ -3,13 +3,16 @@ import type { BodyFontId } from "@edgeever/shared/font-loader";
 import { useFontPreviewStatus } from "@/lib/use-font-preview-status";
 import { FONT_CATALOG, NOTE_BODY_FONT_MENU_GROUPS, isRemoteNoteImageFont, type RemoteNoteImageFont } from "@edgeever/shared/font-catalog";
 import { FontLoadFeedback } from "@/components/FontLoadFeedback";
-import { editorFontLoadState, uiFontLoadState, retryEditorCatalogFont, retryUiCatalogFont } from "@/lib/editor-catalog-fonts";
+import { fontLoaders } from "@/lib/editor-catalog-fonts";
 import { FontLabel } from "@/components/FontLabel";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getFontChoicePreviewStack, type EditorBodyFontChoice, type EditorBodyFontPreference } from "@/lib/editor-body-font";
+import {
+  EDITOR_MONO_FONT_IDS, getFontChoicePreviewStack,
+  type EditorBodyFontChoice, type EditorBodyFontPreference, type EditorMonoFontPreference,
+} from "@/lib/editor-body-font";
 
 const CUSTOM_FONT_SUGGESTIONS = [
   { label: "苹方 (PingFang SC)", family: "PingFang SC" },
@@ -47,16 +50,14 @@ export const FontChoiceFields = ({
   preference,
   onChange,
   scope,
-}: {
-  scope: "ui" | "editor";
-  label: string;
-  preference: EditorBodyFontPreference;
-  onChange: (preference: EditorBodyFontPreference) => void;
-}) => {
+}: { label: string } & (
+  | { scope: "ui" | "editor"; preference: EditorBodyFontPreference; onChange: (value: EditorBodyFontPreference) => void }
+  | { scope: "mono"; preference: EditorMonoFontPreference; onChange: (value: EditorMonoFontPreference) => void }
+)) => {
   const { t } = useTranslation();
   const [fontOpen, setFontOpen] = useState(false);
   const [fontRetry, setFontRetry] = useState(0);
-  const loadState = scope === "editor" ? editorFontLoadState : uiFontLoadState;
+  const { state: loadState, retry } = fontLoaders[scope];
   const bodyStatus = useSyncExternalStore(loadState.subscribe, loadState.getSnapshot, loadState.getSnapshot);
   const catalogSelected = isRemoteNoteImageFont(preference.choice) || preference.choice in LEGACY_BODY_FONTS;
   const selectedLabel = isRemoteNoteImageFont(preference.choice) ? t(FONT_CATALOG[preference.choice].labelKey) : t(`settings.editorBodyFonts.${preference.choice === "wenkai-screen" ? "wenkaiScreen" : preference.choice === "neo-zhi-song" ? "neoZhiSong" : "sourceSerif"}`);
@@ -81,31 +82,45 @@ export const FontChoiceFields = ({
       <Select
         value={preference.choice}
         onOpenChange={setFontOpen}
-        onValueChange={(value) => onChange({ choice: value as EditorBodyFontChoice, customFamily: preference.customFamily })}
+        onValueChange={(value) => {
+          if (scope === "mono") onChange({ ...preference, choice: value as EditorMonoFontPreference["choice"] });
+          else onChange({ ...preference, choice: value as EditorBodyFontChoice });
+        }}
       >
         <SelectTrigger aria-label={label} className="h-9 bg-card">
           <SelectValue>{catalogSelected ? <FontLabel label={selectedLabel} fontId={preference.choice as BodyFontId} enabled onStatusChange={onPreviewStatus} status={selectedStatus} retryKey={fontRetry} /> : undefined}</SelectValue>
         </SelectTrigger>
         <SelectContent className="max-h-80">
-          <SelectItem value="system">{t("settings.editorBodyFonts.system")}</SelectItem>
-          {noteBodyChineseMenuIds(legacyMenuChoice).map(noteBodyFontItem)}
-          <SelectSeparator />
-          {noteBodyLatinMenuIds(legacyMenuChoice).map(noteBodyFontItem)}
+          {scope === "mono" ? (
+            <>
+              <SelectItem value="body">{t("settings.editorMonoFontFollowBody")}</SelectItem>
+              <SelectItem value="system">{t("settings.editorMonoFontSystem")}</SelectItem>
+              <SelectSeparator />
+              {EDITOR_MONO_FONT_IDS.map(catalogFontItem)}
+            </>
+          ) : (
+            <>
+              <SelectItem value="system">{t("settings.editorBodyFonts.system")}</SelectItem>
+              {noteBodyChineseMenuIds(legacyMenuChoice).map(noteBodyFontItem)}
+              <SelectSeparator />
+              {noteBodyLatinMenuIds(legacyMenuChoice).map(noteBodyFontItem)}
+            </>
+          )}
           <SelectItem value="custom">{t("settings.editorBodyFonts.custom")}</SelectItem>
         </SelectContent>
       </Select>
-      {catalogSelected ? <FontLoadFeedback status={selectedStatus} onRetry={() => { setFontRetry(value => value + 1); (scope === "editor" ? retryEditorCatalogFont : retryUiCatalogFont)(); }} /> : null}
+      {catalogSelected ? <FontLoadFeedback status={selectedStatus} onRetry={() => { setFontRetry(value => value + 1); retry(); }} /> : null}
       {preference.choice === "custom" ? (
         <div className="flex flex-col gap-1.5">
           <Input
             value={preference.customFamily}
-            aria-label={t("settings.editorBodyFontCustomLabel")}
-            placeholder={t("settings.editorBodyFontCustomPlaceholder")}
+            aria-label={scope === "mono" ? label : t("settings.editorBodyFontCustomLabel")}
+            placeholder={scope === "mono" ? "Sarasa Mono SC" : t("settings.editorBodyFontCustomPlaceholder")}
             className="h-9"
             maxLength={200}
             onChange={(event) => onChange({ choice: "custom", customFamily: event.target.value })}
           />
-          <div className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
+          {scope !== "mono" && <div className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
             <span className="shrink-0 text-slate-400">{t("settings.editorBodyFontSuggestions")}:</span>
             {CUSTOM_FONT_SUGGESTIONS.map((item) => (
               <button
@@ -117,7 +132,7 @@ export const FontChoiceFields = ({
                 {item.label}
               </button>
             ))}
-          </div>
+          </div>}
         </div>
       ) : null}
     </div>

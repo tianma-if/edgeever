@@ -1456,6 +1456,9 @@ export const fr = {
     editorBodyCssReset: "Réinitialiser",
     editorBodyCssPlaceholder: "p { text-indent: 2em; } h1 { letter-spacing: 0.04em; }",
     editorBodyFontTitle: "Police du texte de la note",
+    editorMonoFontTitle: "Police à chasse fixe de la note",
+    editorMonoFontFollowBody: "Comme le texte de la note",
+    editorMonoFontSystem: "Police à chasse fixe du système",
     editorBodyFonts: {
       system: "Système",
       wenkai: "LXGW WenKai",

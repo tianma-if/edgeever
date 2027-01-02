@@ -1456,6 +1456,9 @@ export const es = {
     "editorBodyCssReset": "Restablecer",
     "editorBodyCssPlaceholder": "p { text-indent: 2em; } h1 { letter-spacing: 0.04em; }",
     "editorBodyFontTitle": "Fuente del texto de la nota",
+    "editorMonoFontTitle": "Fuente monoespaciada de la nota",
+    "editorMonoFontFollowBody": "Igual que el texto de la nota",
+    "editorMonoFontSystem": "Monoespaciada del sistema",
     "editorBodyFonts": {
       "system": "Sistema",
       "wenkai": "LXGW WenKai",
