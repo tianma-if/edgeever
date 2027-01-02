@@ -7,6 +7,7 @@ import {
   useEffect,
   useCallback,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -100,6 +101,7 @@ export const MemoListPane = ({
   selectedMemoId,
   selectedMemoIds,
   selectionMode,
+  desktopCreateButton,
   isCreating,
   canCreateMemo,
   isPinning,
@@ -187,6 +189,7 @@ export const MemoListPane = ({
   selectedMemoId: string | null;
   selectedMemoIds: Set<string>;
   selectionMode: boolean;
+  desktopCreateButton?: ReactNode;
   isCreating: boolean;
   canCreateMemo: boolean;
   isPinning: boolean;
@@ -671,6 +674,7 @@ export const MemoListPane = ({
         </div>
       )}
 
+      {desktopCreateButton}
       <MemoListHeader
         view={view}
         selectedTag={selectedTag}
@@ -773,7 +777,7 @@ export const MemoListPane = ({
                   : t("memoList.emptyDescription")}
             </div>
             {canCreateMemo && view !== "trash" && view !== "shared" && (
-              <Button className="mt-4 justify-center" size="sm" variant="solid" onClick={() => onCreateMemo()} disabled={isCreating}>
+              <Button className="mt-4 justify-center lg:hidden" size="sm" variant="solid" onClick={() => onCreateMemo()} disabled={isCreating}>
                 <FilePlus2 className="h-4 w-4" />
                 {t("memoList.newMemo")}
               </Button>
