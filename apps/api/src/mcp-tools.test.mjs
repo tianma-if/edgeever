@@ -74,6 +74,10 @@ describe("MCP tool catalog", () => {
     });
     expect(byName.get("create_diagram_memo")?.inputSchema.properties.nodes.items.properties.x).toBeUndefined();
     expect(byName.get("create_diagram_memo")?.inputSchema.properties.nodes.items.properties.width).toBeUndefined();
+    expect(byName.get("create_diagram_memo")?.inputSchema.properties.nodes.items.properties.customWidth)
+      .toMatchObject({ type: "integer", minimum: 88, maximum: 640 });
+    expect(byName.get("update_diagram")?.inputSchema.properties.operations.items.properties.changes.properties.customWidth)
+      .toMatchObject({ type: ["integer", "null"], minimum: 88, maximum: 640 });
     expect(byName.get("create_diagram_memo")?.inputSchema.properties.edges.items.properties.id).toBeUndefined();
     expect(byName.get("get_diagram")?.annotations).toMatchObject({
       readOnlyHint: true,

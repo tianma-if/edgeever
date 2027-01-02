@@ -1,6 +1,8 @@
 import {
   ARCHITECTURE_RESOURCE_ICONS,
   INFOGRAPHIC_NOTE_TEMPLATES,
+  MIND_MAP_WIDTH_MIN,
+  MIND_MAP_WIDTH_MAX,
   POSTER_FORMATS,
   POSTER_TEMPLATES,
   POSTER_TEMPLATE_SELECTION_INSTRUCTION,
@@ -29,6 +31,12 @@ const diagramNodeProperties = {
   id: { type: "string", minLength: 1, maxLength: 100 },
   label: { type: "string", maxLength: 500 },
   type: { type: "string", enum: [...DIAGRAM_IR_NODE_TYPES] },
+  customWidth: {
+    type: "integer",
+    minimum: MIND_MAP_WIDTH_MIN,
+    maximum: MIND_MAP_WIDTH_MAX,
+    description: "Mind-map topic width in pixels. Omit for automatic sizing. Images may require more space.",
+  },
   parentId: { type: "string", minLength: 1, maxLength: 100 },
   resourceIcon: { type: "string", enum: [...ARCHITECTURE_RESOURCE_ICONS] },
 };
@@ -315,6 +323,11 @@ export const VISUAL_MCP_TOOL_DEFINITIONS = [
                 properties: {
                   label: { type: "string", maxLength: 500 },
                   type: { type: "string", enum: [...DIAGRAM_IR_NODE_TYPES] },
+                  customWidth: {
+                    ...diagramNodeProperties.customWidth,
+                    type: ["integer", "null"],
+                    description: "Mind-map topic width in pixels. Set null to restore automatic width.",
+                  },
                   parentId: { type: "string", maxLength: 100 },
                   resourceIcon: { type: "string", enum: [...ARCHITECTURE_RESOURCE_ICONS] },
                   source: { type: "string", minLength: 1, maxLength: 100 },

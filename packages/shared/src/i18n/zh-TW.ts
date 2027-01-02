@@ -822,6 +822,8 @@ export const zhTW = {
     replaceNodeImage: "更換圖片",
     removeNodeImage: "移除圖片",
     nodeImageUploadError: "圖片上傳失敗，請重試。",
+    nodeWidth: "節點寬度",
+    autoWidth: "恢復自動寬度",
     resizeNodeImage: "調整圖片大小",
     nodeImageUnsupported: "僅支援 PNG、JPEG、WebP、GIF 與 SVG 格式圖片。",
     edgeText: "連線說明",

@@ -504,7 +504,7 @@ export const DiagramEditorPane = ({
 
   const {
     attachImageToMindMapNode,
-    resizeMindMapNodeImage,
+    resizeMindMapNode,
     removeImageFromSelectedMindMapNode,
   } = useDiagramMindMapImages({
     documentKind: document?.kind,
@@ -806,6 +806,7 @@ export const DiagramEditorPane = ({
               onAttachImage={(nodeId, file) => void attachImageToMindMapNode(nodeId, file)}
               onPreviewImage={setImagePreview}
               onRemoveImage={removeImageFromSelectedMindMapNode}
+              onUpdateWidth={(nodeId, customWidth) => resizeMindMapNode(nodeId, { customWidth })}
               onUpdateResourceIcon={updateSelectedResourceIcon}
               onUpdateNodesColor={updateSelectedNodesColor}
               onAlignNodes={alignSelectedNodes}
@@ -855,7 +856,7 @@ export const DiagramEditorPane = ({
                 image={selectedMindMapImage}
                 label={t("diagram.resizeNodeImage")}
                 clientToLocal={diagramClientToLocalPoint}
-                onCommit={(size) => resizeMindMapNodeImage(selectedNodeId, selectedImageResourceId, size)}
+                onCommit={(size) => resizeMindMapNode(selectedNodeId, { resourceId: selectedImageResourceId, size })}
               />
             ) : null}
           <DiagramCanvasOverlays

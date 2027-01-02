@@ -6,6 +6,11 @@ import {
 } from "./diagram-architecture-style";
 import { flowchartMermaidClassDefs, flowchartMermaidClassName } from "./diagram-flowchart-style";
 
+export const MIND_MAP_WIDTH_MIN = 88;
+export const MIND_MAP_WIDTH_MAX = 640;
+export const isValidMindMapWidth = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= MIND_MAP_WIDTH_MIN && value <= MIND_MAP_WIDTH_MAX;
+
 export const MIND_MAP_IMAGE_DISPLAY_MAX = 480;
 
 export const DIAGRAM_SCHEMA_VERSION = 1 as const;
@@ -125,6 +130,7 @@ export type DiagramNode = {
   imageHeight?: number;
   /** Optional longest display edge in canvas units; natural dimensions stay unchanged. */
   imageDisplaySize?: number;
+  customWidth?: number;
 };
 
 export type DiagramEdge = {
@@ -213,6 +219,7 @@ const parseNode = (value: unknown): DiagramNode | null => {
     ...(typeof node.groupId === "string" && node.groupId && node.groupId.length <= 100 ? { groupId: node.groupId } : {}),
     ...(isValidDiagramNodeColor(node.color) ? { color: node.color.toUpperCase() } : {}),
     ...(isArchitectureResourceIcon(node.resourceIcon) ? { resourceIcon: node.resourceIcon } : {}),
+    ...(node.shape === "topic" && isValidMindMapWidth(node.customWidth) ? { customWidth: node.customWidth } : {}),
     ...(imageResourceId ? {
       imageResourceId,
       ...(isPositiveDimension(node.imageWidth) && isPositiveDimension(node.imageHeight)

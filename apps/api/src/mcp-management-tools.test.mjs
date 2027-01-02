@@ -602,6 +602,39 @@ describe("MCP template and AI instruction management", () => {
     })).rejects.toMatchObject({ code: "invalid_params" });
   });
 
+  test("MCP mind-map widths survive storage and support an explicit reset", async () => {
+    const { sqlite, auth, context } = createFixture();
+    sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_map', 'ws_mcp', 'Map')").run();
+    const created = await callMcpTool(context, auth, "create_diagram_memo", {
+      notebookId: "nb_map",
+      kind: "mind-map",
+      nodes: [
+        { id: "root", label: "Root" },
+        { id: "topic", label: "长段落".repeat(60), parentId: "root", customWidth: 320 },
+      ],
+    });
+    const memoId = created.memo.id;
+    const read = () => callMcpTool(context, auth, "get_diagram", { memoId, includeLayout: true });
+    const update = (expectedRevision, changes, reflow) => callMcpTool(context, auth, "update_diagram", {
+      memoId, expectedRevision, operations: [{ op: "update_node", nodeId: "topic", changes }], reflow,
+    });
+    expect(created.diagram.nodes[1].customWidth).toBe(320);
+    const initial = await read();
+    const { x, y, height } = initial.diagram.nodes[1].layout;
+    expect(initial.diagram.nodes[1].layout.width).toBe(320);
+    await update(initial.memo.revision, { customWidth: 450 }, "preserve");
+    const wider = await read();
+    expect(wider.diagram.nodes[1]).toMatchObject({ customWidth: 450, layout: { x, y, width: 450 } });
+    expect(wider.diagram.nodes[1].layout.height).toBeLessThan(height);
+    await update(wider.memo.revision, { label: "更多文字".repeat(48) }, "all");
+    const relaid = await read();
+    expect(relaid.diagram.nodes[1]).toMatchObject({ customWidth: 450, layout: { width: 450 } });
+    await update(relaid.memo.revision, { customWidth: null }, "preserve");
+    const reset = await read();
+    expect(reset.diagram.nodes[1].customWidth).toBeUndefined();
+    expect(reset.diagram.nodes[1].layout.width).toBe(168);
+  });
+
   test("reads semantic diagrams without layout by default and applies revision-safe operations", async () => {
     const { sqlite, auth, context } = createFixture();
     sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES (?, ?, ?)")

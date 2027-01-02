@@ -2,6 +2,7 @@ import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetS
 import type { Graph } from "@antv/x6";
 import {
   initialMindMapImageDisplaySize,
+  isValidMindMapWidth,
   mindMapImageNaturalSize,
   resolveResourceUploadMimeType,
   type DiagramDocument,
@@ -150,23 +151,37 @@ export const useDiagramMindMapImages = ({
     uploadingNodeImage,
   ]);
 
-  const resizeMindMapNodeImage = useCallback((nodeId: string, resourceId: string, size: number) => {
+  const resizeMindMapNode = useCallback((
+    nodeId: string,
+    change: { customWidth: number | undefined } | { resourceId: string; size: number },
+  ) => {
     const graph = graphRef.current;
     if (!graph || readOnly || documentKind !== "mind-map") return;
     const cell = graph.getCellById(nodeId);
     if (!cell?.isNode()) return;
     const data = cell.getData<NodeData>();
-    if (data?.imageResourceId !== resourceId || !mindMapImageNaturalSize(data) || data.imageDisplaySize === size) return;
+    if (!data) return;
+    const next = { ...data };
+    if ("customWidth" in change) {
+      if (data.customWidth === change.customWidth) return;
+      if (change.customWidth === undefined) delete next.customWidth;
+      else if (isValidMindMapWidth(change.customWidth)) next.customWidth = change.customWidth;
+      else return;
+    } else {
+      if (data.imageResourceId !== change.resourceId || !mindMapImageNaturalSize(data) || data.imageDisplaySize === change.size) return;
+      next.imageDisplaySize = change.size;
+    }
+    const batch = "customWidth" in change ? "resize-node-width" : "resize-node-image";
     const settleScroller = suspendScrollerAutoResize(graph, scrollerResumeTimerRef, () => graphRef.current === graph);
     resizeUndoGraphRef.current = graph;
-    graph.startBatch("resize-node-image");
+    graph.startBatch(batch);
     try {
-      cell.setData({ ...data, imageDisplaySize: size });
+      cell.replaceData(next);
       refreshNodeLabel(cell, data.label, structureRef.current);
       relayoutMindMapNodes(graph, themeRef.current, structureRef.current, true);
       applyMindMapHierarchy(graph, themeRef.current, appearanceRef.current, structureRef.current);
     } finally {
-      graph.stopBatch("resize-node-image");
+      graph.stopBatch(batch);
       settleScroller();
     }
     setNodeImageRevision((current) => current + 1);
@@ -263,7 +278,7 @@ export const useDiagramMindMapImages = ({
 
   return {
     attachImageToMindMapNode,
-    resizeMindMapNodeImage,
+    resizeMindMapNode,
     removeImageFromSelectedMindMapNode,
   };
 };

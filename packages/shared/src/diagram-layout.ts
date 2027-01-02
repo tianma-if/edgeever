@@ -107,6 +107,7 @@ export type DiagramIr = {
     id: string;
     label: string;
     type?: DiagramIrNodeType;
+    customWidth?: number;
     parentId?: string;
     resourceIcon?: ArchitectureResourceIcon;
   }>;
@@ -291,8 +292,9 @@ export const computeDiagramLayoutResult = (
   const layoutDocument: DiagramDocument = {
     ...document,
     nodes: document.nodes.map((node) => {
-      if (document.kind === "mind-map" && node.imageResourceId) {
+      if (document.kind === "mind-map" && (node.imageResourceId || node.customWidth)) {
         const size = mindMapNodePresentation(node.label, mindMapNodeRole(document.nodes, node.id), document.structure, node);
+        if (node.customWidth) return { ...node, width: size.width, height: size.height };
         return { ...node, width: Math.max(node.width, size.width), height: Math.max(node.height, size.height) };
       }
       if (document.kind !== "flowchart") return { ...node };
@@ -343,11 +345,25 @@ export const computeDiagramLayout = (
   options: DiagramLayoutOptions = {},
 ): DiagramLayoutPositions => DIAGRAM_LAYOUT_STRATEGIES[document.kind].layout(document, options);
 
-export const compileDiagramIr = (ir: DiagramIr): DiagramDocument => {
+export const compileDiagramIr = (
+  ir: DiagramIr,
+  existingNodes?: ReadonlyMap<string, DiagramNode>,
+): DiagramDocument => {
   const nodes = ir.nodes.map((node, index) => {
     const shape = irNodeShape(ir.kind, node.type);
+    // MCP cannot author attachments. Keep existing images in the sizing pass when editing a topic.
+    const previous = ir.kind === "mind-map" ? existingNodes?.get(node.id) : undefined;
+    const sizing = {
+      ...(ir.kind === "mind-map" && node.customWidth !== undefined ? { customWidth: node.customWidth } : {}),
+      ...(previous?.imageResourceId ? {
+        imageResourceId: previous.imageResourceId,
+        imageWidth: previous.imageWidth,
+        imageHeight: previous.imageHeight,
+        imageDisplaySize: previous.imageDisplaySize,
+      } : {}),
+    };
     const size = ir.kind === "mind-map"
-      ? mindMapNodePresentation(node.label, mindMapNodeRole(ir.nodes, node.id), ir.structure)
+      ? mindMapNodePresentation(node.label, mindMapNodeRole(ir.nodes, node.id), ir.structure, sizing)
       : ir.kind === "architecture"
         ? architectureNodeSizeForLabel(shape, node.label)
         : flowchartNodePresentation(shape, node.label);
@@ -359,6 +375,7 @@ export const compileDiagramIr = (ir: DiagramIr): DiagramDocument => {
       width: size.width,
       height: size.height,
       shape,
+      ...sizing,
       ...(node.parentId ? { parentId: node.parentId } : {}),
       ...(node.resourceIcon ? { resourceIcon: node.resourceIcon } : {}),
     };

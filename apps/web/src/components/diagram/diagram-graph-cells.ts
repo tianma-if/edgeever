@@ -166,12 +166,7 @@ export const diagramNodePresentation = (
 ) => {
   if (kind === "flowchart") return flowchartNodePresentation(node.shape, node.label);
   if (kind === "mind-map") {
-    return mindMapNodePresentation(node.label, mindMapNodeRole(allNodes, node.id), structure, {
-      imageResourceId: node.imageResourceId,
-      imageWidth: node.imageWidth,
-      imageHeight: node.imageHeight,
-      imageDisplaySize: node.imageDisplaySize,
-    });
+    return mindMapNodePresentation(node.label, mindMapNodeRole(allNodes, node.id), structure, node);
   }
   const size = kind === "architecture"
     ? compactArchitectureNodeSize(node.shape, node)
@@ -312,6 +307,7 @@ export const nodeMetadata = (
       ...(node.groupId ? { groupId: node.groupId } : {}),
       ...(node.color ? { color: node.color } : {}),
       ...(node.resourceIcon ? { resourceIcon: node.resourceIcon } : {}),
+      ...(kind === "mind-map" && node.customWidth ? { customWidth: node.customWidth } : {}),
       ...(node.imageResourceId ? {
         imageResourceId: node.imageResourceId,
         ...(node.imageWidth ? { imageWidth: node.imageWidth } : {}),
@@ -535,6 +531,7 @@ export const graphToDocument = (
       ...(data?.groupId ? { groupId: data.groupId } : {}),
       ...(data?.color ? { color: data.color } : {}),
       ...(data?.resourceIcon ? { resourceIcon: data.resourceIcon } : {}),
+      ...(kind === "mind-map" && data?.customWidth ? { customWidth: data.customWidth } : {}),
       ...(kind === "mind-map" && data?.imageResourceId ? {
         imageResourceId: data.imageResourceId,
         ...(data.imageWidth ? { imageWidth: data.imageWidth } : {}),

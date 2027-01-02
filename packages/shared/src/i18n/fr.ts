@@ -961,6 +961,8 @@ export const fr = {
     replaceNodeImage: "Remplacer l'image",
     removeNodeImage: "Supprimer l'image",
     nodeImageUploadError: "Impossible d'envoyer l'image. Veuillez réessayer.",
+    nodeWidth: "Largeur du nœud",
+    autoWidth: "Rétablir la largeur automatique",
     resizeNodeImage: "Redimensionner l’image",
     nodeImageUnsupported: "Seules les images PNG, JPEG, WebP, GIF et SVG sont prises en charge.",
     edgeText: "Libellé de la liaison",
