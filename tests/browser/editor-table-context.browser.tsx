@@ -81,7 +81,7 @@ const nativePasteEvent = (target: HTMLElement = editor.view.dom) => {
   const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data });
   target.dispatchEvent(event); return event;
 };
-const mount = async (readOnly = false) => {
+const mount = async (readOnly = false, mobile = false) => {
   root?.unmount();
   if (editor && !editor.isDestroyed) editor.destroy();
   fixture.replaceChildren();
@@ -94,7 +94,7 @@ const mount = async (readOnly = false) => {
   root = createRoot(fixture);
   root.render(<I18nextProvider i18n={i18n}><TooltipProvider>
     <EditorTableMenu editor={editor} readOnly={readOnly} />
-    <EditorTableContextMenu editor={editor} readOnly={readOnly}>
+    <EditorTableContextMenu editor={editor} readOnly={readOnly} mobile={mobile}>
       <EditorContent editor={editor} />
       <button id="node-view" onPointerDown={() => receivedPointer++} onContextMenu={(event) => { receivedNodeContext++; event.preventDefault(); }}>Nested node context</button>
     </EditorTableContextMenu>
@@ -133,7 +133,36 @@ const choose = async (label: string) => {
   await pause(30);
 };
 const check = (name: string, run: () => Promise<void>) => ({ name, run });
+const hoverTable = (pointerType = "mouse") => {
+  const target = cells()[0];
+  target.scrollIntoView({ block: "center" });
+  target.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType }));
+};
 const checks = [
+  check("Table edge insertion preserves the other table and undo history", async () => {
+    setCursor(0, 1);
+    hoverTable("touch");
+    await pause();
+    assert(!document.querySelector("[data-table-edge]"), "touch must leave table editing to menus");
+    hoverTable();
+    const rows = () => document.querySelectorAll<HTMLButtonElement>('[data-table-edge="row"]');
+    await until(() => rows().length === 4, "all row boundaries");
+    assert(document.querySelectorAll('[data-table-edge="column"]').length === 4, "missing logical column boundaries");
+    rows()[1].click();
+    const target = editor.view.dom.querySelector("table")!;
+    assert(target.rows.length === 4 && !target.rows[1].textContent, "wrong row inserted");
+    assert(editor.state.selection.from === cellPos(0, 1) + 1, "selection moved into hovered table");
+    editor.commands.undo();
+    assert(target.rows.length === 3, "table insertion did not undo in one step");
+  }),
+  check("Reading mode and mobile layout suppress table edge controls", async () => {
+    for (const readOnly of [true, false]) {
+      await mount(readOnly, !readOnly);
+      hoverTable();
+      await pause();
+      assert(!document.querySelector("[data-table-edge]"), "unexpected insertion controls");
+    }
+  }),
   check("Right click targets the clicked table and row, not the old cursor", async () => {
     setCursor(0, 1); await open(4); await choose("Delete current row");
     assert(!editor.getText().includes("Alpha") && editor.getText().includes("Delta") && editor.getText().includes("Other"), "wrong row or table deleted");
