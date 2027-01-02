@@ -4,8 +4,8 @@ import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import { EditorState } from "@tiptap/pm/state";
 import { history, undo, redo } from "@tiptap/pm/history";
-import { ImageGallery, createImageGalleryCleanupPlugin } from "@edgeever/shared";
-import { createImageDragPlugin, imageDragKey, moveImage } from "./image-drag";
+import { ImageGallery, createImageGalleryCleanupPlugin, docToMarkdown, markdownToDoc } from "@edgeever/shared";
+import { createImageDragPlugin, imageDragKey, moveImage, pairImages } from "./image-drag";
 
 const schema = getSchema([StarterKit, Image.extend({ addAttributes() {
   return { ...this.parent(), width: { default: null }, alignment: { default: null } };
@@ -132,4 +132,92 @@ describe("dragging out of a two-image gallery (#728)", () => {
       expect(next.doc.eq(after)).toBe(true);
     });
   }
+});
+
+describe("dragging an image beside another one (#1409)", () => {
+  const editing = (...nodes) => EditorState.create({
+    doc: schema.nodes.doc.create(null, nodes),
+    plugins: [history(), createImageDragPlugin(), createImageGalleryCleanupPlugin()],
+  });
+  const pair = (before, from, target, right) => {
+    const tr = pairImages(before, from, target, right);
+    expect(tr).not.toBeNull();
+    const next = before.applyTransaction(tr).state;
+    next.doc.check();
+    return next;
+  };
+  const expectOneStepUndo = (before, after) => {
+    let next = after;
+    expect(undo(next, (tr) => { next = next.applyTransaction(tr).state; })).toBe(true);
+    expect(next.doc.eq(before.doc)).toBe(true);
+    expect(redo(next, (tr) => { next = next.applyTransaction(tr).state; })).toBe(true);
+    expect(next.doc.eq(after.doc)).toBe(true);
+  };
+
+  for (const [dragged, right, order] of [["B", true, "AB"], ["B", false, "BA"], ["A", true, "BA"], ["A", false, "AB"]]) {
+    test(`${dragged} dropped on the ${right ? "right" : "left"} becomes ${order} and keeps the text between`, () => {
+      const before = editing(paragraph("top"), image("A"), paragraph("keep"), image("B"), paragraph("end"));
+      const a = 5; const b = 12;
+      const [from, target] = dragged === "A" ? [a, b] : [b, a];
+      const nodes = { A: before.doc.nodeAt(a), B: before.doc.nodeAt(b) };
+      const after = pair(before, from, target, right);
+      const group = after.doc.child(dragged === "A" ? 2 : 1);
+      expect(group.attrs).toEqual({ layout: "2", fit: "height" });
+      // The same node instances prove that no attribute or resource changed.
+      expect([group.child(0), group.child(1)]).toEqual([...order].map((name) => nodes[name]));
+      expect(group.child(0)).toBe(nodes[order[0]]);
+      expect(sources(after.doc).sort()).toEqual(["A", "B"]);
+      expect(after.doc.textContent).toBe("topkeepend");
+      // The caret waits at the start of the paragraph below the pair.
+      expect(after.selection.empty && after.selection.$from.parentOffset === 0).toBe(true);
+      expect(after.doc.resolve(after.selection.$from.before()).nodeBefore).toBe(group);
+      expectOneStepUndo(before, after);
+    });
+  }
+  test("an image taken from a two-image gallery leaves its sibling standalone, in one undo step", () => {
+    const before = editing(gallery("A", "B"), paragraph("text"), image("C"));
+    const target = before.doc.content.size - 1;
+    const after = pair(before, 2, target, true);
+    expect(after.doc.toJSON().content.map((node) => node.type)).toEqual(["image", "paragraph", "edgeeverImageGallery", "paragraph"]);
+    expect(sources(after.doc)).toEqual(["A", "C", "B"]);
+    expectOneStepUndo(before, after);
+  });
+  test("the last image of a gallery leaves no empty shell", () => {
+    const before = EditorState.create({ doc: schema.nodes.doc.create(null, [gallery("A"), image("B")]), plugins: [history()] });
+    const after = pair(before, 1, 3, false);
+    expect(after.doc.childCount).toBe(2);
+    expect(sources(after.doc)).toEqual(["A", "B"]);
+  });
+  test("images in lists and quotes are neither sources nor targets", () => {
+    const wrap = { bulletList: (...nodes) => schema.nodes.bulletList.create(null, schema.nodes.listItem.create(null, nodes)),
+      blockquote: (...nodes) => schema.nodes.blockquote.create(null, nodes) };
+    for (const container of Object.values(wrap)) {
+      const before = editing(container(paragraph("step"), image("A"), image("B")), container(paragraph("x"), gallery("C", "D")), image("E"));
+      const at = {}; before.doc.descendants((node, pos) => { if (node.type.name === "image") at[node.attrs.src] = pos; });
+      for (const [from, target] of ["BA", "EA", "AE", "CE", "CA"]) expect(pairImages(before, at[from], at[target], true)).toBeNull();
+      // Reordering keeps working as before.
+      expect(moveImage(before, at.B, at.A)).not.toBeNull();
+    }
+  });
+  test("a pair survives an edit to the Markdown around it", () => {
+    const list = schema.nodes.bulletList.create(null, schema.nodes.listItem.create(null, paragraph("item")));
+    for (const blocks of [[paragraph("note")], [list, paragraph("note")], [schema.nodes.heading.create({ level: 2 }, schema.text("T")), paragraph("note")]]) {
+      const before = editing(...blocks, image("/a"), ...blocks, image("/b"), ...blocks);
+      const at = []; before.doc.descendants((node, pos) => { if (node.type.name === "image") at.push(pos); });
+      const doc = pair(before, at[1], at[0], true).doc.toJSON();
+      const back = markdownToDoc(docToMarkdown(doc).replace("note", "note edited"));
+      expect(back.content.map((node) => node.type)).toEqual(doc.content.map((node) => node.type));
+      const group = back.content.find((node) => node.type === "edgeeverImageGallery");
+      expect(group.attrs).toMatchObject({ layout: "2", fit: "height" });
+      expect(group.content.map((node) => node.attrs.src)).toEqual(["/a", "/b"]);
+      expect(JSON.stringify(back)).toContain("note edited");
+    }
+  });
+  test("never nests galleries or accepts self, text and invalid positions", () => {
+    const before = editing(gallery("A", "B"), paragraph("text"), image("C"));
+    const c = before.doc.content.size - 1;
+    for (const target of [1, 2, c, 5, -1, 999]) expect(pairImages(before, c, target, true)).toBeNull();
+    expect(pairImages(before, -1, c, true)).toBeNull();
+    expect(pairImages(before, 5, c, true)).toBeNull();
+  });
 });
