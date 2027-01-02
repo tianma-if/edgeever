@@ -1,5 +1,5 @@
 import type { Notebook } from "@edgeever/shared";
-import { importsIntoNotebook, IMPORT_DESTINATION_RESULT_KEY, type ImportFile, type ImportSourceFormat, type ImportIssue, type ImportNotebook, type ImportNoteResult, type ImportRunResult, type ImportSummary } from "@edgeever/shared/note-import/types";
+import { isLiteralNoteFile, importsIntoNotebook, IMPORT_DESTINATION_RESULT_KEY, type ImportFile, type ImportSourceFormat, type ImportIssue, type ImportNotebook, type ImportNoteResult, type ImportRunResult, type ImportSummary } from "@edgeever/shared/note-import/types";
 import type { ImportProgress } from "./execute";
 import type { BrowserImportReader } from "./browser-reader";
 import { api, createNoteImportClient } from "../api";
@@ -59,6 +59,13 @@ export class NoteImportController {
       ...(format && this.snapshot.phase === "idle" ? { format } : {}),
     });
     void this.refreshDestinations();
+  };
+  /** A second drop may reveal a running import but must never redirect it. */
+  openMarkdown = (notebookId: string, files?: File[]) => {
+    this.open("markdown", notebookId);
+    if (this.snapshot.phase === "idle" && files?.length) {
+      this.select(files.map(file => ({ file, path: file.name })), notebookId);
+    }
   };
   refreshDestinations = async () => {
     const request = ++this.destinationRequest;
@@ -120,7 +127,7 @@ export class NoteImportController {
     if (!files.length || this.snapshot.phase === "running" || this.snapshot.phase === "scanning") return;
     const generation = ++this.generation;
     const markdown = this.snapshot.format === "markdown";
-    if (markdown && !markdownFolderName && (files.length !== 1 || !isMarkdownFile(files[0]!.file))) {
+    if (markdown && !markdownFolderName && files.some(({ file }) => !isMarkdownFile(file) && !isLiteralNoteFile(file.name))) {
       this.rejectMarkdownSelection();
       return;
     }
@@ -128,6 +135,7 @@ export class NoteImportController {
     this.files = files;
     const options = {
       selectedSheets,
+      explicitTextFiles: markdown && !markdownFolderName,
       includeUnreferencedAttachments: this.snapshot.includeUnreferencedAttachments,
       skipInvalidEvernoteAttachments: this.snapshot.skipInvalidEvernoteAttachments,
       ...(markdown && keepMarkdownRoot ? { markdownRootName: markdownFolderName } : {}),

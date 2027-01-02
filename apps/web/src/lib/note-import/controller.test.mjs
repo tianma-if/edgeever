@@ -317,3 +317,32 @@ test("dismissal while restarting a finished import keeps the dialog closed", asy
     expect(controller.getSnapshot()).toMatchObject({ open: false, phase: "idle" });
   } finally { controller.dispose(); }
 });
+
+test("mixed Markdown file selection accepts supported sources and rejects the entire batch on an unsupported item", () => {
+  const controller = new NoteImportController(null, "http://import.test", () => "Owner", async () => {});
+  const entries = names => names.map(name => ({ path: name, file: new File(["Example"], name) }));
+  try {
+    controller.update({ open: true, format: "markdown", phase: "idle" });
+    controller.select(entries(["notes.md", "binary.exe"]), "target");
+    expect(controller.getSnapshot()).toMatchObject({ phase: "idle", error: "chooseSingleMarkdownSource" });
+    controller.select(entries(["notes.md", "other.markdown", "a.canvas", "b.base", "c.txt", "x.HTML", "y.htm"]), "target");
+    expect(controller.getSnapshot()).toMatchObject({ phase: "scanning", parentId: "target", error: undefined });
+    expect(controller.files.every(entry => entry.expandArchive === false)).toBe(true);
+  } finally { controller.dispose(); }
+});
+
+test("dropping external files on a notebook previews that destination without replacing an active task", () => {
+  const controller = new NoteImportController(null, "http://import.test", () => "Owner", async () => {});
+  const batch = ["a.md", "b.canvas", "c.base"].map(name => new File(["example"], name));
+  try {
+    controller.openMarkdown("target", batch);
+    expect(controller.getSnapshot()).toMatchObject({ phase: "scanning", format: "markdown", parentId: "target" });
+    expect(controller.files.map(entry => entry.file)).toEqual(batch);
+    for (const phase of ["scanning", "ready", "running", "finished"]) {
+      controller.update({ phase, open: false });
+      controller.openMarkdown("other", [new File(["x"], "other.md")]);
+      expect(controller.getSnapshot()).toMatchObject({ phase, open: true, parentId: "target" });
+      expect(controller.files.map(entry => entry.file)).toEqual(batch);
+    }
+  } finally { controller.dispose(); }
+});

@@ -2870,7 +2870,7 @@ export const enUS = {
     noFilteredDescription: "Try another filter or adjust your search keywords.",
     newMemo: "New note",
     dropMarkdownTitle: "Drop to create a note",
-    dropMarkdownDescription: "Supports one .md or .markdown file",
+    dropMarkdownDescription: "Drop one or more Markdown or text files",
     importMarkdownFailedTitle: "Could not import Markdown file",
     importMarkdownSingleFile: "Drag in one Markdown file at a time.",
     importMarkdownUnsupported: "Only .md and .markdown files are supported.",

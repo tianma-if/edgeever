@@ -2895,7 +2895,7 @@ export const ru = {
     noFilteredDescription: "Попробуйте другой фильтр или измените поисковый запрос.",
     newMemo: "Новая заметка",
     dropMarkdownTitle: "Перетащите, чтобы создать заметку",
-    dropMarkdownDescription: "Поддерживается один файл .md или .markdown",
+    dropMarkdownDescription: "Перетащите один или несколько файлов Markdown или текста",
     importMarkdownFailedTitle: "Не удалось импортировать файл Markdown",
     importMarkdownSingleFile: "Перетаскивайте по одному файлу Markdown за раз.",
     importMarkdownUnsupported: "Поддерживаются только файлы .md и .markdown.",

@@ -16,7 +16,7 @@ describe("getImportFileAccept", () => {
     expect(getImportFileAccept("flomo", macSafari)).toBe(".html,.htm,.zip");
     expect(getImportFileAccept("obsidian", macSafari)).toBe(".zip");
     expect(getImportFileAccept("docx", macSafari)).toBe(".docx");
-    expect(getImportFileAccept("markdown", macSafari)).toBe(".md,.markdown");
+    expect(getImportFileAccept("markdown", macSafari)).toBe(".md,.markdown,.canvas,.base,.txt,.json,.yaml,.yml,.toml,.html,.htm");
   });
 
   test("omits accept on iOS, iPadOS desktop mode, and Android for custom extension formats", () => {
@@ -45,7 +45,7 @@ describe("getImportFileAccept", () => {
       expect(getImportFileAccept("siyuan", env)).toBe(".md,.markdown,.zip");
       expect(getImportFileAccept("flomo", env)).toBe(".html,.htm,.zip");
       expect(getImportFileAccept("obsidian", env)).toBe(".zip");
-      expect(getImportFileAccept("markdown", env)).toBe(".md,.markdown");
+      expect(getImportFileAccept("markdown", env)).toBe(".md,.markdown,.canvas,.base,.txt,.json,.yaml,.yml,.toml,.html,.htm");
     }
   });
 

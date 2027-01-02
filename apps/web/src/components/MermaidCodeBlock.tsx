@@ -12,6 +12,8 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { FRONT_MATTER_LANGUAGE, normalizeCodeBlockTitle } from "@edgeever/shared";
+import { HTML_NOTE_LANGUAGE } from "@edgeever/shared/note-import/types";
+import { HtmlNotePreview } from "./HtmlNotePreview";
 import { CodeBlockHeading } from "./CodeBlockHeading";
 import { isAppleShortcutPlatform } from "@/lib/app-helpers";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -142,7 +144,8 @@ export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: Nod
   const collapseMinLines = useContext(CodeCollapseMinLinesContext);
   const [collapsed, setCollapsed] = useState(() => (allCodeBlocksCollapse ? allCodeBlocksCollapse.collapsed : defaultCollapsed));
   // shortcut: counts source lines, so a single very long wrapped line is not collapsible, upgrade to a scrollHeight probe if that matters.
-  const collapsible = !isMermaid && node.textContent.split("\n").length > collapseMinLines;
+  const htmlPreview = rawLanguage === HTML_NOTE_LANGUAGE && !isEditable;
+  const collapsible = !htmlPreview && !isMermaid && node.textContent.split("\n").length > collapseMinLines;
   // The rendered state, not the stored intent: a caret inside a collapsed block shows it
   // expanded, and the button has to describe and toggle what the reader actually sees.
   const isCollapsed = collapsible && collapsed && !caretInside;
@@ -591,8 +594,10 @@ export const MermaidCodeBlock = ({ editor, getPos, node, updateAttributes }: Nod
           )}
         </div>
       )}
+      {htmlPreview && <HtmlNotePreview source={node.textContent} />}
       <NodeViewContent
         className={isMermaid ? "edgeever-code-source edgeever-mermaid-source" : "edgeever-code-source"}
+        style={htmlPreview ? { display: "none" } : undefined}
         role="textbox"
         autoCapitalize="none"
         autoCorrect="off"

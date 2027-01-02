@@ -2884,7 +2884,7 @@ export const ja = {
     noFilteredDescription: "別の絞り込みを試すか、検索キーワードを調整してください。",
     newMemo: "新しいノート",
     dropMarkdownTitle: "ドロップしてノートを作成",
-    dropMarkdownDescription: "1 つの .md または .markdown ファイルに対応",
+    dropMarkdownDescription: "複数の Markdown・テキストファイルに対応",
     importMarkdownFailedTitle: "Markdown ファイルをインポートできませんでした",
     importMarkdownSingleFile: "Markdown ファイルは一度に 1 つだけドラッグしてください。",
     importMarkdownUnsupported: ".md と .markdown ファイルのみ対応しています。",

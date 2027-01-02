@@ -61,7 +61,7 @@ export const NotebookTreeItem = ({
   onCreateNotebook: (parentId?: string | null) => void;
   onRenameNotebook: (notebook: Notebook) => void;
   onCopyNotebookId: (id: string) => void;
-  onImportMarkdown: (notebookId: string) => void;
+  onImportMarkdown: (notebookId: string, files?: File[]) => void;
   onEditNotebookAppearance: (notebook: Notebook) => void;
   onToggleAllNotes: (notebook: Notebook) => void;
   onDeleteNotebook: (notebook: Notebook) => void;
@@ -136,10 +136,12 @@ export const NotebookTreeItem = ({
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
     onDragScroll(event);
 
-    if (hasMemoDragData(event.dataTransfer)) {
+    const files = Array.from(event.dataTransfer.types).includes("Files") && !hasNotebookDragData(event.dataTransfer)
+      && !hasMemoDragData(event.dataTransfer);
+    if (files || hasMemoDragData(event.dataTransfer)) {
       event.preventDefault();
       event.stopPropagation();
-      event.dataTransfer.dropEffect = "move";
+      event.dataTransfer.dropEffect = files ? "copy" : "move";
       setDropPosition("inside");
       scheduleDragExpand("inside");
       return;
@@ -172,6 +174,10 @@ export const NotebookTreeItem = ({
       return;
     }
 
+    if (!notebookId && event.dataTransfer.files?.length) {
+      onImportMarkdown(node.id, Array.from(event.dataTransfer.files));
+      return;
+    }
     if (!notebookId || notebookId === node.id) {
       return;
     }
