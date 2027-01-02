@@ -1,5 +1,5 @@
 import { getMemoDisplayTitle } from "@edgeever/shared/memo-title";
-import { publicShareMarkdown } from "@edgeever/shared/public-share-markdown";
+import { publicShareMarkdown, publicSharePlainText } from "@edgeever/shared/public-share-markdown";
 import {
   isLegacyShareToken,
   isResolvableMemoShareSegment,
@@ -173,8 +173,9 @@ export const renderPublicMemoSharePage = async (
   const rawUrl = `${shareOrigin}${publicNoteRawSharePath(target.segment)}`;
   const canonical = `${shareOrigin}${publicNoteSharePath(target.segment)}`;
 
-  if (prefersMarkdown(request.headers.get("accept"), target.markdown, locked)) {
-    const headers = pageHeaders("text/markdown; charset=utf-8");
+  const plainText = target.markdown && url.searchParams.get("format") === "text";
+  if (plainText || prefersMarkdown(request.headers.get("accept"), target.markdown, locked)) {
+    const headers = pageHeaders(plainText ? "text/plain; charset=utf-8" : "text/markdown; charset=utf-8");
     if (!row) {
       return new Response(request.method === "HEAD" ? null : PUBLIC_SHARE_MARKDOWN_NOT_FOUND, { status: 404, headers });
     }
@@ -184,10 +185,14 @@ export const renderPublicMemoSharePage = async (
     if (locked) {
       return new Response(request.method === "HEAD" ? null : PUBLIC_SHARE_MARKDOWN_PASSWORD, { status: 403, headers });
     }
+    const content = plainText ? publicSharePlainText(body) : publicShareMarkdown(row.title, body);
+    if (content === null) {
+      return new Response(request.method === "HEAD" ? null : "Expected a single plain text block.", { status: 422, headers });
+    }
     // The HTML shell below is not counted: a browser opening it counts once through the share API.
     if (request.method === "GET" && token) await recordMemoShareView(db, token);
     headers.set("Content-Disposition", "inline");
-    return new Response(request.method === "HEAD" ? null : publicShareMarkdown(row.title, body), { status: 200, headers });
+    return new Response(request.method === "HEAD" ? null : content, { status: 200, headers });
   }
 
   const noteTitle = readable ? getMemoDisplayTitle(row?.title, "").replace(/[\r\n]+/g, " ").trim() : "";

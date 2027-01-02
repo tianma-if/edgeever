@@ -3866,6 +3866,7 @@ export const de = {
     "open": "Freigegebene Notiz öffnen",
     "openMarkdown": ".md anzeigen",
     "markdownRawLabel": "Rohes Markdown",
+    "copyTextLink": "Link zum Klartext kopieren",
     "copyMarkdownLink": ".md-Link kopieren",
     "markdownHint": "Ideal als KI-Referenz oder zum Importieren in andere Apps",
     "markdownPasswordProtectedHint": "Mit Passwort nicht verfügbar",

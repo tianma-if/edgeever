@@ -392,3 +392,34 @@ describe("expiring and counted share pages", () => {
     }
   });
 });
+
+test("plain text links only unwrap a single block on an accessible share", async () => {
+  const sqlite = createDatabase();
+  const path = `/share/note/${token}/raw`;
+  const textPath = path + "?format=text";
+  const source = "name: '<script>hello</script>'\nurl: https://example.test/\n```\n";
+  const markdown = "````text\n" + source + "\n````";
+  const write = value => sqlite.query("UPDATE memo_contents SET content_markdown = ? WHERE memo_id = 'memo_source'").run(value);
+  try {
+    write(markdown);
+    const response = await render(sqlite, textPath);
+    expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await response.text()).toBe(source);
+    expect(await (await render(sqlite, path)).text()).toContain(markdown);
+    const head = await renderPublicMemoSharePage(new Request("https://note.example" + textPath, { method: "HEAD" }), dbOf(sqlite), async () => new Response(shell));
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+    for (const invalid of [markdown + "\n\nOther", markdown + "\n" + markdown, "# Heading", "```text\nopen"]) {
+      write(invalid);
+      expect((await render(sqlite, textPath)).status).toBe(422);
+    }
+    write(markdown);
+    sqlite.query("UPDATE memo_shares SET password_hash = 'hash'").run();
+    expect((await render(sqlite, textPath, "text/html")).status).toBe(403);
+    sqlite.query("UPDATE memo_shares SET expires_at = '2020-01-01T00:00:00.000Z'").run();
+    expect((await render(sqlite, textPath)).status).toBe(410);
+    sqlite.query("DELETE FROM memo_shares").run();
+    expect((await render(sqlite, textPath)).status).toBe(404);
+  } finally { sqlite.close(); }
+});

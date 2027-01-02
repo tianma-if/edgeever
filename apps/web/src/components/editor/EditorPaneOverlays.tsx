@@ -344,7 +344,7 @@ export const EditorPaneOverlays = ({
       {imgBedFailureDialog}
       {shareOpen && (
         <Suspense fallback={<DeferredToolLoading />}>
-          <ShareMemoDialog memoId={memo.id} open={shareOpen} onOpenChange={onShareOpenChange} />
+          <ShareMemoDialog memoId={memo.id} markdown={memo.contentMarkdown} open={shareOpen} onOpenChange={onShareOpenChange} />
         </Suspense>
       )}
       {connectorPushOpen && (
