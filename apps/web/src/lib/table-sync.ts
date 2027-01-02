@@ -166,7 +166,10 @@ export const materializeTableChanges = async (
     const base = await readLocal(memo.id);
     const since = base?.sharedTableRevision;
     const document = parseTableDocument(base?.contentMarkdown);
-    if (since == null || since > through || !document) {
+    const incompleteLocal =
+      (base?.tableRecordCount != null && document != null && document.records.length < base.tableRecordCount) ||
+      (Boolean(base?.tableTruncated) && (document?.records.length ?? 0) === 0);
+    if (since == null || since > through || !document || incompleteLocal) {
       results.push(await readSnapshot());
       continue;
     }
@@ -215,7 +218,11 @@ export const materializeTableChanges = async (
     if (table.records.length !== count) throw new Error("Shared table sync returned an incomplete revision");
     const { markdown, fallback } = buildTableDocumentMarkdown(table);
     const contentJson = markdownToDoc(fallback);
-    results.push({ ...change, tableRecords: undefined, memo: { ...memo, ...tableMemoContent(markdown, contentJson) } });
+    results.push({
+      ...change,
+      tableRecords: undefined,
+      memo: { ...memo, ...tableMemoContent(markdown, contentJson), tableTruncated: false },
+    });
   }
   return results;
 };

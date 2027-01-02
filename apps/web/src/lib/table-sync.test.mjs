@@ -379,3 +379,135 @@ test("materializeTableChanges falls back to paged snapshot reload when delta win
     Object.assign(api, original);
   }
 });
+
+test("materializeTableChanges hydrates compact local header bases instead of failing incremental row counts", async () => {
+  const original = {
+    tableRecordChanges: api.tableRecordChanges,
+    getMemo: api.getMemo,
+    queryTableRecords: api.queryTableRecords,
+  };
+  const header = {
+    schemaVersion: 2,
+    fields: [{ id: "name", name: "Name", type: "text" }],
+    views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+    records: [],
+  };
+  const makeRecords = (count, prefix = "v1") =>
+    Array.from({ length: count }, (_, idx) => ({ id: `r_${idx}`, cells: { name: `${prefix}_${idx}` } }));
+  const largeRecords = makeRecords(2001);
+  const smallRecords = makeRecords(3);
+  const makeMemo = (id, rev, doc, extra = {}) => ({
+    id,
+    notebookId: "nb_1",
+    title: `Table ${id}`,
+    excerpt: "",
+    tags: [],
+    isPinned: false,
+    isArchived: false,
+    isDeleted: false,
+    revision: rev,
+    sharedTableRevision: rev,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2027-01-02T00:00:00.000Z",
+    deletedAt: null,
+    contentJson: { type: "doc", content: [] },
+    contentMarkdown: serializeTableDocument(doc),
+    contentText: "",
+    contentHash: `h_${id}_${rev}`,
+    sourceMemoIds: [],
+    mergeSourceCount: 0,
+    mergedIntoMemoId: null,
+    ...extra,
+  });
+
+  try {
+    let deltaCalls = 0;
+    api.tableRecordChanges = async () => {
+      deltaCalls += 1;
+      return {
+        header,
+        recordCount: 2001,
+        next: null,
+        changes: [{ id: "r_0", cells: { name: "v2_0" }, position: 0, revision: 3, deleted: false }],
+      };
+    };
+    api.getMemo = async (memoId, options) => {
+      if (memoId === "large") {
+        if (!options?.compactTable) {
+          throw new ApiRequestError("Upgrade required", 409, "table_upgrade_required");
+        }
+        return { memo: makeMemo("large", 2, header, { tableRecordCount: 2001, tableTruncated: true }) };
+      }
+      return { memo: makeMemo("small", 2, { ...header, records: smallRecords }, { tableRecordCount: 3 }) };
+    };
+    api.queryTableRecords = async () => ({
+      revision: 2,
+      schemaRevision: 1,
+      header,
+      sourceRowCount: 2001,
+      records: largeRecords,
+      next: null,
+    });
+
+    const compactLarge = makeMemo("large", 1, header, { tableRecordCount: 2001, tableTruncated: true });
+    const compactSmall = makeMemo("small", 1, header, { tableRecordCount: 3, tableTruncated: true });
+    const localMap = new Map([
+      ["large", compactLarge],
+      ["small", compactSmall],
+    ]);
+
+    const hydrated = await materializeTableChanges(
+      [
+        {
+          entityType: "memo",
+          entityId: "large",
+          operation: "upsert",
+          cursor: 10,
+          changedAt: "2027-01-02T00:00:00.000Z",
+          tableRecords: true,
+          memo: makeMemo("large", 2, header, { tableRecordCount: 2001, tableTruncated: true }),
+        },
+        {
+          entityType: "memo",
+          entityId: "small",
+          operation: "upsert",
+          cursor: 11,
+          changedAt: "2027-01-02T00:00:00.000Z",
+          tableRecords: true,
+          memo: makeMemo("small", 2, header, { tableRecordCount: 3, tableTruncated: true }),
+        },
+      ],
+      async (id) => localMap.get(id),
+    );
+
+    expect(deltaCalls).toBe(0);
+    expect(parseTableDocument(hydrated[0].memo.contentMarkdown).records).toHaveLength(2001);
+    expect(hydrated[0].memo.tableTruncated).toBe(false);
+    expect(parseTableDocument(hydrated[1].memo.contentMarkdown).records).toHaveLength(3);
+
+    localMap.set("large", hydrated[0].memo);
+    const [incremental] = await materializeTableChanges(
+      [
+        {
+          entityType: "memo",
+          entityId: "large",
+          operation: "upsert",
+          cursor: 12,
+          changedAt: "2027-01-02T00:01:00.000Z",
+          tableRecords: true,
+          memo: makeMemo("large", 3, header, { tableRecordCount: 2001, tableTruncated: true }),
+        },
+      ],
+      async (id) => localMap.get(id),
+    );
+
+    expect(deltaCalls).toBe(1);
+    expect(incremental.memo.tableTruncated).toBe(false);
+    expect(parseTableDocument(incremental.memo.contentMarkdown).records[0]).toEqual({
+      id: "r_0",
+      cells: { name: "v2_0" },
+    });
+  } finally {
+    Object.assign(api, original);
+  }
+});

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createWhiteboardDocument, serializeWhiteboardDocument } from "@edgeever/shared";
+import {
+  createWhiteboardDocument,
+  parseTableDocument,
+  serializeTableDocument,
+  serializeWhiteboardDocument,
+} from "@edgeever/shared";
 import { NotebookNotEmptyError } from "./notebook-delete.ts";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 
@@ -48,7 +53,7 @@ const {
   hasLocalSyncCursorRewound,
   syncLocalMirror,
 } = await import("./local-mirror.ts");
-const { api } = await import("./api.ts");
+const { api, ApiRequestError } = await import("./api.ts");
 const { getCachedLocalResourceBytes } = await import("./local-resource-cache.ts");
 
 afterEach(async () => {
@@ -845,5 +850,185 @@ describe("local mirror", () => {
       "body-pinned",
       "untitled-body",
     ]);
+  });
+
+  test("hydrates compact-bootstrapped tables on the next row change instead of blocking sync", async () => {
+    const scope = createLocalDataScope("https://notes.example.org", "user-compact-table");
+    const header = {
+      schemaVersion: 2,
+      fields: [{ id: "name", name: "Name", type: "text" }],
+      views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+      records: [],
+    };
+    const makeRecords = (count, prefix = "init") =>
+      Array.from({ length: count }, (_, idx) => ({ id: `r_${idx}`, cells: { name: `${prefix}_${idx}` } }));
+    const largeInitial = makeRecords(2001);
+    const smallInitial = makeRecords(3);
+    const makeMemo = (id, rev, doc, extra = {}) => ({
+      id,
+      notebookId: "nb-1",
+      title: `Memo ${id}`,
+      excerpt: "",
+      tags: [],
+      isPinned: false,
+      isArchived: false,
+      isDeleted: false,
+      revision: rev,
+      createdAt: "2027-01-01T00:00:00.000Z",
+      updatedAt: "2027-01-02T00:00:00.000Z",
+      deletedAt: null,
+      contentJson: { type: "doc", content: [] },
+      contentMarkdown: serializeTableDocument(doc),
+      contentText: "",
+      contentHash: `hash-${id}-${rev}`,
+      sourceMemoIds: [],
+      mergeSourceCount: 0,
+      mergedIntoMemoId: null,
+      ...extra,
+    });
+
+    const originals = {
+      syncBootstrap: api.syncBootstrap,
+      syncChanges: api.syncChanges,
+      getMemo: api.getMemo,
+      queryTableRecords: api.queryTableRecords,
+      tableRecordChanges: api.tableRecordChanges,
+    };
+
+    let syncRound = 0;
+    let deltaCalls = 0;
+    let snapshotReads = 0;
+    try {
+      api.syncBootstrap = async (params) => {
+        if (!params?.tableRecords) {
+          throw new ApiRequestError("Upgrade required", 409, "table_upgrade_required");
+        }
+        return {
+          notebooks: [],
+          memos: [
+            makeMemo("tbl-large", 1, header, { sharedTableRevision: 1, tableRecordCount: 2001, tableTruncated: true }),
+            makeMemo("tbl-small", 1, header, { sharedTableRevision: 1, tableRecordCount: 3, tableTruncated: true }),
+            { ...makeMemo("note-1", 1, header), contentMarkdown: "Initial note", contentText: "Initial note" },
+          ],
+          snapshotCursor: 10,
+          syncIdentity: "ws-compact",
+          totalCount: 3,
+          nextAfterId: null,
+        };
+      };
+
+      api.getMemo = async (memoId, options) => {
+        snapshotReads += 1;
+        if (memoId === "tbl-large") {
+          if (!options?.compactTable) {
+            throw new ApiRequestError("Upgrade required", 409, "table_upgrade_required");
+          }
+          return {
+            memo: makeMemo("tbl-large", 2, header, { sharedTableRevision: 2, tableRecordCount: 2001, tableTruncated: true }),
+          };
+        }
+        return {
+          memo: makeMemo("tbl-small", 2, { ...header, records: smallInitial }, { sharedTableRevision: 2, tableRecordCount: 3 }),
+        };
+      };
+
+      api.queryTableRecords = async () => ({
+        revision: 2,
+        schemaRevision: 1,
+        header,
+        sourceRowCount: 2001,
+        records: largeInitial,
+        next: null,
+      });
+
+      api.tableRecordChanges = async () => {
+        deltaCalls += 1;
+        return {
+          header,
+          recordCount: 2001,
+          next: null,
+          changes: [{ id: "r_0", cells: { name: "edited_0" }, position: 0, revision: 3, deleted: false }],
+        };
+      };
+
+      api.syncChanges = async ({ cursor }) => {
+        syncRound += 1;
+        if (syncRound === 1 && cursor === 10) {
+          return {
+            changes: [
+              {
+                entityType: "memo",
+                entityId: "tbl-large",
+                operation: "upsert",
+                cursor: 11,
+                changedAt: "2027-01-02T01:00:00.000Z",
+                tableRecords: true,
+                memo: makeMemo("tbl-large", 2, header, { sharedTableRevision: 2, tableRecordCount: 2001, tableTruncated: true }),
+              },
+              {
+                entityType: "memo",
+                entityId: "tbl-small",
+                operation: "upsert",
+                cursor: 12,
+                changedAt: "2027-01-02T01:00:01.000Z",
+                tableRecords: true,
+                memo: makeMemo("tbl-small", 2, header, { sharedTableRevision: 2, tableRecordCount: 3, tableTruncated: true }),
+              },
+              {
+                entityType: "memo",
+                entityId: "note-1",
+                operation: "upsert",
+                cursor: 13,
+                changedAt: "2027-01-02T01:00:02.000Z",
+                memo: { ...makeMemo("note-1", 2, header), contentMarkdown: "Updated note", contentText: "Updated note" },
+              },
+            ],
+            cursor: 13,
+            hasMore: false,
+            serverCursor: 13,
+            syncIdentity: "ws-compact",
+          };
+        }
+        return {
+          changes: [
+            {
+              entityType: "memo",
+              entityId: "tbl-large",
+              operation: "upsert",
+              cursor: 14,
+              changedAt: "2027-01-02T02:00:00.000Z",
+              tableRecords: true,
+              memo: makeMemo("tbl-large", 3, header, { sharedTableRevision: 3, tableRecordCount: 2001, tableTruncated: true }),
+            },
+          ],
+          cursor: 14,
+          hasMore: false,
+          serverCursor: 14,
+          syncIdentity: "ws-compact",
+        };
+      };
+
+      expect(await syncLocalMirror(scope)).toEqual({ bootstrapped: true, changed: 3 });
+      expect(await syncLocalMirror(scope)).toEqual({ bootstrapped: false, changed: 3 });
+      expect((await localDb.syncMeta.get([scope, "cursor"]))?.value).toBe("13");
+      expect((await getLocalMemo(scope, "note-1"))?.contentMarkdown).toBe("Updated note");
+      expect(parseTableDocument((await getLocalMemo(scope, "tbl-large"))?.contentMarkdown)?.records).toHaveLength(2001);
+      expect(parseTableDocument((await getLocalMemo(scope, "tbl-small"))?.contentMarkdown)?.records).toHaveLength(3);
+      expect(deltaCalls).toBe(0);
+
+      const snapshotsBeforeIncremental = snapshotReads;
+      expect(await syncLocalMirror(scope)).toEqual({ bootstrapped: false, changed: 1 });
+      expect((await localDb.syncMeta.get([scope, "cursor"]))?.value).toBe("14");
+      expect(deltaCalls).toBe(1);
+      expect(snapshotReads).toBe(snapshotsBeforeIncremental);
+      const largeMemo = await getLocalMemo(scope, "tbl-large");
+      expect(largeMemo?.tableTruncated).toBe(false);
+      expect(parseTableDocument(largeMemo?.contentMarkdown)?.records[0]).toEqual({
+        id: "r_0",
+        cells: { name: "edited_0" },
+      });
+    } finally {
+      Object.assign(api, originals);
+    }
   });
 });
