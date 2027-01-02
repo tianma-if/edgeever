@@ -37,6 +37,7 @@ import { EDITOR_CONTENT_MAX_WIDTH } from "@/lib/workspace-ui";
 import { AttachmentTranscriptContext, type AttachmentTranscriptContextValue } from "./AttachmentTranscriptContext";
 import { DetailsRailTooltip } from "./DetailsRailTooltip";
 import { EditorMagazineHeader } from "./EditorMagazineHeader";
+import { MarkdownLivePreview } from "./MarkdownLivePreview";
 import type { MarkdownSourceEditorRef } from "./MarkdownSourceEditor";
 import { SelectionAiActions } from "./SelectionAiActions";
 import type { useAiBubbleMenu } from "./useAiBubbleMenu";
@@ -98,6 +99,7 @@ type EditorPaneCanvasProps = {
   noteSearchHighlightIndex: number;
   noteSearchHighlightRegex: boolean;
   markdownSource: string;
+  markdownPreviewOpen: boolean;
   onMarkdownSourceChange: (value: string) => void;
   onUploadMarkdownPasteFiles: (files: File[]) => Promise<string>;
   markdownTheme: ReturnType<typeof useMarkdownTheme>["markdownTheme"];
@@ -166,6 +168,7 @@ export const EditorPaneCanvas = ({
   noteSearchHighlightIndex,
   noteSearchHighlightRegex,
   markdownSource,
+  markdownPreviewOpen,
   onMarkdownSourceChange,
   onUploadMarkdownPasteFiles,
   markdownTheme,
@@ -268,7 +271,8 @@ export const EditorPaneCanvas = ({
               : undefined
           }
           className={cn(
-            "flex gap-8 transition-[padding] duration-200",
+            "flex transition-[padding] duration-200",
+            !markdownPreviewOpen && "gap-8",
             useMarkdownSourceEditor
               ? "h-full min-h-0 flex-1 items-stretch px-0 py-0"
               : cn("min-h-full items-start py-2", MEMO_EDITOR_READING_GUTTER_CLASS_NAME),
@@ -280,7 +284,7 @@ export const EditorPaneCanvas = ({
                 ? "w-full justify-center"
                 : "w-full",
           )}
-          style={(editorPaneTight || compactEditorReadingGutter) && !useMarkdownSourceEditor
+          style={markdownPreviewOpen || ((editorPaneTight || compactEditorReadingGutter) && !useMarkdownSourceEditor)
             ? { "--editor-reading-gutter": EDITOR_COMPACT_READING_GUTTER } as CSSProperties
             : undefined}
         >
@@ -431,6 +435,9 @@ export const EditorPaneCanvas = ({
               </div>
             )}
           </div>
+          {markdownPreviewOpen && (
+            <MarkdownLivePreview key={memo?.id} source={markdownSource} />
+          )}
           {!isMobileViewport && !useMobilePlainTextEditor && !useMarkdownSourceEditor && phonePreviewOpen && (
             <Suspense fallback={<DeferredToolLoading />}>
               <EditorPhonePreview

@@ -3208,6 +3208,7 @@ export const ru = {
     noteBodyAria: "Текст заметки",
     collapseDetails: "Свернуть блок",
     markdownSourceAria: "Исходная разметка Markdown",
+    markdownLivePreview: "Предпросмотр в реальном времени",
     richTableSourceProtection: "В этой ячейке таблицы есть оформление, которое Markdown не передаёт полностью. Последнее изменение не применено. Правьте структуру в визуальном режиме; текст вне ячейки по-прежнему можно править.",
     loading: "Загрузка",
     emptySelection: "Выберите или создайте заметку",

@@ -154,6 +154,7 @@ const RichEditorPane = ({
   const { title, tagsText } = memoFields;
 
   const saveStatus = useEditorSaveStatus();
+  const [markdownPreviewEnabled, setMarkdownPreviewEnabled] = useState(false);
   const [richTableEditBlocked, setRichTableEditBlocked] = useState(false);
   const [hydratedEditorMemoId, setHydratedEditorMemoId] = useState<string | null>(null);
   const [editorStateVersion, setEditorStateVersion] = useState(0);
@@ -673,6 +674,10 @@ const RichEditorPane = ({
     desktopFocusWidth,
     t,
   });
+  const markdownPreview = useMarkdownSourceEditor && prefs.isDesktopColumn && !prefs.isMobileViewport
+    && layout.editorColumnWidth > 0 && !chrome.editorPaneTight
+    ? { open: markdownPreviewEnabled, toggle: () => setMarkdownPreviewEnabled((open) => !open) }
+    : undefined;
   const currentMarkdownForAi = persistence.getCurrentMarkdownForAi();
 
   return (
@@ -834,6 +839,7 @@ const RichEditorPane = ({
           onDeleteMemo={() => void onDeleted(memo.id)}
           onSelectEditorView={shortcuts.selectEditorView}
           onMarkdownModeChange={mdMode.handleMarkdownModeChange}
+          markdownPreview={markdownPreview}
           onPickExternalLink={linkDialogs.openExternalLinkDialog}
           onPickNoteLink={linkInteractions.openNoteLinkPicker}
           onPickMathFormula={() => linkDialogs.openMathFormula()}
@@ -883,6 +889,7 @@ const RichEditorPane = ({
           noteSearchHighlightIndex={noteSearch.highlightIndex}
           noteSearchHighlightRegex={noteSearch.highlightRegex}
           markdownSource={mdMode.markdownSource}
+          markdownPreviewOpen={markdownPreview?.open ?? false}
           onMarkdownSourceChange={persistence.handleMarkdownSourceChange}
           onUploadMarkdownPasteFiles={upload.uploadMarkdownPasteFiles}
           markdownTheme={markdownTheme}

@@ -31,7 +31,7 @@ export const safeMarkdownPreview = (markdown: string) => getPurifier().sanitize(
   {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select"],
-    FORBID_ATTR: ["style", "id", "name"],
+    FORBID_ATTR: ["style", "id", "name", "contenteditable", "autofocus"],
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|[^:]*$)/i,
   },
 );

@@ -3403,6 +3403,7 @@ export const es = {
     "noteBodyAria": "Cuerpo de la nota",
     "collapseDetails": "Contraer bloque",
     "markdownSourceAria": "Código fuente Markdown",
+    "markdownLivePreview": "Vista previa en tiempo real",
     "richTableSourceProtection": "Esta celda de la tabla contiene contenido enriquecido que Markdown no puede representar por completo. El último cambio no se aplicó. Modifica esta estructura en la vista de texto enriquecido; el código fuente fuera de la celda sigue siendo editable.",
     "loading": "Cargando",
     "emptySelection": "Selecciona o crea una nota",
