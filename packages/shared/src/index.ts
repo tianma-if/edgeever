@@ -12,6 +12,7 @@ export * from "./ai-model-capabilities";
 export * from "./ai-models-dev";
 export * from "./ai-prompt-seeds";
 export * from "./ai-tag-suggestions";
+export * from "./ai-decision-model";
 export * from "./ai-selection";
 export * from "./attachment-kind";
 export * from "./attachment-metadata";
