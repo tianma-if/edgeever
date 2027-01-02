@@ -37,7 +37,7 @@
 EdgeEver là không gian làm việc ghi chú và cơ sở tri thức mã nguồn mở hiện đại. Dự án giữ nguyên quy trình làm việc ba khung kinh điển, hiệu suất cao (Cây thư mục · Danh sách ghi chú · Trình soạn thảo), đồng thời mang đến kiến trúc dữ liệu mở và khả năng tích hợp AI Agent liền mạch để bạn toàn quyền làm chủ dữ liệu và nâng cao năng suất thông minh.
 
 > [!TIP]
-> **[Sẵn sàng dùng ngay](https://app.edgeever.app/?ref=gh-readme-top)** — chỉ cần đăng nhập để đồng bộ tức thì trên không giới hạn thiết bị máy tính, di động và web, sẵn tự động cập nhật và sao lưu khôi phục đám mây.  
+> **[Sẵn sàng dùng ngay](https://app.edgeever.app/?ref=gh-readme-top)** — chỉ cần đăng nhập để đồng bộ tức thì trên máy tính, di động và web (2 thiết bị hoạt động trên gói Free, không giới hạn trên Pro / Ultra), sẵn tự động cập nhật và sao lưu khôi phục đám mây.  
 > 🎉 **Ưu đãi Năm Mới giảm 25%** (đến 15/01/2027): ~~$48~~ **$36/năm** ($3/tháng, thanh toán năm một lần **không tự động gia hạn** & hoàn tiền 100% trong 14 ngày) · [Xem bảng giá](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Thích tự lưu trữ?** Mã nguồn mở toàn ngăn xếp — triển khai trên tài khoản Cloudflare của bạn hoặc qua Docker trên VPS / NAS ([Hướng dẫn triển khai](#triển-khai)). Nếu EdgeEver hữu ích, hãy tặng dự án một ⭐ **Star**!

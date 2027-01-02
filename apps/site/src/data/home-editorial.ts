@@ -283,7 +283,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         badge: "开箱即用 · 零配置",
         tagline: "不想折腾 Cloudflare、绑卡开 R2、个人域名或 VPS？登录即享全端实时同步与稳定托管。",
         points: [
-          "1 分钟开通独立云端空间，全平台客户端不限设备实时同步",
+          "1 分钟开通独立云端空间，全平台实时同步（Free 支持 2 台在线设备，Pro 不限）",
           "Pro 10 GB / Ultra 50 GB 附件空间（单文件 1 GiB）与独立公开分享域",
           "云端防误删与时间点恢复，历史付费用户到期永不自动删数据",
           "绝不锁定数据，随时一键无损导出迁回自托管，直接支持开源持续维护",
@@ -490,7 +490,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         badge: "開箱即用 · 零設定",
         tagline: "不想折騰 Cloudflare、綁卡開 R2、個人網域或 VPS？登入即享全端即時同步與穩定託管。",
         points: [
-          "1 分鐘開通獨立雲端空間，全平台用戶端不限裝置即時同步",
+          "1 分鐘開通獨立雲端空間，全平台即時同步（Free 支援 2 台在線裝置，Pro 不限）",
           "Pro 10 GB / Ultra 50 GB 附件空間（單檔 1 GiB）與獨立公開分享網域",
           "雲端防誤刪與時間點恢復，歷史付費使用者到期永不自動刪資料",
           "絕不鎖定資料，隨時一鍵無損匯出遷回自託管，直接支持開源持續維護",
@@ -697,7 +697,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         badge: "Zero Setup · Managed",
         tagline: "Skip Cloudflare setup, R2 billing cards, custom domains, or VPS management—sign in and sync instantly.",
         points: [
-          "Private isolated workspace ready in ~1 minute across unlimited devices",
+          "Private isolated workspace ready in ~1 minute (2 active devices on Free, unlimited on Pro)",
           "10 GB (Pro) / 50 GB (Ultra) storage (1 GiB/file) & isolated public share domain",
           "Cloud recovery backups — paid users’ data is never auto-deleted after expiry",
           "Zero lock-in: export losslessly to self-hosting anytime while funding open source",
@@ -869,7 +869,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         badge: "Sin configuración · Gestionado",
         tagline: "Evita configurar Cloudflare, tarjeta para R2, dominios propios o VPS: inicia sesión y sincroniza al instante.",
         points: [
-          "Espacio privado aislado listo en 1 minuto en dispositivos ilimitados",
+          "Espacio privado aislado listo en 1 minuto (2 dispositivos activos en Free, ilimitados en Pro)",
           "10 GB (Pro) / 50 GB (Ultra) y dominio aislado para enlaces públicos",
           "Copias de recuperación en la nube: tus datos de pago nunca se borran al vencer",
           "Sin bloqueo: exporta y migra a autoalojamiento cuando quieras",
@@ -1037,7 +1037,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         badge: "Ohne Einrichtung · Managed",
         tagline: "Keine Cloudflare-Konfiguration, keine Karte für R2, keine eigene Domain oder VPS – einfach anmelden und starten.",
         points: [
-          "Isolierter privater Arbeitsbereich in 1 Minute auf unbegrenzten Geräten",
+          "Isolierter privater Arbeitsbereich in 1 Minute (2 aktive Geräte im Free-Tarif, unbegrenzt in Pro)",
           "10 GB (Pro) / 50 GB (Ultra) Speicher & isolierte Freigabe-Domain",
           "Verwaltete Cloud-Backups – Daten zahlender Nutzer werden nie gelöscht",
           "Kein Lock-in: jederzeit verlustfrei exportieren oder selbst hosten",
@@ -1205,7 +1205,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         badge: "Zéro configuration · Managé",
         tagline: "Sans configurer Cloudflare, carte R2, domaine ou VPS : connectez-vous et synchronisez immédiatement.",
         points: [
-          "Espace privé isolé prêt en 1 minute sur appareils illimités",
+          "Espace privé isolé prêt en 1 minute (2 appareils actifs en Free, illimités en Pro)",
           "10 Go (Pro) / 50 Go (Ultra) de stockage et domaine de partage isolé",
           "Sauvegardes managées — les données des abonnés ne sont jamais effacées",
           "Zéro verrouillage : exportez sans perte vers l’auto-hébergement à tout moment",
@@ -1373,7 +1373,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         badge: "設定不要 · マネージド",
         tagline: "Cloudflare の設定や R2 カード登録、独自ドメイン・VPS 管理は不要。ログインしてすぐ使えます。",
         points: [
-          "1 分で独立ワークスペースを開設、台数無制限で全端末即時同期",
+          "1 分で独立ワークスペースを開設、全端末即時同期（Free は同時 2 台、Pro は無制限）",
           "10 GB（Pro）/ 50 GB（Ultra）容量と独立した公開共有ドメイン",
           "クラウド復元バックアップ付き、有料ユーザーのデータは期限切れ後も自動削除なし",
           "ロックインなし：いつでもセルフホストへ移行可能、OSS 開発を直接支援",
@@ -1541,7 +1541,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         badge: "Zero konfiguracji · Zarządzany",
         tagline: "Bez konfiguracji Cloudflare, karty dla R2, własnej domeny ani VPS — zaloguj się i pisz od razu.",
         points: [
-          "Izolowana prywatna przestrzeń gotowa w minutę na dowolnej liczbie urządzeń",
+          "Izolowana prywatna przestrzeń gotowa w minutę (do 2 aktywnych urządzeń w Free, bez limitu w Pro)",
           "10 GB (Pro) / 50 GB (Ultra) przestrzeni i osobna domena udostępniania",
           "Kopie odzyskiwania w chmurze — dane płatnych kont nigdy nie są usuwane",
           "Brak blokady: wyeksportuj bezstratnie i przejdź na własny hosting w dowolnej chwili",
@@ -1709,7 +1709,7 @@ export const homeEditorialCopy: Record<SiteLocale, HomeEditorialCopy> = {
         badge: "Без настройки · Управляемый",
         tagline: "Без настройки Cloudflare, привязки карты к R2, своего домена и VPS — войдите и работайте сразу.",
         points: [
-          "Изолированное рабочее пространство за 1 минуту на любых устройствах",
+          "Изолированное пространство за 1 минуту (до 2 активных устройств в Free, без лимита в Pro)",
           "10 ГБ (Pro) / 50 ГБ (Ultra) хранилища и отдельный домен для публичных ссылок",
           "Управляемые бэкапы — данные платных пользователей никогда не удаляются",
           "Без привязки: выгрузите архив и перейдите на self-hosted в любой момент",

@@ -37,7 +37,7 @@
 EdgeEver is a modern, open-source notes and knowledge base workspace. It preserves the classic, high-efficiency three-pane productivity workflow (Tree View · Note List · Editor) while offering an open data architecture and seamless AI Agent integration for complete ownership and smart productivity.
 
 > [!TIP]
-> **[Ready out of the box](https://app.edgeever.app/?ref=gh-readme-top)** — sign in and get instant sync across unlimited desktop, mobile, and web devices, automatic updates, and cloud recovery backups.  
+> **[Ready out of the box](https://app.edgeever.app/?ref=gh-readme-top)** — sign in and get instant sync across desktop, mobile, and web (2 active devices on Free, unlimited on Pro / Ultra), automatic updates, and cloud recovery backups.  
 > 🎉 **New Year Early-Bird 25% Off** (through Jan 15, 2027): ~~$48~~ **$36/yr** ($3/mo, one-time annual pass with **zero auto-renewal** & 14-day full refund) · [View Pricing](https://edgeever.org/en/pricing/?ref=gh-readme-top)
 >
 > **Prefer to self-host?** Fully open source — deploy on your own Cloudflare account or VPS / NAS via Docker ([Deployment Guide](#deployment)). If EdgeEver is useful to you, consider giving it a ⭐ **Star**!

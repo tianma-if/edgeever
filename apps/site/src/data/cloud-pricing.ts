@@ -17,6 +17,8 @@ export interface CloudPlanQuotas {
   maxDbBytes: number;
   maxUploadBytes: number;
   maxUsers: number;
+  maxActiveDevices: number | null;
+  maxApiTokens: number | null;
   backupRetentionDays: number;
   allowPublicSharing: boolean;
   allowCustomDomain: boolean;
@@ -76,6 +78,8 @@ export const BASE_CLOUD_PLANS: Record<CloudPlanCode, CloudPlanSnapshot> = {
       maxDbBytes: 30 * MIB,
       maxUploadBytes: 20 * MIB,
       maxUsers: 1,
+      maxActiveDevices: 2,
+      maxApiTokens: 1,
       backupRetentionDays: 0,
       allowPublicSharing: false,
       allowCustomDomain: false,
@@ -100,6 +104,8 @@ export const BASE_CLOUD_PLANS: Record<CloudPlanCode, CloudPlanSnapshot> = {
       maxDbBytes: 1 * GIB,
       maxUploadBytes: 1 * GIB,
       maxUsers: 1,
+      maxActiveDevices: null,
+      maxApiTokens: null,
       backupRetentionDays: 14,
       allowPublicSharing: true,
       allowCustomDomain: false,
@@ -124,6 +130,8 @@ export const BASE_CLOUD_PLANS: Record<CloudPlanCode, CloudPlanSnapshot> = {
       maxDbBytes: 2 * GIB,
       maxUploadBytes: 1 * GIB,
       maxUsers: 1,
+      maxActiveDevices: null,
+      maxApiTokens: null,
       backupRetentionDays: 30,
       allowPublicSharing: true,
       allowCustomDomain: true,
@@ -475,7 +483,7 @@ export function buildPricingMetaDescription(
     const promoSummary = activePromo
       ? `${formatPromoTag(activePromo, "zh-CN")}${activePromo.endsAt ? `（至 ${formatPromoDate(activePromo.endsAt, "zh-CN").replace(/\u2011/g, "-")}）` : ""}Pro ${proCny.currentFormatted}/年（原价 ${proCny.originalFormatted}）、Ultra ${ultraCny.currentFormatted}/年（原价 ${ultraCny.originalFormatted}）`
       : `Pro ${proCny.currentFormatted}/年、Ultra ${ultraCny.currentFormatted}/年`;
-    return `EdgeEver 开源自托管 100% 免费，官方托管云现已正式上线：新用户享永久 Free 免费版（150 MiB 存储），${promoSummary}，一次性按年买断不自动续费，不限设备同步，14 天无理由全额退款。`;
+    return `EdgeEver 开源自托管 100% 免费，官方托管云现已正式上线：新用户享永久 Free 免费版（150 MiB 存储、支持 2 台设备同时在线），${promoSummary}，付费方案不限设备同步，一次性按年买断不自动续费，14 天无理由全额退款。`;
   }
 
   const proUsd = computeEffectivePlanPrice(pro, "USD", activePromo);
