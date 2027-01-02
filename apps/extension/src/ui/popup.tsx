@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
-import { Bookmark, Check, FileText, LoaderCircle, LockKeyhole, Settings, SquareDashedMousePointer } from "lucide-react";
+import { Bookmark, Check, FileText, LoaderCircle, LockKeyhole, Settings, SquareDashedMousePointer, Table2 } from "lucide-react";
+import {
+  DEFAULT_BOOKMARK_TABLE_SETTINGS,
+  getBookmarkTableSettings,
+  type BookmarkTableSettings,
+  type SavedBookmarkTableRow,
+} from "../bookmark-table-sync";
 import { getSettings, type ExtensionSettings, type SavedClip } from "../extension";
 import { captureCurrentPage, startRegionClip } from "../popup";
 import { t } from "../i18n";
+import { BookmarkRowEditor } from "./bookmark-row-editor";
 import { Button, Status, type Feedback } from "./primitives";
 import { ClipEditor } from "./clip-editor";
 
@@ -11,7 +18,9 @@ type PopupActionKey = ExtensionSettings["defaultCaptureMode"] | "region";
 
 export function Popup({ initialClip }: { initialClip?: SavedClip }) {
   const [clip, setClip] = useState(initialClip);
+  const [bookmarkRow, setBookmarkRow] = useState<SavedBookmarkTableRow | undefined>(undefined);
   const [settings, setSettings] = useState<ExtensionSettings | null>(null);
+  const [btSettings, setBtSettings] = useState<BookmarkTableSettings>(DEFAULT_BOOKMARK_TABLE_SETTINGS);
   const [mode, setMode] = useState<CaptureMode | null>(null);
   const [busy, setBusy] = useState(false);
   const [activeAction, setActiveAction] = useState<PopupActionKey | null>(null);
@@ -30,7 +39,17 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
   }, []);
   useEffect(() => {
     let active = true;
-    void getSettings().then(value => { if (active) setSettings(value); }).catch(error => { if (active) setFeedback({ message: error instanceof Error ? error.message : t("saveFailed"), kind: "error" }); });
+    void Promise.all([
+      getSettings(),
+      getBookmarkTableSettings().catch(() => DEFAULT_BOOKMARK_TABLE_SETTINGS),
+    ]).then(([value, btValue]) => {
+      if (active) {
+        setSettings(value);
+        setBtSettings(btValue);
+      }
+    }).catch(error => {
+      if (active) setFeedback({ message: error instanceof Error ? error.message : t("saveFailed"), kind: "error" });
+    });
     if (!initialClip) void chrome.runtime.sendMessage({ type: "getCurrentPageCaptureMode" }).then((value: CaptureMode | undefined) => { if (active) setMode(value ?? { kind: "unknown" }); }).catch(() => { if (active) setMode({ kind: "unknown" }); });
     return () => { active = false; };
   }, [initialClip]);
@@ -46,12 +65,18 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
     if (!settings || busy || mode?.kind === "unavailable") return;
     setBusy(true);
     setActiveAction(action);
-    setFeedback({ message: action === "bookmark" ? t("savingBookmark") : t("readingAndSaving") });
+    setFeedback({
+      message: action === "bookmark"
+        ? t(btSettings.enabled ? "savingToBookmarkTable" : "savingLinkOnly")
+        : t("readingAndSaving"),
+    });
     setImageUpdate(null);
     setClip(undefined);
+    setBookmarkRow(undefined);
     try {
       const result = await captureCurrentPage(settings, action);
       setClip(result.clip);
+      setBookmarkRow(result.bookmarkRow);
       setFeedback({ message: result.message, kind: "success" });
     }
     catch (error) { setFeedback({ message: error instanceof Error ? error.message : t("saveFailed"), kind: "error" }); }
@@ -76,8 +101,8 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
     },
     bookmark: {
       id: "save-bookmark",
-      icon: Bookmark,
-      title: t("saveBookmark"),
+      icon: btSettings.enabled ? Table2 : Bookmark,
+      title: t(btSettings.enabled ? "saveToBookmarkTable" : "saveLinkOnly"),
       run: () => void save("bookmark"),
     },
     region: {
@@ -169,6 +194,8 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
     )
   );
 
+  const hasSavedItem = Boolean(clip || bookmarkRow);
+
   return <main className={initialClip ? "min-h-screen bg-card text-foreground" : "w-[320px] bg-card text-foreground"}>
     <header className="flex items-center gap-2 border-b border-border/80 px-3.5 py-2.5">
       <img src="/icons/icon-32.png" width={20} height={20} alt="" className="size-5 shrink-0 rounded-[5px]" />
@@ -186,8 +213,8 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
       <Button id="settings" variant="ghost" size="icon-sm" className="ms-auto size-7 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" title={t("pluginSettings")} aria-label={t("pluginSettings")}
         onClick={() => void chrome.runtime.openOptionsPage()}><Settings aria-hidden="true" className="size-[15px]" /></Button>
     </header>
-    {!clip && menuActions}
-    <div className={statusMessage || isUnconfigured ? `${clip ? "border-b" : "border-t"} border-border/80 px-3.5 py-2.5 ${statusKind === "error" ? "bg-rose-50/75 dark:bg-rose-950/45" : "bg-muted/45"}` : "sr-only"}>
+    {!hasSavedItem && menuActions}
+    <div className={statusMessage || isUnconfigured ? `${hasSavedItem ? "border-b" : "border-t"} border-border/80 px-3.5 py-2.5 ${statusKind === "error" ? "bg-rose-50/75 dark:bg-rose-950/45" : "bg-muted/45"}` : "sr-only"}>
       <Status kind={statusKind} message={statusMessage} busy={busy} className="mt-0" />
       {needsSettingsAction ? (
         <div className={statusMessage ? "mt-2" : ""}>
@@ -207,6 +234,9 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
     {settings && clip && (clip.instanceUrl === settings.instanceUrl
       ? <ClipEditor key={clip.memoId} clip={clip} settings={settings} />
       : <div className="px-3.5 py-3"><Status message={t("clipInstanceChanged")} kind="error" className="mt-0" /></div>)}
-    {clip && compactActions}
+    {settings && bookmarkRow && (bookmarkRow.instanceUrl === settings.instanceUrl
+      ? <BookmarkRowEditor key={bookmarkRow.recordId} row={bookmarkRow} />
+      : <div className="px-3.5 py-3"><Status message={t("clipInstanceChanged")} kind="error" className="mt-0" /></div>)}
+    {hasSavedItem && compactActions}
   </main>;
 }

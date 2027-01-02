@@ -936,5 +936,86 @@
   },
   "storageQuotaExceededError": {
     "message": "Osiągnięto limit miejsca. Zwolnij miejsce lub ulepsz plan."
+  },
+  "saveLinkOnly": {
+    "message": "Zapisz link"
+  },
+  "savingLinkOnly": {
+    "message": "Zapisywanie linku…"
+  },
+  "saveToBookmarkTable": {
+    "message": "Zapisz w tabeli zakładek"
+  },
+  "savingToBookmarkTable": {
+    "message": "Zapisywanie w tabeli zakładek…"
+  },
+  "savedToBookmarkTableToast": {
+    "message": "Zapisano w tabeli zakładek."
+  },
+  "updatedInBookmarkTableToast": {
+    "message": "Zaktualizowano w tabeli zakładek."
+  },
+  "openBookmarkTable": {
+    "message": "Otwórz tabelę zakładek"
+  },
+  "bookmarkRowCategory": {
+    "message": "Kategoria"
+  },
+  "bookmarkRowSummary": {
+    "message": "Notatka"
+  },
+  "bookmarkRowSummaryPlaceholder": {
+    "message": "Krótka notatka (opcjonalnie)…"
+  },
+  "bookmarkAiExhaustedInline": {
+    "message": "Brak kredytów AI — sklasyfikowano według reguł lokalnych."
+  },
+  "bookmarkGetAiCredits": {
+    "message": "Kup kredyty AI"
+  },
+  "bookmarkTableSectionTitle": {
+    "message": "Tabela wielowymiarowa zakładek"
+  },
+  "bookmarkTableSectionDesc": {
+    "message": "Gromadź szybkie linki i zakładki przeglądarki w jednej uporządkowanej tabeli zamiast pojedynczych notatek."
+  },
+  "bookmarkTableEnableLabel": {
+    "message": "Włącz tabelę zakładek"
+  },
+  "bookmarkTableEnableHint": {
+    "message": "Zmienia przycisk w oknie na „Zapisz w tabeli zakładek” i tworzy tabelę z widokami w domyślnym notatniku."
+  },
+  "bookmarkTableReadyStatus": {
+    "message": "Tabela zakładek jest gotowa."
+  },
+  "bookmarkBrowserSyncLabel": {
+    "message": "Automatyczna synchronizacja zakładek przeglądarki"
+  },
+  "bookmarkBrowserSyncHint": {
+    "message": "Importuje zakładki i odzwierciedla dodawanie, przenoszenie oraz usuwanie (wiersze zapisane z okna rozszerzenia są chronione)."
+  },
+  "bookmarkPermissionDenied": {
+    "message": "Nie przyznano uprawnień do zakładek przeglądarki."
+  },
+  "bookmarkSyncNow": {
+    "message": "Synchronizuj teraz"
+  },
+  "bookmarkSyncing": {
+    "message": "Synchronizowanie zakładek…"
+  },
+  "bookmarkSyncSummary": {
+    "message": "Zsynchronizowano $1 zakładek (+$2 dodano, $3 zmieniono, -$4 usunięto)"
+  },
+  "bookmarkCloudAiLabel": {
+    "message": "Automatyczna kategoryzacja AI nowych zakładek"
+  },
+  "bookmarkCloudAiHint": {
+    "message": "Używa kredytów AI EdgeEver Cloud (1 kredyt za zakładkę) do nadawania kategorii i krótkiego opisu."
+  },
+  "bookmarkCloudAiCreditsBadge": {
+    "message": "Pozostało $1 pkt"
+  },
+  "bookmarkCloudAiSelfHostedHint": {
+    "message": "Wbudowana kategoryzacja AI wymaga kredytów EdgeEver Cloud. W wersji self-hosted połącz lokalnego agenta AI przez EdgeEver MCP."
   }
 }

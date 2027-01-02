@@ -14,6 +14,7 @@ describe("extension manifests", () => {
       const manifest = buildExtensionManifest(target, extensionPackage.version);
       expect(manifest.version).toBe(extensionPackage.version);
       expect(manifest.permissions).toEqual(["activeTab", "contextMenus", "scripting", "storage", "declarativeNetRequestWithHostAccess"]);
+      expect(manifest.optional_permissions).toEqual(["bookmarks"]);
       expect(manifest.host_permissions).toEqual([
         "https://*.doubanio.com/*",
         "https://mmbiz.qpic.cn/*",

@@ -1,11 +1,24 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink, RefreshCw } from "lucide-react";
+import {
+  fetchCloudAiCreditsStatus,
+  type CloudAiCreditsStatus,
+} from "../bookmark-cloud-ai";
+import {
+  DEFAULT_BOOKMARK_TABLE_SETTINGS,
+  getBookmarkSyncLocalState,
+  getBookmarkTableSettings,
+  saveBookmarkTableSettings,
+  type BookmarkSyncLocalState,
+  type BookmarkTableSettings,
+} from "../bookmark-table-sync";
 import {
   DEFAULT_SETTINGS,
   getInstancePermissionPattern,
   getSettings,
   listNotebooks,
   normalizeInstanceUrl,
+  requestInstancePermission,
   saveSettings,
   testConnection,
   type ExtensionSettings,
@@ -64,16 +77,42 @@ export function Options() {
   const [prefFeedback, setPrefFeedback] = useState<Feedback>({ message: "" });
   const [copyFeedback, setCopyFeedback] = useState<Feedback>({ message: "" });
 
+  const [btSettings, setBtSettings] = useState<BookmarkTableSettings>(DEFAULT_BOOKMARK_TABLE_SETTINGS);
+  const [btSyncState, setBtSyncState] = useState<BookmarkSyncLocalState | null>(null);
+  const [btBusy, setBtBusy] = useState(false);
+  const [btFeedback, setBtFeedback] = useState<Feedback>({ message: "" });
+  const [cloudAiStatus, setCloudAiStatus] = useState<CloudAiCreditsStatus | null>(null);
+
   const isConnected = Boolean(savedSettings.instanceUrl.trim() && savedSettings.token.trim());
   const effectiveInstanceUrl = resolveEffectiveInstanceUrl({ useSelfHosted, customInstanceUrl });
   const tokenSettingsUrl = getApiTokensUrl(effectiveInstanceUrl);
 
+  async function refreshCloudAiAndSyncState(activeSettings: ExtensionSettings, activeBt: BookmarkTableSettings) {
+    if (!activeSettings.instanceUrl.trim() || !activeSettings.token.trim()) {
+      setCloudAiStatus(null);
+      setBtSyncState(null);
+      return;
+    }
+    const [aiStat, syncStat] = await Promise.all([
+      fetchCloudAiCreditsStatus(activeSettings),
+      activeBt.tableMemoId
+        ? getBookmarkSyncLocalState(activeSettings.instanceUrl, activeBt.tableMemoId)
+        : Promise.resolve(null),
+    ]);
+    setCloudAiStatus(aiStat);
+    setBtSyncState(syncStat);
+  }
+
   useEffect(() => {
     let active = true;
-    void getSettings().then(async value => {
+    void Promise.all([
+      getSettings(),
+      getBookmarkTableSettings().catch(() => DEFAULT_BOOKMARK_TABLE_SETTINGS),
+    ]).then(async ([value, btValue]) => {
       if (!active) return;
       const selfHosted = isSelfHostedInstanceUrl(value.instanceUrl);
       setSavedSettings(value);
+      setBtSettings(btValue);
       setUseSelfHosted(selfHosted);
       setCustomInstanceUrl(selfHosted ? value.instanceUrl : "");
       setToken(value.token);
@@ -82,6 +121,7 @@ export function Options() {
       const [info, preloaded] = await Promise.all([
         getDiagnosticInfo(value),
         preloadNotebooksIfPermitted(value),
+        refreshCloudAiAndSyncState(value, btValue),
       ]);
       if (!active) return;
       setDiagnostics(info);
@@ -159,6 +199,7 @@ export function Options() {
       }
       setFeedback({ message: t("settingsSaved"), kind: "success" });
       setDiagnostics(await getDiagnosticInfo(next));
+      await refreshCloudAiAndSyncState(next, btSettings);
     } catch (error) {
       setFeedback({ message: error instanceof Error ? error.message : t("settingsSaveFailed"), kind: "error" });
     } finally {
@@ -197,6 +238,146 @@ export function Options() {
     } catch (error) {
       setPrefFeedback({ message: error instanceof Error ? error.message : t("settingsSaveFailed"), kind: "error" });
     }
+  }
+
+  async function toggleBookmarkTableEnabled() {
+    if (!ready || btBusy || !isConnected) return;
+    setBtBusy(true);
+    setBtFeedback({ message: "" });
+    try {
+      if (!btSettings.enabled) {
+        await requestInstancePermission(savedSettings.instanceUrl);
+        const res = await chrome.runtime.sendMessage({ type: "ensureBookmarkTable" }) as {
+          ok?: boolean;
+          btSettings?: BookmarkTableSettings;
+          message?: string;
+        };
+        if (!res?.ok || !res.btSettings) {
+          throw new Error(res?.message || t("settingsSaveFailed"));
+        }
+        setBtSettings(res.btSettings);
+        await refreshCloudAiAndSyncState(savedSettings, res.btSettings);
+        setBtFeedback({ message: t("bookmarkTableReadyStatus"), kind: "success" });
+      } else {
+        const next: BookmarkTableSettings = {
+          ...btSettings,
+          enabled: false,
+          browserSyncEnabled: false,
+        };
+        await saveBookmarkTableSettings(next);
+        setBtSettings(next);
+        setBtFeedback({ message: t("settingsSaved"), kind: "success" });
+      }
+    } catch (error) {
+      setBtFeedback({ message: error instanceof Error ? error.message : t("settingsSaveFailed"), kind: "error" });
+    } finally {
+      setBtBusy(false);
+    }
+  }
+
+  async function toggleBrowserBookmarkMirrorSync() {
+    if (!ready || btBusy || !isConnected || !btSettings.enabled) return;
+    setBtBusy(true);
+    setBtFeedback({ message: "" });
+    try {
+      if (!btSettings.browserSyncEnabled) {
+        // Request optional "bookmarks" permission synchronously inside the user click gesture
+        const alreadyHasBookmarks = typeof chrome.permissions?.contains === "function"
+          ? await chrome.permissions.contains({ permissions: ["bookmarks"] }).catch(() => false)
+          : false;
+        if (!alreadyHasBookmarks) {
+          const granted = await chrome.permissions.request({ permissions: ["bookmarks"] });
+          if (!granted) {
+            setBtFeedback({ message: t("bookmarkPermissionDenied"), kind: "error" });
+            return;
+          }
+        }
+        await requestInstancePermission(savedSettings.instanceUrl);
+        const next: BookmarkTableSettings = { ...btSettings, browserSyncEnabled: true };
+        await saveBookmarkTableSettings(next);
+        setBtSettings(next);
+        setBtFeedback({ message: t("bookmarkSyncing") });
+        const syncRes = await chrome.runtime.sendMessage({ type: "syncBookmarkTableNow" }) as {
+          ok?: boolean;
+          tableMemoId?: string;
+          stats?: { totalBrowserBookmarks: number; added: number; updated: number; removed: number };
+          error?: { code: string; message: string };
+          message?: string;
+        };
+        const latestBt = await getBookmarkTableSettings();
+        setBtSettings(latestBt);
+        await refreshCloudAiAndSyncState(savedSettings, latestBt);
+        if (!syncRes?.ok) {
+          throw new Error(syncRes?.error?.message || syncRes?.message || t("saveFailed"));
+        }
+        if (syncRes.stats) {
+          setBtFeedback({
+            message: t("bookmarkSyncSummary", [
+              String(syncRes.stats.totalBrowserBookmarks),
+              String(syncRes.stats.added),
+              String(syncRes.stats.updated),
+              String(syncRes.stats.removed),
+            ]),
+            kind: "success",
+          });
+        }
+      } else {
+        const next: BookmarkTableSettings = { ...btSettings, browserSyncEnabled: false };
+        await saveBookmarkTableSettings(next);
+        setBtSettings(next);
+        setBtFeedback({ message: t("settingsSaved"), kind: "success" });
+      }
+    } catch (error) {
+      setBtFeedback({ message: error instanceof Error ? error.message : t("saveFailed"), kind: "error" });
+    } finally {
+      setBtBusy(false);
+    }
+  }
+
+  async function runManualBookmarkSync() {
+    if (!ready || btBusy || !isConnected || !btSettings.enabled || !btSettings.browserSyncEnabled) return;
+    setBtBusy(true);
+    setBtFeedback({ message: t("bookmarkSyncing") });
+    try {
+      const syncRes = await chrome.runtime.sendMessage({ type: "syncBookmarkTableNow" }) as {
+        ok?: boolean;
+        stats?: { totalBrowserBookmarks: number; added: number; updated: number; removed: number };
+        error?: { code: string; message: string };
+        message?: string;
+      };
+      const latestBt = await getBookmarkTableSettings();
+      setBtSettings(latestBt);
+      await refreshCloudAiAndSyncState(savedSettings, latestBt);
+      if (!syncRes?.ok) {
+        throw new Error(syncRes?.error?.message || syncRes?.message || t("saveFailed"));
+      }
+      if (syncRes.stats) {
+        setBtFeedback({
+          message: t("bookmarkSyncSummary", [
+            String(syncRes.stats.totalBrowserBookmarks),
+            String(syncRes.stats.added),
+            String(syncRes.stats.updated),
+            String(syncRes.stats.removed),
+          ]),
+          kind: "success",
+        });
+      }
+    } catch (error) {
+      setBtFeedback({ message: error instanceof Error ? error.message : t("saveFailed"), kind: "error" });
+    } finally {
+      setBtBusy(false);
+    }
+  }
+
+  async function toggleBookmarkCloudAi() {
+    if (!ready || btBusy || !btSettings.enabled || !cloudAiStatus?.supported) return;
+    const next: BookmarkTableSettings = {
+      ...btSettings,
+      cloudAiEnabled: !btSettings.cloudAiEnabled,
+    };
+    setBtSettings(next);
+    await saveBookmarkTableSettings(next);
+    setBtFeedback({ message: t("settingsSaved"), kind: "success" });
   }
 
   async function copy() {
@@ -352,11 +533,167 @@ export function Options() {
             onChange={event => void updatePreference("defaultCaptureMode", event.target.value as ExtensionSettings["defaultCaptureMode"])}
           >
             <option value="clip">{t("saveCurrentPage")}</option>
-            <option value="bookmark">{t("saveBookmark")}</option>
+            <option value="bookmark">{t(btSettings.enabled ? "saveToBookmarkTable" : "saveLinkOnly")}</option>
           </select>
         </label>
       </fieldset>
       <Status {...prefFeedback} id="preferences-status" />
+    </section>
+
+    <section aria-labelledby="bookmark-table-title" className="mt-4 rounded-xl border border-border bg-card p-4 sm:p-[22px]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="bookmark-table-title" className="text-sm font-semibold text-foreground">{t("bookmarkTableSectionTitle")}</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("bookmarkTableSectionDesc")}</p>
+        </div>
+        {isConnected && btSettings.enabled && btSettings.tableMemoId && (
+          <a
+            id="options-open-bookmark-table"
+            href={`${normalizeInstanceUrl(savedSettings.instanceUrl)}/?memo=${encodeURIComponent(btSettings.tableMemoId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline decoration-border underline-offset-4 transition hover:text-foreground"
+          >
+            <span>{t("openBookmarkTable")}</span>
+            <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+          </a>
+        )}
+      </div>
+
+      <div className="mt-4 space-y-4 border-t border-border/70 pt-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[13px] font-semibold text-foreground">{t("bookmarkTableEnableLabel")}</div>
+            <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{t("bookmarkTableEnableHint")}</p>
+          </div>
+          <button
+            id="bookmark-table-enable-toggle"
+            type="button"
+            role="switch"
+            aria-checked={btSettings.enabled}
+            disabled={!ready || busy || btBusy || !isConnected}
+            onClick={() => void toggleBookmarkTableEnabled()}
+            className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50 ${
+              btSettings.enabled ? "border-foreground bg-foreground" : "border-border bg-muted"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none block size-3.5 rounded-full bg-card transition-transform ${
+                btSettings.enabled ? "translate-x-[18px]" : "translate-x-[2px] ring-1 ring-border/70"
+              }`}
+            />
+          </button>
+        </div>
+
+        {btSettings.enabled && (
+          <>
+            <div className="flex items-start justify-between gap-3 border-t border-border/60 pt-3.5">
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold text-foreground">{t("bookmarkBrowserSyncLabel")}</div>
+                <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{t("bookmarkBrowserSyncHint")}</p>
+                {btSettings.browserSyncEnabled && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button
+                      id="bookmark-sync-now"
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={btBusy || !isConnected}
+                      onClick={() => void runManualBookmarkSync()}
+                      className="h-7 gap-1.5 px-2.5 text-xs"
+                    >
+                      <RefreshCw aria-hidden="true" className={`size-3 ${btBusy ? "animate-spin" : ""}`} />
+                      <span>{t("bookmarkSyncNow")}</span>
+                    </Button>
+                    {btSyncState?.lastSyncSummary && (
+                      <span className="text-[11.5px] text-muted-foreground">
+                        {t("bookmarkSyncSummary", [
+                          String(btSyncState.lastSyncSummary.totalBrowserBookmarks),
+                          String(btSyncState.lastSyncSummary.added),
+                          String(btSyncState.lastSyncSummary.updated),
+                          String(btSyncState.lastSyncSummary.removed),
+                        ])}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              <button
+                id="bookmark-browser-sync-toggle"
+                type="button"
+                role="switch"
+                aria-checked={btSettings.browserSyncEnabled}
+                disabled={!ready || busy || btBusy || !isConnected}
+                onClick={() => void toggleBrowserBookmarkMirrorSync()}
+                className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50 ${
+                  btSettings.browserSyncEnabled ? "border-foreground bg-foreground" : "border-border bg-muted"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none block size-3.5 rounded-full bg-card transition-transform ${
+                    btSettings.browserSyncEnabled ? "translate-x-[18px]" : "translate-x-[2px] ring-1 ring-border/70"
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="flex items-start justify-between gap-3 border-t border-border/60 pt-3.5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13px] font-semibold text-foreground">{t("bookmarkCloudAiLabel")}</span>
+                  {cloudAiStatus?.supported && (
+                    <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground">
+                      {t("bookmarkCloudAiCreditsBadge", String(cloudAiStatus.balance))}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                  {cloudAiStatus && !cloudAiStatus.supported && cloudAiStatus.reason === "self_hosted_or_unavailable"
+                    ? t("bookmarkCloudAiSelfHostedHint")
+                    : t("bookmarkCloudAiHint")}
+                </p>
+                {cloudAiStatus?.supported && (
+                  <a
+                    id="bookmark-buy-ai-credits"
+                    href={cloudAiStatus.upgradeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline decoration-border underline-offset-4 transition hover:text-foreground"
+                  >
+                    <span>{t("bookmarkGetAiCredits")}</span>
+                    <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+                  </a>
+                )}
+              </div>
+              <button
+                id="bookmark-cloud-ai-toggle"
+                type="button"
+                role="switch"
+                aria-checked={Boolean(cloudAiStatus?.supported && btSettings.cloudAiEnabled)}
+                disabled={!ready || busy || btBusy || !isConnected || !cloudAiStatus?.supported}
+                onClick={() => void toggleBookmarkCloudAi()}
+                className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50 ${
+                  cloudAiStatus?.supported && btSettings.cloudAiEnabled
+                    ? "border-foreground bg-foreground"
+                    : "border-border bg-muted"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none block size-3.5 rounded-full bg-card transition-transform ${
+                    cloudAiStatus?.supported && btSettings.cloudAiEnabled
+                      ? "translate-x-[18px]"
+                      : "translate-x-[2px] ring-1 ring-border/70"
+                  }`}
+                />
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+      <Status {...btFeedback} id="bookmark-table-status" busy={btBusy} />
     </section>
 
     <section aria-labelledby="platforms-title" className="mt-6">

@@ -352,3 +352,143 @@ test("bookmarks store only tab metadata and keep URL punctuation in a Markdown a
     expect(bookmarkMemo({ url })).toBeNull();
   }
 });
+
+test("linkCardMemo formats an EdgeEver rich bookmark card and safely encodes parentheses in URLs", async () => {
+  const { linkCardMemo } = await import("./src/bookmark");
+  const card = linkCardMemo({
+    title: "  React [Docs] \n Hook ",
+    url: "https://example.org/a_(b)?q=1&n=2#section",
+  });
+  expect(card).toEqual({
+    title: "React [Docs] Hook",
+    contentMarkdown: '[React \\[Docs\\] Hook](https://example.org/a_%28b%29?q=1&n=2#section "edgeever-bookmark-card")',
+    tags: ["web-clip", "bookmark"],
+  });
+});
+
+test("popup switches secondary action between saveLinkOnly and saveToBookmarkTable and renders BookmarkRowEditor", async () => {
+  const { parseHTML } = await import("linkedom");
+  const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
+  window.document.oninput = null;
+  const globals = {
+    window,
+    document: window.document,
+    Node: window.Node,
+    Element: window.Element,
+    HTMLElement: window.HTMLElement,
+    MutationObserver: window.MutationObserver,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const originals = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, writable: true, configurable: true });
+
+  const { act, createElement } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { Popup } = await import("./src/ui/popup.tsx");
+  let root;
+  const sentMessages = [];
+  try {
+    // 1. Default mode: disabled bookmark table -> shows saveLinkOnly
+    await withChrome({
+      storage: { local: { get: async () => settings } },
+      permissions: { request: async () => true },
+      runtime: {
+        getManifest: () => ({ background: { service_worker: "assets/background.js" } }),
+        sendMessage: async (msg) => msg.type === "getCurrentPageCaptureMode" ? { kind: "page" } : { ok: true },
+        onMessage: { addListener: () => {}, removeListener: () => {} },
+      },
+    }, async () => {
+      await act(async () => {
+        root = createRoot(window.document.getElementById("root"));
+        root.render(createElement(Popup));
+      });
+      expect(window.document.getElementById("save-bookmark").textContent).toBe("saveLinkOnly");
+      await act(async () => root.unmount());
+      root = null;
+    });
+
+    // 2. Enabled bookmark table mode -> shows saveToBookmarkTable and mounts BookmarkRowEditor after save
+    await withChrome({
+      storage: {
+        local: {
+          get: async (query) => query === "bookmarkTableSettings"
+            ? {
+                bookmarkTableSettings: {
+                  enabled: true,
+                  tableMemoId: "memo_bm_table",
+                  notebookId: "inbox",
+                  browserSyncEnabled: true,
+                  cloudAiEnabled: false,
+                },
+              }
+            : settings,
+        },
+      },
+      permissions: { request: async () => true },
+      runtime: {
+        getManifest: () => ({ background: { service_worker: "assets/background.js" } }),
+        sendMessage: async (msg) => {
+          sentMessages.push(msg);
+          if (msg.type === "getCurrentPageCaptureMode") return { kind: "page" };
+          if (msg.type === "saveBookmark") {
+            return {
+              ok: true,
+              message: "savedToBookmarkTableToast",
+              bookmarkRow: {
+                kind: "bookmark-table-row",
+                tableMemoId: "memo_bm_table",
+                notebookId: "inbox",
+                recordId: "bm_row_1",
+                title: "EdgeEver Docs",
+                url: "https://edgeever.org/docs",
+                categoryKey: "docs",
+                summary: "",
+                instanceUrl: settings.instanceUrl,
+                isNew: true,
+              },
+            };
+          }
+          return { ok: true };
+        },
+        onMessage: { addListener: () => {}, removeListener: () => {} },
+      },
+    }, async () => {
+      await act(async () => {
+        root = createRoot(window.document.getElementById("root"));
+        root.render(createElement(Popup));
+      });
+      const saveBmBtn = window.document.getElementById("save-bookmark");
+      expect(saveBmBtn.textContent).toBe("saveToBookmarkTable");
+
+      await act(async () => {
+        saveBmBtn.dispatchEvent(new window.Event("click", { bubbles: true }));
+      });
+      expect(window.document.getElementById("bookmark-row-category").value).toBe("docs");
+
+      // Edit category and submit row update
+      const catSelect = window.document.getElementById("bookmark-row-category");
+      catSelect.querySelector('option[value="ai"]').selected = true;
+      await act(async () => {
+        catSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
+      });
+      await act(async () => {
+        window.document.querySelector("form").dispatchEvent(
+          new window.Event("submit", { bubbles: true, cancelable: true }),
+        );
+      });
+      expect(sentMessages.at(-1)).toEqual({
+        type: "updateBookmarkTableRow",
+        tableMemoId: "memo_bm_table",
+        recordId: "bm_row_1",
+        categoryKey: "ai",
+        summary: "",
+      });
+    });
+  } finally {
+    if (root) await act(async () => root.unmount());
+    for (const [key, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});

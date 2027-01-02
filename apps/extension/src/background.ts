@@ -6,6 +6,12 @@ import { type GithubRepoFacts } from "./github-repo";
 import { t } from "./i18n";
 import { PLATFORM_MENUS, platformTarget, socialPlatform } from "./platform-clip";
 import { VIDEO_DOCUMENT_PATTERNS } from "./video/patterns";
+import {
+  handleEnsureBookmarkTableMessage,
+  handleManualBookmarkTableSyncMessage,
+  handleUpdateBookmarkTableRowMessage,
+  registerBookmarkDaemonLifecycle,
+} from "./background/bookmark-daemon";
 import { saveDownloadedImage, saveImageFromMenu } from "./background/image-archive";
 import {
   createMemo,
@@ -201,6 +207,7 @@ const createClipMenus = () => {
 chrome.runtime.onInstalled.addListener(() => {
   registerClipMenus();
 });
+registerBookmarkDaemonLifecycle();
 
 chrome.contextMenus?.onClicked.addListener((info: { menuItemId?: string | number; srcUrl?: string; pageUrl?: string; frameUrl?: string; linkUrl?: string; frameId?: number; selectionText?: string }, tab?: { id?: number; url?: string; title?: string }) => {
   if (PLATFORM_MENUS.some((menu) => menu.id === info.menuItemId)) {
@@ -495,7 +502,51 @@ chrome.runtime.onMessage.addListener((message: { type?: string; instanceUrl?: st
 
   if (message.type === "saveBookmark" && _sender.url === chrome.runtime.getURL("popup.html") && message.instanceUrl) {
     void saveBookmark(message.instanceUrl).then(
-      clip => sendResponse({ ok: true, clip }),
+      outcome => sendResponse(
+        outcome.kind === "bookmark-table-row"
+          ? { ok: true, bookmarkRow: outcome.bookmarkRow, message: outcome.message }
+          : { ok: true, clip: outcome.clip, message: outcome.message },
+      ),
+      error => sendResponse({ ok: false, message: describeSaveError(error) }),
+    );
+    return true;
+  }
+
+  if (message.type === "ensureBookmarkTable" && _sender.id === chrome.runtime.id) {
+    const forceCreateNew = Boolean((message as { forceCreateNew?: boolean }).forceCreateNew);
+    void handleEnsureBookmarkTableMessage({ forceCreateNew }).then(
+      result => sendResponse(result),
+      error => sendResponse({ ok: false, message: describeSaveError(error) }),
+    );
+    return true;
+  }
+
+  if (message.type === "syncBookmarkTableNow" && _sender.id === chrome.runtime.id) {
+    void handleManualBookmarkTableSyncMessage().then(
+      result => sendResponse(result),
+      error => sendResponse({ ok: false, message: describeSaveError(error) }),
+    );
+    return true;
+  }
+
+  if (message.type === "updateBookmarkTableRow" && _sender.id === chrome.runtime.id) {
+    const payload = message as {
+      tableMemoId?: string;
+      recordId?: string;
+      categoryKey?: import("./bookmark").BookmarkCategoryKey;
+      summary?: string;
+    };
+    if (!payload.tableMemoId || !payload.recordId || !payload.categoryKey) {
+      sendResponse({ ok: false, message: t("saveFailed") });
+      return false;
+    }
+    void handleUpdateBookmarkTableRowMessage({
+      tableMemoId: payload.tableMemoId,
+      recordId: payload.recordId,
+      categoryKey: payload.categoryKey,
+      summary: typeof payload.summary === "string" ? payload.summary : "",
+    }).then(
+      result => sendResponse(result),
       error => sendResponse({ ok: false, message: describeSaveError(error) }),
     );
     return true;

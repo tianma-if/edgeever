@@ -936,5 +936,86 @@
   },
   "storageQuotaExceededError": {
     "message": "Storage quota reached. Free up space or upgrade your plan."
+  },
+  "saveLinkOnly": {
+    "message": "Save link"
+  },
+  "savingLinkOnly": {
+    "message": "Saving link…"
+  },
+  "saveToBookmarkTable": {
+    "message": "Save to bookmark table"
+  },
+  "savingToBookmarkTable": {
+    "message": "Saving to bookmark table…"
+  },
+  "savedToBookmarkTableToast": {
+    "message": "Saved to your bookmark table."
+  },
+  "updatedInBookmarkTableToast": {
+    "message": "Updated in your bookmark table."
+  },
+  "openBookmarkTable": {
+    "message": "Open bookmark table"
+  },
+  "bookmarkRowCategory": {
+    "message": "Category"
+  },
+  "bookmarkRowSummary": {
+    "message": "Notes"
+  },
+  "bookmarkRowSummaryPlaceholder": {
+    "message": "Optional brief note…"
+  },
+  "bookmarkAiExhaustedInline": {
+    "message": "Cloud AI credits reached 0; saved with local rule category."
+  },
+  "bookmarkGetAiCredits": {
+    "message": "Get AI credits"
+  },
+  "bookmarkTableSectionTitle": {
+    "message": "Bookmark multi-dimensional table"
+  },
+  "bookmarkTableSectionDesc": {
+    "message": "Consolidate quick links and browser bookmarks into one structured table note instead of scattered single-link notes."
+  },
+  "bookmarkTableEnableLabel": {
+    "message": "Enable bookmark table"
+  },
+  "bookmarkTableEnableHint": {
+    "message": "Upgrades the popup link action to “Save to bookmark table” and creates a structured multi-view table in your default notebook."
+  },
+  "bookmarkTableReadyStatus": {
+    "message": "Bookmark table is ready."
+  },
+  "bookmarkBrowserSyncLabel": {
+    "message": "Mirror browser bookmarks automatically"
+  },
+  "bookmarkBrowserSyncHint": {
+    "message": "Imports existing browser bookmarks and mirrors new, moved, or deleted browser bookmarks (rows saved directly via the popup are preserved)."
+  },
+  "bookmarkPermissionDenied": {
+    "message": "Browser bookmarks permission was not granted."
+  },
+  "bookmarkSyncNow": {
+    "message": "Sync now"
+  },
+  "bookmarkSyncing": {
+    "message": "Syncing browser bookmarks…"
+  },
+  "bookmarkSyncSummary": {
+    "message": "$1 bookmarks mirrored (+$2 added, $3 updated, -$4 removed)"
+  },
+  "bookmarkCloudAiLabel": {
+    "message": "AI auto-categorize new bookmarks"
+  },
+  "bookmarkCloudAiHint": {
+    "message": "Uses EdgeEver Cloud managed AI credits (1 credit per classified bookmark) to assign categories and concise summaries."
+  },
+  "bookmarkCloudAiCreditsBadge": {
+    "message": "$1 credits left"
+  },
+  "bookmarkCloudAiSelfHostedHint": {
+    "message": "Built-in one-click AI categorization requires EdgeEver Cloud AI credits. For self-hosted or custom models, connect a local AI Agent via EdgeEver MCP."
   }
 }

@@ -936,5 +936,86 @@
   },
   "storageQuotaExceededError": {
     "message": "ストレージ上限に達しました。空き容量を確保するかプランをアップグレードしてください。"
+  },
+  "saveLinkOnly": {
+    "message": "リンクのみ保存"
+  },
+  "savingLinkOnly": {
+    "message": "リンクを保存中…"
+  },
+  "saveToBookmarkTable": {
+    "message": "ブックマーク表に保存"
+  },
+  "savingToBookmarkTable": {
+    "message": "ブックマーク表に保存中…"
+  },
+  "savedToBookmarkTableToast": {
+    "message": "ブックマーク表に保存しました。"
+  },
+  "updatedInBookmarkTableToast": {
+    "message": "ブックマーク表の項目を更新しました。"
+  },
+  "openBookmarkTable": {
+    "message": "ブックマーク表を開く"
+  },
+  "bookmarkRowCategory": {
+    "message": "カテゴリ"
+  },
+  "bookmarkRowSummary": {
+    "message": "メモ"
+  },
+  "bookmarkRowSummaryPlaceholder": {
+    "message": "簡単なメモを入力（任意）…"
+  },
+  "bookmarkAiExhaustedInline": {
+    "message": "AI クレジット残高が 0 のため、ローカルルールで分類しました。"
+  },
+  "bookmarkGetAiCredits": {
+    "message": "AI クレジットを取得"
+  },
+  "bookmarkTableSectionTitle": {
+    "message": "ブックマーク多次元テーブル"
+  },
+  "bookmarkTableSectionDesc": {
+    "message": "保存したリンクとブラウザのブックマークを 1 つの構造化テーブルノートに集約します。"
+  },
+  "bookmarkTableEnableLabel": {
+    "message": "ブックマーク表を有効にする"
+  },
+  "bookmarkTableEnableHint": {
+    "message": "ポップアップのボタンが「ブックマーク表に保存」に切り替わり、既定のノートブックに専用テーブルを作成します。"
+  },
+  "bookmarkTableReadyStatus": {
+    "message": "ブックマーク表の準備ができました。"
+  },
+  "bookmarkBrowserSyncLabel": {
+    "message": "ブラウザのブックマークを自動ミラー同期"
+  },
+  "bookmarkBrowserSyncHint": {
+    "message": "既存のブックマークを取り込み、追加・移動・削除を自動反映します（ポップアップから直接保存した行は保持されます）。"
+  },
+  "bookmarkPermissionDenied": {
+    "message": "ブックマークの読み取り権限が許可されませんでした。"
+  },
+  "bookmarkSyncNow": {
+    "message": "今すぐ同期"
+  },
+  "bookmarkSyncing": {
+    "message": "ブックマークを同期しています…"
+  },
+  "bookmarkSyncSummary": {
+    "message": "$1 件を同期（追加 $2、更新 $3、削除 $4）"
+  },
+  "bookmarkCloudAiLabel": {
+    "message": "新しいブックマークを AI で自動分類"
+  },
+  "bookmarkCloudAiHint": {
+    "message": "EdgeEver Cloud の AI クレジット（1 件につき 1 点）を使用してカテゴリと要約を自動生成します。"
+  },
+  "bookmarkCloudAiCreditsBadge": {
+    "message": "残り $1 点"
+  },
+  "bookmarkCloudAiSelfHostedHint": {
+    "message": "ワンクリック AI 自動分類は EdgeEver Cloud のホスト型クレジット機能です。セルフホスト環境では EdgeEver MCP 経由でローカル AI エージェントを接続して整理してください。"
   }
 }

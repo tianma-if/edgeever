@@ -1,4 +1,9 @@
-import { bookmarkMemo } from "../bookmark";
+import { linkCardMemo } from "../bookmark";
+import {
+  getBookmarkTableSettings,
+  saveTabToBookmarkTable,
+  type SavedBookmarkTableRow,
+} from "../bookmark-table-sync";
 import { clipMemoTitle } from "../clip-title";
 import { ClipperError, clipperErrorMessage, needsClipperSettings } from "../clipper-errors";
 import {
@@ -182,30 +187,63 @@ export const savedClip = (
 ): SavedClip | undefined =>
   memoId ? { memoId, notebookId, tags, instanceUrl: settings.instanceUrl } : undefined;
 
-export const saveBookmark = async (instanceUrl: string) => {
+export type BookmarkSaveOutcome =
+  | { kind: "clip"; clip: SavedClip | undefined; message: string }
+  | { kind: "bookmark-table-row"; bookmarkRow: SavedBookmarkTableRow; message: string };
+
+export const saveBookmark = async (instanceUrl: string): Promise<BookmarkSaveOutcome> => {
   // Chrome closes the popup during its prompt. Start the request in the same
   // user gesture and retain the tab and settings from before the decision.
   const worker = bookmarkPermissionInBackground();
-  const [[tab], settings, hadAccess] = await Promise.all([
+  const [[tab], settings, btSettings, hadAccess] = await Promise.all([
     chrome.tabs.query({ active: true, currentWindow: true }),
     getSettings(),
+    getBookmarkTableSettings(),
     worker ? chrome.permissions.contains({ origins: [getInstancePermissionPattern(instanceUrl)] }) : true,
     worker ? requestInstancePermission(instanceUrl) : undefined,
   ]);
   if (!tab?.id) throw new Error(t("currentPageNotFound"));
   if (settings.instanceUrl !== instanceUrl) throw new Error(t("clipInstanceChanged"));
-  if (hadAccess) return createBookmarkMemo(settings, tab);
 
-  const clip = await createBookmarkMemo(settings, tab).catch(async error => {
+  const executeSave = async (): Promise<BookmarkSaveOutcome> => {
+    if (btSettings.enabled) {
+      const bookmarkRow = await saveTabToBookmarkTable({
+        settings,
+        btSettings,
+        tab,
+      });
+      return {
+        kind: "bookmark-table-row",
+        bookmarkRow,
+        message: t(bookmarkRow.isNew ? "savedToBookmarkTableToast" : "updatedInBookmarkTableToast"),
+      };
+    }
+    const clip = await createBookmarkMemo(settings, tab);
+    return {
+      kind: "clip",
+      clip,
+      message: t("savedToEdgeEver"),
+    };
+  };
+
+  if (hadAccess) return executeSave();
+
+  const outcome = await executeSave().catch(async error => {
     await showFeedback(tab.id, 0, describeSaveError(error), "error");
     throw error;
   });
-  await showFeedback(tab.id, 0, t("savedToEdgeEver"), "success", clip);
-  return clip;
+  await showFeedback(
+    tab.id,
+    0,
+    outcome.message,
+    "success",
+    outcome.kind === "clip" ? outcome.clip : undefined,
+  );
+  return outcome;
 };
 
 const createBookmarkMemo = async (settings: ExtensionSettings, tab: { title?: string; url?: string }) => {
-  const bookmark = bookmarkMemo(tab);
+  const bookmark = linkCardMemo(tab);
   if (!bookmark) throw new Error(t("pageCaptureUnavailable"));
   const notebookId = await notebookForClip(settings);
   const created = await edgeEverRequest<{ memo: CreatedClipMemo }>(settings, "/api/v1/memos", {

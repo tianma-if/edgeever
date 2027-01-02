@@ -10,6 +10,7 @@
     "128": "icons/icon-128.png"
   },
   "permissions": ["activeTab", "contextMenus", "scripting", "storage", "declarativeNetRequestWithHostAccess"],
+  "optional_permissions": ["bookmarks"],
   "host_permissions": ["https://*.doubanio.com/*", "https://mmbiz.qpic.cn/*", "https://cdnfile.sspai.com/*", "https://cdn.bsky.app/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*", "http://localhost/*", "http://127.0.0.1/*"],
   "action": {

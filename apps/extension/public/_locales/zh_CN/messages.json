@@ -936,5 +936,86 @@
   },
   "storageQuotaExceededError": {
     "message": "存储空间已达上限，请清理回收站或升级方案。"
+  },
+  "saveLinkOnly": {
+    "message": "仅存链接"
+  },
+  "savingLinkOnly": {
+    "message": "正在保存链接…"
+  },
+  "saveToBookmarkTable": {
+    "message": "存入书签表"
+  },
+  "savingToBookmarkTable": {
+    "message": "正在存入书签多维表格…"
+  },
+  "savedToBookmarkTableToast": {
+    "message": "已存入书签多维表格。"
+  },
+  "updatedInBookmarkTableToast": {
+    "message": "已在书签多维表格中更新。"
+  },
+  "openBookmarkTable": {
+    "message": "打开书签表"
+  },
+  "bookmarkRowCategory": {
+    "message": "分类"
+  },
+  "bookmarkRowSummary": {
+    "message": "备注"
+  },
+  "bookmarkRowSummaryPlaceholder": {
+    "message": "选填一句话用途或备注…"
+  },
+  "bookmarkAiExhaustedInline": {
+    "message": "官方 AI 点数已用完，本次按本地规则归类入表。"
+  },
+  "bookmarkGetAiCredits": {
+    "message": "单独购买 / 获取 AI 点数"
+  },
+  "bookmarkTableSectionTitle": {
+    "message": "书签多维表格"
+  },
+  "bookmarkTableSectionDesc": {
+    "message": "将随手收藏的网址与浏览器书签统一沉淀进一张多视图多维表格笔记，告别零散的单行链接笔记。"
+  },
+  "bookmarkTableEnableLabel": {
+    "message": "启用书签多维表格"
+  },
+  "bookmarkTableEnableHint": {
+    "message": "开启后弹窗按钮升级为「存入书签表」，并在默认笔记本中自动维护一张带分类看板的书签多维表格。"
+  },
+  "bookmarkTableReadyStatus": {
+    "message": "书签多维表格已就绪。"
+  },
+  "bookmarkBrowserSyncLabel": {
+    "message": "自动镜像同步浏览器书签"
+  },
+  "bookmarkBrowserSyncHint": {
+    "message": "首次开启自动导入历史书签，并在浏览器新增、改名、移目录或删除书签时自动镜像同步（通过弹窗「存入书签表」单独保存的记录不会被误删）。"
+  },
+  "bookmarkPermissionDenied": {
+    "message": "未获得浏览器书签读取权限，无法开启自动同步。"
+  },
+  "bookmarkSyncNow": {
+    "message": "立即同步"
+  },
+  "bookmarkSyncing": {
+    "message": "正在同步浏览器书签…"
+  },
+  "bookmarkSyncSummary": {
+    "message": "已镜像 $1 条书签（新增 $2，更新 $3，移除 $4）"
+  },
+  "bookmarkCloudAiLabel": {
+    "message": "AI 自动归纳新增书签"
+  },
+  "bookmarkCloudAiHint": {
+    "message": "使用 EdgeEver Cloud 官方托管 AI 点数（每成功归类 1 条消耗 1 点）自动生成语义分类与一句话简介。"
+  },
+  "bookmarkCloudAiCreditsBadge": {
+    "message": "剩余 $1 点"
+  },
+  "bookmarkCloudAiSelfHostedHint": {
+    "message": "内置一键 AI 自动归类为 EdgeEver Cloud 官方托管算力权益；自托管或使用自定义模型请通过 EdgeEver MCP 连接本地 AI Agent 整理书签表。"
   }
 }
