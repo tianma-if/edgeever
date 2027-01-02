@@ -36,7 +36,7 @@ import { readStagedResourceMetadata } from "./staged-resource-alias.mjs";
 import { registerStagedResourceIpc } from "./staged-resource-ipc.mjs";
 import { resolveDesktopBilibiliShortUrl } from "./video-short-url.mjs";
 import { registerWeChatShareIpc } from "./wechat-share-ipc.mjs";
-import { isAllowedAppNavigation, isAllowedPrintPreviewUrl } from "./window-open-policy.mjs";
+import { downloadExternalUrl, isAllowedAppNavigation, isAllowedPrintPreviewUrl } from "./window-open-policy.mjs";
 import { applyWindowsTitleBarOverlay, isWindowFullScreen } from "./window-titlebar.mjs";
 import { showWindow } from "./window-visibility.mjs";
 
@@ -762,6 +762,10 @@ export const registerDesktopMainIpc = async ({
       return sidecarAndStorage.handleResourceProtocolRequest(new Request(url, { signal, cache: "reload" }), assertCurrent);
     },
     openPath: (path) => shell.openPath(path),
+  });
+  ipcMain.handle("desktop:download-external-url", async (event, url) => {
+    if (!isAppRendererSender(event)) return { ok: false, state: "forbidden" };
+    return downloadExternalUrl(event.sender, url);
   });
   registerStagedResourceIpc(ipcMain, {
     getStagedResourceDirectory: sidecarAndStorage.stagedResourceDirectory,

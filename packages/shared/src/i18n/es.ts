@@ -3370,6 +3370,8 @@ export const es = {
     "closeImagePreview": "Cerrar visor de imágenes",
     "resourceActions": {
       "download": "Descargar",
+      "downloaded": "Descargado",
+      "downloadFailed": "No se pudo descargar este archivo.",
       "transcribe": "Transcribir",
       "copy": "Copiar",
       "copied": "Copiado",

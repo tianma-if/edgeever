@@ -3164,6 +3164,8 @@ export const pl = {
     closeImagePreview: "Zamknij przeglądarkę obrazów",
     resourceActions: {
       download: "Pobierz",
+      downloaded: "Pobrano",
+      downloadFailed: "Nie udało się pobrać tego pliku.",
       transcribe: "Transkrybuj",
       copy: "Kopiuj",
       copied: "Skopiowano",

@@ -136,6 +136,10 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
     if (!navigator.userActivation?.isActive) return Promise.resolve({ ok: false, code: "forbidden" });
     return ipcRenderer.invoke("desktop:open-attachment", input);
   },
+  downloadExternalUrl: (url) => {
+    if (!navigator.userActivation?.isActive) return Promise.resolve({ ok: false, state: "forbidden" });
+    return ipcRenderer.invoke("desktop:download-external-url", url);
+  },
   attachmentWritebacks: () => ipcRenderer.invoke("desktop:attachment-writebacks"),
   retryAttachmentWriteback: (id) => ipcRenderer.invoke("desktop:retry-attachment-writeback", id),
   revealAttachmentWriteback: (id) => {

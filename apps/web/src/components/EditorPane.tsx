@@ -950,6 +950,7 @@ const RichEditorPane = ({
           memoIdCopyNotice={persistence.memoIdCopyNotice}
           markdownCopyNotice={docActions.markdownCopyNotice}
           resourceCopyNotice={resourceHandlers.resourceCopyNotice}
+          resourceDownloadNotice={resourceHandlers.resourceDownloadNotice}
           wechatCopyState={docActions.wechatCopyState}
           wechatCopyError={docActions.wechatCopyError}
           onOpenAiAssistant={selectionAi.openAiAssistant}

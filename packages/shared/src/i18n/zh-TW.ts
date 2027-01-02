@@ -3176,6 +3176,8 @@ export const zhTW = {
     closeImagePreview: "關閉圖片檢視器",
     resourceActions: {
       download: "下載",
+      downloaded: "已下載",
+      downloadFailed: "下載失敗，請檢查連結或稍後重試。",
       transcribe: "轉錄",
       copy: "複製",
       copied: "已複製",

@@ -3175,6 +3175,8 @@ export const ru = {
     closeImagePreview: "Закрыть просмотр",
     resourceActions: {
       download: "Скачать",
+      downloaded: "Скачано",
+      downloadFailed: "Не удалось скачать этот файл.",
       transcribe: "Расшифровать",
       copy: "Копировать",
       copied: "Скопировано",
