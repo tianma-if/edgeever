@@ -3643,6 +3643,7 @@ export const fr = {
     deleteMemo: "Supprimer la note",
     notebookPlaceholder: "Carnet actuel",
     tagPlaceholder: "Ajouter des étiquettes, séparées par des virgules",
+    inlineTagColor: "Couleur de l’étiquette sur cet appareil",
     tagPicker: {
       open: "Choisir les étiquettes de la note",
       title: "Choisir des étiquettes",

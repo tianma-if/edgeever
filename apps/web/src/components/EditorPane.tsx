@@ -845,6 +845,7 @@ const RichEditorPane = ({
         />
 
         <EditorPaneCanvas
+          localDataScope={localDataScope}
           memo={memo}
           editor={editor}
           title={title}

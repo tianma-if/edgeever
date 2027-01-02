@@ -3643,6 +3643,7 @@ export const es = {
     "deleteMemo": "Eliminar nota",
     "notebookPlaceholder": "Cuaderno actual",
     "tagPlaceholder": "Añade etiquetas, separadas por comas",
+    "inlineTagColor": "Color de etiqueta en este dispositivo",
     "tagPicker": {
       "open": "Elegir etiquetas de la nota",
       "title": "Elegir etiquetas",

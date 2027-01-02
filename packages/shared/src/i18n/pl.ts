@@ -3442,6 +3442,7 @@ export const pl = {
     deleteMemo: "Usuń notatkę",
     notebookPlaceholder: "Bieżący notatnik",
     tagPlaceholder: "Dodaj tagi rozdzielone przecinkami",
+    inlineTagColor: "Kolor tagu na tym urządzeniu",
     tagPicker: {
       open: "Wybierz tagi notatki",
       title: "Wybierz tagi",

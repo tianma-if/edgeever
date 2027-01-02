@@ -3452,6 +3452,7 @@ export const zhTW = {
     deleteMemo: "刪除筆記",
     notebookPlaceholder: "所在筆記本",
     tagPlaceholder: "新增標籤，用逗號分隔",
+    inlineTagColor: "此裝置上的標籤色彩",
     tagPicker: {
       open: "選擇筆記標籤",
       title: "選擇標籤",

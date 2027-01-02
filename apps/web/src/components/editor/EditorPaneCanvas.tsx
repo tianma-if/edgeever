@@ -36,6 +36,7 @@ import { cn, parseTagsText } from "@/lib/utils";
 import { EDITOR_CONTENT_MAX_WIDTH } from "@/lib/workspace-ui";
 import { AttachmentTranscriptContext, type AttachmentTranscriptContextValue } from "./AttachmentTranscriptContext";
 import { DetailsRailTooltip } from "./DetailsRailTooltip";
+import { InlineTagColors } from "./InlineTagColors";
 import { EditorMagazineHeader } from "./EditorMagazineHeader";
 import type { MarkdownSourceEditorRef } from "./MarkdownSourceEditor";
 import { SelectionAiActions } from "./SelectionAiActions";
@@ -61,6 +62,7 @@ type MarkdownAiMenuPosition = {
 
 type EditorPaneCanvasProps = {
   memo: MemoDetail;
+  localDataScope: string;
   editor: Editor;
   title: string;
   tagsText: string;
@@ -129,6 +131,7 @@ type EditorPaneCanvasProps = {
 
 export const EditorPaneCanvas = ({
   memo,
+  localDataScope,
   editor,
   title,
   tagsText,
@@ -396,6 +399,7 @@ export const EditorPaneCanvas = ({
                 onFocusCapture={onEditorFocusCapture}
                 onBlurCapture={onEditorBlurCapture}
               >
+                <InlineTagColors key={localDataScope + ":" + memo.id} editor={editor} scope={localDataScope} />
                 <BubbleMenu
                   editor={editor}
                   shouldShow={aiBubbleMenu.shouldShow}
