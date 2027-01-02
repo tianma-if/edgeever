@@ -20,6 +20,15 @@ import type { InsertedEditorResource } from "./useEditorResourceUpload";
 import { useEditorVoiceRecorder, type VoiceRecordingNoticeCode } from "./useEditorVoiceRecorder";
 import { downloadVoiceRecordingFallback } from "./voice-recorder";
 
+const isExternalHttpUrl = (url: string) => {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
 type InsertResourceFiles = (
   files: File[],
   insertPos?: number,
@@ -80,6 +89,17 @@ export function useEditorResourceHandlers({
 }: UseEditorResourceHandlersParams) {
   const [resourceCopyNotice, setResourceCopyNotice] = useState<"copied" | "error" | null>(null);
   const resourceCopyNoticeTimerRef = useRef<number | null>(null);
+  const [resourceDownloadNotice, setResourceDownloadNotice] = useState<"downloaded" | "error" | null>(null);
+  const resourceDownloadNoticeTimerRef = useRef<number | null>(null);
+
+  const showResourceDownloadNotice = useCallback((status: "downloaded" | "error") => {
+    if (resourceDownloadNoticeTimerRef.current !== null) window.clearTimeout(resourceDownloadNoticeTimerRef.current);
+    setResourceDownloadNotice(status);
+    resourceDownloadNoticeTimerRef.current = window.setTimeout(() => {
+      resourceDownloadNoticeTimerRef.current = null;
+      setResourceDownloadNotice(null);
+    }, status === "downloaded" ? 2200 : 3200);
+  }, []);
 
   const replaceAttachmentLabel = useCallback((target: AttachmentMenuTarget, filename: string) => {
     const activeEditor = editorRef.current;
@@ -105,11 +125,23 @@ export function useEditorResourceHandlers({
   }, [getResourceActionFailure]);
 
   const downloadResourceDirectly = useCallback((target: ResourceMenuTarget) => {
+    const downloadExternalUrl = window.edgeeverDesktop?.downloadExternalUrl;
+    if (downloadExternalUrl && isExternalHttpUrl(target.url)) {
+      void downloadExternalUrl(target.url)
+        .then((result) => {
+          if (result.state === "completed") showResourceDownloadNotice("downloaded");
+          else if (result.state !== "cancelled" && result.state !== "started") showResourceDownloadNotice("error");
+        })
+        .catch(() => {
+          showResourceDownloadNotice("error");
+        });
+      return;
+    }
     const anchor = document.createElement("a");
     anchor.href = toDesktopResourceDownloadUrl(target.url, target.filename);
     anchor.download = target.filename;
     anchor.click();
-  }, []);
+  }, [showResourceDownloadNotice]);
 
   const handleResourceDownload = useCallback(async (target: ResourceMenuTarget) => {
     if (target.kind !== "image" || !target.actionsElement) hideResourceMenu();
@@ -224,6 +256,7 @@ export function useEditorResourceHandlers({
 
   useEffect(() => () => {
     if (resourceCopyNoticeTimerRef.current !== null) window.clearTimeout(resourceCopyNoticeTimerRef.current);
+    if (resourceDownloadNoticeTimerRef.current !== null) window.clearTimeout(resourceDownloadNoticeTimerRef.current);
   }, []);
 
   const handleResourceCopy = useCallback((target: ResourceMenuTarget) => {
@@ -347,6 +380,7 @@ export function useEditorResourceHandlers({
     isVoiceRecordingActive,
     handleToggleVoiceRecording,
     resourceCopyNotice,
+    resourceDownloadNotice,
     handleResourceCopy,
     openResourceDialog,
     handleResourceRename,

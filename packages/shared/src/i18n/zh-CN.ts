@@ -3176,6 +3176,8 @@ export const zhCN = {
     closeImagePreview: "关闭图片查看器",
     resourceActions: {
       download: "下载",
+      downloaded: "已下载",
+      downloadFailed: "下载失败，请检查链接或稍后重试。",
       transcribe: "转录",
       copy: "复制",
       copied: "已复制",

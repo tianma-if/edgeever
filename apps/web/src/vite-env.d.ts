@@ -205,6 +205,10 @@ interface EdgeEverDesktopBridge {
   onUpdateStatus(callback: (status: DesktopUpdateStatus) => void): () => void;
   sidecarRequest<T = unknown>(method: string, params?: Record<string, unknown>): Promise<T>;
   openAttachment(input: { url: string; filename: string }): Promise<{ ok: boolean; code?: "forbidden" | "blocked" | "unavailable" | "open-failed" }>;
+  downloadExternalUrl?(url: string): Promise<{
+    ok: boolean;
+    state: "completed" | "cancelled" | "interrupted" | "invalid" | "forbidden" | "started";
+  }>;
   attachmentWritebacks?(): Promise<DesktopAttachmentWriteback[]>;
   retryAttachmentWriteback?(id: string): Promise<void>;
   revealAttachmentWriteback?(id: string): Promise<void>;

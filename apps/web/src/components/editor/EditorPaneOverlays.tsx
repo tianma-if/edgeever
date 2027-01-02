@@ -86,6 +86,7 @@ export type EditorPaneOverlaysProps = {
   memoIdCopyNotice: IdCopyNotice | null;
   markdownCopyNotice: "copied" | "error" | null;
   resourceCopyNotice: "copied" | "error" | null;
+  resourceDownloadNotice: "downloaded" | "error" | null;
   wechatCopyState: WechatCopyState;
   wechatCopyError: string | null;
   onOpenAiAssistant: () => void;
@@ -143,6 +144,7 @@ export const EditorPaneOverlays = ({
   memoIdCopyNotice,
   markdownCopyNotice,
   resourceCopyNotice,
+  resourceDownloadNotice,
   wechatCopyState,
   wechatCopyError,
   onOpenAiAssistant,
@@ -255,6 +257,12 @@ export const EditorPaneOverlays = ({
       {resourceCopyNotice && (
         <ClipboardCopyNotice status={resourceCopyNotice}>
           {t(resourceCopyNotice === "copied" ? "editor.resourceActions.copied" : "editor.resourceActions.copyFailed")}
+        </ClipboardCopyNotice>
+      )}
+
+      {resourceDownloadNotice && (
+        <ClipboardCopyNotice status={resourceDownloadNotice === "downloaded" ? "copied" : "error"}>
+          {t(resourceDownloadNotice === "downloaded" ? "editor.resourceActions.downloaded" : "editor.resourceActions.downloadFailed")}
         </ClipboardCopyNotice>
       )}
 

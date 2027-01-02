@@ -3151,6 +3151,8 @@ export const enUS = {
     closeImagePreview: "Close image viewer",
     resourceActions: {
       download: "Download",
+      downloaded: "Downloaded",
+      downloadFailed: "Couldn't download this file.",
       transcribe: "Transcribe",
       copy: "Copy",
       copied: "Copied",

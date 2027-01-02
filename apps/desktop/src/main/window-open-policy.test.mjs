@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { createAppWindowOpenHandler, isAllowedPrintPreviewUrl, isResourceDownloadUrl } from "./window-open-policy.mjs";
+import { EventEmitter } from "node:events";
+import {
+  createAppWindowOpenHandler,
+  downloadExternalUrl,
+  isAllowedPrintPreviewUrl,
+  isExternalDownloadUrl,
+  isResourceDownloadUrl,
+} from "./window-open-policy.mjs";
 
 test("resource downloads require a safe resource ID and explicit download filename", () => {
   for (const url of ["edgeever-resource://resource/note?download=note.html", "edgeever-staged://pending?download=note.txt"]) {
@@ -8,6 +15,49 @@ test("resource downloads require a safe resource ID and explicit download filena
   for (const url of ["edgeever-resource://resource/note", "edgeever-staged://pending", "https://example.org/note?download=note.html", "edgeever-resource://user@resource/note?download=note.html", "edgeever-resource://resource/%2e%2e?download=note.html", "edgeever-staged://pending?download=%00"]) {
     expect(isResourceDownloadUrl(url)).toBe(false);
   }
+});
+
+test("external HTTP(S) image downloads use downloadURL and report completion or failure without allowing navigation", async () => {
+  expect(isExternalDownloadUrl("https://cdn.example.com/photo.png")).toBe(true);
+  expect(isExternalDownloadUrl("http://example.com/photo.jpg?size=large")).toBe(true);
+  for (const url of [
+    "edgeever-resource://resource/note?download=note.png",
+    "edgeever-staged://pending?download=note.png",
+    "file:///etc/passwd",
+    "javascript:alert(1)",
+    "https://user:pass@example.com/photo.png",
+    "",
+  ]) {
+    expect(isExternalDownloadUrl(url)).toBe(false);
+  }
+
+  for (const state of ["completed", "cancelled", "interrupted"]) {
+    const session = new EventEmitter();
+    const calls = [];
+    const webContents = Object.assign(new EventEmitter(), {
+      session,
+      downloadURL: (targetUrl) => {
+        calls.push(targetUrl);
+        const item = new EventEmitter();
+        item.getURL = () => targetUrl;
+        item.getURLChain = () => ["https://cdn.example.com/redirect.png", targetUrl];
+        session.emit("will-download", {}, item, webContents);
+        item.emit("done", {}, state);
+      },
+    });
+    const result = await downloadExternalUrl(webContents, "https://cdn.example.com/photo.png");
+    expect(calls).toEqual(["https://cdn.example.com/photo.png"]);
+    expect(result).toEqual({ ok: state === "completed", state });
+    expect(session.listenerCount("will-download")).toBe(0);
+  }
+
+  const calls = [];
+  const rejected = await downloadExternalUrl(
+    { session: new EventEmitter(), downloadURL: (u) => calls.push(u) },
+    "file:///etc/passwd",
+  );
+  expect(rejected).toEqual({ ok: false, state: "invalid" });
+  expect(calls).toEqual([]);
 });
 
 describe("desktop window open policy", () => {

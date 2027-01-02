@@ -2,6 +2,79 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { downloadContentDispositionFromRequest, resourceIdFromRequest } from "./resource-url.mjs";
 
+export const isExternalDownloadUrl = (targetUrl) => {
+  if (typeof targetUrl !== "string" || !targetUrl) return false;
+  try {
+    const target = new URL(targetUrl);
+    return ["http:", "https:"].includes(target.protocol)
+      && !target.username && !target.password;
+  } catch { return false; }
+};
+
+export const downloadExternalUrl = (webContents, url, { timeoutMs = 15_000 } = {}) => {
+  if (!isExternalDownloadUrl(url) || !webContents || typeof webContents.downloadURL !== "function") {
+    return Promise.resolve({ ok: false, state: "invalid" });
+  }
+  const normalizedUrl = new URL(url).href;
+  const targetSession = webContents.session;
+  if (!targetSession || typeof targetSession.on !== "function") {
+    webContents.downloadURL(normalizedUrl);
+    return Promise.resolve({ ok: true, state: "started" });
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = null;
+    const matchesItem = (item, itemContents) => {
+      if (itemContents && itemContents !== webContents) return false;
+      const itemUrl = typeof item?.getURL === "function" ? item.getURL() : "";
+      const chain = typeof item?.getURLChain === "function" ? item.getURLChain() : [];
+      return itemUrl === normalizedUrl
+        || itemUrl === url
+        || (Array.isArray(chain) && (chain.includes(normalizedUrl) || chain.includes(url)));
+    };
+    const cleanup = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      targetSession.removeListener("will-download", onWillDownload);
+      webContents.removeListener?.("destroyed", onDestroyed);
+    };
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(result);
+    };
+    const onDestroyed = () => finish({ ok: false, state: "cancelled" });
+    const onWillDownload = (_event, item, itemContents) => {
+      if (!matchesItem(item, itemContents)) return;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      targetSession.removeListener("will-download", onWillDownload);
+      item.once("done", (_doneEvent, state) => {
+        finish({ ok: state === "completed", state: state || "interrupted" });
+      });
+    };
+
+    targetSession.on("will-download", onWillDownload);
+    webContents.once?.("destroyed", onDestroyed);
+    try {
+      webContents.downloadURL(normalizedUrl);
+    } catch {
+      finish({ ok: false, state: "interrupted" });
+      return;
+    }
+    if (!settled) {
+      timer = setTimeout(() => finish({ ok: false, state: "interrupted" }), timeoutMs);
+      timer.unref?.();
+    }
+  });
+};
+
 export const isResourceDownloadUrl = (targetUrl) => {
   try {
     const target = new URL(targetUrl);

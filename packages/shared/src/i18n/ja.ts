@@ -3164,6 +3164,8 @@ export const ja = {
     closeImagePreview: "画像ビューアを閉じる",
     resourceActions: {
       download: "ダウンロード",
+      downloaded: "ダウンロードしました",
+      downloadFailed: "このファイルをダウンロードできませんでした。",
       transcribe: "文字起こし",
       copy: "コピー",
       copied: "コピーしました",
