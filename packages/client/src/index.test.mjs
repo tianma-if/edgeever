@@ -958,7 +958,9 @@ describe("EdgeEver client endpoint contract", () => {
       cursor: "c1",
       limit: 25,
     });
-    await client.listMemos({ q: "   ", tag: " ", filter: "all" });
+    await client.listMemos({ q: "   ", tag: " ", filter: "all", pinnedFirst: true });
+    await client.listMemos({ pinnedFirst: false });
+    expect(calls[2].path).toBe("/api/v1/memos?pinnedFirst=0");
 
     expect(calls[0].path).toBe(
       "/api/v1/memos?notebookId=nb_1&includeDescendants=1&q=hello&tag=work&trash=1&sort=updated-desc&filter=pinned&cursor=c1&limit=25",

@@ -230,7 +230,11 @@ final class ChromeParityTests: XCTestCase {
     func testWorkspacePresentsEditFromRootCover() throws {
         let src = try readShippedSource("Features/Workspace/WorkspaceView.swift")
         XCTAssertTrue(src.contains("editingMemo"), "workspace holds editing route")
-        XCTAssertTrue(src.contains("fullScreenCover(item: $editingMemo)"), "edit presented at workspace root")
+        // The edit cover also consumes pending imports when it is dismissed.
+        XCTAssertTrue(
+            src.contains("fullScreenCover(item: $editingMemo, onDismiss: consumeIncomingContent)"),
+            "edit presented at workspace root"
+        )
         // Multi-line call site: MemoEditView(\n mode: .edit(memoId: route.id)
         XCTAssertTrue(
             src.contains(".edit(memoId:") || src.contains("MemoEditView(mode: .edit(memoId:"),

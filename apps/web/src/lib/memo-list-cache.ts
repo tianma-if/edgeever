@@ -72,9 +72,12 @@ const compareTitleMemoSummaries = (left: MemoSummary, right: MemoSummary, sortMo
 export const sortTitleMemoSummaries = (memos: MemoSummary[], sortMode: "title-asc" | "title-desc", prioritizePinned = true) =>
   [...memos].sort((left, right) => compareTitleMemoSummaries(left, right, sortMode, prioritizePinned));
 
+// The last component of the workspace key is absent in older cached lists.
+const pinsFirst = (key: readonly unknown[]) => key[1] !== "trash" && key[11] !== false;
+
 const sortMemoSummariesForList = (memos: MemoSummary[], queryKey: readonly unknown[]) => {
   const sortMode = queryKey[5];
-  const prioritizePinned = queryKey[1] !== "trash";
+  const prioritizePinned = pinsFirst(queryKey);
   if ((sortMode === "title-asc" || sortMode === "title-desc")) {
     return sortTitleMemoSummaries(memos, sortMode, prioritizePinned);
   }
@@ -105,7 +108,7 @@ const sortMemoSummariesForList = (memos: MemoSummary[], queryKey: readonly unkno
   }
 
   return sorted.sort((left, right) =>
-    comparePinned(left, right) || Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || right.id.localeCompare(left.id)
+    (prioritizePinned ? comparePinned(left, right) : 0) || Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || right.id.localeCompare(left.id)
   );
 };
 
@@ -152,7 +155,7 @@ const rewindDesktopTitleCursor = (
 
   // The offset marks a conservative source prefix. Cached tail notes beyond
   // it must not rewind it again on each subsequent title edit.
-  const prioritizePinned = queryKey[1] !== "trash";
+  const prioritizePinned = pinsFirst(queryKey);
   const prefix = sortTitleMemoSummaries(deduplicateMemoSummaries(before), sortMode, prioritizePinned).slice(0, offset);
   const boundary = prefix.at(-1);
   if (!boundary) return next;
@@ -248,7 +251,7 @@ const mergeMemoSummaryInLists = (
 
       const next = reflowMemoListPages(current, sortMemoSummariesForList(nextMemos, queryKey), totalCount);
       const titleChanged = existingMemo.title !== summary.title;
-      const becameUnpinned = queryKey[1] !== "trash" && existingMemo.isPinned && !summary.isPinned;
+      const becameUnpinned = pinsFirst(queryKey) && existingMemo.isPinned && !summary.isPinned;
       queryClient.setQueryData(queryKey, titleChanged || becameUnpinned || summary.updatedAt < existingMemo.updatedAt || !matchesStaticConstraints
         ? rewindDesktopTitleCursor(next, flatMemos, queryKey, memo => memo.id === summary.id ? (matchesStaticConstraints ? summary : null) : memo)
         : next);
@@ -265,8 +268,8 @@ const mergeMemoSummaryInLists = (
     }
 
     const [firstPage, ...restPages] = current.pages;
-    const sortAcrossLoadedPages = isNativeDesktopRuntime() && restPages.length > 0
-      && (queryKey[5] === "title-asc" || queryKey[5] === "title-desc");
+    const sortAcrossLoadedPages = restPages.length > 0 && (queryKey[11] === false ||
+      (isNativeDesktopRuntime() && (queryKey[5] === "title-asc" || queryKey[5] === "title-desc")));
     const firstPageMemos = deduplicateMemoSummaries([summary, ...(firstPage?.memos ?? [])]);
     const nextFirstPage = firstPage
       ? {

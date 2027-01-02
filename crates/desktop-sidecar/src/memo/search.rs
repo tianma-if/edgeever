@@ -461,7 +461,7 @@ fn ordered_memo_page(
          SELECT m.id FROM memos m JOIN memo_contents c ON c.memo_id = m.id
          WHERE m.is_deleted = 0 {filter}
            AND {scope} {visibility}
-         ORDER BY m.is_pinned DESC, {order}"
+         ORDER BY {order}"
     );
     let cache_key = format!("{query} {:?}", notebooks);
     let cached: Option<i64> = database.query_row(
@@ -563,7 +563,11 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
         && !trash
         && q.is_empty()
         && tag.is_empty();
-    let pinned_order = if trash { "" } else { "m.is_pinned DESC, " };
+    let pinned_order = if trash || (q.is_empty() && !bool_param(params, "pinnedFirst", true)) {
+        ""
+    } else {
+        "m.is_pinned DESC, "
+    };
     let order = match params.get("sort").and_then(Value::as_str) {
         Some("updated-asc") => "m.updated_at ASC, m.id ASC",
         Some("created-desc") => "m.created_at DESC, m.id DESC",
@@ -599,7 +603,7 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
             scope,
             hidden,
             filter,
-            order,
+            &format!("{pinned_order}{order}"),
             offset,
             limit,
             bool_param(params, "includeTotal", true),

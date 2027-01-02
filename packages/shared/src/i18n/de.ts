@@ -3046,6 +3046,7 @@ export const de = {
     "bulkActions": "Stapelaktionen",
     "listOptions": "Listenoptionen",
     "filterTitle": "Filter: {{label}}",
+    "pinnedFirst": "Angeheftete Notizen zuerst",
     "sortTitle": "Sortierung: {{label}}",
     "viewTitle": "Ansicht: {{label}}",
     "previewList": "Vorschaukarten",

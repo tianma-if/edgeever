@@ -89,6 +89,8 @@ export type MemoListHeaderProps = {
   onSelectAllVisibleMemos: () => void;
   onClearVisibleMemos: () => void;
   onFilterModeChange: (value: MemoFilterMode) => void;
+  pinnedFirst?: boolean;
+  onPinnedFirstChange?: (enabled: boolean) => void;
   onSortModeChange: (value: MemoSortMode) => void;
   onListDensityChange: (value: MemoListDensity) => void;
   onCompactDescriptionChange: (show: boolean) => void;
@@ -153,6 +155,8 @@ export function MemoListHeader({
   onSelectAllVisibleMemos,
   onClearVisibleMemos,
   onFilterModeChange,
+  pinnedFirst,
+  onPinnedFirstChange,
   onSortModeChange,
   onListDensityChange,
   onCompactDescriptionChange,
@@ -456,6 +460,11 @@ export function MemoListHeader({
                 {t("memoList.sortTitle", { label: activeSortLabel })}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="w-44 border border-slate-200 bg-card py-1 shadow-md">
+                {pinnedFirst !== undefined && (
+                  <DropdownMenuCheckboxItem className="text-xs" checked={pinnedFirst} onCheckedChange={onPinnedFirstChange}>
+                    {t("memoList.pinnedFirst")}
+                  </DropdownMenuCheckboxItem>
+                )}
                 {memoSortOptions.map((option) => (
                   <DropdownMenuItem
                     key={option.value}

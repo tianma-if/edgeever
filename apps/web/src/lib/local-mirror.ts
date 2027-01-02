@@ -81,6 +81,7 @@ export type LocalMemoListParams = {
   scope?: MemoListScope;
   notebookId?: string | null;
   hideRowPages?: boolean;
+  pinnedFirst?: boolean;
   includeTotal?: boolean;
   /** Remote continuation token; local mirrors use offset instead. */
   cursor?: string | null;
@@ -333,7 +334,7 @@ export const listLocalMemos = async (
 
   // Keep only the ordered IDs between pages. A first-page refresh always rebuilds the order.
   const orderKey = (listScope || hideRows)
-    && JSON.stringify([scope, listScope, notebookIds, params.sort, params.filter, hideRows, ...excluded]);
+    && JSON.stringify([scope, listScope, notebookIds, params.sort, params.pinnedFirst !== false, params.filter, hideRows, ...excluded]);
   if (order && order.key === orderKey && offset > 0) {
     const keys = order.ids.slice(offset, offset + limit).map((id): [string, string] => [scope, id]);
     const page = await localDb.memos.bulkGet(keys);
@@ -354,7 +355,7 @@ export const listLocalMemos = async (
 
   const compareMemos = (left: LocalMemo, right: LocalMemo) => {
     if (params.trash) return (right.deletedAt ?? "").localeCompare(left.deletedAt ?? "") || right.id.localeCompare(left.id);
-    if (left.isPinned !== right.isPinned) return left.isPinned ? -1 : 1;
+    if (params.pinnedFirst !== false && left.isPinned !== right.isPinned) return left.isPinned ? -1 : 1;
     if (params.sort === "created-desc") return right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id);
     if (params.sort === "created-asc") return left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id);
     if (params.sort === "updated-asc") return left.updatedAt.localeCompare(right.updatedAt) || left.id.localeCompare(right.id);

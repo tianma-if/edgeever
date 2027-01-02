@@ -106,6 +106,12 @@ fn all_notes_pages_are_independent_of_notebook_access_and_refresh_after_writes()
         list(json!({"scope":"all-notes","filter":"pinned"}))["totalCount"],
         72
     );
+    let plain = list(json!({"scope":"all-notes","pinnedFirst":false,"limit":1}));
+    assert_eq!(plain["memos"][0]["isPinned"], false);
+    assert_eq!(
+        list(json!({"scope":"all-notes","limit":1}))["memos"][0]["isPinned"],
+        true
+    );
     for sort in [
         "updated-desc",
         "updated-asc",
@@ -131,6 +137,18 @@ fn all_notes_pages_are_independent_of_notebook_access_and_refresh_after_writes()
             assert_eq!(page["nextCursor"].as_str().is_some(), ids.len() < 144);
         }
         assert_eq!(ids, expected);
+
+        let plain = result_ids(&list(json!({
+            "sort":sort,"notebookId":"child","pinnedFirst":false,"limit":200
+        })));
+        assert_ne!(plain, expected);
+        let mut pages = Vec::new();
+        for offset in (0..144).step_by(29) {
+            pages.extend(result_ids(&list(json!({
+                "scope":"all-notes","sort":sort,"offset":offset,"limit":29,"pinnedFirst":false
+            }))));
+        }
+        assert_eq!(pages, plain);
     }
     db.execute(
         "UPDATE memos SET notebook_id='parent' WHERE id='note-2'",

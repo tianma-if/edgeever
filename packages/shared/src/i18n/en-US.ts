@@ -2833,6 +2833,7 @@ export const enUS = {
     bulkActions: "Bulk actions",
     listOptions: "List options",
     filterTitle: "Filter: {{label}}",
+    pinnedFirst: "Pinned notes first",
     sortTitle: "Sort: {{label}}",
     viewTitle: "View: {{label}}",
     previewList: "Preview cards",

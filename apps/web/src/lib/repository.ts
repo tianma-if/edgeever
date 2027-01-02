@@ -670,6 +670,7 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
       trash: params.trash,
       filter: params.filter,
       sort: params.sort,
+      pinnedFirst: params.pinnedFirst,
       cursor: params.cursor ?? (params.offset ? String(params.offset) : null),
       limit: params.limit,
     });

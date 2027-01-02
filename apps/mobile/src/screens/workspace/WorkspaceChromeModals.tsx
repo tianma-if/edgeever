@@ -171,6 +171,8 @@ export const WorkspaceModalsAndSheets = ({
   onSelectTagFilter,
   onShareMemo,
   onShareMemoImage,
+  pinnedFirst,
+  onPinnedFirstChange,
   onSortModeChange,
   revisionMemo,
   safeAreaBottom,
@@ -236,6 +238,8 @@ export const WorkspaceModalsAndSheets = ({
   onSelectTagFilter: (tag: string | null) => void;
   onShareMemo: (memo: MemoSummary) => void;
   onShareMemoImage: (memo: MemoSummary) => void;
+  pinnedFirst?: boolean;
+  onPinnedFirstChange: (enabled: boolean) => void;
   onSortModeChange: (sort: MemoSortMode) => void;
   revisionMemo: MemoDetail | null;
   safeAreaBottom: number;
@@ -350,6 +354,8 @@ export const WorkspaceModalsAndSheets = ({
           onCloseNotesActions();
           onOpenTagFilter();
         }}
+        pinnedFirst={pinnedFirst}
+        onPinnedFirstChange={onPinnedFirstChange}
         onSortModeChange={onSortModeChange}
         selectionMode={selectionMode}
         visible

@@ -128,11 +128,20 @@ describe("memo route contracts", () => {
       tag: "Demo",
       includeTrash: true,
       sort: "title-asc",
+      pinnedFirst: true,
       filter: "pinned",
       limit: 25,
       cursor: "opaque",
       notebookAccess: { restricted: false, readableNotebookIds: [], writableNotebookIds: [], defaultWrite: true },
     });
+  });
+
+  test("forwards the pin priority opt-out separately from the pinned filter", async () => {
+    let input;
+    const dependencies = createDependencies({ listMemos: async (_db, value) => { input = value; return { memos: [], nextCursor: null }; } });
+    const response = await createApp(dependencies).request("/api/v1/memos?pinnedFirst=0&filter=pinned", {}, environment);
+    expect(response.status).toBe(200);
+    expect(input).toMatchObject({ pinnedFirst: false, filter: "pinned" });
   });
 
   test("forwards an explicit count opt-out for bounded result consumers", async () => {

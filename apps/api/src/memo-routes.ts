@@ -188,6 +188,7 @@ export const registerMemoRoutes = (
       tag: context.req.query("tag"),
       includeTrash: context.req.query("trash") === "1",
       sort: context.req.query("sort"),
+      pinnedFirst: context.req.query("pinnedFirst") !== "0",
       filter: context.req.query("filter"),
       limit: Number(context.req.query("limit") ?? 100),
       cursor: context.req.query("cursor"),

@@ -27,6 +27,7 @@ export function useWorkspaceQueries({
   debouncedSearchText,
   memoFilterMode,
   memoSortMode,
+  pinnedFirst,
   memoView,
   queryClient,
   refreshSyncQueueItems,
@@ -42,6 +43,7 @@ export function useWorkspaceQueries({
   debouncedSearchText: string;
   memoFilterMode: MemoFilterMode;
   memoSortMode: MemoSortMode;
+  pinnedFirst: boolean;
   memoView: "notebook" | "trash";
   queryClient: QueryClient;
   refreshSyncQueueItems: () => Promise<MobileSyncQueueItem[]>;
@@ -71,7 +73,7 @@ export function useWorkspaceQueries({
     [activeNotebookId, notebooks, selectedTag, showDescendantNotes],
   );
 
-  const memosQueryKey = ["mobile", "memos", memoView, activeNotebookId, memoFilterMode, memoSortMode, activeNotebookScopeIds, selectedTag, "paged-v3"] as const;
+  const memosQueryKey = ["mobile", "memos", memoView, activeNotebookId, memoFilterMode, memoSortMode, activeNotebookScopeIds, selectedTag, "paged-v3", pinnedFirst] as const;
   const memosQuery = useInfiniteQuery({
     queryKey: memosQueryKey,
     initialPageParam: 0,
@@ -87,6 +89,7 @@ export function useWorkspaceQueries({
         limit: 50,
         offset: pageParam,
         sort: memoSortMode,
+        pinnedFirst,
         trash: memoView === "trash",
       });
     },

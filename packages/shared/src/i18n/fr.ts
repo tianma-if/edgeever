@@ -3046,6 +3046,7 @@ export const fr = {
     bulkActions: "Actions groupées",
     listOptions: "Options de liste",
     filterTitle: "Filtre : {{label}}",
+    pinnedFirst: "Notes épinglées en premier",
     sortTitle: "Tri : {{label}}",
     viewTitle: "Vue : {{label}}",
     previewList: "Cartes avec aperçu",

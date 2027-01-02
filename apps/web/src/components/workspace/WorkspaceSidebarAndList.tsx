@@ -332,6 +332,14 @@ export const WorkspaceSidebarAndList = ({
           selectionMode={memoSelectionModeActive}
           search={search}
           filterMode={memoFilterMode}
+          pinnedFirst={queries.canSortPins ? queries.pinnedFirst : undefined}
+          onPinnedFirstChange={(enabled) => {
+            try { localStorage.setItem(queries.pinPreferenceKey, enabled ? "1" : "0"); } catch {
+              // The in-memory preference also works when storage is blocked.
+            }
+            queries.setPinPreference({ key: queries.pinPreferenceKey, enabled });
+            queries.clearPendingMemoSelection();
+          }}
           hideRowPages={queries.canHideRows ? queries.hideRowPages : undefined}
           onHideRowPagesChange={(hidden) => {
             try { localStorage.setItem(queries.rowPreferenceKey, hidden ? "1" : "0"); } catch {

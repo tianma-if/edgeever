@@ -2858,6 +2858,7 @@ export const zhCN = {
     bulkActions: "批量操作",
     listOptions: "列表选项",
     filterTitle: "筛选：{{label}}",
+    pinnedFirst: "置顶始终靠前",
     sortTitle: "排序：{{label}}",
     viewTitle: "视图：{{label}}",
     previewList: "摘要卡片",

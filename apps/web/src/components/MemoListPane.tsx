@@ -116,6 +116,8 @@ export const MemoListPane = ({
   onFilterModeChange,
   hideRowPages,
   onHideRowPagesChange,
+  pinnedFirst,
+  onPinnedFirstChange,
   onSortModeChange,
   onLoadMoreMemos,
   onOpenMemo,
@@ -203,6 +205,8 @@ export const MemoListPane = ({
   onFilterModeChange: (filterMode: MemoFilterMode) => void;
   hideRowPages?: boolean;
   onHideRowPagesChange?: (hidden: boolean) => void;
+  pinnedFirst?: boolean;
+  onPinnedFirstChange?: (enabled: boolean) => void;
   onSortModeChange: (sortMode: MemoSortMode) => void;
   onLoadMoreMemos: () => void;
   onOpenMemo: (memoId: string) => void;
@@ -531,6 +535,7 @@ export const MemoListPane = ({
     filterOptionValues,
     sortMode,
     hideRowPages,
+    pinnedFirst,
     listDensity,
     isDesktopList,
     setIsDesktopList,
@@ -691,6 +696,8 @@ export const MemoListPane = ({
         searchInputRef={searchInputRef}
         mobileSearchInputRef={mobileSearchInputRef}
         filterMode={filterMode}
+        pinnedFirst={pinnedFirst}
+        onPinnedFirstChange={onPinnedFirstChange}
         sortMode={sortMode}
         listDensity={listDensity}
         showCompactDescription={showCompactDescription}
@@ -884,6 +891,8 @@ export const MemoListPane = ({
             onCompactDescriptionChange={handleCompactDescriptionChange}
             listDensity={listDensity}
             listTitle={listTitle}
+            pinnedFirst={pinnedFirst}
+            onPinnedFirstChange={onPinnedFirstChange}
             sortMode={sortMode}
             view={view}
             onClose={() => setMobileListActionsOpen(false)}

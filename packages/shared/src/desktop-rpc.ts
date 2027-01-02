@@ -74,6 +74,7 @@ export type DesktopRpcMethod = (typeof DESKTOP_RPC_METHODS)[number];
 export type DesktopMemoListParams = {
   scope?: MemoListScope;
   hideRowPages?: boolean;
+  pinnedFirst?: boolean;
   includeTotal?: boolean;
   notebookId?: string | null;
   notebookIds?: string[];
