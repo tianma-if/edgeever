@@ -27,7 +27,9 @@ const topRowLeadingSource = readFileSync(new URL("./MemoEditorTopRowLeading.tsx"
 
 describe("shared memo editor header actions", () => {
   test("owns every action shared by text and diagram notes", () => {
-    expect(actionsSource).toContain("<Search");
+    const directActions = actionsSource.split("<DropdownMenu ")[0];
+    expect(directActions).toContain('aria-label={t("editor.searchCurrentMemo")}');
+    expect(directActions).toContain("onClick={onSearch}");
     expect(actionsSource).not.toContain("<GitHubRepositoryLink");
     expect(actionsSource).not.toContain("SystemInfoDialog");
     expect(actionsSource).not.toContain("systemInfo.title");

@@ -37,6 +37,20 @@ export const MemoEditorHeaderActions = ({
   return (
     <>
       {textNoteActions}
+      {onSearch && (
+        <IconTooltip label={t("editor.searchCurrentMemo")}>
+          <Button
+            type="button"
+            className="hidden h-8 w-8 sm:inline-flex"
+            size="icon"
+            variant="ghost"
+            aria-label={t("editor.searchCurrentMemo")}
+            onClick={onSearch}
+          >
+            <Search className="h-4 w-4" />
+          </Button>
+        </IconTooltip>
+      )}
       <ExecutionCenterButton className="h-8 w-8" onClick={onOpenExecutionCenter} />
       <DropdownMenu onOpenChange={onMoreMenuOpenChange}>
         <IconTooltip label={t("editor.more")}><DropdownMenuTrigger asChild>
