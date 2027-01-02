@@ -96,7 +96,7 @@ export const structuredTableZhCN = {
   disablePages: "取消笔记入口",
   pageNotebook: "新行笔记的默认笔记本",
   pageNotebookFollow: "跟随表格所在笔记本",
-  pageNotebookHint: "只影响新建的行笔记。",
+  pageNotebookHint: "首次打开某行的笔记时，会在此笔记本中新建。已有笔记不会被移动，也不会自动添加到表格。",
   pageNotebookUnavailable: "请为新行笔记重新选择可写的笔记本。",
   pageNotebookSaveError: "默认笔记本保存失败，请重新选择。",
   pageNotebookLoadError: "无法读取默认笔记本，请重新打开字段设置。",

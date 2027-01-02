@@ -96,7 +96,7 @@ export const structuredTableZhTW = {
   disablePages: "取消筆記入口",
   pageNotebook: "新列筆記的預設筆記本",
   pageNotebookFollow: "跟隨表格所在筆記本",
-  pageNotebookHint: "只影響新建的列筆記。",
+  pageNotebookHint: "首次開啟某列的筆記時，會在此筆記本中新建。既有筆記不會被移動，也不會自動加入表格。",
   pageNotebookUnavailable: "請為新列筆記重新選擇可寫入的筆記本。",
   pageNotebookSaveError: "預設筆記本儲存失敗，請重新選擇。",
   pageNotebookLoadError: "無法讀取預設筆記本，請重新開啟欄位設定。",
