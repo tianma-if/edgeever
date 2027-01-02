@@ -3,6 +3,7 @@ import type { i18n as I18nInstance, TFunction } from "i18next";
 import type { MemoDetail, MemoSummary } from "@edgeever/shared";
 import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
 import { api } from "@/lib/api";
+import { readNumericInlineMath } from "@/lib/numeric-inline-math";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { createInlineFieldExtension } from "./InlineField";
@@ -53,6 +54,7 @@ export function useEditorExtensionSetup({
   openNoteLinkPickerRef,
 }: UseEditorExtensionSetupParams) {
   const mathematicsExtensionsRef = useRef(createEdgeEverMathematics({
+    numericInlineMath: readNumericInlineMath,
     onInlineClick: (node, pos) => mathClickRef.current(node, pos, "inline"),
     onBlockClick: (node, pos) => mathClickRef.current(node, pos, "block"),
   }));

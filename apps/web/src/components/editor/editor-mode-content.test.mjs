@@ -6,6 +6,8 @@ import {
   markdownToDoc,
 } from "@edgeever/shared";
 import { createEdgeEverMarkdownMathematics } from "../../../../../packages/shared/src/mathematics-markdown.ts";
+import { writeNumericInlineMath } from "../../lib/numeric-inline-math.ts";
+import { restoreTestGlobal } from "../../lib/restore-test-global.mjs";
 import {
   analyzeMarkdownModeContent,
   createMarkdownModeSnapshot,
@@ -47,6 +49,42 @@ const tableTaskListDocument = {
 };
 
 describe("Markdown editor mode content preservation", () => {
+  test("enabling numeric math keeps existing prices literal when editing unrelated prose", () => {
+    const original = globalThis.window;
+    const values = new Map();
+    const local = { localStorage: {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+    } };
+    globalThis.window = local;
+    try {
+      const storedSource = "Price $2$";
+      const content = markdownToDoc(storedSource);
+      const snapshot = createMarkdownModeSnapshot("memo-1", content, storedSource);
+      writeNumericInlineMath(true);
+      const source = selectMarkdownSourceForDocument(snapshot, "memo-1", content, docToEditableMarkdown(content));
+      const result = resolveMarkdownModeContent(snapshot, "memo-1", source + " and $4$");
+      expect(result.content[0].content).toEqual([
+        { type: "text", text: "Price $2$ and " },
+        { type: "inlineMath", attrs: { latex: "4" } },
+      ]);
+    } finally {
+      writeNumericInlineMath(false);
+      restoreTestGlobal("window", original, local);
+    }
+  });
+
+  test("editing surrounding prose with the currency default retains explicit numeric math", () => {
+    const storedSource = "Result $2$ and `$3$`";
+    const content = markdownToDoc(storedSource, { numericInlineMath: true });
+    const snapshot = createMarkdownModeSnapshot("memo-1", content, storedSource);
+    const source = selectMarkdownSourceForDocument(snapshot, "memo-1", content, docToEditableMarkdown(content));
+    const result = resolveMarkdownModeContent(snapshot, "memo-1", source + " and $4$");
+    expect(result.content[0].content.filter((node) => node.type === "inlineMath").map((node) => node.attrs.latex))
+      .toEqual(["2"]);
+    expect(result.content[0].content.at(-1).text).toContain("$4$");
+  });
+
   test("shows literal brackets and ampersands when they remain plain text", () => {
     const content = markdownToDoc("Alpha [ ] & Bravo");
 

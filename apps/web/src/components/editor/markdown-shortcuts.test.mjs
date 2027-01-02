@@ -4,11 +4,11 @@ import { createEdgeEverDocumentExtensions, docToMarkdown } from "@edgeever/share
 import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
 import { ensureTestWindowDom } from "../../lib/restore-test-global.mjs";
 
-const createEditor = (content = { type: "doc", content: [{ type: "paragraph" }] }) => {
+const createEditor = (content = { type: "doc", content: [{ type: "paragraph" }] }, mathOptions) => {
   ensureTestWindowDom();
   const editor = new Editor({
     extensions: createEdgeEverDocumentExtensions({
-      mathematics: createEdgeEverMathematics(),
+      mathematics: createEdgeEverMathematics(mathOptions),
     }),
     content,
   });
@@ -209,6 +209,30 @@ describe("checklist typing", () => {
 });
 
 describe("formula typing and pasting", () => {
+  test("reads the latest numeric preference without remounting the editor", () => {
+    let enabled = false;
+    const editor = createEditor(undefined, { numericInlineMath: () => enabled });
+    typeText(editor, "Price $20$ ");
+    enabled = true;
+    typeText(editor, "then $2$");
+    expect(editor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "Price $20$ then " },
+      { type: "inlineMath", attrs: { latex: "2" } },
+    ]);
+    typeText(editor, " Fee $20, $3$");
+    expect(editor.getJSON().content[0].content.slice(-2)).toEqual([
+      { type: "text", text: " Fee $20, " },
+      { type: "inlineMath", attrs: { latex: "3" } },
+    ]);
+    pastePlainText(editor, "Price $20, then $2$ and $0.5$");
+    expect(editor.getJSON().content[0].content.filter((n) => n.type === "inlineMath").map((n) => n.attrs.latex))
+      .toEqual(["2", "0.5"]);
+    enabled = false;
+    pastePlainText(editor, "Price $20$");
+    expect(editor.getJSON().content[0].content).toEqual([{ type: "text", text: "Price $20$" }]);
+    editor.destroy();
+  });
+
   test("turns $latex$ into inline math and leaves currency as text", () => {
     const editor = createEditor();
     typeText(editor, "Euler $e=mc^2$ and $100$.");

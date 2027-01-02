@@ -18,6 +18,49 @@ const paragraphs = (page: Page) => page.evaluate(() => {
   return editor.getJSON().content.map((node) => node.type === "blockMath" ? "[blockMath]" : (node.content ?? []).map((child) => child.text ?? `[${child.type}]`).join(""));
 });
 
+test("numeric inline math is opt-in for typing and paste on this device", async ({ page }) => {
+  const title = `Numeric inline math ${Date.now()}`;
+  const memo = await createMemo(page, title, "Start");
+  try {
+    await page.goto("/settings?tab=editing");
+    const toggle = page.getByRole("switch", { name: "Treat numbers as inline math" });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await page.reload();
+    await expect(toggle).toBeChecked();
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "All notes", exact: true }).click();
+    await page.getByPlaceholder("Search notes").fill(title);
+    await page.locator(`[data-memo-id="${memo.id}"]`).locator("button").first().click();
+    const editor = page.locator(".ProseMirror[contenteditable='true']");
+    await editor.getByText("Start").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" $2$");
+    await expect.poll(() => paragraphs(page)).toEqual(["Start [inlineMath]"]);
+    await editor.evaluate((target) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", " $0.5$ and $20");
+      target.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    });
+    await expect.poll(() => paragraphs(page)).toEqual(["Start [inlineMath] [inlineMath] and $20"]);
+    await page.keyboard.press("ControlOrMeta+/");
+    const source = page.locator(".cm-content");
+    await expect(source).toBeVisible();
+    await source.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Next $3$");
+    await page.keyboard.press("ControlOrMeta+/");
+    await expect(editor.locator("[data-type='inline-math']")).toHaveCount(3);
+    await expect(editor).toContainText("$20");
+  } finally {
+    await page.request.delete(`/api/v1/memos/${memo.id}`);
+    await page.request.delete(`/api/v1/memos/${memo.id}?permanent=1`);
+  }
+});
+
 // Issue #719: the caret was moved back in front of a newly inserted formula.
 for (const kind of ["Inline", "Display"] as const) {
   test(`typing right after inserting a ${kind.toLowerCase()} formula continues after it`, async ({ page }) => {

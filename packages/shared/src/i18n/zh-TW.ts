@@ -1217,6 +1217,8 @@ export const zhTW = {
       aria: "自動隱藏視窗頂部選單列",
       saveFailed: "無法儲存這項設定。",
     },
+    numericInlineMathTitle: "將純數字辨識為行內公式",
+    numericInlineMathDescription: "在此裝置上輸入或貼上 $2$、$0.5$ 時自動排版。單獨的 $20 仍顯示為金額。",
     spellcheckTitle: "標記拼寫錯誤",
     spellcheckAria: "是否在筆記編輯器中用波浪線標記可能的拼寫錯誤",
     aiSelectionMenuTitle: "選中文字時顯示 AI 助手",

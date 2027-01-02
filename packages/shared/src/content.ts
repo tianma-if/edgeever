@@ -166,6 +166,9 @@ const markdownManager = createEdgeEverMarkdownManager({
   mathematics: createEdgeEverMarkdownMathematics(),
 });
 
+// A local editor preference must not change the default parser used by imports.
+let numericMathManager: MarkdownManager | undefined;
+
 // The closing delimiter must be as long as the opening one, so a longer fence can contain shorter ones.
 // A run is only tried at its full length; otherwise a long unclosed run backtracks through the whole note.
 const PROTECTED_MARKDOWN_SEGMENT = /(((?<!`)`{3,}(?!`)|(?<!~)~{3,}(?!~)|\$\$)[\s\S]*?\2)/g;
@@ -204,22 +207,25 @@ const withDefaultImageWidths = (node: TiptapNode): TiptapNode => {
 
 // Long notes are split into pieces. marked otherwise copies the rest of the
 // note after every paragraph, and that copy blocks the single-threaded server.
-const parseMarkdownBody = (markdown: string): TiptapNode[] => {
+const parseMarkdownBody = (markdown: string, numericInlineMath: boolean): TiptapNode[] => {
+  const manager = numericInlineMath && markdown.includes("$")
+    ? (numericMathManager ??= createEdgeEverMarkdownManager({ mathematics: createEdgeEverMarkdownMathematics(true) }))
+    : markdownManager;
   const chunks = splitMarkdownParseChunks(markdown);
   if (chunks.length <= 1) {
-    return (markdownManager.parse(markdown) as TiptapDoc).content ?? [];
+    return (manager.parse(markdown) as TiptapDoc).content ?? [];
   }
-  return chunks.flatMap((chunk) => (markdownManager.parse(chunk) as TiptapDoc).content ?? []);
+  return chunks.flatMap((chunk) => (manager.parse(chunk) as TiptapDoc).content ?? []);
 };
 
-export const markdownToDoc = (markdown: string): TiptapDoc => {
+export const markdownToDoc = (markdown: string, options?: { numericInlineMath?: boolean }): TiptapDoc => {
   const normalized = markdown.replace(/\r\n?/g, "\n");
   if (!normalized) {
     return emptyDoc();
   }
 
   const header = splitMarkdownFrontMatter(normalized);
-  const content = parseMarkdownBody(expandExtraBlankLinesForParse(header?.body ?? normalized));
+  const content = parseMarkdownBody(expandExtraBlankLinesForParse(header?.body ?? normalized), options?.numericInlineMath === true);
   return {
     type: "doc",
     content: [...(header ? [createFrontMatterNode(header.source)] : []),

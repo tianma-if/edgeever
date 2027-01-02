@@ -80,6 +80,7 @@ import {
 } from "@/lib/code-block-collapse-preference";
 import { LoginItemSettingsItem } from "./LoginItemSettingsItem";
 import { MenuBarSettingsItem } from "./MenuBarSettingsItem";
+import { NumericInlineMathSettingsItem } from "./NumericInlineMathSettingsItem";
 import { PicGoSettingsItem } from "./PicGoSettingsItem";
 import { StartupNotebookSettingsItem, type StartupNotebookSettingsProps } from "./StartupNotebookSettingsItem";
 import { NoteProseCssPreview } from "./NoteProseCssPreview";
@@ -707,6 +708,7 @@ export const PreferenceCard = ({
               />
             </div>
           </div>
+          <NumericInlineMathSettingsItem />
 
           <div className="flex min-h-16 flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="flex min-w-0 items-center gap-3">

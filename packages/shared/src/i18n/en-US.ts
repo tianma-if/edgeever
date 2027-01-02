@@ -1192,6 +1192,8 @@ export const enUS = {
       aria: "Auto-hide window menu bar",
       saveFailed: "Could not save this setting.",
     },
+    numericInlineMathTitle: "Treat numbers as inline math",
+    numericInlineMathDescription: "On this device, format $2$ and $0.5$ as math when typing or pasting. A price like $20 stays as text.",
     spellcheckTitle: "Underline spelling mistakes",
     spellcheckAria: "Underline possible spelling mistakes in the note editor",
     aiSelectionMenuTitle: "Show AI assistant when text is selected",

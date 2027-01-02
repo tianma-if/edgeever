@@ -1356,6 +1356,8 @@ export const fr = {
       aria: "Masquer automatiquement la barre de menus de la fenêtre",
       saveFailed: "Impossible d'enregistrer ce paramètre."
     },
+    numericInlineMathTitle: "Interpréter les nombres comme des formules en ligne",
+    numericInlineMathDescription: "Sur cet appareil, $2$ et $0.5$ sont mis en forme lors de la saisie ou du collage. Un prix comme $20 reste du texte.",
     spellcheckTitle: "Souligner les fautes d'orthographe",
     spellcheckAria: "Souligner les fautes d'orthographe potentielles dans l'éditeur de notes",
     aiSelectionMenuTitle: "Afficher l'assistant IA lors de la sélection de texte",
