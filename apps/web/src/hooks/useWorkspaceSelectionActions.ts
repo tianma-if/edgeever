@@ -1,6 +1,8 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { getMemoDisplayTitle, type MemoSummary, type Notebook } from "@edgeever/shared";
 import { api } from "@/lib/api";
+import { useIdCopyFeedback } from "@/components/useIdCopyNotice";
+import { selectedMemoIdText } from "@/lib/selected-memo-ids";
 import {
   getMemoIdsNeedingMove,
   type AppNoticeDialogState,
@@ -169,6 +171,12 @@ export const useWorkspaceSelectionActions = ({
     });
   };
 
+  const { notice: idsNotice, copy } = useIdCopyFeedback<{ count: number }>();
+  const handleCopySelectedMemoIds = () => {
+    const text = selectedMemoIdText(selectedMemosInCurrentList, selectedMemoIds.size, t("common.untitledMemo"));
+    void copy(text, { count: text === null ? 0 : selectedMemoIds.size });
+  };
+
   const handleExportSelectedMemos = () => {
     if (selectedMemoIds.size === 0 || memoView === "trash" || isExportingSelectedMemos) {
       return;
@@ -314,6 +322,8 @@ export const useWorkspaceSelectionActions = ({
     handleDuplicateMemo,
     handleMerge,
     handleExportSelectedMemos,
+    handleCopySelectedMemoIds,
+    idsNotice,
     handleDeleteSelectedMemos,
     selectedPinTarget,
     selectionPinLabel,

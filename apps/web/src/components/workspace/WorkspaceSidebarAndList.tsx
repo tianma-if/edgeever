@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { AuthUser, CloudInstanceInfo, Notebook } from "@edgeever/shared";
 import { toggleMobileMemoSelection } from "@edgeever/shared/mobile-ui";
 import { MemoListPane } from "@/components/MemoListPane";
+import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
 import type { useWorkspaceMutations } from "@/hooks/useWorkspaceMutations";
 import type { useWorkspaceNavigation } from "@/hooks/useWorkspaceNavigation";
 import type { useWorkspaceNoteWindows } from "@/hooks/useWorkspaceNoteWindows";
@@ -310,6 +311,13 @@ export const WorkspaceSidebarAndList = ({
               : (visibleActivePane === "memos" ? "block lg:hidden" : "hidden lg:hidden"),
         )}
       >
+        {selectionActions.idsNotice && (
+          <ClipboardCopyNotice status={selectionActions.idsNotice.status} showFullText>
+            {selectionActions.idsNotice.status === "copied"
+              ? t("memoList.idsCopied", { count: selectionActions.idsNotice.count })
+              : t(selectionActions.idsNotice.count ? "memoList.idsCopyFailed" : "memoList.idsUnavailable")}
+          </ClipboardCopyNotice>
+        )}
         <MemoListPane
           notebook={selectedTag ? null : queries.selectedNotebook}
           selectedTag={selectedTag}
@@ -451,6 +459,7 @@ export const WorkspaceSidebarAndList = ({
           onTogglePinMemo={selectionActions.handleToggleMemoPinned}
           onPinSelectedMemos={selectionActions.handlePinSelectedMemos}
           onExportSelectedMemos={selectionActions.handleExportSelectedMemos}
+          onCopyIds={selectionActions.handleCopySelectedMemoIds}
           onDeleteSelectedMemos={selectionActions.handleDeleteSelectedMemos}
           onMoveSelectedMemos={selectionActions.handleMoveSelectedMemos}
           mobileListActionsOpen={mobileListActionsOpen}

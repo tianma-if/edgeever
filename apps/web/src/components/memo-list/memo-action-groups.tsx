@@ -54,6 +54,7 @@ export type MemoActionGroup = {
 };
 
 type BuildMemoActionGroupsParams = {
+  selection?: { count: number; onCopyIds: () => void };
   memo: MemoSummary;
   view: string;
   isPinning: boolean;
@@ -74,6 +75,7 @@ type BuildMemoActionGroupsParams = {
 };
 
 export const buildMemoActionGroups = ({
+  selection,
   memo,
   view,
   isPinning,
@@ -92,6 +94,19 @@ export const buildMemoActionGroups = ({
   onRequestDocumentAction,
   onCopyToWeChat,
 }: BuildMemoActionGroupsParams): MemoActionGroup[] => {
+  if (selection) {
+    return [{
+      id: "selection",
+      items: [{
+        id: "copy-ids",
+        label: t("memoList.copyIds"),
+        icon: <Copy className="h-4 w-4 text-slate-500" />,
+        disabled: selection.count === 0,
+        onSelect: selection.onCopyIds,
+      }],
+    }];
+  }
+
   const localMemo = isLocalMemoId(memo.id);
   const primaryItems: MemoActionGroup["items"] = [
     {
