@@ -991,6 +991,14 @@ export const WorkspaceApp = ({
         <WorkspaceDialogs
           repository={repository}
           pluginHost={plugin.pluginHost}
+          notebooks={queries.notebooks}
+          onOpenQuickSwitcherNotebook={(id) => {
+            setQuickSwitcherOpen(false);
+            setQuickSwitcherQuery("");
+            setSearch("");
+            setMemoFilterMode("all");
+            nav.handleSelectNotebook(id);
+          }}
           quickSwitcherOpen={quickSwitcherOpen}
           quickSwitcherQuery={quickSwitcherQuery}
           onQuickSwitcherOpenChange={(open) => {

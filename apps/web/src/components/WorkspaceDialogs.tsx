@@ -37,6 +37,8 @@ const ThirdPartyImportDialog = lazy(() =>
 export type WorkspaceDialogsProps = {
   repository: EdgeEverRepository;
   pluginHost: EdgeEverPluginHost;
+  notebooks: Notebook[];
+  onOpenQuickSwitcherNotebook: (id: string) => void;
   quickSwitcherOpen: boolean;
   quickSwitcherQuery: string;
   onQuickSwitcherOpenChange: (open: boolean) => void;
@@ -88,6 +90,8 @@ export type WorkspaceDialogsProps = {
 export const WorkspaceDialogs = ({
   repository,
   pluginHost,
+  notebooks,
+  onOpenQuickSwitcherNotebook,
   quickSwitcherOpen,
   quickSwitcherQuery,
   onQuickSwitcherOpenChange,
@@ -142,6 +146,8 @@ export const WorkspaceDialogs = ({
       {quickSwitcherOpen && (
         <Suspense fallback={<DeferredToolLoading />}>
           <QuickMemoSwitcher
+            notebooks={notebooks}
+            onOpenNotebook={onOpenQuickSwitcherNotebook}
             open={quickSwitcherOpen}
             query={quickSwitcherQuery}
             repository={repository}

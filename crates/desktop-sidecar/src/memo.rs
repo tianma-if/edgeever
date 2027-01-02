@@ -1,5 +1,6 @@
 mod batch;
 mod search;
+mod title_pinyin;
 #[cfg(test)]
 mod search_tests;
 

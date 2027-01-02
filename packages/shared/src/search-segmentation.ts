@@ -322,6 +322,8 @@ export const countClientSearchCoverage = (haystackLower: string, coverageTerms: 
 export type ClientSearchRankOptions<T> = {
   query?: string;
   getTitleLower?: (item: T) => string;
+  /** A positive score represents an alternate match for the entire query, e.g. title pinyin. */
+  getAlternateTitleTier?: (item: T) => number;
 };
 
 /**
@@ -372,19 +374,17 @@ export const filterAndRankByClientSearchPlan = <T>(
   const getTitleLower = options?.getTitleLower;
 
   const indexed = items.map((item) => ({ item, haystack: getSearchableTextLower(item) }));
-  const strictMatches = indexed.filter(({ haystack }) =>
-    plan.strictTokens.every((token) => haystack.includes(token)),
+  const alternate = options?.getAlternateTitleTier;
+  const strictMatches = indexed.filter(({ haystack, item }) =>
+    alternate?.(item) || plan.strictTokens.every((token) => haystack.includes(token)),
   );
   if (strictMatches.length > 0 || plan.relaxedGroups.length === 0) {
     if (queryLower && getTitleLower) {
       const scored = strictMatches.map(({ item }) => ({
         item,
-        tier: computeClientTitleMatchTier(
-          getTitleLower(item),
-          queryLower,
-          plan.strictTokens,
-          plan.coverageTerms,
-          false,
+        tier: Math.max(
+          alternate?.(item) ?? 0,
+          computeClientTitleMatchTier(getTitleLower(item), queryLower, plan.strictTokens),
         ),
       }));
       scored.sort((left, right) => right.tier - left.tier || compareTie(left.item, right.item));

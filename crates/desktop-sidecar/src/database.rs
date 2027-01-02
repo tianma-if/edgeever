@@ -458,6 +458,19 @@ pub(crate) fn restore_database(
     // five retained files, the protective backup may remove its directory
     // entry while this read-only connection keeps the snapshot available.
     let protective_backup = backup_database(&*database, root).map_err(|error| error.to_string())?;
+    // SQLite backup replaces the main database without firing row triggers
+    // or invalidating the connection's temporary order and title indexes.
+    database
+        .execute_batch(
+            "DROP TRIGGER IF EXISTS temp.title_insert;
+             DROP TRIGGER IF EXISTS temp.title_update;
+             DROP TRIGGER IF EXISTS temp.title_delete;
+             DROP TABLE IF EXISTS temp.title_pairs;
+             DROP TABLE IF EXISTS temp.dirty_titles;
+             DROP TABLE IF EXISTS temp.all_notes_state;
+             DROP TABLE IF EXISTS temp.all_notes_order;",
+        )
+        .map_err(|error| error.to_string())?;
     let backup = Backup::new(&source, database).map_err(|error| error.to_string())?;
     backup
         .run_to_completion(100, Duration::from_millis(5), None)

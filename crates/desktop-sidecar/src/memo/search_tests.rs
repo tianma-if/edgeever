@@ -768,3 +768,131 @@ fn upgrade_backfills_existing_memos_into_sidecar_fts5() {
     drop(reopened);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn pinyin_ranks_and_pages_title_hits_with_literal_fts_matches() {
+    let root = std::env::temp_dir().join(now_id("edgeever-title-pinyin"));
+    let migrations = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../migrations");
+    let mut db = crate::database::open_database(&root, &migrations).unwrap();
+    db.execute_batch(
+        "INSERT INTO notebooks(id,name) VALUES ('nb_1','Notes');
+         WITH RECURSIVE seed(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seed WHERE i<520)
+         INSERT INTO memos(id, notebook_id, title)
+         SELECT 'bg-'||i, 'nb_1', '项目管理'||i FROM seed;
+         INSERT INTO memo_contents(memo_id, content_json, content_markdown, content_text, content_hash)
+         SELECT id, '{}', '', '学习笔记', '' FROM memos WHERE id LIKE 'bg-%';",
+    ).unwrap();
+    for (id, title, body) in [
+        ("literal", "xxbj", ""),
+        ("prefix", "XXBJ archive", ""),
+        ("dual", " 学习笔记 ", "xxbj"),
+        ("substring", "2019 xxbj", ""),
+        ("long", "学习笔记本", ""),
+        ("inner", "旧学习笔记", ""),
+        ("body", "Other", "xxbj"),
+        ("ignored", "", "学习笔记"),
+    ] {
+        crate::memo::create_memo(
+            &db,
+            &json!({
+                "notebookId":"nb_1","title":title,"contentText":body,"contentMarkdown":body,
+                "tags":["学习笔记",id],
+            }),
+        )
+        .unwrap();
+    }
+    db.execute("UPDATE memos SET is_pinned=1 WHERE title='Other'", [])
+        .unwrap();
+    let search = |offset| {
+        list_memos(
+            &db,
+            &json!({
+                "q":" XXBJ ", "notebookId":"nb_1", "offset":offset,"limit":2,
+                "searchPlan":{"strictTokens":["xxbj"],"relaxedGroups":[]}
+            }),
+        )
+        .unwrap()
+    };
+    let mut found = Vec::new();
+    let mut changes = None;
+    for offset in [0, 2, 4, 6] {
+        let page = search(offset);
+        assert_eq!(page["totalCount"], 7);
+        assert_eq!(
+            page["nextCursor"],
+            json!((offset < 6).then(|| (offset + 2).to_string()))
+        );
+        for memo in page["memos"].as_array().unwrap() {
+            found.push(memo["tags"][1].as_str().unwrap().to_owned());
+        }
+        // A later page must seek the existing order, not re-materialize the matches.
+        assert_eq!(
+            *changes.get_or_insert(db.total_changes()),
+            db.total_changes()
+        );
+    }
+    assert_eq!(
+        found,
+        [
+            "literal",
+            "prefix",
+            "dual",
+            "substring",
+            "long",
+            "inner",
+            "body"
+        ]
+    );
+    for q in ["xuexibiji", "xuexbj", "xxbiJi", "xx"] {
+        assert_eq!(
+            list_memos(&db, &json!({"q":q})).unwrap()["totalCount"],
+            if q == "xx" { 7 } else { 3 }
+        );
+    }
+    assert_eq!(
+        list_memos(&db, &json!({"q":"xmgl","notebookId":"nb_1"})).unwrap()["totalCount"],
+        520
+    );
+    let backup = crate::database::backup_database(&db, &root).unwrap();
+    db.execute("UPDATE memos SET title='学习笔记' WHERE id='bg-1'", [])
+        .unwrap();
+    let count = |db: &Connection| {
+        list_memos(db, &json!({"q":"xmgl","notebookId":"nb_1"})).unwrap()["totalCount"].clone()
+    };
+    assert_eq!(count(&db), 519);
+    crate::database::restore_database(&mut db, &root, &migrations, &json!({"path":backup}))
+        .unwrap();
+    assert_eq!(count(&db), 520);
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn pinyin_tracks_title_and_id_changes_without_fts() {
+    let db = create_search_test_db();
+    let ids = |q| result_ids(&list_memos(&db, &json!({"q":q})).unwrap());
+    assert!(ids("xxbj").is_empty());
+    insert_test_memo(&db, "one", Some("学习笔记"), "学习笔记", "[]", "2026-01-01");
+    insert_test_memo(&db, "two", Some("学 习笔记"), "", "[]", "2026-01-01");
+    assert!(ids("x").is_empty());
+    assert!(ids("xx bj").is_empty());
+    assert_eq!(ids("xxbj"), ["one"]);
+    db.execute("UPDATE memos SET title='绿茶', id='new' WHERE id='one'", [])
+        .unwrap();
+    db.execute(
+        "UPDATE memo_contents SET memo_id='new' WHERE memo_id='one'",
+        [],
+    )
+    .unwrap();
+    assert!(ids("xxbj").is_empty());
+    assert_eq!(ids("lvcha"), ["new"]);
+    db.execute("UPDATE memos SET is_deleted=1 WHERE id='new'", [])
+        .unwrap();
+    assert!(ids("lc").is_empty());
+    assert_eq!(
+        result_ids(&list_memos(&db, &json!({"q":"lc","trash":true})).unwrap()),
+        ["new"]
+    );
+    db.execute("DELETE FROM memos WHERE id='new'", []).unwrap();
+    assert!(ids("lvcha").is_empty());
+}

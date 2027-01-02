@@ -1853,3 +1853,130 @@ describe("repository selection", () => {
     }
   });
 });
+
+describe("cold title search", () => {
+  test("shares a complete bootstrap, isolates scope and notebook, and seeks later pages by ID", async () => {
+    const restoreNetwork = installNetwork({ online: true });
+    await localDb.notebooks.put({ ...notebookFixture("nb-1"), scope: SCOPE });
+    await putLocalMemo("another-user", remoteMemoFixture("private", { title: "学习笔记" }));
+    const remote = mock(async () => ({ memos: [], nextCursor: null }));
+    const bootstrap = mock(async ({ afterId }) => ({
+      snapshotCursor: 10, syncIdentity: "workspace", nextAfterId: afterId ? null : "next",
+      notebooks: afterId ? [] : [notebookFixture("nb-1"), notebookFixture("nb-2")],
+      memos: afterId ? [
+        remoteMemoFixture("exact", { title: "学习笔记" }),
+        remoteMemoFixture("outside", { title: "学习笔记", notebookId: "nb-2" }),
+        remoteMemoFixture("body", { contentText: "学习笔记", tags: ["学习笔记"] }),
+        remoteMemoFixture("removed", { title: "学习笔记", isDeleted: true }),
+      ] : Array.from({ length: 200 }, (_, i) =>
+        remoteMemoFixture(`memo-${i}`, { title: "学习笔记本", isPinned: i === 1 })),
+    }));
+    const restoreApi = stubApi({ syncBootstrap: bootstrap, listMemos: remote });
+    const original = localDb.memos.bulkGet;
+    try {
+      const repository = createWebRepository(SCOPE);
+      const params = { q: " XXBJ ", notebookId: "nb-1", notebookIds: [], limit: 1 };
+      const [first, full] = await Promise.all([
+        repository.listMemos(params),
+        repository.listMemos({ ...params, q: "xuexibiji" }),
+      ]);
+      for (const result of [first, full]) {
+        expect(result.totalCount).toBe(201);
+        expect(result.memos[0].id).toBe("exact");
+        expect(result.nextCursor).toBe("1");
+      }
+      await repository.listMemos({ ...params, q: "xuexibiji" });
+      const reads = mock(keys => original.call(localDb.memos, keys));
+      localDb.memos.bulkGet = reads;
+      const next = await repository.listMemos({ ...params, q: "xuexibiji", cursor: full.nextCursor, includeTotal: false });
+      expect(next.memos.map(memo => memo.id)).toEqual(["memo-1"]);
+      expect(next.totalCount).toBeUndefined();
+      expect(reads).toHaveBeenCalledWith([[SCOPE, "memo-1"]]);
+      await localDb.memos.update([SCOPE, "memo-1"], { title: "Different" });
+      const updated = await repository.listMemos({ ...params, q: "xuexibiji", offset: 1 });
+      expect(updated.totalCount).toBe(200);
+      expect(updated.memos[0].id).not.toBe("memo-1");
+      expect(bootstrap.mock.calls.map(([page]) => page.afterId)).toEqual([null, "next"]);
+      expect(remote).not.toHaveBeenCalled();
+    } finally {
+      localDb.memos.bulkGet = original;
+      restoreApi();
+      restoreNetwork();
+    }
+  });
+
+  test("does not replace edits queued while awaiting the initial snapshot", async () => {
+    const restoreNetwork = installNetwork({ online: true });
+    const repository = createWebRepository(SCOPE);
+    window.setTimeout = mock(() => 0);
+    const bootstrap = mock(async () => {
+      await repository.createMemo({ notebookId: "nb-1", title: "学习笔记" });
+      return { snapshotCursor: 1, syncIdentity: "workspace", memos: [], notebooks: [], nextAfterId: null };
+    });
+    const restoreApi = stubApi({ syncBootstrap: bootstrap, listMemos: async () => { throw new Error("Unexpected remote list"); } });
+    try {
+      for (const q of ["xxbj", "xuexibiji"]) {
+        expect((await repository.listMemos({ q })).memos.map(memo => memo.title)).toEqual(["学习笔记"]);
+      }
+      expect(bootstrap).toHaveBeenCalledTimes(1);
+      expect(await localDb.syncMeta.get([SCOPE, "identity"])).toBeUndefined();
+    } finally {
+      restoreApi();
+      restoreNetwork();
+    }
+  });
+
+  test("keeps server cursors and falls back to authorized server search on denied bootstrap", async () => {
+    const restoreNetwork = installNetwork({ online: true });
+    await localDb.notebooks.put({ ...notebookFixture("nb-1"), scope: SCOPE });
+    const bootstrap = mock(async () => { throw new Error("restricted"); });
+    const remote = mock(async () => ({ memos: [], nextCursor: "opaque-token" }));
+    const restoreApi = stubApi({ syncBootstrap: bootstrap, listMemos: remote });
+    try {
+      const repository = createWebRepository(SCOPE);
+      const first = await repository.listMemos({ q: "xmgl" });
+      await repository.listMemos({ q: "xmgl", cursor: first.nextCursor, offset: NaN });
+      expect(bootstrap).toHaveBeenCalledTimes(1);
+      expect(remote.mock.calls.map(([params]) => params.cursor)).toEqual([null, "opaque-token"]);
+    } finally {
+      restoreApi();
+      restoreNetwork();
+    }
+  });
+});
+
+test("discards mixed-workspace bootstrap pages before searching or writing the mirror", async () => {
+  const restoreNetwork = installNetwork({ online: true });
+  const restoreApi = stubApi({
+    syncBootstrap: async ({ afterId }) => ({
+      snapshotCursor: 1, syncIdentity: afterId ? "second" : "first",
+      notebooks: [], memos: [remoteMemoFixture(afterId || "one", { title: "学习笔记" })],
+      nextAfterId: afterId ? null : "two",
+    }),
+    listMemos: async () => ({ memos: [], nextCursor: null }),
+  });
+  try {
+    expect((await createWebRepository(SCOPE).listMemos({ q: "xxbj" })).memos).toEqual([]);
+    expect(await localDb.memos.where("scope").equals(SCOPE).count()).toBe(0);
+    expect(await localDb.syncMeta.get([SCOPE, "identity"])).toBeUndefined();
+  } finally {
+    restoreApi();
+    restoreNetwork();
+  }
+});
+
+test("offline title search uses cached notes without attempting a bootstrap", async () => {
+  const restoreNetwork = installNetwork({ online: false });
+  const bootstrap = mock(async () => { throw new Error("offline"); });
+  const restoreApi = stubApi({ syncBootstrap: bootstrap, listMemos: bootstrap });
+  try {
+    expect((await createWebRepository(SCOPE).listMemos({ q: "xmgl" })).memos).toEqual([]);
+    await putLocalMemo(SCOPE, remoteMemoFixture("offline", { title: "项目管理" }));
+    const result = await createWebRepository(SCOPE).listMemos({ q: "xmgl" });
+    expect(result.memos.map(memo => memo.id)).toEqual(["offline"]);
+    expect(bootstrap).not.toHaveBeenCalled();
+  } finally {
+    restoreApi();
+    restoreNetwork();
+  }
+});

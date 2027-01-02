@@ -2971,11 +2971,11 @@ export const es = {
   },
   "quickSwitcher": {
     "title": "Selector rápido",
-    "description": "Busca y abre cualquier nota que no esté en la papelera.",
-    "placeholder": "Buscar títulos o contenido de notas…",
+    "description": "Busca y abre libretas y notas que no estén en la papelera.",
+    "placeholder": "Buscar libretas, títulos o contenido de notas…",
     "recent": "Actualizadas recientemente",
     "results": "Resultados de búsqueda",
-    "empty": "No hay notas coincidentes",
+    "empty": "No hay notas ni libretas coincidentes",
     "loading": "Buscando…",
     "openHint": "Abrir · Enter",
     "closeHint": "Cerrar · Esc"

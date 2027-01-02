@@ -440,12 +440,6 @@ fn ordered_memo_page(
     limit: i64,
     include_total: bool,
 ) -> rusqlite::Result<Value> {
-    // One ordered ID list per connection. Writes, including sync and preference
-    // changes, invalidate the list before the next offset can use it.
-    database.execute_batch(
-        "CREATE TEMP TABLE IF NOT EXISTS all_notes_order (id TEXT NOT NULL);
-         CREATE TEMP TABLE IF NOT EXISTS all_notes_state (query TEXT, revision INTEGER, total INTEGER);",
-    )?;
     let scope = if notebooks.is_some() {
         "m.notebook_id IN (SELECT value FROM json_each(?1))"
     } else {
@@ -463,17 +457,8 @@ fn ordered_memo_page(
            AND {scope} {visibility}
          ORDER BY m.is_pinned DESC, {order}"
     );
-    let cache_key = format!("{query} {:?}", notebooks);
-    let cached: Option<i64> = database.query_row(
-        "SELECT MAX(total) FROM all_notes_state WHERE query = ?1 AND revision = total_changes()",
-        [&cache_key],
-        |row| row.get(0),
-    )?;
-    let total = if let Some(total) = cached {
-        total
-    } else {
-        let tx = database.unchecked_transaction()?;
-        tx.execute_batch("DELETE FROM all_notes_order; DELETE FROM all_notes_state;")?;
+    let cache_key = format!("{query} {notebooks:?}");
+    cached_memo_page(database, cache_key, offset, limit, include_total, |tx| {
         let mut args: Vec<String> = notebooks.into_iter().collect();
         if hidden {
             let mut statement = tx.prepare(
@@ -491,6 +476,35 @@ fn ordered_memo_page(
             args.push(json!(ids).to_string());
         }
         let total = tx.execute(&query, params_from_iter(args))? as i64;
+        Ok(total)
+    })
+}
+
+fn cached_memo_page(
+    database: &Connection,
+    cache_key: String,
+    offset: i64,
+    limit: i64,
+    include_total: bool,
+    populate: impl FnOnce(&Connection) -> rusqlite::Result<i64>,
+) -> rusqlite::Result<Value> {
+    // One ordered ID list per connection. Writes, including sync and preference
+    // changes, invalidate the list before the next offset can use it.
+    database.execute_batch(
+        "CREATE TEMP TABLE IF NOT EXISTS all_notes_order (id TEXT NOT NULL);
+         CREATE TEMP TABLE IF NOT EXISTS all_notes_state (query TEXT, revision INTEGER, total INTEGER);",
+    )?;
+    let cached: Option<i64> = database.query_row(
+        "SELECT MAX(total) FROM all_notes_state WHERE query = ?1 AND revision = total_changes()",
+        [&cache_key],
+        |row| row.get(0),
+    )?;
+    let total = if let Some(total) = cached {
+        total
+    } else {
+        let tx = database.unchecked_transaction()?;
+        tx.execute_batch("DELETE FROM all_notes_order; DELETE FROM all_notes_state;")?;
+        let total = populate(&tx)?;
         // The state row itself is the final change in this transaction.
         tx.execute(
             "INSERT INTO all_notes_state VALUES (?1, total_changes() + 1, ?2)",
@@ -508,6 +522,12 @@ fn ordered_memo_page(
     )?;
     let rows = stmt.query_map([offset, limit], summary_from_row)?;
     let memos = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+    #[cfg(test)]
+    assert_eq!(
+        stmt.get_status(rusqlite::StatementStatus::FullscanStep),
+        0,
+        "cached pages must seek the ordered row IDs and fetch only the requested summaries"
+    );
     let next = offset + memos.len() as i64;
     let mut result =
         json!({ "memos": memos, "nextCursor": (next < total).then(|| next.to_string()) });
@@ -747,6 +767,54 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
                 .collect::<Vec<_>>()
                 .join(" AND ");
             let strict_tier = build_title_match_tier_sql(&q, &plan, false);
+            // Match the Web query gate. Single initials and segmented searches
+            // keep their existing literal and relaxed behavior.
+            let term = q.to_lowercase();
+            if term.len() >= 2
+                && term.bytes().all(|b| b.is_ascii_lowercase())
+                && plan.strict_tokens == [term.as_str()]
+                && plan.relaxed_groups.is_empty()
+            {
+                let literal = if let Some(filter) = strict_fts {
+                    if filter.uses_bigrams {
+                        sync_dirty_bigrams(database).map_err(|e| e.to_string())?;
+                    }
+                    filter
+                } else {
+                    FtsFilter {
+                        subquery: "SELECT id AS memo_id FROM memos".to_owned(),
+                        binds: Vec::new(),
+                        uses_bigrams: false,
+                    }
+                };
+                let (tier, tier_binds) = strict_tier.unwrap();
+                // Merge IDs before filtering, sorting and paging. A literal body
+                // hit and a phonetic title hit on the same memo count only once.
+                let sql = format!(
+                    "INSERT INTO all_notes_order(id)
+                     SELECT m.id FROM (
+                       SELECT memo_id, MAX(score) AS phonetic FROM (
+                         SELECT key AS memo_id, value AS score FROM json_each(?)
+                         UNION ALL SELECT memo_id, 0 FROM ({})
+                       ) GROUP BY memo_id
+                     ) hits CROSS JOIN memos m ON m.id=hits.memo_id
+                     JOIN memo_contents c ON c.memo_id=m.id
+                     WHERE {base_where} AND (hits.phonetic > 0 OR ({strict_clause}))
+                     ORDER BY MAX(hits.phonetic, {tier}) DESC, {pinned_order}{order}",
+                    literal.subquery
+                );
+                let mut binds: Vec<_> = literal.binds.into_iter().map(SqlValue::Text).collect();
+                binds.extend(base_binds());
+                binds.push(SqlValue::Text(term.clone()));
+                binds.extend(tier_binds.into_iter().map(SqlValue::Text));
+                let key = format!("{sql} {binds:?}");
+                return cached_memo_page(database, key, offset, limit, true, |tx| {
+                    let hits = super::title_pinyin::matches(tx, &term)?;
+                    binds.insert(0, SqlValue::Text(hits));
+                    Ok(tx.execute(&sql, params_from_iter(binds))? as i64)
+                })
+                .map_err(|e| e.to_string());
+            }
             let (strict_total, strict_memos) = execute_query(
                 strict_fts.as_ref(),
                 Some(&strict_clause),

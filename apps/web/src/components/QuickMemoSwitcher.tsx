@@ -2,7 +2,9 @@ import { useDeferredValue, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { MemoSummary } from "@edgeever/shared";
+import { useNotebookSearch } from "@/lib/notebook-search";
+import { NotebookResults } from "./NotebookSearch";
+import type { MemoSummary, Notebook } from "@edgeever/shared";
 import type { EdgeEverRepository } from "@/lib/repository";
 import {
   Command,
@@ -21,6 +23,8 @@ import {
 } from "@/components/ui/dialog";
 
 type QuickMemoSwitcherProps = {
+  notebooks: Notebook[];
+  onOpenNotebook: (id: string) => void;
   open: boolean;
   query: string;
   repository: EdgeEverRepository;
@@ -32,6 +36,8 @@ type QuickMemoSwitcherProps = {
 const EMPTY_MEMOS: MemoSummary[] = [];
 
 export const QuickMemoSwitcher = ({
+  notebooks,
+  onOpenNotebook,
   open,
   query,
   repository,
@@ -40,8 +46,9 @@ export const QuickMemoSwitcher = ({
   onOpenMemo,
 }: QuickMemoSwitcherProps) => {
   const { t } = useTranslation();
-  const [selectedMemoId, setSelectedMemoId] = useState("");
+  const [selectedValue, setSelectedValue] = useState("");
   const deferredQuery = useDeferredValue(query.trim());
+  const matches = useNotebookSearch(notebooks, deferredQuery);
   const memoQuery = useQuery({
     queryKey: ["quick-memo-switcher", deferredQuery],
     queryFn: () => repository.listMemos({
@@ -60,17 +67,19 @@ export const QuickMemoSwitcher = ({
   const loading = memoQuery.isPending || memoQuery.isFetching;
 
   useEffect(() => {
-    setSelectedMemoId((current) => (
-      memos.some((memo) => memo.id === current) ? current : memos[0]?.id ?? ""
+    setSelectedValue((current) => (
+      matches.some(match => `notebook:${match.id}` === current) || memos.some(memo => memo.id === current)
+        ? current
+        : matches.length ? `notebook:${matches[0].id}` : memos[0]?.id ?? ""
     ));
-  }, [memos]);
+  }, [matches, memos]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="top-[18%] block max-w-xl translate-y-0 overflow-hidden p-0">
         <DialogTitle className="sr-only">{t("quickSwitcher.title")}</DialogTitle>
         <DialogDescription className="sr-only">{t("quickSwitcher.description")}</DialogDescription>
-        <Command shouldFilter={false} value={selectedMemoId} onValueChange={setSelectedMemoId}>
+        <Command shouldFilter={false} value={selectedValue} onValueChange={setSelectedValue}>
           <CommandInput
             autoFocus
             className="pr-9"
@@ -79,6 +88,11 @@ export const QuickMemoSwitcher = ({
             onValueChange={onQueryChange}
           />
           <CommandList className="max-h-[min(26rem,60dvh)] p-1.5">
+            {matches.length > 0 && (
+              <CommandGroup heading={t("notebookPane.notebooks")}>
+                <NotebookResults results={matches} onSelect={onOpenNotebook} />
+              </CommandGroup>
+            )}
             {loading ? (
               <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500" role="status">
                 <LoaderCircle className="h-4 w-4 animate-spin" />

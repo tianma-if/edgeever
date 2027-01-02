@@ -2971,11 +2971,11 @@ export const de = {
   },
   "quickSwitcher": {
     "title": "Schnellwechsler",
-    "description": "Jede Notiz suchen und öffnen, die sich nicht im Papierkorb befindet.",
-    "placeholder": "Notiztitel oder Inhalt suchen…",
+    "description": "Notizbücher und nicht gelöschte Notizen suchen und öffnen.",
+    "placeholder": "Notizbücher, Notiztitel oder Inhalte suchen…",
     "recent": "Kürzlich aktualisiert",
     "results": "Suchergebnisse",
-    "empty": "Keine passenden Notizen",
+    "empty": "Keine passenden Notizen oder Notizbücher",
     "loading": "Suche läuft…",
     "openHint": "Öffnen · Enter",
     "closeHint": "Schließen · Esc"

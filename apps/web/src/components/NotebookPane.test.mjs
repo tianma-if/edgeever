@@ -330,6 +330,14 @@ describe("Cloud trial sidebar entry", () => {
   });
 });
 
+test("toggles parent notebooks independently from hiding the whole section", () => {
+  expect(source).toContain("getExpandableNotebookIds(tree)");
+  expect(source).toContain("branchIds.every(id => collapsedNotebookIds.has(id))");
+  expect(source).toContain("!notebookSectionCollapsed && branchIds.length > 0");
+  expect(source).toContain("setCollapsedNotebookIds(new Set(allCollapsed ? [] : branchIds))");
+  expect(source).toContain("aria-label={toggleBranchesLabel}");
+});
+
 describe("NotebookPane selection scrolling", () => {
   const effect = source.slice(source.indexOf("if (scrolledNotebookId.current"), source.indexOf("const pinnedTagHighlighted"));
 
