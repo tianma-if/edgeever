@@ -131,6 +131,13 @@ export {
   getMemoDisplayTitleWithCreatedAt,
 } from "./memo-title";
 
+/** True when a merge has no source title to reuse, so the client should supply a localized one. */
+export const hasOnlyUntitledMemos = (memos: Array<{ title: string | null | undefined }>) =>
+  memos.every((memo) => {
+    const title = memo.title?.trim();
+    return !title || title === DEFAULT_MEMO_TITLE;
+  });
+
 export const resolveMergedMemoTitle = (
   inputTitle: string | null | undefined,
   sourceMemos: Array<{ title: string | null | undefined }>,

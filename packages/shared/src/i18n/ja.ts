@@ -1317,6 +1317,12 @@ export const ja = {
     editorBodyFontCustomLabel: "フォント名",
     editorBodyFontCustomPlaceholder: "LXGW WenKai",
     editorBodyFontSuggestions: "定番フォント",
+    editorBodyFontSuggestionNames: {
+      harmony: "HarmonyOS Sans SC",
+      hiragino: "Hiragino Sans GB",
+      pingFang: "PingFang SC",
+      yaHei: "Microsoft YaHei",
+    },
     uiFontTitle: "画面のフォント",
     editorThemes: {
       default: "標準テーマ",
@@ -2829,6 +2835,7 @@ export const ja = {
     more: "その他",
   },
   memoList: {
+    mergedTitle: "結合したノート {{date}}",
     selectionCount: "{{count}} 件選択中",
     selectMemo: "ノートを選択",
     copyIds: "ID をコピー",
@@ -3931,6 +3938,9 @@ export const ja = {
     backToNotes: "ノート一覧へ戻る",
   },
   mobileNotebookPicker: {
+    defaultColor: "デフォルトの色",
+    defaultIcon: "デフォルトのアイコン",
+    editAppearance: "{{name}} の外観を編集",
     title: "ノートブックを切り替え",
     current: "現在：{{name}}",
     allMemos: "すべてのノート",
@@ -4496,6 +4506,12 @@ export const ja = {
       replace: "置き換え",
       signedOut: "サインインしていないため AI を使用できません。",
     },
+    clips: {
+      rehostFailed: "画像を保存できませんでした",
+      rehostFailedDetail: "WeChat の画像をノートの添付として保存できませんでした。元の画像リンクは残してあり、このクリップはそのまま保存できます。",
+      rehostPartlyFailed: "一部の画像を保存できませんでした",
+      rehostPartlyFailedDetail: "WeChat の画像 {{count}} 件をノートの添付として保存できませんでした。元の画像リンクは残してあり、ほかの画像は保存済みです。",
+    },
     common: {
       attachmentPrefix: "添付: ",
       downloaded: "ダウンロードしました",
@@ -4546,6 +4562,9 @@ export const ja = {
       wide: "ワイド",
     },
     login: {
+      tagline: "AI ネイティブのオープンソースノート",
+      workspaceSuspended: "このワークスペースは停止中です。アカウントの状態は、登録メールアドレスに届いたお知らせをご確認ください。",
+      workspaceUnavailable: "このワークスペースは利用できません。",
       apiNotFound: "このインスタンスのアドレスに EdgeEver API が見つかりません。",
       authNotConfigured: "このインスタンスではサインインが設定されていません。",
       cleartextNotPermitted: "このデバイスでは安全でない HTTP 接続がブロックされています。インスタンスのアドレスを HTTPS に変更して再試行してください。",
@@ -4590,17 +4609,23 @@ export const ja = {
       rendering: "図をレンダリング中…",
     },
     notes: {
+      syncReadOnly: "このワークスペースは読み取り専用のため、現在は変更を保存できません。",
+      syncStorageFull: "保存容量の上限に達しました。添付を整理してからもう一度お試しください。",
+      syncSuspended: "このワークスペースは停止中です。アカウントの状態をご確認ください。",
       created: "作成",
       selectHint: "長押しでこのノートを選択します",
       updated: "更新",
     },
     resources: {
+      actionFailed: "リソースの操作に失敗しました。もう一度お試しください。",
+      noAppToOpen: "このファイルを開けるアプリが見つかりません。「共有」または「ダウンロード」をお試しください。",
       attachmentActions: "添付の操作",
       attachmentUnavailable: "現在添付を読み込めません。",
       shareAttachmentHint: "この添付をシステムの共有シートで共有します",
       waitForSync: "ノートの同期が完了するまでお待ちください。",
     },
     settings: {
+      account: "ログイン設定",
       expoGo: "Expo Go / 開発クライアント",
       nativeApp: "ネイティブアプリ",
       standaloneApp: "スタンドアロンアプリ",

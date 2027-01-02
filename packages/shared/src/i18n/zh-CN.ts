@@ -1328,6 +1328,12 @@ export const zhCN = {
     editorBodyFontCustomLabel: "字体名称",
     editorBodyFontCustomPlaceholder: "例如 LXGW WenKai",
     editorBodyFontSuggestions: "常用字体推荐",
+    editorBodyFontSuggestionNames: {
+      harmony: "鸿蒙黑体 (HarmonyOS)",
+      hiragino: "冬青黑体 (Hiragino)",
+      pingFang: "苹方 (PingFang SC)",
+      yaHei: "微软雅黑 (Microsoft YaHei)",
+    },
     uiFontTitle: "界面字体",
     editorThemes: {
       default: "原生主题",
@@ -2840,6 +2846,7 @@ export const zhCN = {
     more: "更多",
   },
   memoList: {
+    mergedTitle: "合并笔记 {{date}}",
     selectionCount: "已选择 {{count}} 条",
     selectMemo: "选择笔记",
     copyIds: "复制 ID",
@@ -3941,6 +3948,9 @@ export const zhCN = {
     backToNotes: "返回笔记列表",
   },
   mobileNotebookPicker: {
+    defaultColor: "默认颜色",
+    defaultIcon: "默认图标",
+    editAppearance: "编辑外观 {{name}}",
     title: "切换笔记本",
     current: "当前：{{name}}",
     allMemos: "全部笔记",
@@ -4506,6 +4516,12 @@ export const zhCN = {
       replace: "替换",
       signedOut: "当前未登录，无法使用 AI。",
     },
+    clips: {
+      rehostFailed: "图片转存失败",
+      rehostFailedDetail: "微信图片未能转存为笔记附件，已保留原图片链接，不影响保存当前剪藏。",
+      rehostPartlyFailed: "部分图片转存失败",
+      rehostPartlyFailedDetail: "有 {{count}} 张微信图片未能转存为笔记附件，已保留原图片链接，其余图片已保存。",
+    },
     common: {
       attachmentPrefix: "附件：",
       downloaded: "下载成功",
@@ -4556,6 +4572,9 @@ export const zhCN = {
       wide: "宽屏",
     },
     login: {
+      tagline: "AI 原生开源笔记与个人知识库",
+      workspaceSuspended: "当前工作区已暂停，请查收发送至注册邮箱的通知以了解账号状态。",
+      workspaceUnavailable: "当前工作区不可用。",
       apiNotFound: "该实例地址没有找到 EdgeEver API，请检查地址。",
       authNotConfigured: "这个实例还没有配置登录功能。",
       cleartextNotPermitted: "系统阻止了明文 HTTP 连接，请改用 HTTPS 实例地址重试。",
@@ -4600,17 +4619,23 @@ export const zhCN = {
       rendering: "正在渲染图表…",
     },
     notes: {
+      syncReadOnly: "当前工作区处于只读模式，暂不可保存更改。",
+      syncStorageFull: "存储空间已达上限，请清理附件后重试。",
+      syncSuspended: "当前工作区已暂停，请检查账号状态。",
       created: "创建",
       selectHint: "长按选择这条笔记",
       updated: "更新",
     },
     resources: {
+      actionFailed: "资源操作失败，请重试。",
+      noAppToOpen: "没有找到可打开此文件的应用，请尝试「分享」或「下载」。",
       attachmentActions: "附件操作",
       attachmentUnavailable: "当前无法读取附件。",
       shareAttachmentHint: "打开系统分享面板分享此附件",
       waitForSync: "请等待笔记同步完成。",
     },
     settings: {
+      account: "登录设置",
       expoGo: "Expo Go / 开发客户端",
       nativeApp: "原生应用",
       standaloneApp: "独立安装包",

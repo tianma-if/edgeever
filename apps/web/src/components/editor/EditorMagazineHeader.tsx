@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/react";
+import { useTranslation } from "react-i18next";
 import { deriveChapterCardLabels, splitCoverTitle } from "@/lib/magazine-header";
 import { formatNoteCoverTags } from "@/lib/note-cover-tags";
 
@@ -35,6 +36,7 @@ export const EditorMagazineHeader = ({
   updatedAt?: string;
   palette?: string;
 }) => {
+  const { t } = useTranslation();
   const isNative = !palette || palette === "native";
   const [sections, setSections] = useState<SectionItem[]>([]);
 
@@ -64,7 +66,7 @@ export const EditorMagazineHeader = ({
     };
   }, [editor]);
 
-  const { primary, highlight } = splitCoverTitle(title || "");
+  const { primary, highlight } = splitCoverTitle(title?.trim() || t("common.untitledMemo"));
   const topTag = formatNoteCoverTags(tags);
   const dateLabel = formatYearMonth(updatedAt);
 
@@ -171,7 +173,7 @@ export const EditorMagazineHeader = ({
         <div data-edgeever-chapter-navigation="true" className="mb-7">
           <div className="mb-2.5 flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-[2px] text-muted-foreground">
-              {sections.length} PARTS · 章节导览
+              {sections.length} PARTS · {t("editor.chapterNavigation")}
             </span>
           </div>
           <div className="flex w-full flex-wrap items-stretch justify-start gap-2">

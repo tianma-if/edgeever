@@ -1,5 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
-import { getMemoDisplayTitle, type MemoSummary, type Notebook } from "@edgeever/shared";
+import i18n from "i18next";
+import { getMemoDisplayTitle, hasOnlyUntitledMemos, type MemoSummary, type Notebook } from "@edgeever/shared";
 import { api } from "@/lib/api";
 import { useIdCopyFeedback } from "@/components/useIdCopyNotice";
 import { selectedMemoIdText } from "@/lib/selected-memo-ids";
@@ -40,7 +41,7 @@ type UseWorkspaceSelectionActionsOptions = {
   };
   mergeMutation: {
     isPending: boolean;
-    mutate: (payload: { memoIds: string[]; notebookId?: string }) => void;
+    mutate: (payload: { memoIds: string[]; notebookId?: string; title?: string }) => void;
   };
   deleteMemosMutation: {
     isPending: boolean;
@@ -168,6 +169,9 @@ export const useWorkspaceSelectionActions = ({
     mergeMutation.mutate({
       memoIds: Array.from(selectedMemoIds),
       notebookId: selectedNotebookId ?? undefined,
+      title: selectedMemosInCurrentList.length === selectedMemoIds.size && hasOnlyUntitledMemos(selectedMemosInCurrentList)
+        ? t("memoList.mergedTitle", { date: new Date().toLocaleDateString(i18n.language) })
+        : undefined,
     });
   };
 

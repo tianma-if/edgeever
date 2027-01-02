@@ -1317,6 +1317,12 @@ export const pl = {
     editorBodyFontCustomLabel: "Nazwa czcionki",
     editorBodyFontCustomPlaceholder: "LXGW WenKai",
     editorBodyFontSuggestions: "Popularne czcionki",
+    editorBodyFontSuggestionNames: {
+      harmony: "HarmonyOS Sans SC",
+      hiragino: "Hiragino Sans GB",
+      pingFang: "PingFang SC",
+      yaHei: "Microsoft YaHei",
+    },
     uiFontTitle: "Czcionka interfejsu",
     editorThemes: {
       default: "Motyw natywny",
@@ -2829,6 +2835,7 @@ export const pl = {
     more: "Więcej",
   },
   memoList: {
+    mergedTitle: "Scalone notatki {{date}}",
     selectionCount: "Zaznaczone: {{count}}",
     selectMemo: "Zaznacz notatki",
     copyIds: "Kopiuj ID",
@@ -3931,6 +3938,9 @@ export const pl = {
     backToNotes: "Wróć do notatek",
   },
   mobileNotebookPicker: {
+    defaultColor: "Domyślny kolor",
+    defaultIcon: "Domyślna ikona",
+    editAppearance: "Edytuj wygląd: {{name}}",
     title: "Przełącz notatnik",
     current: "Bieżący: {{name}}",
     allMemos: "Wszystkie notatki",
@@ -4496,6 +4506,12 @@ export const pl = {
       replace: "Zastąp",
       signedOut: "AI jest niedostępne bez zalogowania.",
     },
+    clips: {
+      rehostFailed: "Nie udało się zapisać obrazów",
+      rehostFailedDetail: "Nie udało się zapisać obrazów z WeChat jako załączników notatki. Zachowano oryginalne linki do obrazów, a ten wycinek nadal można zapisać.",
+      rehostPartlyFailed: "Nie udało się zapisać niektórych obrazów",
+      rehostPartlyFailedDetail: "Obrazy z WeChat, których nie udało się zapisać jako załączników notatki: {{count}}. Zachowano ich oryginalne linki, a pozostałe obrazy zapisano.",
+    },
     common: {
       attachmentPrefix: "Załącznik: ",
       downloaded: "Pobrano",
@@ -4546,6 +4562,9 @@ export const pl = {
       wide: "Szeroki",
     },
     login: {
+      tagline: "Otwarte notatki i baza wiedzy z AI",
+      workspaceSuspended: "Ten obszar roboczy jest zawieszony. Stan konta znajdziesz w powiadomieniu wysłanym na zarejestrowany adres e-mail.",
+      workspaceUnavailable: "Ten obszar roboczy jest niedostępny.",
       apiNotFound: "Pod tym adresem instancji nie znaleziono API EdgeEver.",
       authNotConfigured: "Logowanie nie jest skonfigurowane w tej instancji.",
       cleartextNotPermitted: "Niezabezpieczone połączenia HTTP są blokowane na tym urządzeniu. Zmień adres instancji na HTTPS i spróbuj ponownie.",
@@ -4590,17 +4609,23 @@ export const pl = {
       rendering: "Renderowanie diagramu…",
     },
     notes: {
+      syncReadOnly: "Ten obszar roboczy jest tylko do odczytu, więc zmian nie można teraz zapisać.",
+      syncStorageFull: "Brak miejsca. Usuń część załączników i spróbuj ponownie.",
+      syncSuspended: "Ten obszar roboczy jest zawieszony. Sprawdź stan konta.",
       created: "Utworzono",
       selectHint: "Przytrzymaj, aby zaznaczyć tę notatkę",
       updated: "Zaktualizowano",
     },
     resources: {
+      actionFailed: "Nie udało się wykonać działania na zasobie. Spróbuj ponownie.",
+      noAppToOpen: "Żadna aplikacja na tym urządzeniu nie może otworzyć tego pliku. Spróbuj użyć opcji Udostępnij lub Pobierz.",
       attachmentActions: "Działania na załączniku",
       attachmentUnavailable: "Nie można teraz odczytać załącznika.",
       shareAttachmentHint: "Otwiera systemowy panel udostępniania dla tego załącznika",
       waitForSync: "Poczekaj, aż notatka się zsynchronizuje.",
     },
     settings: {
+      account: "Konto",
       expoGo: "Expo Go / klient deweloperski",
       nativeApp: "Aplikacja natywna",
       standaloneApp: "Samodzielna aplikacja",

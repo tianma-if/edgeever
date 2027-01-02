@@ -348,12 +348,27 @@ final class WorkspaceStore {
         if targetIds.contains(where: { $0.hasPrefix("local:") }) {
             return (nil, env.preferences.t("请等待笔记同步完成。", en: "Please wait for notes to finish syncing.", pl: "Poczekaj na zakończenie synchronizacji notatek."))
         }
+        // Without a source title to reuse, the server would name the merged note in Chinese.
+        let sources = memos.filter { targetIds.contains($0.id) }
+        let allUntitled = sources.count == targetIds.count && sources.allSatisfy { memo in
+            let title = memo.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return title.isEmpty || title == "无标题笔记"
+        }
+        let date = Date().formatted(Date.FormatStyle(
+            date: .numeric,
+            time: .omitted,
+            locale: Locale(identifier: env.preferences.apiLocale)
+        ))
+        let mergedTitle = allUntitled
+            ? env.preferences.t("合并笔记 \(date)", en: "Merged notes \(date)", pl: "Scalone notatki \(date)")
+            : nil
         isMergingMemos = true
         defer { isMergingMemos = false }
         do {
             let merged = try await env.session.client.mergeMemos(
                 memoIds: targetIds,
-                notebookId: selectedNotebookId
+                notebookId: selectedNotebookId,
+                title: mergedTitle
             )
             try? env.mirror.upsertMemo(scope: scope, memo: merged)
             for id in targetIds {

@@ -1470,6 +1470,12 @@ export const de = {
     "editorBodyFontCustomLabel": "Schriftartenname",
     "editorBodyFontCustomPlaceholder": "LXGW WenKai",
     "editorBodyFontSuggestions": "Gängige Schriftarten",
+    "editorBodyFontSuggestionNames": {
+      "harmony": "HarmonyOS Sans SC",
+      "hiragino": "Hiragino Sans GB",
+      "pingFang": "PingFang SC",
+      "yaHei": "Microsoft YaHei",
+    },
     "uiFontTitle": "Schriftart der Benutzeroberfläche",
     "editorThemes": {
       "default": "Natives Design",
@@ -3028,6 +3034,7 @@ export const de = {
     "more": "Mehr"
   },
   "memoList": {
+    "mergedTitle": "Zusammengeführte Notizen {{date}}",
     "selectionCount": "{{count}} ausgewählt",
     "selectMemo": "Notizen auswählen",
     "copyIds": "IDs kopieren",
@@ -4129,6 +4136,9 @@ export const de = {
     "backToNotes": "Zurück zu den Notizen"
   },
   "mobileNotebookPicker": {
+    "defaultColor": "Standardfarbe",
+    "defaultIcon": "Standardsymbol",
+    "editAppearance": "Darstellung von {{name}} bearbeiten",
     "title": "Notizbuch wechseln",
     "current": "Aktuell: {{name}}",
     "allMemos": "Alle Notizen",
@@ -4698,6 +4708,12 @@ export const de = {
       "replace": "Ersetzen",
       "signedOut": "KI ist im abgemeldeten Zustand nicht verfügbar."
     },
+    "clips": {
+      "rehostFailed": "Bilder konnten nicht gespeichert werden",
+      "rehostFailedDetail": "Die WeChat-Bilder konnten nicht als Notizanhänge gespeichert werden. Die ursprünglichen Bildlinks bleiben erhalten und du kannst diesen Clip trotzdem speichern.",
+      "rehostPartlyFailed": "Einige Bilder konnten nicht gespeichert werden",
+      "rehostPartlyFailedDetail": "WeChat-Bilder, die nicht als Notizanhänge gespeichert werden konnten: {{count}}. Ihre ursprünglichen Links bleiben erhalten, die übrigen Bilder wurden gespeichert.",
+    },
     "common": {
       "attachmentPrefix": "Anhang: ",
       "downloaded": "Heruntergeladen",
@@ -4748,6 +4764,9 @@ export const de = {
       "wide": "Breit"
     },
     "login": {
+      "tagline": "KI-native Open-Source-Notizen und Wissensdatenbank",
+      "workspaceSuspended": "Dieser Arbeitsbereich ist gesperrt. Den Kontostatus findest du in der Nachricht an deine registrierte E-Mail-Adresse.",
+      "workspaceUnavailable": "Dieser Arbeitsbereich ist nicht verfügbar.",
       "apiNotFound": "Unter dieser Instanzadresse wurde keine EdgeEver-API gefunden.",
       "authNotConfigured": "Die Anmeldung ist für diese Instanz nicht konfiguriert.",
       "cleartextNotPermitted": "Unsichere HTTP-Verbindungen werden auf diesem Gerät blockiert. Ändern Sie die Instanzadresse auf HTTPS und versuchen Sie es erneut.",
@@ -4792,17 +4811,23 @@ export const de = {
       "rendering": "Diagramm wird gerendert…"
     },
     "notes": {
+      "syncReadOnly": "Dieser Arbeitsbereich ist schreibgeschützt. Änderungen können derzeit nicht gespeichert werden.",
+      "syncStorageFull": "Der Speicher ist voll. Entferne einige Anhänge und versuche es erneut.",
+      "syncSuspended": "Dieser Arbeitsbereich ist gesperrt. Prüfe deinen Kontostatus.",
       "created": "Erstellt",
       "selectHint": "Lange drücken, um diese Notiz auszuwählen",
       "updated": "Aktualisiert"
     },
     "resources": {
+      "actionFailed": "Die Aktion ist fehlgeschlagen. Versuche es erneut.",
+      "noAppToOpen": "Keine App auf diesem Gerät kann diese Datei öffnen. Versuche es mit Teilen oder Herunterladen.",
       "attachmentActions": "Anhangsaktionen",
       "attachmentUnavailable": "Der Anhangs-Client ist nicht verfügbar.",
       "shareAttachmentHint": "Öffnet das Systemfreigabemenü für diesen Anhang",
       "waitForSync": "Warten Sie zuerst, bis diese Notiz synchronisiert ist."
     },
     "settings": {
+      "account": "Anmeldeeinstellungen",
       "expoGo": "Expo Go / Entwicklungs-Client",
       "nativeApp": "Native App",
       "standaloneApp": "Eigenständige App"

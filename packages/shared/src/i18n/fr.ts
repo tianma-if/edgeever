@@ -1470,6 +1470,12 @@ export const fr = {
     editorBodyFontCustomLabel: "Nom de la police",
     editorBodyFontCustomPlaceholder: "LXGW WenKai",
     editorBodyFontSuggestions: "Polices courantes",
+    editorBodyFontSuggestionNames: {
+      harmony: "HarmonyOS Sans SC",
+      hiragino: "Hiragino Sans GB",
+      pingFang: "PingFang SC",
+      yaHei: "Microsoft YaHei",
+    },
     uiFontTitle: "Police de l'interface",
     editorThemes: {
       default: "Thème natif",
@@ -3028,6 +3034,7 @@ export const fr = {
     more: "Plus"
   },
   memoList: {
+    mergedTitle: "Notes fusionnées {{date}}",
     selectionCount: "{{count}} sélectionnée(s)",
     selectMemo: "Sélectionner des notes",
     copyIds: "Copier les identifiants",
@@ -4129,6 +4136,9 @@ export const fr = {
     backToNotes: "Retour aux notes"
   },
   mobileNotebookPicker: {
+    defaultColor: "Couleur par défaut",
+    defaultIcon: "Icône par défaut",
+    editAppearance: "Modifier l’apparence de {{name}}",
     title: "Changer de carnet",
     current: "Actuel : {{name}}",
     allMemos: "Toutes les notes",
@@ -4695,6 +4705,12 @@ export const fr = {
       replace: "Remplacer",
       signedOut: "L'IA n'est pas disponible en mode déconnecté."
     },
+    clips: {
+      rehostFailed: "Impossible d’enregistrer les images",
+      rehostFailedDetail: "Les images WeChat n’ont pas pu être enregistrées comme pièces jointes. Les liens d’origine ont été conservés et vous pouvez toujours enregistrer cette capture.",
+      rehostPartlyFailed: "Certaines images n’ont pas pu être enregistrées",
+      rehostPartlyFailedDetail: "Images WeChat non enregistrées comme pièces jointes : {{count}}. Leurs liens d’origine ont été conservés et les autres images ont été enregistrées.",
+    },
     common: {
       attachmentPrefix: "Pièce jointe : ",
       downloaded: "Téléchargé",
@@ -4745,6 +4761,9 @@ export const fr = {
       wide: "Large"
     },
     login: {
+      tagline: "Notes et base de connaissances open source, conçues pour l’IA",
+      workspaceSuspended: "Cet espace de travail est suspendu. Consultez l’avis envoyé à votre adresse e-mail enregistrée pour connaître l’état de votre compte.",
+      workspaceUnavailable: "Cet espace de travail n’est pas disponible.",
       apiNotFound: "Aucune API EdgeEver n'a été trouvée à cette adresse d'instance.",
       authNotConfigured: "La connexion n'est pas configurée pour cette instance.",
       cleartextNotPermitted: "Les connexions HTTP non sécurisées sont bloquées sur cet appareil. Passez l'adresse de l'instance en HTTPS et réessayez.",
@@ -4789,17 +4808,23 @@ export const fr = {
       rendering: "Rendu du diagramme en cours…"
     },
     notes: {
+      syncReadOnly: "Cet espace de travail est en lecture seule : les modifications ne peuvent pas être enregistrées pour le moment.",
+      syncStorageFull: "L’espace de stockage est plein. Supprimez des pièces jointes, puis réessayez.",
+      syncSuspended: "Cet espace de travail est suspendu. Vérifiez l’état de votre compte.",
       created: "Créée le",
       selectHint: "Appuyez longuement pour sélectionner cette note",
       updated: "Modifiée le"
     },
     resources: {
+      actionFailed: "L’action sur la ressource a échoué. Réessayez.",
+      noAppToOpen: "Aucune application de cet appareil ne peut ouvrir ce fichier. Essayez Partager ou Télécharger.",
       attachmentActions: "Actions sur la pièce jointe",
       attachmentUnavailable: "Le client de pièces jointes est indisponible.",
       shareAttachmentHint: "Ouvre la feuille de partage du système pour cette pièce jointe",
       waitForSync: "Attendez d'abord que cette note soit synchronisée."
     },
     settings: {
+      account: "Paramètres de connexion",
       expoGo: "Expo Go / client de développement",
       nativeApp: "Application native",
       standaloneApp: "Application autonome"

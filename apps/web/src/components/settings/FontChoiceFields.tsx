@@ -12,10 +12,10 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { getFontChoicePreviewStack, type EditorBodyFontChoice, type EditorBodyFontPreference } from "@/lib/editor-body-font";
 
 const CUSTOM_FONT_SUGGESTIONS = [
-  { label: "苹方 (PingFang SC)", family: "PingFang SC" },
-  { label: "微软雅黑 (Microsoft YaHei)", family: "Microsoft YaHei" },
-  { label: "鸿蒙黑体 (HarmonyOS)", family: "HarmonyOS Sans SC" },
-  { label: "冬青黑体 (Hiragino)", family: "Hiragino Sans GB" },
+  { nameKey: "pingFang", family: "PingFang SC" },
+  { nameKey: "yaHei", family: "Microsoft YaHei" },
+  { nameKey: "harmony", family: "HarmonyOS Sans SC" },
+  { nameKey: "hiragino", family: "Hiragino Sans GB" },
 ] as const;
 
 const LEGACY_NOTE_BODY_MENU_KEYS = {
@@ -114,7 +114,7 @@ export const FontChoiceFields = ({
                 className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
                 onClick={() => onChange({ choice: "custom", customFamily: item.family })}
               >
-                {item.label}
+                {t(`settings.editorBodyFontSuggestionNames.${item.nameKey}`)}
               </button>
             ))}
           </div>

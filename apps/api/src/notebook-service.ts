@@ -395,13 +395,13 @@ export const deleteNotebookTree = async (
   if (!current) throw new AppError("not_found", "Notebook not found", 404);
   if (isInboxNotebook(current, workspaceId)) {
     if (current.is_deleted) return result([]);
-    throw new AppError("bad_request", "等待分类不能删除。", 400);
+    throw new AppError("bad_request", "The inbox notebook cannot be deleted.", 400);
   }
 
   const tree = await listActiveNotebookTree(db, workspaceId, id);
   if (tree.length === 0) return result([]);
   if (tree.some((notebook) => isInboxNotebook(notebook, workspaceId))) {
-    throw new AppError("bad_request", "等待分类不能删除。", 400);
+    throw new AppError("bad_request", "The inbox notebook cannot be deleted.", 400);
   }
 
   const notebookIds = tree.map((notebook) => notebook.id);
@@ -497,7 +497,7 @@ export const trashNotebookTree = async (
   const root = await findRoot();
   if (!root) throw new AppError("not_found", "Notebook not found", 404);
   if (isInboxNotebook(root, workspaceId)) {
-    throw new AppError("bad_request", "等待分类不能删除。", 400);
+    throw new AppError("bad_request", "The inbox notebook cannot be deleted.", 400);
   }
   if (root.is_deleted) return;
 

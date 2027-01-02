@@ -18,6 +18,7 @@ import {
   resolvePdfDisplayMode,
   resolveMemoContentDoc,
   resolveMemoContentMarkdown,
+  hasOnlyUntitledMemos,
   resolveMergedMemoTitle,
 } from "./content.ts";
 
@@ -32,6 +33,11 @@ describe("merged memo title", () => {
   test("uses a dated merge title when every source is untitled", () => {
     expect(resolveMergedMemoTitle(undefined, [{ title: null }, { title: "无标题笔记" }], new Date(2026, 7, 2)))
       .toBe("合并笔记 2026/8/2");
+  });
+
+  test("tells clients when a merge needs a localized title", () => {
+    expect(hasOnlyUntitledMemos([{ title: null }, { title: " " }, { title: "无标题笔记" }])).toBe(true);
+    expect(hasOnlyUntitledMemos([{ title: null }, { title: "手动标题" }])).toBe(false);
   });
 });
 

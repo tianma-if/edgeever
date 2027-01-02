@@ -84,8 +84,8 @@ extension MemoEditView {
         switch result {
         case .cancelled:
             break
-        case .failed(let message):
-            error = message
+        case .failed(let failure):
+            error = failure.message(preferences: env.preferences)
             showUploadError = true
         case .picked(let data, let filename):
             Task { _ = await insertImageData(data, filename: filename) }
@@ -170,7 +170,7 @@ extension MemoEditView {
             return memoId
         }
         guard let scope = env.session.dataScope else {
-            throw APIError(status: 0, code: nil, message: "未登录")
+            throw APIError(status: 0, code: nil, message: env.preferences.t("未登录", en: "Not signed in", pl: "Nie zalogowano"))
         }
         if isMaterializing {
             try await Task.sleep(nanoseconds: 300_000_000)

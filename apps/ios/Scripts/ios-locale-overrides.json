@@ -1916,6 +1916,87 @@
       "es": "Noto Serif SC Heavy",
       "de": "Noto Serif SC Heavy",
       "fr": "Noto Serif SC Heavy"
+    },
+    "AI 原生开源笔记与个人知识库": {
+      "zh-TW": "AI 原生開源筆記與個人知識庫",
+      "ja": "AI ネイティブのオープンソースノート",
+      "pl": "Otwarte notatki i baza wiedzy z AI",
+      "ru": "Заметки и база знаний с ИИ и открытым исходным кодом",
+      "es": "Notas y base de conocimiento de código abierto con IA nativa",
+      "de": "KI-native Open-Source-Notizen und Wissensdatenbank",
+      "fr": "Notes et base de connaissances open source, conçues pour l’IA"
+    },
+    "无法加载图片": {
+      "zh-TW": "無法載入圖片",
+      "ja": "画像を読み込めませんでした",
+      "pl": "Nie udało się wczytać obrazu",
+      "ru": "Не удалось загрузить изображение",
+      "es": "No se pudo cargar la imagen",
+      "de": "Das Bild konnte nicht geladen werden",
+      "fr": "Impossible de charger l’image"
+    },
+    "无效图片": {
+      "zh-TW": "無效的圖片",
+      "ja": "無効な画像です",
+      "pl": "Nieprawidłowy obraz",
+      "ru": "Недопустимое изображение",
+      "es": "Imagen no válida",
+      "de": "Ungültiges Bild",
+      "fr": "Image non valide"
+    },
+    "无法显示图片": {
+      "zh-TW": "無法顯示圖片",
+      "ja": "画像を表示できませんでした",
+      "pl": "Nie udało się wyświetlić obrazu",
+      "ru": "Не удалось показать изображение",
+      "es": "No se pudo mostrar la imagen",
+      "de": "Das Bild konnte nicht angezeigt werden",
+      "fr": "Impossible d’afficher l’image"
+    },
+    "当前无法读取资源，请检查是否已登录实例。": {
+      "zh-TW": "目前無法讀取資源，請檢查是否已登入實例。",
+      "ja": "現在リソースを読み込めません。サインインしているかご確認ください。",
+      "pl": "Nie można teraz odczytać zasobu. Sprawdź, czy jesteś zalogowany.",
+      "ru": "Сейчас не удаётся прочитать ресурс. Проверьте, что вы вошли в аккаунт.",
+      "es": "No se puede leer el recurso ahora. Comprueba que has iniciado sesión.",
+      "de": "Die Ressource kann gerade nicht gelesen werden. Prüfe, ob du angemeldet bist.",
+      "fr": "La ressource est illisible pour le moment. Vérifiez que vous êtes connecté."
+    },
+    "无法读取拍摄的照片，请重试。": {
+      "zh-TW": "無法讀取拍攝的照片，請重試。",
+      "ja": "撮影した写真を読み込めませんでした。もう一度お試しください。",
+      "pl": "Nie udało się odczytać zrobionego zdjęcia. Spróbuj ponownie.",
+      "ru": "Не удалось прочитать сделанный снимок. Повторите попытку.",
+      "es": "No se pudo leer la foto tomada. Inténtalo de nuevo.",
+      "de": "Das aufgenommene Foto konnte nicht gelesen werden. Versuche es erneut.",
+      "fr": "Impossible de lire la photo prise. Réessayez."
+    },
+    "无法读取所选图片，请换一张重试。": {
+      "zh-TW": "無法讀取所選圖片，請換一張重試。",
+      "ja": "選択した画像を読み込めませんでした。別の画像をお試しください。",
+      "pl": "Nie udało się odczytać wybranego obrazu. Spróbuj użyć innego.",
+      "ru": "Не удалось прочитать выбранное изображение. Попробуйте другое.",
+      "es": "No se pudo leer la imagen seleccionada. Prueba con otra.",
+      "de": "Das ausgewählte Bild konnte nicht gelesen werden. Versuche es mit einem anderen.",
+      "fr": "Impossible de lire l’image sélectionnée. Essayez-en une autre."
+    },
+    "未登录": {
+      "zh-TW": "未登入",
+      "ja": "サインインしていません",
+      "pl": "Nie zalogowano",
+      "ru": "Вход не выполнен",
+      "es": "Sesión no iniciada",
+      "de": "Nicht angemeldet",
+      "fr": "Non connecté"
+    },
+    "登录成功但服务端没有返回移动端会话。请确认服务端已更新到支持 App 登录的版本。": {
+      "zh-TW": "登入成功，但伺服器沒有回傳行動裝置工作階段。請確認伺服器已更新至支援 App 登入的版本。",
+      "ja": "サインインしましたが、サーバーからモバイルセッションが返されませんでした。サーバーがアプリのサインインに対応するバージョンか確認してください。",
+      "pl": "Zalogowano, ale serwer nie zwrócił sesji mobilnej. Upewnij się, że serwer ma wersję obsługującą logowanie w aplikacji.",
+      "ru": "Вход выполнен, но сервер не вернул мобильный сеанс. Убедитесь, что сервер обновлён до версии с поддержкой входа из приложения.",
+      "es": "Se inició sesión, pero el servidor no devolvió una sesión móvil. Comprueba que el servidor esté actualizado a una versión compatible con el inicio de sesión en la app.",
+      "de": "Die Anmeldung war erfolgreich, aber der Server hat keine mobile Sitzung zurückgegeben. Stelle sicher, dass der Server die App-Anmeldung unterstützt.",
+      "fr": "Connexion réussie, mais le serveur n’a pas renvoyé de session mobile. Vérifiez que sa version prend en charge la connexion depuis l’application."
     }
   },
   "templates": [
@@ -2181,6 +2262,18 @@
         "es": "No se pudieron incluir $2 de $1 imágenes de la nota.",
         "de": "$2 von $1 Bildern der Notiz konnten nicht eingebunden werden.",
         "fr": "$2 images sur $1 de la note n'ont pas pu être incluses."
+      }
+    },
+    {
+      "pattern": "^合并笔记 (.+?)$",
+      "translations": {
+        "zh-TW": "合併筆記 $1",
+        "ja": "結合したノート $1",
+        "pl": "Scalone notatki $1",
+        "ru": "Объединённые заметки $1",
+        "es": "Notas combinadas $1",
+        "de": "Zusammengeführte Notizen $1",
+        "fr": "Notes fusionnées $1"
       }
     }
   ]

@@ -161,8 +161,8 @@ final class SessionStore {
         guard auth.authenticated, let token = auth.sessionToken else {
             throw APIError(
                 status: 400,
-                code: nil,
-                message: "登录成功但服务端没有返回移动端会话。请确认服务端已更新到支持 App 登录的版本。"
+                code: APIError.missingMobileSessionCode,
+                message: "Signed in, but the server did not return a mobile session."
             )
         }
         let latestFingerprint = await client.currentEntitlementFingerprint

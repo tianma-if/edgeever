@@ -3,6 +3,7 @@ import {
   type NoteProsePaletteColors,
   type NoteProseStylePreferences,
 } from "@edgeever/shared";
+import i18n from "i18next";
 import { deriveChapterCardLabels, splitCoverTitle } from "@/lib/magazine-header";
 import { escapeHtmlAttribute } from "@/lib/wechat-copy-transforms";
 
@@ -35,7 +36,7 @@ export const applyWeChatProseChrome = (
     root.querySelectorAll<HTMLElement>("h1").forEach((heading) => {
       if (heading.querySelector("[data-ee-cover-card]")) return;
       const hasInlineMarkup = heading.children.length > 0;
-      const split = hasInlineMarkup ? null : splitCoverTitle(heading.textContent || "");
+      const split = hasInlineMarkup ? null : splitCoverTitle(heading.textContent?.trim() || i18n.t("common.untitledMemo"));
       const titleHtml = split
         ? [
             `<span data-ee-publish-chrome="true">${escapeHtmlAttribute(split.primary)}</span>`,

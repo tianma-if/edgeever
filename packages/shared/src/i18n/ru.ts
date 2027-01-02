@@ -1328,6 +1328,12 @@ export const ru = {
     editorBodyFontCustomLabel: "Название шрифта",
     editorBodyFontCustomPlaceholder: "LXGW WenKai",
     editorBodyFontSuggestions: "Популярные шрифты",
+    editorBodyFontSuggestionNames: {
+      harmony: "HarmonyOS Sans SC",
+      hiragino: "Hiragino Sans GB",
+      pingFang: "PingFang SC",
+      yaHei: "Microsoft YaHei",
+    },
     uiFontTitle: "Шрифт интерфейса",
     editorThemes: {
       default: "Встроенная тема",
@@ -2840,6 +2846,7 @@ export const ru = {
     more: "Ещё",
   },
   memoList: {
+    mergedTitle: "Объединённые заметки {{date}}",
     selectionCount: "Выбрано: {{count}}",
     selectMemo: "Выбрать заметки",
     copyIds: "Копировать ID",
@@ -3942,6 +3949,9 @@ export const ru = {
     backToNotes: "Назад к заметкам",
   },
   mobileNotebookPicker: {
+    defaultColor: "Цвет по умолчанию",
+    defaultIcon: "Значок по умолчанию",
+    editAppearance: "Изменить вид: {{name}}",
     title: "Сменить блокнот",
     current: "Текущий: {{name}}",
     allMemos: "Все заметки",
@@ -4507,6 +4517,12 @@ export const ru = {
       replace: "Заменить",
       signedOut: "ИИ недоступен без входа в аккаунт.",
     },
+    clips: {
+      rehostFailed: "Не удалось сохранить изображения",
+      rehostFailedDetail: "Не удалось сохранить изображения WeChat как вложения заметки. Исходные ссылки сохранены, и эту вырезку по-прежнему можно сохранить.",
+      rehostPartlyFailed: "Не удалось сохранить некоторые изображения",
+      rehostPartlyFailedDetail: "Изображения WeChat, которые не удалось сохранить как вложения заметки: {{count}}. Исходные ссылки на них сохранены, остальные изображения сохранены.",
+    },
     common: {
       attachmentPrefix: "Вложение: ",
       downloaded: "Загружено",
@@ -4557,6 +4573,9 @@ export const ru = {
       wide: "Широкая",
     },
     login: {
+      tagline: "Заметки и база знаний с ИИ и открытым исходным кодом",
+      workspaceSuspended: "Эта рабочая область приостановлена. Сведения о состоянии аккаунта отправлены на ваш зарегистрированный адрес почты.",
+      workspaceUnavailable: "Эта рабочая область недоступна.",
       apiNotFound: "По этому адресу экземпляра не найден API EdgeEver.",
       authNotConfigured: "Вход для этого экземпляра не настроен.",
       cleartextNotPermitted: "Незащищённые HTTP-подключения заблокированы на этом устройстве. Измените адрес экземпляра на HTTPS и повторите попытку.",
@@ -4601,17 +4620,23 @@ export const ru = {
       rendering: "Отрисовка диаграммы…",
     },
     notes: {
+      syncReadOnly: "Эта рабочая область доступна только для чтения, поэтому сейчас изменения сохранить нельзя.",
+      syncStorageFull: "Хранилище заполнено. Удалите часть вложений и повторите попытку.",
+      syncSuspended: "Эта рабочая область приостановлена. Проверьте состояние аккаунта.",
       created: "Создано",
       selectHint: "Удерживайте, чтобы выбрать заметку",
       updated: "Изменено",
     },
     resources: {
+      actionFailed: "Не удалось выполнить действие с ресурсом. Повторите попытку.",
+      noAppToOpen: "На этом устройстве нет приложения для этого файла. Попробуйте поделиться им или скачать его.",
       attachmentActions: "Действия с вложением",
       attachmentUnavailable: "Клиент вложений недоступен.",
       shareAttachmentHint: "Открывает системное меню «Поделиться» для этого вложения",
       waitForSync: "Сначала дождитесь синхронизации заметки.",
     },
     settings: {
+      account: "Вход",
       expoGo: "Expo Go / клиент разработки",
       nativeApp: "Нативное приложение",
       standaloneApp: "Отдельное приложение",

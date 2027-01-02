@@ -26,7 +26,7 @@ import {
 } from "react-native";
 import { Alert, Pressable, Text, TextInput } from "../components/LocalizedText";
 import { NotebookAppearanceBadge } from "../components/NotebookAppearanceBadge";
-import { useMobileLocale } from "../lib/mobile-locale";
+import { translateCurrentMobileText, useMobileLocale } from "../lib/mobile-locale";
 import {
   MOBILE_QUICK_NOTEBOOK_COLORS,
   MOBILE_QUICK_NOTEBOOK_ICONS,
@@ -130,7 +130,7 @@ export const NotebookAppearanceSelector = ({
           return (
             <Pressable
               key={colorHex}
-              accessibilityLabel={`颜色 ${colorHex}`}
+              accessibilityLabel={`${translateCurrentMobileText("颜色")} ${colorHex}`}
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => onChangeColor(selected ? null : colorHex)}
@@ -163,7 +163,7 @@ export const NotebookAppearanceSelector = ({
           return (
             <Pressable
               key={iconId}
-              accessibilityLabel={`图标 ${iconId}`}
+              accessibilityLabel={`${translateCurrentMobileText("图标")} ${iconId}`}
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => onChangeIcon(selected ? null : iconId)}
@@ -436,7 +436,7 @@ export const NotebookPickerModal = ({
                 >
                   {childNotebookIds.has(notebook.id) && !searchQuery ? (
                     <Pressable
-                      accessibilityLabel={`${collapsedNotebookIds.has(notebook.id) ? "展开" : "收起"} ${notebook.name}`}
+                      accessibilityLabel={collapsedNotebookIds.has(notebook.id) ? `展开 ${notebook.name}` : `收起 ${notebook.name}`}
                       accessibilityRole="button"
                       accessibilityState={{ expanded: !collapsedNotebookIds.has(notebook.id) }}
                       onPress={() => toggleNotebookCollapsed(notebook.id)}
@@ -450,7 +450,7 @@ export const NotebookPickerModal = ({
                     <View style={styles.notebookTreeTogglePlaceholder} />
                   )}
                   <Pressable
-                    accessibilityLabel={`${activeNotebookId === notebook.id ? "当前" : "切换到"} ${notebook.name}`}
+                    accessibilityLabel={activeNotebookId === notebook.id ? `当前：${notebook.name}` : `切换到 ${notebook.name}`}
                     accessibilityRole="button"
                     accessibilityState={{ selected: activeNotebookId === notebook.id }}
                     onPress={() => onSelect(notebook.id)}
@@ -956,7 +956,7 @@ const NotebookTreeOptionRows = ({
             <Text numberOfLines={1} style={[styles.panelValue, compact && isHighlighted && styles.moveNotebookTextCompactActive]}>
               {showDepthPrefix && depth > 0 ? `${"· ".repeat(depth)}${notebook.name}` : notebook.name}
             </Text>
-            {showMemoCount ? <Text style={styles.panelLabel}>{notebook.memoCount} 条笔记</Text> : null}
+            {showMemoCount ? <Text style={styles.panelLabel}>{`${notebook.memoCount} 条笔记`}</Text> : null}
           </Pressable>
           {isPending ? <ActivityIndicator color="#2a3037" size="small" /> : isSelected ? <Check color="#2a3037" size={18} /> : null}
         </View>
