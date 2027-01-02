@@ -907,6 +907,7 @@ export function useEditorPersistence({
     persistCurrentDraft,
     markDirty,
     getCurrentMarkdownForAi,
+    getCurrentContentJson,
     characterCount,
     handleMarkdownSourceChange,
     handleCopyMemoId,

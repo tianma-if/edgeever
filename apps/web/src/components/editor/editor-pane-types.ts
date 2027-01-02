@@ -46,6 +46,7 @@ export type EditorPaneProps = {
   aiAssistantOpenToken: number;
   saveAndSyncToken: number;
   readingProtectionToggleToken: number;
+  readerModeToggleToken: number;
   editorModeToggleToken: number;
   outlineToggleToken: number;
   titleFocusToken?: number;

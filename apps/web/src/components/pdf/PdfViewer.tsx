@@ -15,7 +15,8 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { PreviewPortalContext } from "@/lib/preview-portal";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { AttachmentExternalLink } from "@/components/attachments/AttachmentExternalLink";
@@ -233,6 +234,7 @@ export const PdfViewer = ({
 }: PdfViewerProps) => {
   const { t } = useTranslation();
   const resolvedUrl = isDesktopResourceRuntime() ? url : toApiResourceUrl(url);
+  const portalRoot = useContext(PreviewPortalContext);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [uncontrolledExpanded, setUncontrolledExpanded] = useState(defaultExpanded);
   const [nearViewport, setNearViewport] = useState(fullscreen);
@@ -439,5 +441,5 @@ export const PdfViewer = ({
     </span>
   );
 
-  return isFullscreen ? createPortal(viewer, document.body) : viewer;
+  return isFullscreen ? createPortal(viewer, portalRoot ?? document.body) : viewer;
 };

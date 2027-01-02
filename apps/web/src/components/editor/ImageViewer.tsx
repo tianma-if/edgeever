@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { PreviewPortalContext } from "@/lib/preview-portal";
 import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
@@ -32,6 +34,7 @@ export const ImageViewer = ({
   zoomOutLabel,
   onClose,
 }: ImageViewerProps) => {
+  const portalRoot = useContext(PreviewPortalContext);
   const resolvedSlides = (slides?.length ? slides : src ? [{ src, alt }] : []).map((slide) => ({
     src: slide.src,
     alt: slide.alt || viewerLabel,
@@ -46,6 +49,7 @@ export const ImageViewer = ({
     <Lightbox
       open
       close={onClose}
+      portal={{ root: portalRoot }}
       index={safeIndex}
       slides={resolvedSlides}
       plugins={[Zoom]}

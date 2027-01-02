@@ -71,6 +71,7 @@ type UseWorkspaceShortcutsAndBackParams = {
   setNoteAiAssistantOpenToken: Dispatch<SetStateAction<number>>;
   setNoteSaveAndSyncToken: Dispatch<SetStateAction<number>>;
   setNoteReadingProtectionToggleToken: Dispatch<SetStateAction<number>>;
+  setNoteReaderModeToggleToken: Dispatch<SetStateAction<number>>;
   setNoteEditorModeToggleToken: Dispatch<SetStateAction<number>>;
   setNoteOutlineToggleToken: Dispatch<SetStateAction<number>>;
   setNoteTitleFocusToken: Dispatch<SetStateAction<number>>;
@@ -144,6 +145,7 @@ export function useWorkspaceShortcutsAndBack({
   setNoteAiAssistantOpenToken,
   setNoteSaveAndSyncToken,
   setNoteReadingProtectionToggleToken,
+  setNoteReaderModeToggleToken,
   setNoteEditorModeToggleToken,
   setNoteOutlineToggleToken,
   setNoteTitleFocusToken,
@@ -421,7 +423,7 @@ export function useWorkspaceShortcutsAndBack({
         event.key === "BrowserBack" ||
         (!event.ctrlKey && !event.metaKey && event.altKey && event.key === "ArrowLeft");
 
-      if (!isBackShortcut || event.defaultPrevented || isTextEntryTarget(event.target)) {
+      if (!isBackShortcut || event.defaultPrevented || isTextEntryTarget(event.target) || document.querySelector("[data-note-reader]")) {
         return;
       }
 
@@ -445,6 +447,13 @@ export function useWorkspaceShortcutsAndBack({
 
       const action = getShortcutActionForEvent(event, shortcutSettings);
       if (!action) {
+        return;
+      }
+
+      // The reader owns its keyboard surface, including portalled popovers.
+      // Leave native Find available without opening search in the editor behind it.
+      if (action !== "toggleReaderMode" && document.querySelector("[data-note-reader]")) {
+        if (action !== "focusSearch") event.preventDefault();
         return;
       }
 
@@ -478,6 +487,7 @@ export function useWorkspaceShortcutsAndBack({
         action === "openAiAssistant"
         || action === "saveAndSync"
         || action === "toggleReadingProtection"
+        || action === "toggleReaderMode"
         || action === "toggleEditorMode"
         || action === "toggleOutline"
         || action === "focusTitle"
@@ -499,6 +509,8 @@ export function useWorkspaceShortcutsAndBack({
           setNoteSaveAndSyncToken((value) => value + 1);
         } else if (action === "toggleReadingProtection") {
           setNoteReadingProtectionToggleToken((value) => value + 1);
+        } else if (action === "toggleReaderMode") {
+          setNoteReaderModeToggleToken((value) => value + 1);
         } else if (action === "toggleEditorMode") {
           setNoteEditorModeToggleToken((value) => value + 1);
         } else if (action === "toggleOutline") {
@@ -583,7 +595,9 @@ export function useWorkspaceShortcutsAndBack({
     };
 
     const handleEditorModeShortcutCapture = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || getShortcutActionForEvent(event, shortcutSettings) !== "toggleEditorMode") return;
+      if (event.defaultPrevented) return;
+      const action = getShortcutActionForEvent(event, shortcutSettings);
+      if (action !== "toggleEditorMode" && action !== "toggleReaderMode") return;
       // Consume the configured mode shortcut before either editor handles it
       // (CodeMirror otherwise uses Mod-/ to comment out the current line).
       handleWorkspaceShortcut(event);
@@ -630,6 +644,7 @@ export function useWorkspaceShortcutsAndBack({
     setNoteEditorModeToggleToken,
     setNoteOutlineToggleToken,
     setNoteReadingProtectionToggleToken,
+    setNoteReaderModeToggleToken,
     setNoteReplaceFocusToken,
     setNoteSaveAndSyncToken,
     setNoteSearchFocusToken,

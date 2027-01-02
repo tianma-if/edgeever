@@ -48,6 +48,7 @@ import { EditorPaneEmptyState } from "./editor/EditorPaneEmptyState";
 import { EditorPaneLinkDialogs } from "./editor/EditorPaneLinkDialogs";
 import { EditorPaneCanvas } from "./editor/EditorPaneCanvas";
 import { EditorPaneHeader } from "./editor/EditorPaneHeader";
+import { ReaderModeButton } from "./editor/ReaderModeButton";
 import { EditorPaneOverlays } from "./editor/EditorPaneOverlays";
 import {
   focusMobilePlainTextElement,
@@ -120,6 +121,7 @@ const RichEditorPane = ({
   aiAssistantOpenToken,
   saveAndSyncToken,
   readingProtectionToggleToken,
+  readerModeToggleToken,
   editorModeToggleToken,
   outlineToggleToken,
   titleFocusToken = 0,
@@ -688,6 +690,27 @@ const RichEditorPane = ({
           loadTargetMemoHeadingsRef={extensions.loadTargetMemoHeadingsRef}
         />
         <EditorPaneHeader
+          readerModeAction={editorIsHydratedForCurrentMemo && !prefs.useMobilePlainTextEditor && !isSelectionMode ? (
+            <ReaderModeButton
+              key={memo.id}
+              companionAvailable={companionAvailable}
+              resumeKey={!saveStatus.hasUnsavedChanges && (saveStatus.saveState === "idle" || saveStatus.saveState === "saved")
+                && memo.contentHash && !/^0+$/.test(memo.contentHash)
+                ? { scope: localDataScope, memoId: memo.id, contentHash: memo.contentHash }
+                : null}
+              getContent={persistence.getCurrentContentJson}
+              toggleToken={readerModeToggleToken}
+              shortcut={shortcutSettings.toggleReaderMode}
+              shortcutBlocked={shortcuts.editorShortcutBlocked}
+              title={title}
+              tagsText={tagsText}
+              updatedAt={memo.updatedAt}
+              noteProse={noteProse}
+              noteProseStyle={noteProseStyle}
+              readingStyle={readingStyle}
+              onOpenMemo={onOpenMemo}
+            />
+          ) : null}
           memo={memo}
           editor={editor}
           repository={repository}

@@ -2,6 +2,7 @@ import { ApiRequestError } from "@edgeever/client";
 import { compareMemoTitleOrder } from "@edgeever/shared/memo-title";
 import { materializeTableChanges } from "@/lib/table-sync";
 import { clearAiBodyDraftScope } from "./ai-body-draft-store";
+import { clearReaderMemory } from "./reader-memory";
 import {
   DEFAULT_MEMO_TITLE,
   createExcerpt,
@@ -716,6 +717,7 @@ export const clearLocalScope = async (scope: string) => {
     .filter((resource) => resource.id.startsWith("local_resource_"))
     .map((resource) => removeCachedLocalResourceBytes(resource.url)));
   // Unapplied AI body drafts live in their own database (#652 PR B).
+  clearReaderMemory(scope);
   await clearAiBodyDraftScope(scope);
 };
 

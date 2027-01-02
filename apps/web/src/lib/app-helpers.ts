@@ -103,6 +103,7 @@ export type ShortcutAction =
   | "openAiAssistant"
   | "saveAndSync"
   | "toggleReadingProtection"
+  | "toggleReaderMode"
   | "toggleEditorMode"
   | "toggleOutline"
   | "toggleSidebar"
@@ -250,6 +251,7 @@ export const getShortcutActionOptions = (
     { value: "openAiAssistant", label: t("shortcuts.actions.openAiAssistant.label") },
     { value: "saveAndSync", label: t("shortcuts.actions.saveAndSync.label") },
     { value: "toggleReadingProtection", label: t("shortcuts.actions.toggleReadingProtection.label") },
+    { value: "toggleReaderMode", label: t("editor.readerMode") },
     { value: "toggleEditorMode", label: t("shortcuts.actions.toggleEditorMode.label") },
     { value: "toggleOutline", label: t("shortcuts.actions.toggleOutline.label") },
     { value: "toggleSidebar", label: t("shortcuts.actions.toggleSidebar.label") },
@@ -272,6 +274,7 @@ export const DEFAULT_SHORTCUT_SETTINGS: ShortcutSettings = {
   openAiAssistant: { key: "j", ctrlOrMeta: true, shift: false, alt: false },
   saveAndSync: { key: "s", ctrlOrMeta: true, shift: false, alt: false },
   toggleReadingProtection: { key: "e", ctrlOrMeta: true, shift: false, alt: false },
+  toggleReaderMode: { key: "e", ctrlOrMeta: true, shift: true, alt: false },
   toggleEditorMode: { key: "/", ctrlOrMeta: true, shift: false, alt: false },
   toggleOutline: { key: "1", ctrlOrMeta: true, shift: true, alt: false },
   toggleSidebar: { key: "\\", ctrlOrMeta: true, shift: false, alt: false },
@@ -318,6 +321,8 @@ const SHORTCUT_ACTION_VALUES: ShortcutAction[] = [
   "toggleMenuBar",
   "focusTitle",
   "focusBody",
+  // Preserve existing custom bindings if they already use the new default.
+  "toggleReaderMode",
 ];
 
 export const isDefaultMemoTitle = (title: string | null | undefined) => title?.trim() === DEFAULT_MEMO_TITLE;

@@ -260,6 +260,7 @@ export const WorkspaceApp = ({
   const [noteAiAssistantOpenToken, setNoteAiAssistantOpenToken] = useState(0);
   const [noteSaveAndSyncToken, setNoteSaveAndSyncToken] = useState(0);
   const [noteReadingProtectionToggleToken, setNoteReadingProtectionToggleToken] = useState(0);
+  const [noteReaderModeToggleToken, setNoteReaderModeToggleToken] = useState(0);
   const [noteEditorModeToggleToken, setNoteEditorModeToggleToken] = useState(0);
   const [noteOutlineToggleToken, setNoteOutlineToggleToken] = useState(0);
   const [noteTitleFocusToken, setNoteTitleFocusToken] = useState(0);
@@ -706,6 +707,7 @@ export const WorkspaceApp = ({
     setNoteAiAssistantOpenToken,
     setNoteSaveAndSyncToken,
     setNoteReadingProtectionToggleToken,
+    setNoteReaderModeToggleToken,
     setNoteEditorModeToggleToken,
     setNoteOutlineToggleToken,
     setNoteTitleFocusToken,
@@ -972,6 +974,7 @@ export const WorkspaceApp = ({
               noteAiAssistantOpenToken={noteAiAssistantOpenToken}
               noteSaveAndSyncToken={noteSaveAndSyncToken}
               noteReadingProtectionToggleToken={noteReadingProtectionToggleToken}
+              noteReaderModeToggleToken={noteReaderModeToggleToken}
               noteEditorModeToggleToken={noteEditorModeToggleToken}
               noteOutlineToggleToken={noteOutlineToggleToken}
               noteTitleFocusToken={noteTitleFocusToken}

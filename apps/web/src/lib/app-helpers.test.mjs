@@ -646,6 +646,14 @@ describe("notebook tree collapsed preference", () => {
 });
 
 describe("workspace shortcut preferences", () => {
+  test("distinguishes the reader from reading protection and respects existing custom bindings", () => {
+    const event = { key: "E", ctrlKey: true, metaKey: false, shiftKey: true, altKey: false };
+    expect(getShortcutActionForEvent(event, DEFAULT_SHORTCUT_SETTINGS, "Win32")).toBe("toggleReaderMode");
+    expect(getShortcutActionForEvent({ ...event, shiftKey: false }, DEFAULT_SHORTCUT_SETTINGS, "Win32")).toBe("toggleReadingProtection");
+    const settings = { ...DEFAULT_SHORTCUT_SETTINGS, toggleOutline: DEFAULT_SHORTCUT_SETTINGS.toggleReaderMode };
+    expect(getShortcutActionForEvent(event, settings, "Win32")).toBe("toggleOutline");
+  });
+
   test("provides navigation, AI, save, reading protection, and editor mode defaults", () => {
     expect(DEFAULT_SHORTCUT_SETTINGS.focusGlobalSearch).toEqual({
       key: "f",
@@ -734,6 +742,7 @@ describe("workspace shortcut preferences", () => {
     expect(settings.openNextMemo).toEqual(DEFAULT_SHORTCUT_SETTINGS.openNextMemo);
     expect(settings.saveAndSync).toEqual(DEFAULT_SHORTCUT_SETTINGS.saveAndSync);
     expect(settings.toggleReadingProtection).toEqual(DEFAULT_SHORTCUT_SETTINGS.toggleReadingProtection);
+    expect(settings.toggleReaderMode).toEqual(DEFAULT_SHORTCUT_SETTINGS.toggleReaderMode);
     expect(settings.toggleEditorMode).toEqual(DEFAULT_SHORTCUT_SETTINGS.toggleEditorMode);
     expect(settings.toggleOutline).toEqual(DEFAULT_SHORTCUT_SETTINGS.toggleOutline);
   });
